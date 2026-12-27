@@ -13,7 +13,7 @@ public class SubjectDataDirectoriesAssignmentTests : IDisposable
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), $"homeblaze-data-{Guid.NewGuid():N}");
     private readonly IInterceptorSubjectContext _context = InterceptorSubjectContext.Create().WithRegistry();
     private readonly RecordingConfigurationWriter _writer = new();
-    private readonly TaskCompletionSource _settled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<IInterceptorSubject> _settled = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public SubjectDataDirectoriesAssignmentTests()
     {
@@ -32,7 +32,7 @@ public class SubjectDataDirectoriesAssignmentTests : IDisposable
 
         // Assert
         Assert.False(request.IsCompleted);
-        _settled.SetResult();
+        _settled.SetResult(new ParentSubject(_context));
         await request.WaitAsync(TestTimeouts.Default);
     }
 
@@ -201,7 +201,7 @@ public class SubjectDataDirectoriesAssignmentTests : IDisposable
     {
         if (settle)
         {
-            _settled.TrySetResult();
+            _settled.TrySetResult(new ParentSubject(_context));
         }
 
         return new SubjectDataDirectories(

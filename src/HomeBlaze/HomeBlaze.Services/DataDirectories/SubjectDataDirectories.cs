@@ -12,7 +12,7 @@ namespace HomeBlaze.Services.DataDirectories;
 
 /// <summary>
 /// Hands out the data folders of <see cref="IDataDirectoryOwner"/> subjects, <c>Subjects/&lt;id&gt;/</c> in the data
-/// directory, once the graph has settled.
+/// directory, once the graph has settled, to one owner instance at a time.
 /// </summary>
 // After the registry, so that a storage container that leaves the graph is out of the registry when this handler wakes
 // the settling to collect the containers again; before it, the settling could find the container again and wait on it.
@@ -23,9 +23,9 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
 
     private readonly string _subjectsDirectory;
     private readonly Func<IInterceptorSubject, IConfigurationWriter?> _getConfigurationWriter;
-    private readonly Func<IInterceptorSubject, CancellationToken, Task> _waitForHostedServicesStoppedAsync;
-    private readonly TimeProvider _timeProvider;
+    private readonly Func<CancellationToken, Task<IInterceptorSubject>> _waitForSettledAsync;
     private readonly ILogger<SubjectDataDirectories> _logger;
+    private readonly DataDirectoryOwnership _ownership;
 
     private readonly CancellationTokenSource _stopping = new();
     private readonly Lazy<Task> _settled;
@@ -37,28 +37,29 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
     /// Creates the data folders of subjects in <paramref name="dataDirectory"/>.
     /// </summary>
     /// <param name="dataDirectory">The data directory that contains the <c>Subjects</c> folder.</param>
-    /// <param name="waitForSettledAsync">Completes once the graph has settled. Called once, with a token that <see cref="Stop"/> cancels.</param>
+    /// <param name="waitForSettledAsync">Completes with the root once the graph has settled. Called once, with a token that <see cref="Stop"/> cancels.</param>
     /// <param name="getConfigurationWriter">Gets the writer that saves the configuration containing a subject, or null when there is none.</param>
     /// <param name="waitForHostedServicesStoppedAsync">Completes once the hosted services of a detached subject have stopped.</param>
     /// <param name="timeProvider">The time provider for the warnings of long waits.</param>
     /// <param name="logger">The logger.</param>
     public SubjectDataDirectories(
         string dataDirectory,
-        Func<CancellationToken, Task> waitForSettledAsync,
+        Func<CancellationToken, Task<IInterceptorSubject>> waitForSettledAsync,
         Func<IInterceptorSubject, IConfigurationWriter?> getConfigurationWriter,
         Func<IInterceptorSubject, CancellationToken, Task> waitForHostedServicesStoppedAsync,
         TimeProvider timeProvider,
         ILogger<SubjectDataDirectories> logger)
     {
         ArgumentNullException.ThrowIfNull(dataDirectory);
-        ArgumentNullException.ThrowIfNull(waitForSettledAsync);
+        ArgumentNullException.ThrowIfNull(waitForHostedServicesStoppedAsync);
+        ArgumentNullException.ThrowIfNull(timeProvider);
 
         _subjectsDirectory = Path.Combine(dataDirectory, HomeBlazePaths.SubjectsDirectory);
-        _settled = new Lazy<Task>(() => waitForSettledAsync(_stopping.Token));
+        _waitForSettledAsync = waitForSettledAsync ?? throw new ArgumentNullException(nameof(waitForSettledAsync));
+        _settled = new Lazy<Task>(SettleAsync);
         _getConfigurationWriter = getConfigurationWriter ?? throw new ArgumentNullException(nameof(getConfigurationWriter));
-        _waitForHostedServicesStoppedAsync = waitForHostedServicesStoppedAsync ?? throw new ArgumentNullException(nameof(waitForHostedServicesStoppedAsync));
-        _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _ownership = new DataDirectoryOwnership(waitForHostedServicesStoppedAsync, timeProvider, logger, _stopping.Token);
     }
 
     /// <summary>
@@ -67,8 +68,13 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
     internal Task StorageLeftGraph => Volatile.Read(ref _storageLeftGraph).Task;
 
     /// <inheritdoc />
+    /// <remarks>
+    /// While another instance owns the id, the request waits until that instance is detached and its hosted services have
+    /// stopped, logging a warning every 10 seconds.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">The owner is not an interceptor subject, its <see cref="IDataDirectoryOwner.DataDirectoryId"/>
-    /// property has no <see cref="ConfigurationAttribute"/>, its id is not 32 lowercase hexadecimal digits, or a new id could not be saved.</exception>
+    /// property has no <see cref="ConfigurationAttribute"/>, its id is not 32 lowercase hexadecimal digits, a new id could not be saved,
+    /// or more than one attached owner declared the id when the graph settled.</exception>
     /// <exception cref="NotSupportedException">The owner type has a <see cref="ConfigurationAttribute.RecreateOnChange"/> property.</exception>
     /// <exception cref="OperationCanceledException">The token was cancelled or <see cref="Stop"/> was called.</exception>
     public async Task<string> GetDataDirectoryAsync(IDataDirectoryOwner owner, CancellationToken cancellationToken)
@@ -82,6 +88,7 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
 
         ValidateOwnerType(subject);
         var id = await GetOrAssignIdAsync(owner, subject, cancellation.Token).ConfigureAwait(false);
+        await _ownership.AcquireAsync(owner, subject, id, cancellation.Token).ConfigureAwait(false);
 
         var directory = Path.Combine(_subjectsDirectory, id);
         Directory.CreateDirectory(directory);
@@ -93,9 +100,19 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
     {
         try
         {
-            if (change.IsContextDetach && change.Subject is IStorageContainer)
+            if (!change.IsContextDetach)
+            {
+                return;
+            }
+
+            if (change.Subject is IStorageContainer)
             {
                 Interlocked.Exchange(ref _storageLeftGraph, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
+            }
+
+            if (change.Subject is IDataDirectoryOwner owner)
+            {
+                _ownership.Release(owner);
             }
         }
         catch (Exception exception)
@@ -105,11 +122,34 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
     }
 
     /// <summary>
+    /// Starts waiting for the graph to settle, so that the startup duplicates are taken from the settled graph rather than
+    /// at the first request.
+    /// </summary>
+    internal void StartSettling()
+    {
+        // Observed here, so a failed or cancelled settling that no request awaits is not an unobserved task exception.
+        _settled.Value.ContinueWith(static task => _ = task.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+    }
+
+    /// <summary>
+    /// Gets whether the folder of <paramref name="owner"/> may be deleted: the graph has settled, its id is not a startup
+    /// duplicate, and no attached owner other than <paramref name="owner"/> declares the id.
+    /// </summary>
+    /// <param name="owner">The owner whose folder would be deleted.</param>
+    internal bool IsDeletable(IDataDirectoryOwner owner) => _ownership.IsDeletable(owner);
+
+    /// <summary>
     /// Cancels every waiting and every later <see cref="GetDataDirectoryAsync"/>. Deletes and releases nothing.
     /// </summary>
     public void Stop()
     {
         _stopping.Cancel();
+    }
+
+    private async Task SettleAsync()
+    {
+        var root = await _waitForSettledAsync(_stopping.Token).ConfigureAwait(false);
+        _ownership.Settle(root);
     }
 
     private static void ValidateOwnerType(IInterceptorSubject subject)

@@ -117,6 +117,7 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        _dataDirectories.StartSettling();
         try
         {
             _rootLoaded.TrySetResult(await LoadAsync(stoppingToken));
