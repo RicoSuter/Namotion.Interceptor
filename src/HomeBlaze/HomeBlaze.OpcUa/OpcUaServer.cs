@@ -259,9 +259,9 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
         }
         else
         {
-            // Storages apply configuration under their lock, which their first pass needs before
-            // startup can complete, so waiting for startup here could deadlock. The stop above also ended the
-            // start ExecuteAsync was waiting with, so this one takes its place.
+            // Storages apply configuration under their lock, so waiting for startup here could deadlock, see
+            // StartupGateExtensions.WaitForStartupAsync. The stop above also ended the start ExecuteAsync was
+            // waiting with, so this one takes its place.
             _ = StartServerAsync(CancellationToken.None);
         }
     }

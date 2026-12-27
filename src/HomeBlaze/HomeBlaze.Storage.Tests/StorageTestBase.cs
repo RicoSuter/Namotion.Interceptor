@@ -10,6 +10,7 @@ using HomeBlaze.Storage.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Storage.Tests;
@@ -52,9 +53,11 @@ public abstract class StorageTestBase : IAsyncLifetime
 
     protected async Task<FluentStorageContainer> ConnectAsync(
         bool enableFileWatching = false,
-        Action<FluentStorageContainer>? configure = null)
+        Action<FluentStorageContainer>? configure = null,
+        bool withSampleTypes = true,
+        Action<IServiceCollection>? configureServices = null)
     {
-        var storage = CreateStorage(enableFileWatching, configure);
+        var storage = CreateStorage(enableFileWatching, configure, withSampleTypes: withSampleTypes, configureServices: configureServices);
         await storage.ConnectAsync(CancellationToken.None);
         return storage;
     }
@@ -66,11 +69,13 @@ public abstract class StorageTestBase : IAsyncLifetime
     /// <param name="configure">Configures the storage before it is returned.</param>
     /// <param name="logger">The logger of the storage.</param>
     /// <param name="withSampleTypes">Whether the types of the samples and of the tests are loaded, or only those of the storage.</param>
+    /// <param name="configureServices">Adds services, such as loggers, before the service provider is built.</param>
     protected FluentStorageContainer CreateStorage(
         bool enableFileWatching = false,
         Action<FluentStorageContainer>? configure = null,
         ILogger<FluentStorageContainer>? logger = null,
-        bool withSampleTypes = true)
+        bool withSampleTypes = true,
+        Action<IServiceCollection>? configureServices = null)
     {
         var typeProvider = new TypeProvider();
         typeProvider.AddAssembly(typeof(FluentStorageContainer).Assembly);
@@ -100,6 +105,7 @@ public abstract class StorageTestBase : IAsyncLifetime
         services.AddSingleton<RootManager>();
         services.AddSingleton(sp => new SubjectPathResolver(context, () => sp.GetRequiredService<RootManager>().Root));
         services.AddSingleton<MarkdownContentParser>();
+        configureServices?.Invoke(services);
         var serviceProvider = services.BuildServiceProvider();
         _serviceProvider = serviceProvider;
         Context = context;
@@ -215,6 +221,19 @@ public abstract class StorageTestBase : IAsyncLifetime
         _temporaryDirectories.Add(directory);
         return directory;
     }
+
+    /// <summary>
+    /// Waits for something that passes started by the trigger bring about, with a clock that only the test moves.
+    /// </summary>
+    private protected static Task WaitWhileClockRunsAsync(ManualTimeProvider timeProvider, Func<bool> condition)
+        => AsyncTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                // A quiet period per poll: a storage call is given up after thirty of them, which no call on a local disk takes.
+                timeProvider.Advance(ReconcileTrigger.QuietPeriod);
+                return condition();
+            },
+            WatcherTimeout);
 
     protected static IReadOnlySet<string> Named(params string[] relativePaths)
         => relativePaths.ToHashSet(StringComparer.Ordinal);

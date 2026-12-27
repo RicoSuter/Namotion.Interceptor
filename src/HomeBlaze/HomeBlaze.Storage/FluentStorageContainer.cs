@@ -56,6 +56,7 @@ public partial class FluentStorageContainer :
     private readonly IServiceProvider _serviceProvider;
     private readonly ConfigurableSubjectSerializer _serializer;
     private readonly ILogger<FluentStorageContainer>? _logger;
+    private readonly TypeProvider _typeProvider;
 
     private readonly SemaphoreSlim _connectGate = new(1, 1);
 
@@ -175,6 +176,7 @@ public partial class FluentStorageContainer :
         _serviceProvider = serviceProvider;
         _serializer = serializer;
         _logger = logger;
+        _typeProvider = serviceProvider.GetRequiredService<TypeProvider>();
         MetadataStore = new StorageMetadataStore(this, logger);
 
         StorageType = "disk";
@@ -213,11 +215,109 @@ public partial class FluentStorageContainer :
         StartupGate.ReleaseWhenCompleted(startupDeferral, ExecuteTask!, _logger);
     }
 
-    protected override Task ExecuteAsync(CancellationToken stoppingToken)
-        => ConnectAsync(stoppingToken);
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        await ConnectAsync(stoppingToken);
+
+        var context = ((IInterceptorSubject)this).Context;
+        if (!context.IsStartupCompleted())
+        {
+            // Not awaited: startup waits for this ExecuteAsync to finish.
+            _ = WarnAboutMissingTypesAfterStartupAsync(context, stoppingToken);
+        }
+    }
 
     /// <summary>
-    /// Stops following the storage: neither a file event nor the periodic timer starts a pass any more, so
+    /// Warns about the placeholders, the values and the page blocks whose type is still not loaded once startup has
+    /// completed. Until then they are logged as information at most, because plugins may still add the types.
+    /// </summary>
+    private async Task WarnAboutMissingTypesAfterStartupAsync(IInterceptorSubjectContext context, CancellationToken stoppingToken)
+    {
+        try
+        {
+            await context.WaitForStartupAsync(stoppingToken);
+            if (_connection is not { IsEnded: false } connection)
+            {
+                return;
+            }
+
+            await connection.Worker.RunAsync(_ =>
+            {
+                foreach (var entry in connection.Index.Entries)
+                {
+                    if (entry.Subject is MarkdownFile { UnresolvedSubjectTypeNames.Count: > 0 } page)
+                    {
+                        _logger?.LogWarning(
+                            "Blocks on the page {Path} are shown as errors because their types {Types} are still not loaded after startup completed.",
+                            entry.Path, string.Join(", ", page.UnresolvedSubjectTypeNames));
+                    }
+                    else if (entry.Subject is UnknownSubject placeholder)
+                    {
+                        _logger?.LogWarning(
+                            "{Path} is still shown as a placeholder after startup completed. {Reason}",
+                            entry.Path, placeholder.TypeName.Length == 0 ? placeholder.Reason : $"Type '{placeholder.TypeName}': {placeholder.Reason}");
+                    }
+                    else
+                    {
+                        _subjectFactory.LogSkippedProperties(
+                            this, entry.Path, [.. entry.SkippedProperties.Where(property => property.UnknownTypeNames.Count > 0)]);
+                    }
+                }
+
+                return Task.CompletedTask;
+            }, connection.Token);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Stopped before startup completed: nothing to report.
+        }
+        catch (Exception exception)
+        {
+            // Also a failed startup, which the root manager reports itself.
+            _logger?.LogDebug(exception, "Skipped reporting the files that need types which are not loaded.");
+        }
+    }
+
+    private void SubscribeToTypeChanges()
+    {
+        // Removed first, so that a start after a stop does not subscribe twice.
+        _typeProvider.TypesChanged -= OnTypesChanged;
+        _typeProvider.TypesChanged += OnTypesChanged;
+    }
+
+    private void OnTypesChanged(object? sender, EventArgs e)
+    {
+        // Without a connection, the first pass of the next one creates the subjects with the added types.
+        if (_connection is not { IsEnded: false } connection)
+        {
+            return;
+        }
+
+        // Raised on the thread that added the types, which can run an item of this worker, such as the
+        // ApplyConfigurationAsync of a plugin provider: queued from there, the pass would be refused.
+        Task upgrade;
+        using (ExecutionContext.SuppressFlow())
+        {
+            upgrade = Task.Run(() => UpgradeAsync(connection));
+        }
+
+        // Taken before returning, while the provider that added the types still defers startup, so that startup
+        // completes only once the subjects of the added types have replaced their placeholders.
+        StartupGate.ReleaseWhenCompleted(((IInterceptorSubject)this).Context.DeferStartupCompletion(), upgrade, _logger);
+    }
+
+    // A normal pass, which has its retries, status and logging, and sees the files as they are now.
+    internal async Task UpgradeAsync(StorageConnection connection)
+    {
+        connection.Reconciler.RequestUpgrade();
+        if (await ReconcileAsync(connection, NoPaths, allNamed: false) == ReconcileOutcome.Failed)
+        {
+            connection.NotifyPassFailed();
+        }
+    }
+
+    /// <summary>
+    /// Stops following the storage: neither a file event, the periodic timer nor added types start a pass any more, so
     /// the subject tree stays as it is. The connection stays open, so subjects can still be read and saved.
     /// <see cref="StartAsync"/> connects again and follows the storage as before.
     /// </summary>
@@ -233,6 +333,9 @@ public partial class FluentStorageContainer :
         {
             _isStopped = true;
             connection = _connection;
+
+            // Under the lock and after the flag, so that a connect that publishes meanwhile cannot subscribe again.
+            _typeProvider.TypesChanged -= OnTypesChanged;
         }
 
         if (connection != null)
@@ -471,6 +574,7 @@ public partial class FluentStorageContainer :
                 if (!_isStopped)
                 {
                     connection.StartTrigger((namedPaths, allNamed) => ReconcileAsync(connection, namedPaths, allNamed));
+                    SubscribeToTypeChanges();
                 }
 
                 return;
@@ -517,6 +621,10 @@ public partial class FluentStorageContainer :
                 {
                     await connection.Reconciler.ReconcileAsync(namedPaths, allNamed, token);
                     SetStatus(connection, StorageStatus.Connected);
+                    if (connection.Reconciler.IsUpgradeRequested)
+                    {
+                        outcome = ReconcileOutcome.Failed;
+                    }
                 }
                 catch (Exception exception) when (!token.IsCancellationRequested)
                 {
@@ -1266,6 +1374,9 @@ public partial class FluentStorageContainer :
             _isDisposed = true;
             Status = StorageStatus.Disconnected;
             connection = _connection;
+
+            // As in StopAsync, so that the type provider does not keep a disposed container.
+            _typeProvider.TypesChanged -= OnTypesChanged;
         }
 
         // Ended outside the lock, because cancelling it runs code of the work it cancels.

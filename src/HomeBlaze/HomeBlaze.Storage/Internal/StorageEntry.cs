@@ -53,7 +53,7 @@ internal sealed class StorageEntry
 
     /// <summary>
     /// The values of <see cref="AppliedConfiguration"/> that the subject did not take. A save keeps each in the file while
-    /// its property is unchanged.
+    /// its property is unchanged, and those that need types which are not loaded are applied once the types are.
     /// </summary>
     public IReadOnlyCollection<SkippedConfigurationProperty> SkippedProperties { get; set; } = [];
 

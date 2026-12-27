@@ -16,7 +16,7 @@ public static class StartupGateExtensions
     /// <remarks>
     /// Never await it where startup waits on the caller, or the two wait on each other: not while holding a
     /// startup deferral, not under a storage's lock (for example from <c>IConfigurable.ApplyConfigurationAsync</c>,
-    /// which storages call under it, while their first pass needs that lock), and not from an
+    /// which storages call under it, while a pending placeholder upgrade needs that lock), and not from an
     /// <c>IHostedService.StartAsync</c> that runs on the hosted service loop, which then cannot run the queued
     /// starts that defer startup. A <c>BackgroundService.ExecuteAsync</c> is fine.
     /// </remarks>

@@ -98,6 +98,11 @@ public sealed partial class MarkdownContentParser
 
         if (skipped is not null)
         {
+            foreach (var typeName in skipped.UnknownTypeNames)
+            {
+                state.AddUnresolvedTypeName(typeName);
+            }
+
             return (null, FormatSkippedProperty(skipped));
         }
 

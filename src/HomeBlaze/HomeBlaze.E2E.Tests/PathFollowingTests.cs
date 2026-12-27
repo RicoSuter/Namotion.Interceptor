@@ -1,4 +1,5 @@
 using HomeBlaze.E2E.Tests.Infrastructure;
+using HomeBlaze.E2E.Tests.TestSubjects;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Abstractions;
@@ -168,6 +169,27 @@ public class PathFollowingTests
             File.Delete(filePath);
             await _fixture.ReconcileStorageAsync();
         }
+    }
+
+    [Fact]
+    public async Task WhenTypeOfOpenPlaceholderIsLoaded_ThenBrowserPaneShowsRealSubject()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+        await page.GotoAsync($"{_fixture.ServerAddress}browser/LateLoadedDevice");
+
+        // The last pane is the selected subject; the root pane before it lists the real subject on its own.
+        var selectedPaneTitle = page.Locator("#scrollContainer h1").Last;
+        await Assertions.Expect(selectedPaneTitle).ToHaveTextAsync("LateLoadedDevice", new() { Timeout = PageLoadTimeout });
+        await Assertions.Expect(page.GetByText("Type is not loaded.")).ToBeVisibleAsync();
+
+        // Act
+        _fixture.ServerServices.GetRequiredService<TypeProvider>().AddTypes([typeof(LateLoadedDevice)]);
+
+        // Assert
+        await Assertions.Expect(selectedPaneTitle).ToHaveTextAsync("E2E Late Loaded Device", new() { Timeout = PageLoadTimeout });
+        await Assertions.Expect(page.GetByText("Type is not loaded.")).Not.ToBeVisibleAsync();
+        Assert.EndsWith("/browser/LateLoadedDevice", page.Url);
     }
 
     [Fact]
