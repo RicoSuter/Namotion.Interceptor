@@ -73,8 +73,6 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
         // lookups: storage, history and connectors resolve their relative paths against it.
         context.AddService(this);
 
-        // Added after the registry of the context, so a storage container that leaves the graph is out of the registry
-        // when this handler wakes the settling to collect the containers again.
         _dataDirectories = new SubjectDataDirectories(
             DataDirectory,
             cancellationToken => GraphSettling.WaitAsync(this, () => _dataDirectories!.StorageLeftGraph, cancellationToken),

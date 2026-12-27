@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
@@ -13,6 +14,9 @@ namespace HomeBlaze.Services.DataDirectories;
 /// Hands out the data folders of <see cref="IDataDirectoryOwner"/> subjects, <c>Subjects/&lt;id&gt;/</c> in the data
 /// directory, once the graph has settled.
 /// </summary>
+// After the registry, so that a storage container that leaves the graph is out of the registry when this handler wakes
+// the settling to collect the containers again; before it, the settling could find the container again and wait on it.
+[RunsAfter(typeof(SubjectRegistry))]
 public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILifecycleHandler
 {
     private static readonly ConditionalWeakTable<Type, StrongBox<bool>> IdPropertyIsConfiguration = new();

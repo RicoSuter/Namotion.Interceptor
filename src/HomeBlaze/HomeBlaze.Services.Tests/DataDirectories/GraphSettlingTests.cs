@@ -6,6 +6,7 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Services.Tests.DataDirectories;
 
@@ -76,6 +77,24 @@ public class GraphSettlingTests : IDisposable
         Assert.False(nested.InitialLoad.IsCompleted);
     }
 
+    [Fact]
+    public void WhenTheRegistryIsAddedAfterTheDataDirectories_ThenTheRegistryHandlesLifecycleChangesFirst()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithLifecycle();
+        CreateRootManager(context);
+
+        // Act
+        context.WithRegistry();
+
+        // Assert
+        var handlers = context.GetServices<ILifecycleHandler>().ToList();
+        var registryIndex = handlers.FindIndex(handler => handler is SubjectRegistry);
+        var dataDirectoriesIndex = handlers.FindIndex(handler => handler is SubjectDataDirectories);
+        Assert.True(registryIndex >= 0);
+        Assert.True(registryIndex < dataDirectoriesIndex);
+    }
+
     private static Task WaitForSettledAsync(RootManager rootManager, SubjectDataDirectories dataDirectories)
     {
         return GraphSettling.WaitAsync(rootManager, () => dataDirectories.StorageLeftGraph, CancellationToken.None);
@@ -89,18 +108,25 @@ public class GraphSettlingTests : IDisposable
             }
             """);
 
+        var context = InterceptorSubjectContext
+            .Create()
+            .WithFullPropertyTracking()
+            .WithRegistry()
+            .WithLifecycle();
+
+        var rootManager = CreateRootManager(context);
+        await rootManager.StartAsync(CancellationToken.None);
+        return (rootManager, context.TryGetService<SubjectDataDirectories>()!);
+    }
+
+    private RootManager CreateRootManager(IInterceptorSubjectContext context)
+    {
         var typeProvider = new TypeProvider();
         typeProvider.AddTypes([typeof(FakeStorageSubject)]);
 
         var typeRegistry = new SubjectTypeRegistry(typeProvider);
         var serviceProvider = new ServiceCollection().BuildServiceProvider();
         var serializer = new ConfigurableSubjectSerializer(typeProvider, serviceProvider);
-
-        var context = InterceptorSubjectContext
-            .Create()
-            .WithFullPropertyTracking()
-            .WithRegistry()
-            .WithLifecycle();
 
         var configuration = new Mock<IConfiguration>();
         configuration
@@ -113,9 +139,7 @@ public class GraphSettlingTests : IDisposable
 
         _disposables.Add(serviceProvider);
         _disposables.Add(rootManager);
-
-        await rootManager.StartAsync(CancellationToken.None);
-        return (rootManager, context.TryGetService<SubjectDataDirectories>()!);
+        return rootManager;
     }
 
     public void Dispose()
