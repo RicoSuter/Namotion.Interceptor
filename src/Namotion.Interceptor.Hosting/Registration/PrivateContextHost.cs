@@ -120,6 +120,13 @@ internal sealed class PrivateContextHost
     }
 
     /// <summary>
+    /// Runs the stopping phase of the handler, which calls <c>StoppingAsync</c> of every service it runs while every
+    /// service still runs. <see cref="StopAsync"/> runs the rest; after it, this does nothing, as the handler runs each
+    /// phase once.
+    /// </summary>
+    public Task StoppingAsync(CancellationToken cancellationToken) => _handler.StoppingAsync(cancellationToken);
+
+    /// <summary>
     /// Stops and disposes everything the host started, then detaches the subject from the private
     /// context. Later calls return the first call's task and ignore their token.
     /// </summary>

@@ -61,13 +61,16 @@ public static class InterceptorHostingExtensions
     /// </summary>
     /// <remarks>
     /// The token bounds the wait and not the start, which runs to completion. A wait canceled before
-    /// the start faulted leaves the attachment on the subject with its fault recorded.
+    /// the start faulted leaves the attachment on the subject with its fault recorded. Once the host's
+    /// shutdown has begun, the attach is refused: the attachment is removed again and the call throws an
+    /// <see cref="OperationCanceledException"/>, at the latest when the shutdown completed.
     /// </remarks>
     public static async Task<IHostedServiceAttachment<T>> AttachHostedServiceAsync<T>(
         this IInterceptorSubject subject, Func<T> factory, CancellationToken cancellationToken)
         where T : class, IHostedService
     {
-        var attachment = Attach(subject, factory, openGate: true, out var handler, out var start);
+        var outcome = new HostedServiceStartOutcome();
+        var attachment = Attach(subject, factory, openGate: true, out var handler, out var start, outcome);
         if (handler is null)
         {
             // No handler means no context to bound the lifetime, so the factory is stored and nothing runs.
@@ -77,6 +80,15 @@ public static class InterceptorHostingExtensions
         if (start is not null)
         {
             await start.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (start is null ? handler.IsShuttingDown : outcome.RefusedByShutdown)
+        {
+            // Refused, before the enqueue or by the start body, so removed again rather than left for a later host, as a
+            // faulted start is.
+            RemoveAttachment(subject, attachment);
+            attachment.Slot.MarkDetached();
+            await handler.CompleteRefusedCallAsync(cancellationToken).ConfigureAwait(false);
         }
 
         // The start's own outcome rather than Fault, for the reason on StartFault.
@@ -230,19 +242,29 @@ public static class InterceptorHostingExtensions
     /// factory is removed, so a later context attach starts nothing.
     /// </summary>
     public static bool DetachHostedService(this IInterceptorSubject subject, IHostedServiceAttachment attachment)
-        => Detach(subject, attachment, openGate: false, CancellationToken.None, out _);
+        => Detach(subject, attachment, openGate: false, CancellationToken.None, out _, out _);
 
     /// <summary>
     /// Detaches a hosted service attachment and waits for the instance to stop and be disposed. The
     /// token is handed to the instance's own <c>StopAsync</c> as well as bounding the wait, so a
     /// canceled token cuts the stop short; the instance is disposed either way.
     /// </summary>
+    /// <remarks>
+    /// Once the host's shutdown has begun, the detach removes the attachment but leaves the stop to the
+    /// shutdown, and the call throws an <see cref="OperationCanceledException"/>, at the latest when the
+    /// shutdown completed.
+    /// </remarks>
     public static async Task<bool> DetachHostedServiceAsync(
         this IInterceptorSubject subject, IHostedServiceAttachment attachment, CancellationToken cancellationToken)
     {
-        if (!Detach(subject, attachment, openGate: true, cancellationToken, out var stop))
+        if (!Detach(subject, attachment, openGate: true, cancellationToken, out var stop, out var refusingHandler))
         {
             return false;
+        }
+
+        if (refusingHandler is not null)
+        {
+            await refusingHandler.CompleteRefusedCallAsync(cancellationToken).ConfigureAwait(false);
         }
 
         if (stop is not null)
@@ -262,7 +284,8 @@ public static class InterceptorHostingExtensions
         Func<T> factory,
         bool openGate,
         out HostedServiceHandler? handler,
-        out Task? start)
+        out Task? start,
+        HostedServiceStartOutcome? outcome = null)
         where T : class, IHostedService
     {
         // Resolved before the add and again after it, for the reasons in
@@ -271,7 +294,7 @@ public static class InterceptorHostingExtensions
         handler = subject.Context.TryGetService<HostedServiceHandler>();
         var attachment = new HostedServiceAttachment<T>(new HostedServiceSlot(factory, subject: null));
         PublishAttachment(subject, attachment);
-        start = StartPublishedAttachment(subject, attachment.Slot, openGate, ref handler);
+        start = StartPublishedAttachment(subject, attachment.Slot, openGate, ref handler, outcome);
         return attachment;
     }
 
@@ -281,7 +304,11 @@ public static class InterceptorHostingExtensions
     /// start, or null when nothing was enqueued.
     /// </summary>
     private static Task? StartPublishedAttachment(
-        IInterceptorSubject subject, HostedServiceSlot slot, bool openGate, ref HostedServiceHandler? handler)
+        IInterceptorSubject subject,
+        HostedServiceSlot slot,
+        bool openGate,
+        ref HostedServiceHandler? handler,
+        HostedServiceStartOutcome? outcome = null)
     {
         handler ??= TryResolveHandlerAfterPublish(subject);
         if (handler is null)
@@ -300,19 +327,21 @@ public static class InterceptorHostingExtensions
 
         // The liveness read, the ownership take and the enqueue have to be one step, which a caller
         // cannot compose without reopening the window a concurrent context detach slips through.
-        return handler.TryTakeOwnershipAndStart(subject, slot);
+        return handler.TryTakeOwnershipAndStart(subject, slot, outcome);
     }
 
     /// <summary>
-    /// Removes the attachment and enqueues the stop for its slot. <paramref name="stop"/> is null when
-    /// no handler is reachable.
+    /// Removes the attachment and enqueues the stop for its slot. <paramref name="stop"/> is null when the slot has no
+    /// owner and no handler is reachable, and when the handler that owns it is shutting down, which then stops it in its
+    /// shutdown and is returned as <paramref name="refusingHandler"/>.
     /// </summary>
     private static bool Detach(
         IInterceptorSubject subject,
         IHostedServiceAttachment attachment,
         bool openGate,
         CancellationToken cancellationToken,
-        out Task? stop)
+        out Task? stop,
+        out HostedServiceHandler? refusingHandler)
     {
         // Resolved before the removal, for the reason on Attach. Here the throw would leave the instance
         // running with no stop enqueued and nothing left to reach it through.
@@ -321,12 +350,21 @@ public static class InterceptorHostingExtensions
         if (!RemoveAttachment(subject, attachment))
         {
             stop = null;
+            refusingHandler = null;
             return false;
         }
 
         var slot = attachment.GetSlot();
         stop = MarkDetachedAndEnqueueStop(subject, slot, handler, out var stoppingHandler, cancellationToken);
+        stoppingHandler?.DetachEnqueuedTestHook?.Invoke();
+        if (stop is null && stoppingHandler is { IsShuttingDown: true })
+        {
+            // Left tracked, so the shutdown, whose snapshot came after the gate drained, stops it in its phases.
+            refusingHandler = stoppingHandler;
+            return true;
+        }
 
+        refusingHandler = null;
         if (openGate)
         {
             stoppingHandler?.OpenGate();
@@ -341,7 +379,7 @@ public static class InterceptorHostingExtensions
     /// <summary>
     /// Marks the slot of an attachment already removed from the subject detached and enqueues its
     /// stop on <paramref name="stoppingHandler"/>, the slot's owner or else <paramref name="handler"/>.
-    /// Returns the stop, or null without either.
+    /// Returns the stop, or null without either and while that handler shuts down, which stops the slot in its phases.
     /// </summary>
     private static Task? MarkDetachedAndEnqueueStop(
         IInterceptorSubject subject,
@@ -359,7 +397,12 @@ public static class InterceptorHostingExtensions
         // lookup had this attachment started by that graph's handler, and only it can stop it. Read after
         // the mark, which refuses every later take, so no owner the read misses can still appear.
         stoppingHandler = slot.Owner ?? handler;
-        return stoppingHandler?.EnqueueAttachmentStop(subject, slot, cancellationToken);
+
+        // A stop enqueued during the shutdown would run ahead of the StoppingAsync of other services. One enqueued just
+        // before the shutdown began still can, as a subject that leaves the graph during the shutdown does.
+        return stoppingHandler is { IsShuttingDown: false }
+            ? stoppingHandler.EnqueueAttachmentStop(subject, slot, cancellationToken)
+            : null;
     }
 
     /// <summary>
