@@ -26,16 +26,6 @@ public class NuGetPluginLoader : IDisposable
 
     private bool _disposed;
 
-    private static readonly Lazy<HashSet<string>> TrustedPlatformAssemblyNames = new(() =>
-    {
-        var tpa = AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string;
-        if (tpa == null) return new(StringComparer.OrdinalIgnoreCase);
-        return tpa.Split(Path.PathSeparator)
-            .Select(Path.GetFileNameWithoutExtension)
-            .Where(name => name != null)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase)!;
-    });
-
     public NuGetPluginLoader(
         NuGetPluginLoaderOptions options,
         ILogger<NuGetPluginLoader>? logger = null)
@@ -473,10 +463,10 @@ public class NuGetPluginLoader : IDisposable
                         foreach (var path in paths)
                         {
                             var assemblyName = Path.GetFileNameWithoutExtension(path);
-                            if (IsAssemblyInDefaultContext(assemblyName))
+                            if (TrustedPlatformAssemblies.Current.Contains(assemblyName))
                             {
-                                // Already available in default context (e.g., framework-provided assembly
-                                // like Microsoft.Extensions.* from the shared framework)
+                                // Resolution skips only packages named after a shared framework assembly; this
+                                // covers the whole list, including the host application's own assemblies.
                                 hostAssemblyNames.Add(assemblyName);
                                 entry.Classifications[packageName] = NuGetDependencyClassification.Host;
                                 _logger.LogDebug("Assembly '{Assembly}' from plugin '{Plugin}' already in default context, reclassifying as host.",
@@ -634,9 +624,6 @@ public class NuGetPluginLoader : IDisposable
             && classification == NuGetDependencyClassification.Host
             && !hostResolver.Contains(packageName);
     }
-
-    private static bool IsAssemblyInDefaultContext(string assemblyName)
-        => TrustedPlatformAssemblyNames.Value.Contains(assemblyName);
 
     /// <inheritdoc />
     public void Dispose()
