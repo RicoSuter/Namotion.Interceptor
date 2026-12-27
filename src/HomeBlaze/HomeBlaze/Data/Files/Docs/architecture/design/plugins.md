@@ -156,6 +156,7 @@ The key ordering constraints:
 2. **Load plugins** -- `PluginLoader` resolves, downloads, and loads plugins after `app.Build()` but before hosted services start
 3. **Register types** -- Plugin assemblies are fed to `TypeProvider` so `SubjectTypeRegistry` discovers their `[InterceptorSubject]` types
 4. **Deserialize config** -- `RootManager` deserializes `Root.json` and `Plugins.json` using the now-complete type registry. `PluginManager` reads already-loaded results from `PluginLoader`
+5. **Startup completes**: the `StartupGate` on the subject context completes once the root is loaded, the queued hosted subject starts ran and the storages finished their first pass. Each of these defers the gate through `IStartupCompletion` until its work ran. The OPC UA server waits for it, see [OPC UA](../../administration/opc-ua.md).
 
 ### PluginLoader
 

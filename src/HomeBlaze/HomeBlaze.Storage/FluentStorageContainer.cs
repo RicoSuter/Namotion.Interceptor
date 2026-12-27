@@ -189,14 +189,28 @@ public partial class FluentStorageContainer :
     /// <summary>
     /// Connects to the storage and follows it from then on.
     /// </summary>
-    public override Task StartAsync(CancellationToken cancellationToken)
+    public override async Task StartAsync(CancellationToken cancellationToken)
     {
         lock (_connectionLock)
         {
             _isStopped = false;
         }
 
-        return base.StartAsync(cancellationToken);
+        // Taken before base.StartAsync while the hosted service start still defers startup, so startup cannot
+        // complete in between. Held until the first pass has loaded the files.
+        var startupDeferral = ((IInterceptorSubject)this).Context.DeferStartupCompletion();
+        try
+        {
+            await base.StartAsync(cancellationToken);
+        }
+        catch
+        {
+            startupDeferral.Dispose();
+            throw;
+        }
+
+        // Bound to the ExecuteAsync of this start, so that one of an earlier start that ends late cannot release it.
+        StartupGate.ReleaseWhenCompleted(startupDeferral, ExecuteTask!, _logger);
     }
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
