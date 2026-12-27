@@ -76,8 +76,8 @@ public sealed class DependencyGraphResolverTests : IDisposable
     public async Task WhenThePluginPackageHasNoVersionAndItsLatestVersionTargetsAnIncompatibleFramework_ThenTheLatestCompatibleVersionResolves()
     {
         // Arrange
-        WriteWithAssembly(_firstFeed, RootName, "1.0.0", "net10.0");
-        WriteWithAssembly(_firstFeed, RootName, "2.0.0", "net99.0");
+        WriteWithAssembly(_firstFeed, RootName, "1.0.0", TestPackageWriter.CurrentFramework);
+        WriteWithAssembly(_firstFeed, RootName, "2.0.0", TestPackageWriter.NextFramework);
         using var resolver = CreateResolver([_firstFeed]);
 
         // Act
@@ -446,17 +446,17 @@ public sealed class DependencyGraphResolverTests : IDisposable
 
     [Theory]
     [InlineData("net472", "net472", false)]
-    [InlineData("net11.0", null, true)]
-    [InlineData("net10.0", "net11.0", false)]
+    [InlineData("next", null, true)]
+    [InlineData("current", "next", false)]
     public async Task WhenTheResolvedVersionHasNoAssemblyFolderForACompatibleFramework_ThenResolutionFailsAndOtherwiseItResolves(
         string dependencyGroupFramework, string? assemblyFramework, bool resolves)
     {
         // Arrange -- the first case is a .NET Framework-only package, which restore accepts with a warning (NU1701)
         Write(_firstFeed, RootName, "1.0.0", ("Library", "[1.0.0, )"));
-        TestPackageWriter.Write(_firstFeed, "Library", "1.0.0", null, dependencyGroupFramework, ("Other", "1.0.0"));
+        TestPackageWriter.Write(_firstFeed, "Library", "1.0.0", null, ToFolderName(dependencyGroupFramework), ("Other", "1.0.0"));
         if (assemblyFramework is not null)
         {
-            TestPackageWriter.AddFile(_firstFeed, "Library", "1.0.0", $"lib/{assemblyFramework}/Library.dll", "");
+            TestPackageWriter.AddFile(_firstFeed, "Library", "1.0.0", $"lib/{ToFolderName(assemblyFramework)}/Library.dll", "");
         }
 
         WriteVersions(_firstFeed, "Library", "1.1.0");
@@ -474,7 +474,7 @@ public sealed class DependencyGraphResolverTests : IDisposable
         else
         {
             Assert.Equal(
-                $"The package 'Library' 1.0.0 has no lib or ref folder compatible with net{Environment.Version.Major}.{Environment.Version.Minor}.",
+                $"The package 'Library' 1.0.0 has no lib or ref folder compatible with {TestPackageWriter.CurrentFramework}.",
                 Assert.IsType<InvalidOperationException>(exception).Message);
         }
     }
@@ -560,6 +560,13 @@ public sealed class DependencyGraphResolverTests : IDisposable
         TestPackageWriter.Write(feedDirectory, packageName, version, null, targetFramework);
         TestPackageWriter.AddFile(feedDirectory, packageName, version, $"lib/{targetFramework}/{packageName}.dll", "");
     }
+
+    private static string ToFolderName(string framework) => framework switch
+    {
+        "current" => TestPackageWriter.CurrentFramework,
+        "next" => TestPackageWriter.NextFramework,
+        _ => framework
+    };
 
     private static void WriteVersions(string feedDirectory, string packageName, params string[] versions)
     {

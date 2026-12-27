@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using Namotion.NuGet.Plugins.Loading;
 
 namespace Namotion.NuGet.Plugins.Tests.Loading;
 
@@ -8,7 +9,17 @@ namespace Namotion.NuGet.Plugins.Tests.Loading;
 internal static class TestPackageWriter
 {
     /// <summary>
-    /// Writes a package for net10.0 with the given dependencies, which are version ranges in nuspec syntax, and an optional assembly.
+    /// Gets the folder name of the framework the tests run on, such as net10.0.
+    /// </summary>
+    public static string CurrentFramework { get; } = PackageExtractor.CurrentFramework.GetShortFolderName();
+
+    /// <summary>
+    /// Gets the folder name of the next major framework, which the tests' runtime cannot load.
+    /// </summary>
+    public static string NextFramework { get; } = $"net{Environment.Version.Major + 1}.0";
+
+    /// <summary>
+    /// Writes a package for <see cref="CurrentFramework"/> with the given dependencies, which are version ranges in nuspec syntax, and an optional assembly.
     /// </summary>
     public static void Write(
         string feedDirectory,
@@ -16,7 +27,7 @@ internal static class TestPackageWriter
         string version,
         string? assemblyPath,
         params (string PackageName, string Version)[] dependencies)
-        => Write(feedDirectory, packageName, version, assemblyPath, "net10.0", dependencies);
+        => Write(feedDirectory, packageName, version, assemblyPath, CurrentFramework, dependencies);
 
     /// <summary>
     /// Writes a package for the given target framework.
