@@ -57,6 +57,46 @@ public class PollingManagerTests
         Assert.Equal(0, manager.PollingItemCount);
     }
 
+    [Fact]
+    public async Task WhenAnItemIsRemoved_ThenOnlyThePollingItemOfItsPropertyIsRemoved()
+    {
+        // Arrange - two properties mapped to the same node, of which only the first one is polled.
+        await using var source = CreateClientSource();
+        var subject = new RegisteredSubject((TestRoot)source.RootSubject);
+        var polledItem = new MonitoredItem(NullTelemetryContext.Instance)
+        {
+            StartNodeId = new NodeId("Name", 2),
+            AttributeId = Opc.Ua.Attributes.Value,
+            Handle = subject.TryGetProperty(nameof(TestRoot.Name))!
+        };
+        var otherItem = new MonitoredItem(NullTelemetryContext.Instance)
+        {
+            StartNodeId = new NodeId("Name", 2),
+            AttributeId = Opc.Ua.Attributes.Value,
+            Handle = subject.TryGetProperty(nameof(TestRoot.Number))!
+        };
+        await using var manager = new PollingManager(
+            source,
+            sessionProvider: () => default,
+            new SubjectPropertyWriter(source, NullLogger.Instance),
+            CreateConfiguration(),
+            new PollingMetrics(),
+            reportError: static _ => { },
+            NullLogger.Instance);
+        manager.AddItem(polledItem);
+        manager.AddItem(otherItem);
+
+        // Act
+        manager.RemoveItem(otherItem);
+        var countAfterRemovingTheOtherItem = manager.PollingItemCount;
+        manager.RemoveItem(polledItem);
+        manager.RemoveItem(polledItem);
+
+        // Assert
+        Assert.Equal(1, countAfterRemovingTheOtherItem);
+        Assert.Equal(0, manager.PollingItemCount);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

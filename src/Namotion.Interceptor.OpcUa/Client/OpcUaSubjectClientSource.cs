@@ -143,7 +143,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             onSubjectDetaching: OnSubjectDetaching);
 
         _subjectLoader = new OpcUaSubjectLoader(subject, configuration, _ownership, this, logger);
-        _subscriptionHealthMonitor = new SubscriptionHealthMonitor(logger, ReportBackgroundError);
+        _subscriptionHealthMonitor = new SubscriptionHealthMonitor(logger, ReportBackgroundError, configuration.SubscriptionHealthCheckInterval);
 
         Metrics.RegisterClaimedProperties(() => _ownership.Count);
         Metrics.RegisterResettable(ReconnectionMetrics);
@@ -793,6 +793,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
         _structureLock.Wait();
         try
         {
+            // In this order: the escalation to polling does not hold the structure lock, see SubscriptionManager.RemoveItemsForSubject.
             _sessionManager?.SubscriptionManager.RemoveItemsForSubject(subject);
             _sessionManager?.PollingManager?.RemoveItemsForSubject(subject);
         }

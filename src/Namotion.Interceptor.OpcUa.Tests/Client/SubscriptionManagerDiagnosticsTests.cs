@@ -425,6 +425,65 @@ public class SubscriptionManagerDiagnosticsTests
     }
 
     [Fact]
+    public async Task WhenTheSubjectIsDetachedWhileItsItemIsEscalated_ThenTheItemIsNotPolled()
+    {
+        // Arrange
+        Action? onApplyChanges = null;
+        var (source, manager, pollingManager, _, _) = await CreateEscalationSetupAsync(
+            StatusCodes.BadTooManyMonitoredItems, () => onApplyChanges?.Invoke());
+        await using var _ = source;
+        await using var __ = manager;
+        await using var ___ = pollingManager;
+        for (var attempt = 0; attempt < SubscriptionManager.MaxHealAttemptsBeforeEscalation - 1; attempt++)
+        {
+            await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+        }
+
+        // Detached as the client source detaches a subject, during the ApplyChanges that removes the escalated item
+        // from its subscription: after the item was claimed and before it is handed to polling.
+        onApplyChanges = () =>
+        {
+            manager.RemoveItemsForSubject(source.RootSubject);
+            pollingManager.RemoveItemsForSubject(source.RootSubject);
+        };
+
+        // Act
+        await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(0, pollingManager.PollingItemCount);
+    }
+
+    [Fact]
+    public async Task WhenAnotherSubjectIsDetachedWhileAnItemIsEscalated_ThenTheItemIsPolled()
+    {
+        // Arrange
+        Action? onApplyChanges = null;
+        var (source, manager, pollingManager, _, _) = await CreateEscalationSetupAsync(
+            StatusCodes.BadTooManyMonitoredItems, () => onApplyChanges?.Invoke());
+        await using var _ = source;
+        await using var __ = manager;
+        await using var ___ = pollingManager;
+        var otherSubject = new TestRoot(source.RootSubject.Context);
+        for (var attempt = 0; attempt < SubscriptionManager.MaxHealAttemptsBeforeEscalation - 1; attempt++)
+        {
+            await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+        }
+
+        onApplyChanges = () =>
+        {
+            manager.RemoveItemsForSubject(otherSubject);
+            pollingManager.RemoveItemsForSubject(otherSubject);
+        };
+
+        // Act
+        await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(1, pollingManager.PollingItemCount);
+    }
+
+    [Fact]
     public async Task WhenAnItemsNodeIsUnknown_ThenItStaysSubscribedAndIsNeverEscalatedToPolling()
     {
         // Arrange
@@ -798,15 +857,27 @@ public class SubscriptionManagerDiagnosticsTests
     /// A subscription manager with polling enabled that tracks one subscription holding one failed Name item, already
     /// sorted by the creation filter.
     /// </summary>
+    /// <param name="statusCode">The status the item failed with.</param>
+    /// <param name="onApplyChanges">Called at every ApplyChanges of the manager, including the one of the creation filter.</param>
     private static async Task<(OpcUaSubjectClientSource Source, SubscriptionManager Manager, PollingManager PollingManager,
-        Subscription Subscription, MonitoredItem MonitoredItem)> CreateEscalationSetupAsync(uint statusCode)
+        Subscription Subscription, MonitoredItem MonitoredItem)> CreateEscalationSetupAsync(
+            uint statusCode, Action? onApplyChanges = null)
     {
         var configuration = CreateConfiguration();
         var source = CreateClientSource(configuration: configuration);
         var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
         var pollingManager = CreatePollingManager(source, propertyWriter, configuration);
         var manager = CreateManager(
-            source, propertyWriter, configuration, new ConcurrentQueue<Exception>(), (_, _) => Task.CompletedTask, pollingManager);
+            source,
+            propertyWriter,
+            configuration,
+            new ConcurrentQueue<Exception>(),
+            (_, _) =>
+            {
+                onApplyChanges?.Invoke();
+                return Task.CompletedTask;
+            },
+            pollingManager);
         var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
         var monitoredItem = CreateFailedNameItem(source, statusCode);
         subscription.AddItem(monitoredItem);

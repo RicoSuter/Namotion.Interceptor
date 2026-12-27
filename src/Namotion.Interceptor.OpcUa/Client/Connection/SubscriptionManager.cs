@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Connectors;
@@ -51,6 +52,10 @@ internal class SubscriptionManager : IAsyncDisposable
     private readonly ConcurrentDictionary<Subscription, byte> _subscriptions = new();
     private readonly ConcurrentDictionary<uint, int> _healAttempts = new();
     private readonly Lock _trackingMutationLock = new();
+
+    // Items the escalation untracked and has not yet handed to polling, by client handle, so a subject detach in
+    // between still reaches them. Guarded by _trackingMutationLock.
+    private readonly Dictionary<uint, RegisteredSubjectProperty> _escalatingItems = new();
 
     private int _subscriptionCount;
     private int _monitoredItemCount;
@@ -457,12 +462,6 @@ internal class SubscriptionManager : IAsyncDisposable
     }
 
     /// <summary>
-    /// Checks if a status code means the server does not know the node, which a read cannot reach either, so such an item
-    /// is never escalated to polling.
-    /// </summary>
-    private static bool IsNodeUnknown(StatusCode statusCode) => statusCode == StatusCodes.BadNodeIdUnknown;
-
-    /// <summary>
     /// Checks if a status code indicates that subscriptions are not supported for this node.
     /// These items should fall back to polling if enabled.
     /// </summary>
@@ -511,12 +510,32 @@ internal class SubscriptionManager : IAsyncDisposable
 
     /// <summary>
     /// Removes the given items from the SDK subscription and applies the change (tolerating an
-    /// ApplyChanges failure), then hands the polled items to the polling manager.
+    /// ApplyChanges failure), then hands the polled items to the polling manager. Only for callers
+    /// that hold the source's structure lock, which keeps a subject detach out of the hand-off.
     /// </summary>
     internal async Task RemoveAndFallBackToPollingAsync(
         Subscription subscription,
         IReadOnlyList<MonitoredItem> toRemove,
         IReadOnlyList<MonitoredItem> toPoll,
+        CancellationToken cancellationToken)
+    {
+        await RemoveFromSubscriptionAsync(subscription, toRemove, cancellationToken).ConfigureAwait(false);
+
+        if (_pollingManager is not null)
+        {
+            foreach (var monitoredItem in toPoll)
+            {
+                _pollingManager.AddItem(monitoredItem);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes the given items from the SDK subscription and applies the change, tolerating an ApplyChanges failure.
+    /// </summary>
+    private async Task RemoveFromSubscriptionAsync(
+        Subscription subscription,
+        IReadOnlyList<MonitoredItem> toRemove,
         CancellationToken cancellationToken)
     {
         foreach (var monitoredItem in toRemove)
@@ -535,14 +554,6 @@ internal class SubscriptionManager : IAsyncDisposable
         {
             ReportErrorIfRunning(ex, cancellationToken);
             _logger.LogWarning(ex, "ApplyChanges after removing failed OPC UA monitored items failed. Continuing with the remaining items.");
-        }
-
-        if (_pollingManager is not null)
-        {
-            foreach (var monitoredItem in toPoll)
-            {
-                _pollingManager.AddItem(monitoredItem);
-            }
         }
     }
 
@@ -576,7 +587,7 @@ internal class SubscriptionManager : IAsyncDisposable
 
                 if (!IsTracked(monitoredItem)
                     || !SubscriptionHealthMonitor.IsRetryable(monitoredItem)
-                    || IsNodeUnknown(monitoredItem.Status.Error?.StatusCode ?? StatusCodes.Good))
+                    || SubscriptionHealthMonitor.IsNodeUnknown(monitoredItem))
                 {
                     // An untracked item belongs to a detached subject, and escalating it would register that subject's
                     // property for polling. A runtime transition to permanent-bad is left in the subscription until
@@ -603,33 +614,81 @@ internal class SubscriptionManager : IAsyncDisposable
                 continue;
             }
 
+            // A detach can untrack an item after it was collected above; only the items this pass untracks itself are
+            // escalated.
+            List<MonitoredItem>? claimed = null;
             foreach (var monitoredItem in toEscalate)
             {
-                TryRemoveMonitoredItem(monitoredItem.ClientHandle);
                 _healAttempts.TryRemove(monitoredItem.ClientHandle, out _);
+                if (TryClaimForEscalation(monitoredItem.ClientHandle))
+                {
+                    (claimed ??= []).Add(monitoredItem);
+                }
             }
 
-            await RemoveAndFallBackToPollingAsync(subscription, toEscalate, toEscalate, cancellationToken).ConfigureAwait(false);
+            if (claimed is null)
+            {
+                continue;
+            }
+
+            try
+            {
+                await RemoveFromSubscriptionAsync(subscription, claimed, cancellationToken).ConfigureAwait(false);
+
+                foreach (var monitoredItem in claimed)
+                {
+                    _pollingManager.AddItem(monitoredItem);
+
+                    // Released only after AddItem: a detach that ran before AddItem found the item neither tracked
+                    // nor polled, and took its claim instead, so the item is removed from polling here.
+                    if (!TryReleaseEscalationClaim(monitoredItem.ClientHandle))
+                    {
+                        _pollingManager.RemoveItem(monitoredItem);
+                    }
+                }
+            }
+            finally
+            {
+                // Only an exception leaves a claim here; none may outlive this pass.
+                foreach (var monitoredItem in claimed)
+                {
+                    TryReleaseEscalationClaim(monitoredItem.ClientHandle);
+                }
+            }
 
             _logger.LogWarning(
                 "Escalated {Count} persistently-failing monitored items to polling in subscription {SubscriptionId} after {Max} retries.",
-                toEscalate.Count, subscription.Id, MaxHealAttemptsBeforeEscalation);
+                claimed.Count, subscription.Id, MaxHealAttemptsBeforeEscalation);
         }
     }
 
     /// <summary>
-    /// Removes monitored items for a detached subject. Idempotent.
+    /// Removes monitored items for a detached subject, including the ones being escalated to polling, which the
+    /// escalation then removes from polling itself. Idempotent. Must run before the polling manager's
+    /// <see cref="PollingManager.RemoveItemsForSubject"/> for the same subject.
     /// Note: OPC UA subscription items remain on server until session ends.
     /// This just cleans up local tracking to avoid memory leaks.
     /// </summary>
     public void RemoveItemsForSubject(IInterceptorSubject subject)
     {
-        foreach (var kvp in _monitoredItems)
+        // One lock hold, so an item the escalation moves from tracked to claimed is found in one of the two.
+        lock (_trackingMutationLock)
         {
-            if (kvp.Value.Property.Reference.Subject == subject)
+            foreach (var kvp in _monitoredItems)
             {
-                TryRemoveMonitoredItem(kvp.Key);
-                _healAttempts.TryRemove(kvp.Key, out _);
+                if (kvp.Value.Property.Reference.Subject == subject)
+                {
+                    TryRemoveMonitoredItemUnderLock(kvp.Key, out _);
+                    _healAttempts.TryRemove(kvp.Key, out _);
+                }
+            }
+
+            foreach (var kvp in _escalatingItems)
+            {
+                if (kvp.Value.Reference.Subject == subject)
+                {
+                    _escalatingItems.Remove(kvp.Key);
+                }
             }
         }
     }
@@ -745,10 +804,46 @@ internal class SubscriptionManager : IAsyncDisposable
     {
         lock (_trackingMutationLock)
         {
-            if (_monitoredItems.TryRemove(clientHandle, out _))
+            TryRemoveMonitoredItemUnderLock(clientHandle, out _);
+        }
+    }
+
+    private bool TryRemoveMonitoredItemUnderLock(uint clientHandle, [NotNullWhen(true)] out MonitoredItemState? monitoredItem)
+    {
+        if (!_monitoredItems.TryRemove(clientHandle, out monitoredItem))
+        {
+            return false;
+        }
+
+        Volatile.Write(ref _monitoredItemCount, _monitoredItemCount - 1);
+        return true;
+    }
+
+    /// <summary>
+    /// Untracks an item and records it as being escalated, in one step. Returns false if the item is no longer tracked.
+    /// </summary>
+    private bool TryClaimForEscalation(uint clientHandle)
+    {
+        lock (_trackingMutationLock)
+        {
+            if (!TryRemoveMonitoredItemUnderLock(clientHandle, out var monitoredItem))
             {
-                Volatile.Write(ref _monitoredItemCount, _monitoredItemCount - 1);
+                return false;
             }
+
+            _escalatingItems[clientHandle] = monitoredItem.Property;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Ends the escalation of an item. Returns false if a subject detach removed the claim first.
+    /// </summary>
+    private bool TryReleaseEscalationClaim(uint clientHandle)
+    {
+        lock (_trackingMutationLock)
+        {
+            return _escalatingItems.Remove(clientHandle);
         }
     }
 
