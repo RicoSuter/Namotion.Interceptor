@@ -575,7 +575,7 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
     /// Enqueues an attachment's stop whoever owns its slot, for an explicit detach.
     /// </summary>
     internal Task EnqueueAttachmentStop(IInterceptorSubject subject, HostedServiceSlot slot, CancellationToken cancellationToken)
-        => slot.EnqueueAsync(this, CreateStopBody(subject, slot, signal: null, waitFor: null, isShutdown: false, cancellationToken));
+        => slot.EnqueueDetachStopAsync(this, CreateStopBody(subject, slot, signal: null, waitFor: null, isShutdown: false, cancellationToken));
 
     /// <summary>
     /// Enqueues a stop only while this handler still owns the slot, the two decided under one

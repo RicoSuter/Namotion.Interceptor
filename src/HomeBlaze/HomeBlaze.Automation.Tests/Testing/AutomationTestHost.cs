@@ -9,18 +9,20 @@ namespace HomeBlaze.Automation.Tests.Testing;
 
 /// <summary>
 /// An automation under <c>/{key}</c> next to a sensor at <c>/Weather</c>, blinds at <c>/Blinds</c>, a notifier at
-/// <c>/Notifier</c> and a button at <c>/Button</c>, with a fake clock and a data directory of its own.
+/// <c>/Notifier</c> and a button at <c>/Button</c>, with a fake clock and a data directory of its own, in which every
+/// automation gets its data folder at once.
 /// </summary>
 internal sealed class AutomationTestHost : IAsyncDisposable
 {
     public static readonly DateTimeOffset Start = new(2026, 11, 6, 12, 0, 0, TimeSpan.Zero);
 
-    private AutomationTestHost(TestGraph graph, FakeTimeProvider time, string dataDirectory, IAutomationAuthorizer authorizer)
+    private AutomationTestHost(TestGraph graph, FakeTimeProvider time, string dataDirectory, TestSubjectDataDirectories dataDirectories, IAutomationAuthorizer authorizer)
     {
         Graph = graph;
         Time = time;
         Clock = new TestClock(time);
         DataDirectory = dataDirectory;
+        DataDirectories = dataDirectories;
         Authorizer = authorizer;
         ServiceProvider = new ServiceCollection().AddSingleton<AutomationChangeDispatcher>().BuildServiceProvider();
     }
@@ -34,6 +36,9 @@ internal sealed class AutomationTestHost : IAsyncDisposable
     public TestClock Clock { get; }
 
     public string DataDirectory { get; }
+
+    /// <summary>The data folders of the automations, which the context has unless the host keeps no checkpoints.</summary>
+    public TestSubjectDataDirectories DataDirectories { get; }
 
     public IAutomationAuthorizer Authorizer { get; }
 
@@ -59,13 +64,18 @@ internal sealed class AutomationTestHost : IAsyncDisposable
 
     public string Key { get; private set; } = string.Empty;
 
-    public string CheckpointPath => Path.Combine(DataDirectory, "AutomationState", Key + ".json");
+    /// <summary>The checkpoint file of <see cref="Automation"/>, in the data folder it got at its first start.</summary>
+    public string CheckpointPath => Path.Combine(
+        DataDirectory,
+        "Subjects",
+        Automation.DataDirectoryId ?? throw new InvalidOperationException("The automation has no data folder yet."),
+        "checkpoint.json");
 
     /// <summary>
     /// Starts the host with the automation <c>/Storm</c>, which <paramref name="configure"/> configures. With
     /// <paramref name="makesEveryRouteUnbounded"/> the change dispatcher treats every graph route as unbounded from before
     /// the first automation registers, which is the dispatch without graph routes. Without
-    /// <paramref name="keepsCheckpoints"/> the context has no data directory, so no automation writes a checkpoint, which
+    /// <paramref name="keepsCheckpoints"/> the context has no subject data folders, so no automation writes a checkpoint, which
     /// every state change otherwise flushes to the disk before it is entered.
     /// </summary>
     public static async Task<AutomationTestHost> StartAsync(
@@ -80,12 +90,13 @@ internal sealed class AutomationTestHost : IAsyncDisposable
         time.SetLocalTimeZone(timeZone ?? TimeZoneInfo.Utc);
         var graph = new TestGraph();
         var dataDirectory = Directory.CreateTempSubdirectory("automation-test").FullName;
+        var dataDirectories = new TestSubjectDataDirectories(dataDirectory);
         if (keepsCheckpoints)
         {
-            graph.Context.AddService<IDataDirectoryProvider>(new TestDataDirectory(dataDirectory));
+            graph.Context.AddService<ISubjectDataDirectoryProvider>(dataDirectories);
         }
 
-        var host = new AutomationTestHost(graph, time, dataDirectory, authorizer ?? new AllowAllAutomationAuthorizer());
+        var host = new AutomationTestHost(graph, time, dataDirectory, dataDirectories, authorizer ?? new AllowAllAutomationAuthorizer());
         host.ChangeDispatcher.MakesEveryRouteUnbounded = makesEveryRouteUnbounded;
         graph.Add("Weather", host.Weather);
         graph.Add("Blinds", host.Blinds);
@@ -217,10 +228,5 @@ internal sealed class AutomationTestHost : IAsyncDisposable
         }
 
         Directory.Delete(DataDirectory, recursive: true);
-    }
-
-    private sealed class TestDataDirectory(string dataDirectory) : IDataDirectoryProvider
-    {
-        public string DataDirectory { get; } = dataDirectory;
     }
 }

@@ -14,7 +14,7 @@
     <MudTextField @bind-Value="_databasePath"
                   @bind-Value:after="OnFieldChanged"
                   Label="Database Path"
-                  HelperText="Folder for the SQLite database files. Relative paths are stored under the app data directory (outside your Data folder); absolute paths are used as-is. Leave empty for the default 'History' folder."
+                  HelperText="Folder for the SQLite database files. Relative paths resolve against the Data folder; absolute paths are used as-is. Leave empty to use the store's own data folder."
                   Class="mt-4" />
 
     <MudSelect T="PartitionInterval"

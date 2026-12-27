@@ -56,10 +56,10 @@ public class OpcUaServerTests
             message: "A completion deferral was never released.");
 
         // Assert
-        // The wrapper's own completion deferral covers its start, which runs the connector's start to
-        // its end, here the failure against a path that does not resolve. Settling before that is a
-        // startup completion wait passing while the connector's start is still to come.
-        Assert.Equal(1, recorder.DeferralCount);
+        // The handler's deferral covers the wrapper's start, and the wrapper's own one the connector's
+        // start in its run loop, here the failure against a path that does not resolve. Settling before
+        // that is a startup completion wait passing while the connector's start is still to come.
+        Assert.Equal(2, recorder.DeferralCount);
         Assert.True(recorder.ProbeWhenFirstSettled);
     }
 
@@ -67,7 +67,7 @@ public class OpcUaServerTests
     public async Task WhenThePathIsNotConfigured_ThenTheStartFailsWithoutWaitingForTheRoot()
     {
         // Arrange
-        await using var testHost = await OpcUaTestHost.StartAsync();
+        await using var testHost = await OpcUaTestHost.StartAsync(loadRoot: false);
         var server = testHost.CreateServer(path: string.Empty, isEnabled: false);
         testHost.Container.Server = server;
         await OpcUaTestHost.WaitForWrapperStartedAsync(server);
@@ -89,7 +89,7 @@ public class OpcUaServerTests
     public async Task WhenTheRootHasNotLoaded_ThenTheStartWaitsForItBeforeCreatingTheConnector()
     {
         // Arrange
-        await using var testHost = await OpcUaTestHost.StartAsync();
+        await using var testHost = await OpcUaTestHost.StartAsync(loadRoot: false);
         var server = testHost.CreateServer("/NotInTheGraph");
 
         // Act
@@ -158,6 +158,10 @@ public class OpcUaServerTests
         // Act
         server.Path = "/AlsoNotInTheGraph";
         await server.ApplyConfigurationAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => server.Status == ServiceStatus.Error &&
+                  server.StatusMessage == "Could not resolve subject at path: /AlsoNotInTheGraph",
+            message: "The start did not run against the edited path.");
 
         // Assert
         // The failed start kept no connector, so the stop here has nothing to do and the edit is applied
@@ -199,7 +203,7 @@ public class OpcUaServerTests
     public async Task WhenTheSubjectLeavesTheGraphWhileAStartWaitsForTheRoot_ThenTheStartIsAbandoned()
     {
         // Arrange
-        await using var testHost = await OpcUaTestHost.StartAsync();
+        await using var testHost = await OpcUaTestHost.StartAsync(loadRoot: false);
 
         // Disabled, so the wrapper starts nothing itself and the start below comes from another caller.
         var server = testHost.CreateServer("/NotInTheGraph", isEnabled: false);
@@ -233,7 +237,7 @@ public class OpcUaServerTests
     public async Task WhenAStartWaitsForARootThatNeverLoads_ThenItFailsAndAStopCanRun()
     {
         // Arrange
-        await using var testHost = await OpcUaTestHost.StartAsync();
+        await using var testHost = await OpcUaTestHost.StartAsync(loadRoot: false);
         var server = testHost.CreateServer(
             "/NotInTheGraph", isEnabled: false, rootLoadWaitTimeout: TimeSpan.FromMilliseconds(200));
         testHost.Container.Server = server;
@@ -260,10 +264,10 @@ public class OpcUaServerTests
     }
 
     [Fact]
-    public async Task WhenAReconfigurationIsCanceledWhileItsStartWaitsForTheRoot_ThenTheServerReportsStopped()
+    public async Task WhenAStopIsRequestedWhileAReconfiguredStartWaitsForTheRoot_ThenTheServerReportsStopped()
     {
         // Arrange
-        await using var testHost = await OpcUaTestHost.StartAsync();
+        await using var testHost = await OpcUaTestHost.StartAsync(loadRoot: false);
         var server = testHost.CreateServer("/NotInTheGraph", isEnabled: false);
         testHost.Container.Server = server;
 
@@ -272,17 +276,14 @@ public class OpcUaServerTests
         await OpcUaTestHost.WaitForWrapperStartedAsync(server);
         server.IsEnabled = true;
 
-        using var cancellation = new CancellationTokenSource();
-        var reconfiguration = server.ApplyConfigurationAsync(cancellation.Token);
+        await server.ApplyConfigurationAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
         await OpcUaTestHost.WaitForStatusAsync(() => server.Status, ServiceStatus.Starting);
 
         // Act
-        await cancellation.CancelAsync();
-        await reconfiguration.WaitAsync(TestTimeouts.Default);
+        // The root wait has no bound here, so only the stop request can end it.
+        await server.StopAsync().WaitAsync(TestTimeouts.Default);
 
         // Assert
-        // The canceled wait abandons the start without anything having stopped, so nothing but the
-        // start itself can take the status off Starting.
         Assert.Equal(ServiceStatus.Stopped, server.Status);
         Assert.Null(server.StatusMessage);
     }

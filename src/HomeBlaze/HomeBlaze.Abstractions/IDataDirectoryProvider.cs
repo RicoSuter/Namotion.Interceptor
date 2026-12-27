@@ -2,7 +2,7 @@ namespace HomeBlaze.Abstractions;
 
 /// <summary>
 /// Provides the instance data directory: the folder that contains the root configuration file.
-/// Relative paths in configuration resolve against it.
+/// For resolving user-configured relative paths; subjects keep their own data with <see cref="IDataDirectoryOwner"/>.
 /// </summary>
 public interface IDataDirectoryProvider
 {

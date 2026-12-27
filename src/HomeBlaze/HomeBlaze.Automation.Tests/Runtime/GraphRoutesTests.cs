@@ -446,21 +446,19 @@ public class GraphRoutesTests
     }
 
     [Fact]
-    public async Task WhenTheLocationIsResolved_ThenTheRouteHasTheHoldersOfTheAutomationAndOfItsAncestors()
+    public async Task WhenThePathOfTheAutomationIsResolved_ThenTheRouteHasTheHoldersOfTheAutomationAndOfItsAncestors()
     {
         // Arrange
         await using var fixture = await RouteFixture.CreateAsync();
-        var location = CheckpointLocation.Of(fixture.Automation, fixture.Host.Logger);
 
         // Act
-        var hasMoved = location.HasMoved(fixture.Automation, fixture.Routes.BeginRoute());
-        fixture.Routes.EndRoute(fixture.Routes.Location);
+        var path = fixture.Automation.PathResolver.GetPath(fixture.Automation, PathStyle.Canonical, fixture.Routes.BeginRoute());
+        fixture.Routes.EndRoute(fixture.Routes.AutomationPath);
 
         // Assert
-        Assert.False(hasMoved);
-        Assert.Equal("/Folder/Automation", location.AutomationPath);
-        Assert.Equal([new PropertyReference(fixture.Folder, nameof(TestFolder.Children)), fixture.RootChildren], fixture.Routes.Location.Route.Properties.ToArray());
-        Assert.False(fixture.Routes.Location.Route.IsUnbounded);
+        Assert.Equal("/Folder/Automation", path);
+        Assert.Equal([new PropertyReference(fixture.Folder, nameof(TestFolder.Children)), fixture.RootChildren], fixture.Routes.AutomationPath.Route.Properties.ToArray());
+        Assert.False(fixture.Routes.AutomationPath.Route.IsUnbounded);
     }
 
     [Fact]

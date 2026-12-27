@@ -1,11 +1,13 @@
 using System.Text;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Messaging;
+using HomeBlaze.Services.DataDirectories;
 using HomeBlaze.Services.Messaging;
 using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Hosting;
 
@@ -15,12 +17,13 @@ namespace HomeBlaze.Services;
 /// Manages loading and access to the root subject.
 /// Bootstraps the system from the root configuration file and provides the instance data directory.
 /// </summary>
-public class RootManager : BackgroundService, IConfigurationWriter, IDataDirectoryProvider
+public class RootManager : BackgroundService, IHostedLifecycleService, IConfigurationWriter, IDataDirectoryProvider
 {
     private readonly SubjectTypeRegistry _typeRegistry;
     private readonly ConfigurableSubjectSerializer _serializer;
     private readonly IInterceptorSubjectContext _context;
     private readonly ILogger<RootManager>? _logger;
+    private readonly SubjectDataDirectories _dataDirectories;
 
     // Continuations run off the loading thread so a UI waiter cannot resume inline inside the load.
     private readonly TaskCompletionSource<IInterceptorSubject> _rootLoaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -70,6 +73,16 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
         // lookups: storage, history and connectors resolve their relative paths against it.
         context.AddService(this);
 
+        _dataDirectories = new SubjectDataDirectories(
+            DataDirectory,
+            cancellationToken => GraphSettling.WaitAsync(this, () => _dataDirectories!.StorageLeftGraph, cancellationToken),
+            subject => this.GetConfigurationWriter(subject),
+            InterceptorHostingExtensions.WaitForHostedServicesStoppedAsync,
+            TimeProvider.System,
+            loggerFactory?.CreateLogger<SubjectDataDirectories>() ?? NullLogger<SubjectDataDirectories>.Instance,
+            () => GraphSettling.DescribePendingLoads(this));
+        context.AddService(_dataDirectories);
+
         // Subjects loaded below resolve their own canonical path (the history stores do it on every
         // recorded change), so the resolver has to be in the context before the graph exists. Taking
         // it as a dependency is what guarantees that ordering.
@@ -96,8 +109,37 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
     /// </summary>
     public Task<IInterceptorSubject> RootLoaded => _rootLoaded.Task;
 
+    /// <inheritdoc />
+    public Task StartingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <inheritdoc />
+    public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <inheritdoc />
+    public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>
+    /// Cancels the data folder requests that still wait. Called by the host once every hosted service has stopped, so that
+    /// a subject still gets its folder in its own stop and sees its own stopping token canceled before its request.
+    /// </summary>
+    public Task StoppedAsync(CancellationToken cancellationToken)
+    {
+        _dataDirectories.Stop();
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public override void Dispose()
+    {
+        // Also for a host that disposes the manager without calling StoppedAsync.
+        _dataDirectories.Stop();
+        base.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        _dataDirectories.StartSettling();
         try
         {
             _rootLoaded.TrySetResult(await LoadAsync(stoppingToken));

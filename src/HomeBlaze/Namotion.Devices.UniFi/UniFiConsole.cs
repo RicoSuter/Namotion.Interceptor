@@ -31,7 +31,8 @@ public partial class UniFiConsole : BackgroundService,
     IHubDevice,
     ITitleProvider,
     IIconProvider,
-    ILastUpdatedProvider
+    ILastUpdatedProvider,
+    IDataDirectoryOwner
 {
     /// <summary>
     /// The default <see cref="Name"/>.
@@ -113,6 +114,10 @@ public partial class UniFiConsole : BackgroundService,
 
     [Configuration]
     public partial TimeSpan RetryInterval { get; set; }
+
+    /// <inheritdoc />
+    [Configuration]
+    public partial string? DataDirectoryId { get; set; }
 
     [State(IsDiscrete = true)]
     public partial bool IsConnected { get; internal set; }
@@ -244,7 +249,7 @@ public partial class UniFiConsole : BackgroundService,
 
     /// <summary>
     /// Where the clients seen before are kept. Set before the subject starts; while null, the polling loop creates the
-    /// store once the subject has a data directory and a canonical path, and keeps nothing until then.
+    /// store once the subject has a data folder, and keeps nothing until then.
     /// </summary>
     internal IUniFiKnownClientStore? KnownClientStore { get; set; }
 

@@ -1,6 +1,5 @@
 using HomeBlaze.Abstractions;
 using Microsoft.Extensions.Logging;
-using Namotion.Interceptor;
 using Namotion.ZWave;
 using Namotion.ZWave.DeviceDatabase;
 using Namotion.ZWave.NodeCache;
@@ -234,9 +233,7 @@ public partial class ZWaveHub
         }
     }
 
-    private JsonFileNodeCache? CreateNodeCache()
-    {
-        var dataDirectory = ((IInterceptorSubject)this).Context.TryGetService<IDataDirectoryProvider>()?.DataDirectory;
-        return dataDirectory is null ? null : new JsonFileNodeCache(Path.Combine(dataDirectory, "ZWave", "NodeCache"));
-    }
+    // Used by the controller only, never while the configuration is applied: the first save writes the configuration to
+    // save the folder id.
+    private ZWaveHubNodeCache CreateNodeCache() => new(this, _logger);
 }

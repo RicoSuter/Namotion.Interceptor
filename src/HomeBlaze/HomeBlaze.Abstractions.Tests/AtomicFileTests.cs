@@ -1,6 +1,7 @@
 using System.Text;
+using Xunit;
 
-namespace HomeBlaze.Services.Tests;
+namespace HomeBlaze.Abstractions.Tests;
 
 public sealed class AtomicFileTests : IDisposable
 {

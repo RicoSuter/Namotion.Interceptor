@@ -16,6 +16,8 @@ internal sealed class FakeStorageContainer(byte[]? content) : IStorageContainer
 
     public int ReadCount { get; private set; }
 
+    public Task InitialLoad => Task.CompletedTask;
+
     public IReadOnlyCollection<string> ChildNames => [];
 
     public Task<Stream> ReadBlobAsync(string path, CancellationToken cancellationToken)

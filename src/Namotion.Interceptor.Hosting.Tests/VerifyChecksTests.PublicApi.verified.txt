@@ -46,6 +46,7 @@ namespace Namotion.Interceptor.Hosting
         public static bool DetachHostedService(this Namotion.Interceptor.IInterceptorSubject subject, Namotion.Interceptor.Hosting.IHostedServiceAttachment attachment) { }
         public static System.Threading.Tasks.Task<bool> DetachHostedServiceAsync(this Namotion.Interceptor.IInterceptorSubject subject, Namotion.Interceptor.Hosting.IHostedServiceAttachment attachment, System.Threading.CancellationToken cancellationToken) { }
         public static System.Collections.Immutable.ImmutableArray<Namotion.Interceptor.Hosting.IHostedServiceAttachment> GetHostedServiceAttachments(this Namotion.Interceptor.IInterceptorSubject subject) { }
+        public static System.Threading.Tasks.Task WaitForHostedServicesStoppedAsync(this Namotion.Interceptor.IInterceptorSubject subject, System.Threading.CancellationToken cancellationToken) { }
     }
     public static class InterceptorSubjectContextExtensions
     {

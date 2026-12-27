@@ -36,6 +36,7 @@ namespace HomeBlaze.Storage.Abstractions
     public interface IStorageContainer
     {
         System.Collections.Generic.IReadOnlyCollection<string> ChildNames { get; }
+        System.Threading.Tasks.Task InitialLoad { get; }
         HomeBlaze.Storage.Abstractions.StorageStatus Status { get; }
         System.Threading.Tasks.Task AddSubjectAsync(string path, Namotion.Interceptor.IInterceptorSubject subject, System.Threading.CancellationToken cancellationToken);
         System.Threading.Tasks.Task DeleteBlobAsync(string path, System.Threading.CancellationToken cancellationToken);

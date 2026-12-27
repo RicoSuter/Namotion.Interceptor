@@ -184,7 +184,7 @@ With `edit_page_layout`, the agent's Markdown tools and `invoke_operation` may a
 - The chat is one session per agent, and background findings since the last reply are prepended to the next chat message.
 - A background reply whose text after the last tool call is a single non-blank line starting with `[quiet]` is recorded but not reported.
 
-**Memory and timeline.** The memory is a set of key-value entries with slash-path keys and update times, changed through `update_memory` in all-or-nothing patches and bounded by entry count and size. The timeline of background runs and chat is kept as JSON Lines with a capped number of entries, see [Files](../../administration/ai-agents.md#files). Both live with the session and the run count in the `Agents` folder of the data directory, outside the browsable storage.
+**Memory and timeline.** The memory is a set of key-value entries with slash-path keys and update times, changed through `update_memory` in all-or-nothing patches and bounded by entry count and size. The timeline of background runs and chat is kept as JSON Lines with a capped number of entries, see [Files](../../administration/ai-agents.md#files). Both live with the session and the run count in the agent's [data folder](../../development/building-subjects.md#keeping-data-of-a-subject), outside the browsable storage.
 
 **Agent writes** are local writes through the normal write path (local model -> UNS -> satellite -> device). They need no source tagging, because agents are not connectors: source tagging prevents feedback loops in bidirectional connector sync and is not for attribution. Audit beyond the timeline is a separate concern, see [Audit](audit.md).
 

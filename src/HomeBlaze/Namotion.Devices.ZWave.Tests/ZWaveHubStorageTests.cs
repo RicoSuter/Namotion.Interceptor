@@ -39,6 +39,7 @@ public sealed class ZWaveHubStorageTests : IDisposable
               "$type": "{{typeof(ZWaveHub).FullName}}",
               "portName": "/dev/serial/by-id/simulated",
               "homeId": {{SimulatedController.HomeId}},
+              "dataDirectoryId": "{{TestSubjectDataDirectories.DataDirectoryId}}",
               "deviceConfigurations": { "20": { "name": "Plug" }, "24": { "name": "Old lamp" } }
             }
             """);
@@ -105,7 +106,7 @@ public sealed class ZWaveHubStorageTests : IDisposable
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
         _storageLog = new RecordingLogger<FluentStorageContainer>();
         var context = SubjectContextFactory.Create(services);
-        context.WithService<IDataDirectoryProvider>(() => new DataDirectory(_directory.FullName));
+        context.AddService<ISubjectDataDirectoryProvider>(new TestSubjectDataDirectories(_directory.FullName));
         services.AddSingleton(typeProvider);
         services.AddSingleton(typeRegistry);
         services.AddSingleton(context);
@@ -145,13 +146,8 @@ public sealed class ZWaveHubStorageTests : IDisposable
 
     private int[] ReadCachedNodeIds()
     {
-        var path = Assert.Single(Directory.GetFiles(Path.Combine(_directory.FullName, "ZWave", "NodeCache"), "*.json"));
+        var path = Path.Combine(_directory.FullName, "Subjects", TestSubjectDataDirectories.DataDirectoryId, "NodeCache", $"{SimulatedController.HomeId:X8}.json");
         using var document = JsonDocument.Parse(File.ReadAllText(path));
         return [.. document.RootElement.GetProperty("nodes").EnumerateArray().Select(node => node.GetProperty("nodeId").GetInt32())];
-    }
-
-    private sealed class DataDirectory(string path) : IDataDirectoryProvider
-    {
-        string IDataDirectoryProvider.DataDirectory { get; } = path;
     }
 }

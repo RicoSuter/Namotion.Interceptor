@@ -8,6 +8,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services;
+using HomeBlaze.Services.DataDirectories;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions;
 using HomeBlaze.Storage.Abstractions.Metadata;
@@ -58,6 +59,7 @@ public partial class FluentStorageContainer :
     private readonly ILogger<FluentStorageContainer>? _logger;
 
     private readonly SemaphoreSlim _connectGate = new(1, 1);
+    private readonly TaskCompletionSource _initialLoad = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     // Guards the status together with which connection is the current one, so that neither a pass of an ended
     // connection nor a connect that a Dispose overtook writes the status. Never held across an await.
@@ -146,6 +148,9 @@ public partial class FluentStorageContainer :
     public partial StorageStatus Status { get; set; }
 
     /// <inheritdoc />
+    public Task InitialLoad => _initialLoad.Task;
+
+    /// <inheritdoc />
     public partial ImmutableArray<string> ChildOrder { get; private set; }
 
     /// <inheritdoc />
@@ -223,7 +228,7 @@ public partial class FluentStorageContainer :
     /// one created and did not place is released after it, because no pass places it any more. An operation
     /// after the stop does not place it either.
     /// </remarks>
-    public override Task StopAsync(CancellationToken cancellationToken)
+    public override async Task StopAsync(CancellationToken cancellationToken)
     {
         StorageConnection? connection;
         lock (_connectionLock)
@@ -238,7 +243,13 @@ public partial class FluentStorageContainer :
             _ = ReleaseUnplacedSubjectsAsync(connection);
         }
 
-        return base.StopAsync(cancellationToken);
+        await base.StopAsync(cancellationToken);
+
+        // A stop can keep ExecuteAsync from ever connecting. A connect that holds the gate completes it itself.
+        if (_connectGate.CurrentCount == 1)
+        {
+            _initialLoad.TrySetResult();
+        }
     }
 
     // Not waited for by the stop: the worker can be held by a pass, or by a storage that does not answer.
@@ -306,6 +317,7 @@ public partial class FluentStorageContainer :
                 if (!_isDisposed && _connection is null)
                 {
                     Status = StorageStatus.Error;
+                    _initialLoad.TrySetResult();
                 }
             }
 
@@ -433,6 +445,11 @@ public partial class FluentStorageContainer :
             }
 
             throw;
+        }
+        finally
+        {
+            // Connects run one at a time, so the first to get here is the first attempt.
+            _initialLoad.TrySetResult();
         }
     }
 
@@ -1248,14 +1265,66 @@ public partial class FluentStorageContainer :
         // Before the tree follows, so that a failure of the tree cannot leave the metadata file behind.
         await MetadataStore.DeleteSidecarAsync(connection, entry, isFileKnownGone: true);
 
+        // Collected before the detach, after which the registry no longer knows the subjects.
+        var owners = entry.Subject is { } subject ? CollectDataDirectoryOwners(subject) : null;
+
         connection.Index.Remove(entry.Path);
         connection.Reconciler.Apply();
         _subjectFactory.Release(entry.Subject);
+
+        if (owners is not null)
+        {
+            DeleteDataDirectories(owners);
+        }
 
         // The key is free now, and an entry that waited for it is only loaded by a pass.
         connection.NotifyChanged(entry.Path);
 
         _logger?.LogDebug("Deleted blob from storage: {Path}", entry.Path);
+    }
+
+    // The subject of a deleted file and the subjects nested in its configuration. The subjects of a storage in the file
+    // keep their own files, so they are not collected.
+    private static List<IDataDirectoryOwner>? CollectDataDirectoryOwners(IInterceptorSubject subject)
+    {
+        List<IDataDirectoryOwner>? owners = null;
+        var visited = new HashSet<IInterceptorSubject>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<IInterceptorSubject>();
+        pending.Push(subject);
+        while (pending.TryPop(out var current))
+        {
+            if (!visited.Add(current))
+                continue;
+
+            if (current is IDataDirectoryOwner owner)
+                (owners ??= []).Add(owner);
+
+            if (current is IStorageContainer || current.TryGetRegisteredSubject() is not { } registered)
+                continue;
+
+            foreach (var property in registered.Properties)
+            {
+                if (!property.CanContainSubjects)
+                    continue;
+
+                foreach (var child in property.Children)
+                {
+                    pending.Push(child.Subject);
+                }
+            }
+        }
+
+        return owners;
+    }
+
+    // Only the owners that the delete detached: a subject that is still in the graph through another parent keeps its folder.
+    private void DeleteDataDirectories(List<IDataDirectoryOwner> owners)
+    {
+        owners.RemoveAll(owner => ((IInterceptorSubject)owner).TryGetRegisteredSubject() is not null);
+        if (owners.Count > 0)
+        {
+            ((IInterceptorSubject)this).Context.TryGetService<SubjectDataDirectories>()?.DeleteWhenReleased(owners);
+        }
     }
 
     /// <summary>
@@ -1274,6 +1343,7 @@ public partial class FluentStorageContainer :
         // Ended outside the lock, because canceling it runs code of the work it cancels.
         connection?.Dispose();
         base.Dispose();
+        _initialLoad.TrySetResult();
     }
 
     /// <summary>

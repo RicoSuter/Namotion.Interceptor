@@ -55,7 +55,7 @@
 
     <MudTextField @bind-Value="_modelDefinitionsPath"
                   Label="Model Definitions Folder"
-                  HelperText="Optional; SunSpec JSON files for models without a built-in class. Empty means SunSpec/Models in the data directory."
+                  HelperText="Optional; SunSpec JSON files for models without a built-in class. A relative path starts at the data directory; empty reads none."
                   Immediate="true"
                   OnKeyUp="OnFieldChanged"
                   Class="mt-4" />

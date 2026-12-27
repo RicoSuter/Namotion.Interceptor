@@ -329,7 +329,7 @@ public class OpenAiProviderTests
 
         // Assert
         Assert.Contains("opaque-reasoning", test.Provider.Handler.Requests[1].Body);
-        Assert.DoesNotContain("opaque-reasoning", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.GetSessionSuffix("chat-history"))));
+        Assert.DoesNotContain("opaque-reasoning", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.GetSessionFileName("chat-history"))));
     }
 
     [Fact]
@@ -440,7 +440,7 @@ public class OpenAiProviderTests
         Assert.Equal(hasEffort ? "low" : null, effort);
         Assert.False(summary.TryGetProperty("stream", out var stream) && stream.GetBoolean());
         Assert.Equal(isStoreDisabled, summary.TryGetProperty("store", out var store) && !store.GetBoolean());
-        Assert.Contains("the summary", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.GetSessionSuffix("chat-history"))));
+        Assert.Contains("the summary", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.GetSessionFileName("chat-history"))));
     }
 
     [Fact]

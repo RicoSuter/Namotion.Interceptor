@@ -28,7 +28,7 @@ namespace HomeBlaze.OpcUa;
 [InterceptorSubject]
 public partial class OpcUaServer
     : BackgroundService, IConfigurable, ITitleProvider, IIconProvider, IServerSubject,
-      IConnectorOwner<IOpcUaSubjectServer>
+      IDataDirectoryOwner, IConnectorOwner<IOpcUaSubjectServer>
 {
     private static readonly TimeSpan DefaultRootLoadWaitTimeout = TimeSpan.FromSeconds(10);
 
@@ -38,6 +38,9 @@ public partial class OpcUaServer
 
     /// <summary>The connector this wrapper owns for the duration of its own run.</summary>
     private readonly OwnedConnectorHost<IOpcUaSubjectServer> _connectorHost;
+
+    /// <summary>The data folder, or null when the context hands out none. Set by every start.</summary>
+    private string? _dataDirectory;
 
     // Configuration properties (persisted to JSON)
 
@@ -96,6 +99,12 @@ public partial class OpcUaServer
     [Configuration]
     [State(Position = 0)]
     public partial bool IsEnabled { get; set; }
+
+    /// <summary>
+    /// Id of the folder in the data directory that keeps this server's certificate store. Assigned on its first start.
+    /// </summary>
+    [Configuration]
+    public partial string? DataDirectoryId { get; set; }
 
     // State properties (runtime only)
 
@@ -257,10 +266,8 @@ public partial class OpcUaServer
                 return false;
             }
 
-            // Bounded because the start holds the host's gate across this wait and the Start operation
-            // passes no token, so an unbounded wait on a root that never loads keeps Stop out.
+            // Bounded, so that a root that never loads is reported as an error.
             await _rootManager.RootLoaded.WaitAsync(RootLoadWaitTimeout, cancellationToken);
-            return true;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || _rootManager.RootLoaded.IsCanceled)
         {
@@ -274,9 +281,10 @@ public partial class OpcUaServer
                 throw new InvalidOperationException(
                     $"The root manager did not load within {RootLoadWaitTimeout.TotalSeconds:F0} seconds, so the path could not be resolved: {Path}");
             }
-
-            return true;
         }
+
+        _dataDirectory = await this.GetDataDirectoryAsync(cancellationToken);
+        return true;
     }
 
     IOpcUaSubjectServer IConnectorOwner<IOpcUaSubjectServer>.CreateInstance()
@@ -287,6 +295,12 @@ public partial class OpcUaServer
         var targetSubject = _pathResolver.ResolveSubject(Path, PathStyle.Canonical)
             ?? throw new InvalidOperationException($"Could not resolve subject at path: {Path}");
 
+        return targetSubject.CreateOpcUaServer(CreateServerConfiguration(), _logger);
+    }
+
+    /// <summary>Creates the configuration of the next server.</summary>
+    internal OpcUaServerConfiguration CreateServerConfiguration()
+    {
         var defaults = new OpcUaServerConfiguration
         {
             ValueConverter = new OpcUaValueConverter()
@@ -306,13 +320,13 @@ public partial class OpcUaServer
             BufferTime = BufferTimeMs.HasValue ? TimeSpan.FromMilliseconds(BufferTimeMs.Value) : defaults.BufferTime,
         };
 
-        // Separate from the client store, so trusting a certificate for one does not trust it for the other.
-        if (OpcUaCertificateStoreLocation.Resolve(this, "Server") is { } certificateStorePath)
+        // Per instance, so a certificate trusted for this server is not trusted by any other connector.
+        if (_dataDirectory is not null)
         {
-            configuration.CertificateStoreBasePath = certificateStorePath;
+            configuration.CertificateStoreBasePath = System.IO.Path.Combine(_dataDirectory, "Pki");
         }
 
-        return targetSubject.CreateOpcUaServer(configuration, _logger);
+        return configuration;
     }
 
     ConnectorDiagnostics IConnectorOwner<IOpcUaSubjectServer>.GetDiagnostics(IOpcUaSubjectServer server)

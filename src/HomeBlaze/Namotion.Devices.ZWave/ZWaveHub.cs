@@ -17,14 +17,14 @@ namespace Namotion.Devices.ZWave;
 /// the controller's own node and the hidden ones. It reconnects with a backoff after a connection failure and keeps the
 /// device and component subjects across reconnects to the same network, but replaces them for a stick with another home
 /// ID; the static facts of the nodes are kept in a node cache in
-/// <c>ZWave/NodeCache</c> of the data directory, so that a restart needs no interview.
+/// <c>NodeCache</c> of the hub's data folder, so that a restart needs no interview.
 /// </summary>
 [Category("Hardware")]
 [Description("Z-Wave network of a USB stick or a network bridge, with a subject for each device")]
 [DisplayName("Z-Wave hub")]
 [SubjectIcon("Hub")]
 [InterceptorSubject]
-public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredService, IHubDevice, IConnectionState, IDeviceInfo, ISoftwareState, ITitleProvider, IIconProvider
+public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredService, IHubDevice, IConnectionState, IDeviceInfo, ISoftwareState, ITitleProvider, IIconProvider, IDataDirectoryOwner
 {
     private readonly ILogger<ZWaveHub> _logger;
     private readonly ILoggerFactory _loggerFactory;
@@ -42,6 +42,7 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
         ConfigureLifeline = true;
         HomeId = null;
         DeviceConfigurations = [];
+        DataDirectoryId = null;
 
         IsConnected = false;
         Status = ServiceStatus.Stopped;
@@ -95,6 +96,10 @@ public partial class ZWaveHub : BackgroundService, IConfigurable, IMonitoredServ
     /// <summary>Gets or sets the configuration per node ID: name and whether the device is hidden.</summary>
     [Configuration]
     public partial Dictionary<int, ZWaveDeviceConfiguration> DeviceConfigurations { get; set; }
+
+    /// <inheritdoc />
+    [Configuration]
+    public partial string? DataDirectoryId { get; set; }
 
     /// <inheritdoc />
     [State(IsDiscrete = true)]

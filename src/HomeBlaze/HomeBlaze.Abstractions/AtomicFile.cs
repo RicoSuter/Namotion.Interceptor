@@ -1,7 +1,7 @@
 using System.Buffers;
 using System.Text;
 
-namespace HomeBlaze.Services;
+namespace HomeBlaze.Abstractions;
 
 /// <summary>
 /// Replaces a file so that readers see the old or the new content and never a part of it, also after a power loss: the

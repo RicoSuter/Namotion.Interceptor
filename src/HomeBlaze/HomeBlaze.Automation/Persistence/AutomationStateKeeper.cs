@@ -10,13 +10,16 @@ namespace HomeBlaze.Automation.Persistence;
 /// so that frequent runs do not write the file on every run. A crash therefore loses at most the runs, run counts and
 /// trigger times of the last <see cref="RunWriteDelay"/>, and the run count restored after it can be lower than the last
 /// one history recorded, which history readers take as a step back that adds no runs, or as a restart from 0 when it is
-/// below half of that one. Used by the worker only.
+/// below half of that one. Used by the worker only, except <see cref="Abandon"/>.
 /// </summary>
 internal sealed class AutomationStateKeeper(AutomationCheckpointStore store)
 {
     /// <summary>How long run properties stay in memory at most before they are written.</summary>
     public static readonly TimeSpan RunWriteDelay = TimeSpan.FromSeconds(5);
 
+    // Taken to change the store and by Abandon, so that a store given after Abandon is abandoned too.
+    private readonly Lock _storeLock = new();
+    private bool _isAbandoned;
     private string? _overwriteRefusal;
     private DateTimeOffset? _runsDueAt;
 
@@ -31,12 +34,34 @@ internal sealed class AutomationStateKeeper(AutomationCheckpointStore store)
     /// <summary>When the runs not written yet are due to be written, or null without such runs.</summary>
     public DateTimeOffset? RunsDueAt => _runsDueAt;
 
-    /// <summary>Keeps the checkpoint in the store from now on, starting from an empty one, as for a new automation.</summary>
+    /// <summary>Keeps the checkpoint in the store from now on, starting from an empty one until it is loaded.</summary>
     public void UseStore(AutomationCheckpointStore newStore)
     {
-        Store = newStore;
+        lock (_storeLock)
+        {
+            if (_isAbandoned)
+            {
+                newStore.Abandon();
+            }
+
+            Store = newStore;
+        }
+
         Current = new AutomationCheckpoint();
         _runsDueAt = null;
+    }
+
+    /// <summary>
+    /// Has the store, and every store given later, write and move nothing anymore, for a worker that outlived the stop of
+    /// its automation. Called by the stop, not by the worker; no write runs anymore once it returned.
+    /// </summary>
+    public void Abandon()
+    {
+        lock (_storeLock)
+        {
+            _isAbandoned = true;
+            Store.Abandon();
+        }
     }
 
     /// <summary>Applies the run properties of the rule in memory and writes them within <see cref="RunWriteDelay"/>.</summary>
@@ -143,7 +168,7 @@ internal sealed class AutomationStateKeeper(AutomationCheckpointStore store)
 
     /// <summary>
     /// Gives every rule its persisted run properties, or zero runs, also a rule that has some in memory: at a start the
-    /// checkpoint is what the automation has, and one that moved has an empty one.
+    /// checkpoint is what the automation has.
     /// </summary>
     public void RestoreAllRules(IReadOnlyDictionary<string, AutomationRule> rules)
     {

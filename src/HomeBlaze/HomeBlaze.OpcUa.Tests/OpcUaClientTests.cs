@@ -88,9 +88,10 @@ public class OpcUaClientTests
             message: "A completion deferral was never released.");
 
         // Assert
-        // The client's own completion deferral covers its start, which starts the source. Settling
-        // without a source is a startup completion wait passing before the source has started.
-        Assert.Equal(1, recorder.DeferralCount);
+        // The handler's deferral covers the wrapper's start, and the wrapper's own one the start of the
+        // source in its run loop. Settling without a source is a startup completion wait passing before
+        // the source has started.
+        Assert.Equal(2, recorder.DeferralCount);
         Assert.True(recorder.ProbeWhenFirstSettled);
     }
 
@@ -512,6 +513,7 @@ public class OpcUaClientTests
         // Act
         client.RootPath = "Machines/Edited";
         await client.ApplyConfigurationAsync(CancellationToken.None);
+        await OpcUaTestHost.WaitForStatusAsync(() => client.Status, ServiceStatus.Running);
 
         // Assert
         // The factory names the tree after the last segment of the configured path, so a tree with the

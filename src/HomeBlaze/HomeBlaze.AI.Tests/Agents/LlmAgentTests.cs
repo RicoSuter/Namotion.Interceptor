@@ -308,7 +308,7 @@ public class LlmAgentTests
 
         // Assert
         Assert.Contains("""{"key":"alerts/freezer","value":"remember the freezer",""", test.Provider.Requests[1].SystemPrompt);
-        Assert.Contains("remember the freezer", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.MemorySuffix)));
+        Assert.Contains("remember the freezer", await File.ReadAllTextAsync(test.GetDataFilePath(AgentStorage.MemoryFileName)));
     }
 
     [Fact]
@@ -808,8 +808,7 @@ public class LlmAgentTests
         // Arrange
         await using var test = await StartAsync();
         await test.StopAgentAsync();
-        Directory.CreateDirectory(Path.Combine(test.DataDirectory, "Agents"));
-        await File.WriteAllTextAsync(test.GetDataFilePath(AgentStorage.TimelineSuffix),
+        await File.WriteAllTextAsync(test.GetDataFilePath(AgentStorage.TimelineFileName),
             """{"kind":"BackgroundRun","timestamp":"2026-10-10T12:00:00+00:00","text":"Freezer is warm."}""" + "\n" +
             """{"kind":"BackgroundRun","timestamp":"2026-10-10T12:05:00+00:00","text":"[quiet] all fine","isQuiet":true}""" + "\n");
 
@@ -1141,7 +1140,7 @@ public class LlmAgentTests
         await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
         var lastActivity = test.Agent.LastActivityTime;
         await test.StopAgentAsync();
-        var statsPath = test.GetDataFilePath(AgentStorage.StatsSuffix);
+        var statsPath = test.GetDataFilePath(AgentStorage.StatsFileName);
         Assert.True(JsonDocument.Parse(await File.ReadAllTextAsync(statsPath)).RootElement.TryGetProperty("lastActivityTime", out _));
 
         // Act
@@ -1165,7 +1164,7 @@ public class LlmAgentTests
         await test.RunNowAndWaitAsync();
         var lastRun = test.Agent.LastRunTime;
         await test.StopAgentAsync();
-        var statsPath = test.GetDataFilePath(AgentStorage.StatsSuffix);
+        var statsPath = test.GetDataFilePath(AgentStorage.StatsFileName);
         Assert.Equal(2, JsonDocument.Parse(await File.ReadAllTextAsync(statsPath)).RootElement.GetProperty("backgroundRunCount").GetInt32());
         await File.WriteAllTextAsync(statsPath, """{"backgroundRunCount":7}""");
 

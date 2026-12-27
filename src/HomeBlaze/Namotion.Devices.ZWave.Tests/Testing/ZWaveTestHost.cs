@@ -66,7 +66,7 @@ public partial class ZWaveTestHost : IConfigurationWriter
         configureContext?.Invoke(context);
         if (dataDirectory is not null)
         {
-            context.WithService<IDataDirectoryProvider>(() => new TestDataDirectory(dataDirectory));
+            context.AddService<ISubjectDataDirectoryProvider>(new TestSubjectDataDirectories(dataDirectory));
         }
 
         var hub = new ZWaveHub(logger ?? NullLogger<ZWaveHub>.Instance, NullLoggerFactory.Instance)
@@ -78,6 +78,15 @@ public partial class ZWaveTestHost : IConfigurationWriter
         configure?.Invoke(hub);
         return new ZWaveTestHost(context) { Hub = hub };
     }
+
+    /// <summary>
+    /// Configures a hub as the configuration that <paramref name="previous"/> saved, with its home ID and data folder id.
+    /// </summary>
+    internal static Action<ZWaveHub> RestartedFrom(ZWaveHub previous) => hub =>
+    {
+        hub.HomeId = SimulatedController.HomeId;
+        hub.DataDirectoryId = previous.DataDirectoryId;
+    };
 
     /// <summary>Starts the hub and stops and disposes it when the result is disposed.</summary>
     internal static async Task<IAsyncDisposable> StartAsync(ZWaveHub hub)
@@ -93,10 +102,5 @@ public partial class ZWaveTestHost : IConfigurationWriter
             await hub.StopAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
             hub.Dispose();
         }
-    }
-
-    private sealed class TestDataDirectory(string dataDirectory) : IDataDirectoryProvider
-    {
-        public string DataDirectory { get; } = dataDirectory;
     }
 }

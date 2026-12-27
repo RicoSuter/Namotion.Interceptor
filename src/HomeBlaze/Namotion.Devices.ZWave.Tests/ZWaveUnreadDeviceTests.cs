@@ -113,7 +113,7 @@ public class ZWaveUnreadDeviceTests
                 await InterruptInterviewAfterIdentityAsync(first, firstHub);
             }
 
-            var hub = ZWaveTestHost.CreateHub(CreateSimulatorWithoutVersions(), dataDirectory.FullName, static hub => hub.HomeId = SimulatedController.HomeId);
+            var hub = ZWaveTestHost.CreateHub(CreateSimulatorWithoutVersions(), dataDirectory.FullName, ZWaveTestHost.RestartedFrom(firstHub));
 
             // Act
             await using var running = await ZWaveTestHost.StartAsync(hub);
@@ -293,7 +293,7 @@ public class ZWaveUnreadDeviceTests
                 await WaitForAsync(firstHub, 30, device => device.InterviewOutcome == ZWaveInterviewOutcome.Complete ? device : null);
             }
 
-            var hub = ZWaveTestHost.CreateHub(new SimulatedController(createNode()), dataDirectory.FullName, static hub => hub.HomeId = SimulatedController.HomeId);
+            var hub = ZWaveTestHost.CreateHub(new SimulatedController(createNode()), dataDirectory.FullName, ZWaveTestHost.RestartedFrom(firstHub));
 
             // Act
             await using var running = await ZWaveTestHost.StartAsync(hub);

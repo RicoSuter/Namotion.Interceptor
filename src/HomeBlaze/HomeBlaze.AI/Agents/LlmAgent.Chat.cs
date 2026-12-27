@@ -22,7 +22,7 @@ public partial class LlmAgent
 
             if (_storageDirectory is not null)
             {
-                AgentStorage.DeleteOtherSessionFiles(_storageDirectory, _storageName!, keptKind: null);
+                AgentStorage.DeleteOtherSessionFiles(_storageDirectory, keptKind: null);
             }
 
             await AppendDividerAsync("New conversation");

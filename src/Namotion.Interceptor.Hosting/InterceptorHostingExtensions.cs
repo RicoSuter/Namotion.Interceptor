@@ -276,6 +276,48 @@ public static class InterceptorHostingExtensions
     }
 
     /// <summary>
+    /// Waits until the hosted services of the subject have stopped: no handler owns the subject's own
+    /// service, when the subject is an <see cref="IHostedService"/>, or any of its attachments, its
+    /// activation included, and every transition queued on them up to that point has run. That covers
+    /// <c>StoppingAsync</c>, <c>StopAsync</c> and <c>StoppedAsync</c>, the disposal of the instances the
+    /// handler created, and a start queued before the call. Completes at once when the subject hosts
+    /// nothing or nothing owns its services, and waits for as long as the subject is in a hosting graph.
+    /// Creates nothing and takes no ownership. The token bounds the wait only.
+    /// </summary>
+    /// <remarks>
+    /// Covers the attachments on the subject when it is called, so an attachment detached explicitly
+    /// before is not waited for; <see cref="DetachHostedServiceAsync"/> waits for that one. Must not be
+    /// awaited from the stop path of one of the subject's hosted services, which it would wait for.
+    /// </remarks>
+    public static Task WaitForHostedServicesStoppedAsync(this IInterceptorSubject subject, CancellationToken cancellationToken)
+    {
+        // Read from the slots rather than through the handler, which a detached subject's context no
+        // longer reaches. Neither read creates a slot or a data entry.
+        var subjectWait = subject is IHostedService
+            ? subject.TryGetSubjectSlot()?.WaitUntilUnownedAndDrainedAsync()
+            : null;
+
+        subject.TryGetHostedServiceAttachments(out var attachments);
+        if (attachments.IsEmpty)
+        {
+            return subjectWait?.WaitAsync(cancellationToken) ?? Task.CompletedTask;
+        }
+
+        var waits = new Task[attachments.Length + (subjectWait is null ? 0 : 1)];
+        for (var index = 0; index < attachments.Length; index++)
+        {
+            waits[index] = attachments[index].GetSlot().WaitUntilUnownedAndDrainedAsync();
+        }
+
+        if (subjectWait is not null)
+        {
+            waits[^1] = subjectWait;
+        }
+
+        return Task.WhenAll(waits).WaitAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Adds the attachment and, when a handler is reachable, takes ownership and enqueues its start.
     /// <paramref name="start"/> is null when nothing was enqueued.
     /// </summary>

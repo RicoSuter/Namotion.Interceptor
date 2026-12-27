@@ -272,7 +272,7 @@ public partial class SunSpecDevice :
 
     /// <summary>
     /// Gets or sets the folder with additional SunSpec model definitions (SunSpec JSON) for models without a built-in
-    /// class. A relative path starts at the data directory; <c>null</c> means "SunSpec/Models" in the data directory.
+    /// class. A relative path starts at the data directory; <c>null</c> or blank reads no additional definitions.
     /// </summary>
     [Configuration]
     public partial string? ModelDefinitionsPath { get; set; }
@@ -442,17 +442,17 @@ public partial class SunSpecDevice :
     }
 
     /// <summary>
-    /// Gets the folder of additional model definitions, or <c>null</c> when none is configured and there is no data directory.
+    /// Gets the folder of additional model definitions, or <c>null</c> when none is configured.
     /// </summary>
     internal string? GetModelDefinitionsDirectory()
     {
-        var dataDirectory = ((IInterceptorSubject)this).Context.TryGetService<IDataDirectoryProvider>()?.DataDirectory;
         var path = ModelDefinitionsPath;
         if (string.IsNullOrWhiteSpace(path))
         {
-            return dataDirectory is null ? null : Path.Combine(dataDirectory, "SunSpec", "Models");
+            return null;
         }
 
+        var dataDirectory = ((IInterceptorSubject)this).Context.TryGetService<IDataDirectoryProvider>()?.DataDirectory;
         return dataDirectory is null ? Path.GetFullPath(path) : Path.GetFullPath(path, dataDirectory);
     }
 

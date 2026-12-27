@@ -18,6 +18,10 @@ namespace HomeBlaze.OpcUa.Tests;
 /// the application does not have. The root configuration lives in a temporary directory of its own, which
 /// the root manager serves as the data directory, so the certificate stores are kept there as well.
 /// </summary>
+/// <remarks>
+/// The wrappers created here already have a data folder id: the root manager saves no configuration for a
+/// subject in this graph, so none could be assigned to them.
+/// </remarks>
 internal sealed class OpcUaTestHost : IAsyncDisposable
 {
     /// <summary>
@@ -58,11 +62,19 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
     public TimeSpan DiagnosticsSampleInterval { get; set; } = TimeSpan.FromHours(1);
 
     /// <summary>
-    /// Starts a host over the application's context.
+    /// Starts a host over the application's context. Without <paramref name="loadRoot"/> the root stays
+    /// unloaded, and every wrapper start waits, until <see cref="LoadRootAsync"/>.
     /// </summary>
-    public static Task<OpcUaTestHost> StartAsync(Action<IInterceptorSubjectContext>? configureContext = null)
+    public static async Task<OpcUaTestHost> StartAsync(
+        Action<IInterceptorSubjectContext>? configureContext = null, bool loadRoot = true)
     {
-        return StartCoreAsync(configureContext);
+        var testHost = await StartCoreAsync(configureContext);
+        if (loadRoot)
+        {
+            await testHost.LoadRootAsync();
+        }
+
+        return testHost;
     }
 
     /// <summary>
@@ -73,7 +85,11 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
     /// </summary>
     public async Task LoadRootAsync()
     {
-        await RootManager.StartAsync(CancellationToken.None);
+        if (RootManager.ExecuteTask is null)
+        {
+            await RootManager.StartAsync(CancellationToken.None);
+        }
+
         await RootManager.RootLoaded;
     }
 
@@ -87,6 +103,7 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
         return new OpcUaClient(NullLogger<OpcUaClient>.Instance)
         {
             Name = "Test client",
+            DataDirectoryId = Guid.NewGuid().ToString("N"),
             ServerUrl = serverUrl ?? string.Empty,
             IsEnabled = isEnabled,
 
@@ -112,6 +129,7 @@ internal sealed class OpcUaTestHost : IAsyncDisposable
         return new OpcUaServer(RootManager, PathResolver, NullLogger<OpcUaServer>.Instance)
         {
             Name = "Test server",
+            DataDirectoryId = Guid.NewGuid().ToString("N"),
             Path = path,
             IsEnabled = isEnabled,
             BaseAddress = baseAddress,

@@ -95,7 +95,7 @@ public class AnthropicProviderTests
             new AgentTestOptions { Logger = logger });
     }
 
-    internal static string SessionPath(AgentTestContext<TestableAnthropicProvider> test) => test.GetDataFilePath(AgentStorage.GetSessionSuffix("chat-history"));
+    internal static string SessionPath(AgentTestContext<TestableAnthropicProvider> test) => test.GetDataFilePath(AgentStorage.GetSessionFileName("chat-history"));
 
     internal static ChatResponseUpdate Usage(long inputTokens) =>
         new(ChatRole.Assistant, [new UsageContent(new UsageDetails { InputTokenCount = inputTokens, OutputTokenCount = 10 })]);

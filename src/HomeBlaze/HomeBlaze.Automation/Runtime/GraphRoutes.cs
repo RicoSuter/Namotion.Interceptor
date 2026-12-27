@@ -36,8 +36,8 @@ internal sealed class GraphRoutes
         _changes = changes;
     }
 
-    /// <summary>The route of the canonical path of the automation, which names its checkpoint.</summary>
-    public GraphRouteSlot Location { get; } = new();
+    /// <summary>The route of the canonical path of the automation, whose relative paths resolve only while it is in the graph.</summary>
+    public GraphRouteSlot AutomationPath { get; } = new();
 
     // White-box test hook: the properties of the union of the stored routes.
     internal IReadOnlyCollection<PropertyReference> Union => _counts.Keys;

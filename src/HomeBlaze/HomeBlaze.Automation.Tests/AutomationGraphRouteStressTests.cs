@@ -17,8 +17,8 @@ namespace HomeBlaze.Automation.Tests;
 /// <summary>
 /// Writers change the structure of the graph concurrently while automations are stopped, started, saved and reset, and
 /// then in short rounds while the automations publish their routes late. Each round ends with a structural write on no
-/// route, at which every automation resolves again without routes, so that every location, property trigger and event
-/// source must equal what a resolver without a cache finds. A graph change that every automation is given then, as
+/// route, at which every automation resolves again without routes, so that every property trigger and event source
+/// must equal what a resolver without a cache finds. A graph change that every automation is given then, as
 /// without routes, must change nothing, unless an automation still waits for the next graph change for triggers that a
 /// refresh outside a graph change resolved differently, since that graph change changes it as without routes.
 /// </summary>
@@ -195,8 +195,8 @@ public class AutomationGraphRouteStressTests(ITestOutputHelper output)
         public void ChangeUnrelated() => _holder.Sensor = _holder.Sensor is null ? new TestSensor() : null;
 
         /// <summary>
-        /// Describes each location, property trigger and event source of an active rule that differs from what a resolver
-        /// without a cache finds.
+        /// Describes each property trigger and event source of an active rule that differs from what a resolver without a
+        /// cache finds.
         /// </summary>
         public List<string> FindStale()
         {
@@ -205,11 +205,6 @@ public class AutomationGraphRouteStressTests(ITestOutputHelper output)
             foreach (var automation in _automations)
             {
                 var runtime = automation.Runtime!;
-                if (fresh.GetPath(automation, PathStyle.Canonical) is { } path && path != runtime.Location.AutomationPath)
-                {
-                    stale.Add($"{automation.Name}: at {runtime.Location.AutomationPath} instead of {path}");
-                }
-
                 foreach (var rule in runtime.Engine.Rules.Where(rule => rule.IsActivated))
                 {
                     stale.AddRange(FindStaleTriggers(fresh, automation, rule));
@@ -235,7 +230,7 @@ public class AutomationGraphRouteStressTests(ITestOutputHelper output)
             foreach (var automation in _automations)
             {
                 var runtime = automation.Runtime!;
-                text.Append(automation.Name).Append(" at ").Append(runtime.Location.AutomationPath).Append(", state ").Append(automation.CurrentState).Append('\n');
+                text.Append(automation.Name).Append(", state ").Append(automation.CurrentState).Append('\n');
                 text.Append("  union [").AppendJoin(", ", runtime.Routes.Union.Select(Format).Order(StringComparer.Ordinal)).Append("]\n");
                 foreach (var rule in runtime.Engine.Rules.OrderBy(rule => rule.Key, StringComparer.Ordinal))
                 {

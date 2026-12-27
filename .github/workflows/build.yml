@@ -529,10 +529,10 @@ jobs:
           }
           $historyCreated = $false
           for ($attempt = 0; $attempt -lt 30 -and -not $historyCreated; $attempt++) {
-            $historyCreated = Test-Path (Join-Path $data.FullName "History/Sqlite")
+            $historyCreated = Test-Path (Join-Path $data.FullName "Subjects/*/*.db")
             if (-not $historyCreated) { Start-Sleep -Seconds 1 }
           }
-          if (-not $historyCreated) { throw "SQLite history folder was not created" }
+          if (-not $historyCreated) { throw "SQLite history database was not created" }
 
       - name: Check build metadata
         run: |

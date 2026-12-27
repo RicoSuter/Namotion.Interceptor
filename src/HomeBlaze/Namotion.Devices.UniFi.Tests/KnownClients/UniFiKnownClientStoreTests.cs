@@ -35,7 +35,7 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
     public void WhenClientsAreSavedAndLoaded_ThenTheyRoundTrip()
     {
         // Arrange
-        var path = Path.Combine(_directory, "UniFi", "file.json");
+        var path = Path.Combine(_directory, "folder", "known-clients.json");
         var store = new UniFiKnownClientStore(path);
         var file = new KnownClientFile("site-1", [new KnownClient(ClientMac, "Phone", PollTime), new KnownClient(OtherClientMac, null, PollTime.AddDays(-1))]);
 
@@ -67,16 +67,6 @@ public sealed class UniFiKnownClientStoreTests : IDisposable
         Assert.False(isMissingCorrupt);
         Assert.Empty(corrupt.Clients);
         Assert.True(isCorrupt);
-    }
-
-    [Fact]
-    public void WhenAPathIsGiven_ThenTheFileNameReplacesEveryCharacterOutsideLettersDigitsDashAndUnderscore()
-    {
-        // Act
-        var fileName = UniFiKnownClientStore.GetFileName("/Devices/UniFi Console-1/a_b.c");
-
-        // Assert
-        Assert.Equal("_Devices_UniFi_Console-1_a_b_c", fileName);
     }
 
     [Fact]
