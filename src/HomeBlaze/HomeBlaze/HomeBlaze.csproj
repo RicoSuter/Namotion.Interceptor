@@ -64,11 +64,12 @@
         <ProjectReference Include="..\HomeBlaze.Installation.Blazor\HomeBlaze.Installation.Blazor.csproj" />
         <ProjectReference Include="..\HomeBlaze.Plugins\HomeBlaze.Plugins.csproj" />
         <ProjectReference Include="..\HomeBlaze.ServiceDefaults\HomeBlaze.ServiceDefaults.csproj" />
-        <ProjectReference Include="..\MyCompany.SamplePlugin1.HomeBlaze\MyCompany.SamplePlugin1.HomeBlaze.csproj">
+        <!-- The sample plugins are referenced only to build their packages for development and tests; publishing leaves them out. -->
+        <ProjectReference Include="..\MyCompany.SamplePlugin1.HomeBlaze\MyCompany.SamplePlugin1.HomeBlaze.csproj" Condition="'$(_IsPublishing)' != 'true'">
             <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
             <Private>false</Private>
         </ProjectReference>
-        <ProjectReference Include="..\MyCompany.SamplePlugin2.HomeBlaze\MyCompany.SamplePlugin2.HomeBlaze.csproj">
+        <ProjectReference Include="..\MyCompany.SamplePlugin2.HomeBlaze\MyCompany.SamplePlugin2.HomeBlaze.csproj" Condition="'$(_IsPublishing)' != 'true'">
             <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
             <Private>false</Private>
         </ProjectReference>
@@ -129,7 +130,16 @@
         </ItemGroup>
     </Target>
 
-    <Target Name="CopyPluginNupkgs" AfterTargets="Build">
+    <!-- The static files of the sample plugins are served from the loaded package by the plugin endpoint, so they must
+         not end up in the manifest of the host, which serves its own static files first. -->
+    <Target Name="ExcludeSamplePluginStaticWebAssets" AfterTargets="ResolveReferencedProjectsStaticWebAssetsConfiguration" Condition="'$(_IsPublishing)' != 'true'">
+        <ItemGroup>
+            <StaticWebAssetProjectConfiguration Remove="@(StaticWebAssetProjectConfiguration)"
+                                                Condition="$([System.String]::Copy('%(StaticWebAssetProjectConfiguration.Source)').StartsWith('MyCompany.SamplePlugin'))" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="CopyPluginNupkgs" AfterTargets="Build" Condition="'$(_IsPublishing)' != 'true'">
         <ItemGroup>
             <_PluginNupkgs Include="Plugins\*.nupkg" />
         </ItemGroup>
