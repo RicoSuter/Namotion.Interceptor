@@ -1321,8 +1321,8 @@ public partial class FluentStorageContainer :
             PropertyName = DeleteOperationName,
             Title = "Delete",
             Description = subject is VirtualFolder
-                ? "Deletes the folder from the storage, which only an empty folder allows."
-                : "Deletes the file of this subject from the storage.",
+                ? "Deletes this empty folder from the storage."
+                : "Deletes its file from the storage.",
             Icon = "Delete",
             RequiresConfirmation = true,
             Parameters = DeleteParameters,

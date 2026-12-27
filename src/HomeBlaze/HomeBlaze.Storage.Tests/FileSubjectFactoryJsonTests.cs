@@ -42,6 +42,21 @@ public class FileSubjectFactoryJsonTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenTheTypeIsTheRemovedPluginManager_ThenUnknownSubjectNamesTheTypeThatReplacedIt()
+    {
+        // Arrange
+        WriteFile("Plugins.json", """{ "$type": "HomeBlaze.Plugins.PluginManager", "plugins": [] }""");
+        using var storage = CreateStorage([]);
+
+        // Act
+        await storage.ConnectAsync(CancellationToken.None);
+
+        // Assert
+        var unknown = Assert.IsType<UnknownSubject>(storage.Children["Plugins"]);
+        Assert.Contains("replaced by HomeBlaze.Plugins.NuGetPluginProvider", unknown.Reason);
+    }
+
+    [Fact]
     public async Task WhenTypeIsLoadedButNotConfigurable_ThenUnknownSubjectExplainsIt()
     {
         // Arrange

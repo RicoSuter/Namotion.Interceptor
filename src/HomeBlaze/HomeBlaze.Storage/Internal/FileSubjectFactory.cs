@@ -15,6 +15,13 @@ namespace HomeBlaze.Storage.Internal;
 /// </summary>
 internal sealed class FileSubjectFactory
 {
+    // The $type of Files/Plugins.json in installations that are older than the plugin providers.
+    private const string RemovedPluginManagerTypeName = "HomeBlaze.Plugins.PluginManager";
+
+    private const string RemovedPluginManagerReason =
+        "This type was replaced by HomeBlaze.Plugins.NuGetPluginProvider. Edit this file: change its \"$type\" to that name and " +
+        "remove \"cacheDirectory\": \"PluginsCache\", and check that \"feeds\" lists its feeds. Its plugins load once it is saved.";
+
     private readonly SubjectTypeRegistry _typeRegistry;
     private readonly ConfigurableSubjectSerializer _serializer;
     private readonly TypeProvider _typeProvider;
@@ -138,7 +145,9 @@ internal sealed class FileSubjectFactory
         }
         else
         {
-            reason = _typeProvider.TryGetType(typeName, out _)
+            reason = typeName == RemovedPluginManagerTypeName
+                ? RemovedPluginManagerReason
+                : _typeProvider.TryGetType(typeName, out _)
                 ? UnknownSubject.TypeNotConfigurableReason
                 : UnknownSubject.TypeNotLoadedReason;
         }

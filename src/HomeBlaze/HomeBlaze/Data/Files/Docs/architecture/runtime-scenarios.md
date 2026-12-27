@@ -20,7 +20,7 @@ Program.cs
      -> Lifecycle callbacks fire (if WithLifecycle)
   -> Blazor Server starts, SignalR circuit ready
   -> Concurrently with the Blazor start:
-     -> Storages finish their first pass
+     -> Storages finish their first pass, plugin providers load their packages, storages upgrade placeholders
      -> StartupGate completes, the OPC UA server builds its address space
 ```
 
