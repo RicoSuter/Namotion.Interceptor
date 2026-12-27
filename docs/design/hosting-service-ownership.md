@@ -27,8 +27,10 @@ _lastFactoryInstance  IHostedService?          the instance the previous factory
 _detached             bool                     set by an explicit detach, refuses every start enqueued after it and none already queued
 _stopSignal           TaskCompletionSource?    subject slots only: the completion of the stop that ends the current ownership, reset on every install
 _stopSignalOwner      HostedServiceHandler?    the handler _stopSignal was created for
+_releaseSignal        TaskCompletionSource<Task>?  completed with the tail by the release that ends the current ownership, for the waits of WaitForHostedServicesStoppedAsync
+_detachStopEnqueued   bool                     set when an explicit detach enqueued its stop, which ends what the slot runs although the owner stays installed
 _tail                 Task                     the transition queue
-_queueLock            Lock                     guards _tail, _detached, _stopSignal, and the owner exchange together with the handler's drain tracking of it
+_queueLock            Lock                     guards _tail, _detached, _stopSignal, _releaseSignal, _detachStopEnqueued, and the owner exchange together with the handler's drain tracking of it
 TransitionTestHook    Func<Task>?              test seam awaited at the top of every body, null in production
 QueueLockTestHook     Action?                  test seam invoked inside _queueLock between the take and the enqueue, null in production
 ```
@@ -177,6 +179,10 @@ Before the shutdown, `DetachHostedService` and `DetachHostedServiceAsync` stop t
 `AttachHostedServiceAsync` is transactional: a start that faults has its attachment removed before the exception propagates. The removal puts the slot out of reach, so the ownership that call took has to be undone there or a host that retries failed attaches leaks a subject per failure.
 
 It marks the slot detached, enqueues a stop, then **releases**. The attachment is published before the start is awaited, so a second start can be queued against the slot while the first is in flight, and when the first faults the same completion releases both the caller's cleanup and that queued body with nothing ordering them. The cleanup therefore does not depend on the order: `EnqueueAttachmentStop` does not read `_detached`, the queue is first in first out so the stop lands behind the queued start and disposes what it created, the stop body reads `Current` and never `Owner` so releasing ahead of it is safe, and the mark refuses every later start. The mark goes first, so a context attach that snapshotted the attachment before the removal cannot take the slot in the gap. Reaching the queued start needs a second `LifecycleInterceptor` over the subject, the same precondition as [A handler can be marked live for a graph it does not serve](#a-handler-can-be-marked-live-for-a-graph-it-does-not-serve). The stop is not awaited, because the queued start may be parked on a start deferral this caller cannot close ([deadlock shape 5](#5-awaiting-a-captured-start-or-its-detach-inside-its-own-start-deferral)); it is attributed, so shutdown waits for it.
+
+### Waiting for a slot to be unowned and drained
+
+`WaitForHostedServicesStoppedAsync` waits on each slot of the subject through `WaitUntilUnownedAndDrainedAsync`, and never through the handler, which a detached subject's context no longer reaches. Under `_queueLock` it hands out the tail when no handler owns the slot, and otherwise a `_releaseSignal` that `ReleaseOwnership` completes, in the same acquisition as the exchange, with the tail as of the release. Because every ownership ends with its owner's stop enqueued ahead of the release, that tail covers the stop, so the wait is correct even when it starts in a lifecycle handler that runs before the hosting handler has enqueued anything. A plain wait for what is queued at the call would complete before that stop. An explicit detach leaves the owner installed, so `EnqueueDetachStopAsync` completes the signal with its enqueue instead, and the mark it follows refuses every later start. The wait enqueues nothing and enters no transition, so a drain never counts it.
 
 ### Ownership is not what makes two contexts over one subject benign
 

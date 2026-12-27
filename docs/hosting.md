@@ -277,6 +277,18 @@ The two overloads treat the cancellation token differently. On the attach side i
 
 `GetHostedServiceAttachments()` returns an immutable snapshot of a subject's attachments.
 
+### Waiting for a subject's services to stop
+
+`WaitForHostedServicesStoppedAsync` completes once no handler owns the subject's own service, when the subject is an `IHostedService`, or any of its attachments, its activation included, and everything queued on them has run. That covers `StoppingAsync`, `StopAsync` and `StoppedAsync`, the disposal of the instances the handler created, and a start queued before the call. It works from what is stored on the subject rather than through the handler, so it may be called before or after the handler has seen the subject leave the graph, from a lifecycle handler included. It creates nothing, completes at once for a subject that hosts nothing, and waits for as long as the subject is in a hosting graph. It covers the attachments the subject carries when it is called; one detached explicitly before is waited for with `DetachHostedServiceAsync` instead. The token bounds the wait, never the stop.
+
+```csharp
+parent.Child = null;
+await child.WaitForHostedServicesStoppedAsync(cancellationToken);
+// Every service the handler ran for the child has stopped and been disposed.
+```
+
+Do not await it from the stop path of one of the subject's own services, for the reason in [Do not detach from your own stop path](#do-not-detach-from-your-own-stop-path): the wait would wait for the stop it is part of.
+
 ### Detach stops and disposes, and keeps the attachment
 
 Two different things are called detaching, and they differ in exactly one respect:

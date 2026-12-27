@@ -74,6 +74,19 @@ internal sealed class HostedServiceSlot
     /// <summary>The owner <see cref="_stopSignal"/> was created for, so no other handler's stops wait on it.</summary>
     private HostedServiceHandler? _stopSignalOwner;
 
+    /// <summary>
+    /// Completed with the queue's tail by the release that ends the current ownership, for
+    /// <see cref="WaitUntilUnownedAndDrainedAsync"/>. Created by the first wait while the slot is owned
+    /// and cleared by that release. Guarded by <see cref="_queueLock"/>.
+    /// </summary>
+    private TaskCompletionSource<Task>? _releaseSignal;
+
+    /// <summary>
+    /// Whether an explicit detach has enqueued its stop, which ends what the slot runs although its owner
+    /// stays installed. Guarded by <see cref="_queueLock"/>.
+    /// </summary>
+    private bool _detachStopEnqueued;
+
     public HostedServiceSlot(Func<IHostedService>? factory, IHostedService? subject)
     {
         Factory = factory;
@@ -306,8 +319,39 @@ internal sealed class HostedServiceSlot
             if (ReferenceEquals(Interlocked.CompareExchange(ref _owner, null, handler), handler))
             {
                 handler.UntrackForDrain(this);
+                CompleteReleaseSignal();
             }
         }
+    }
+
+    /// <summary>
+    /// Completes once no handler owns the slot, or an explicit detach has enqueued its stop, and every
+    /// transition queued up to that point has run. Enqueues nothing and counts against no handler's drain.
+    /// </summary>
+    public Task WaitUntilUnownedAndDrainedAsync()
+    {
+        lock (_queueLock)
+        {
+            if (_owner is null || _detachStopEnqueued)
+            {
+                // Never faulted or canceled: RunAsync contains every failure of a body.
+                return _tail;
+            }
+
+            _releaseSignal ??= new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+            return _releaseSignal.Task.Unwrap();
+        }
+    }
+
+    /// <summary>
+    /// Hands the waits the tail as of now. Every ownership ends with its owner's stop enqueued ahead of
+    /// the release, so that tail covers the stop. Called under <see cref="_queueLock"/>; runs no
+    /// continuation inline, so the lock stays a leaf.
+    /// </summary>
+    private void CompleteReleaseSignal()
+    {
+        _releaseSignal?.TrySetResult(_tail);
+        _releaseSignal = null;
     }
 
     /// <summary>
@@ -397,6 +441,22 @@ internal sealed class HostedServiceSlot
         lock (_queueLock)
         {
             return EnqueueCore(body, handler);
+        }
+    }
+
+    /// <summary>
+    /// Enqueues the stop of an explicit detach, which has run <see cref="MarkDetached"/>, as on
+    /// <see cref="EnqueueAsync"/>. The detach leaves the owner installed, so this stop is what completes
+    /// <see cref="WaitUntilUnownedAndDrainedAsync"/>, under the same lock acquisition as the enqueue.
+    /// </summary>
+    public Task EnqueueDetachStopAsync(HostedServiceHandler handler, Func<Task> body)
+    {
+        lock (_queueLock)
+        {
+            var stop = EnqueueCore(body, handler);
+            _detachStopEnqueued = true;
+            CompleteReleaseSignal();
+            return stop;
         }
     }
 
