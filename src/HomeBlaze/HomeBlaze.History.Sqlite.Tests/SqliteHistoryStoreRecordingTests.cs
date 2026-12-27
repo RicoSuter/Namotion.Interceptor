@@ -23,7 +23,8 @@ namespace HomeBlaze.History.Sqlite.Tests;
 /// </summary>
 public class SqliteHistoryStoreRecordingTests
 {
-    private static (IInterceptorSubjectContext Context, TestRoot Root, RootManager RootManager) CreateGraph()
+    private static (IInterceptorSubjectContext Context, TestRoot Root, RootManager RootManager) CreateGraph(
+        ISubjectDataDirectoryProvider? dataDirectories = null)
     {
         var typeProvider = new TypeProvider();
         var typeRegistry = new SubjectTypeRegistry(typeProvider);
@@ -41,8 +42,20 @@ public class SqliteHistoryStoreRecordingTests
         // and RootManager registers it into the context.
         RootManager? rootManager = null;
         var pathResolver = new SubjectPathResolver(context, () => rootManager!.Root);
-        rootManager = new RootManager(typeRegistry, serializer, context, pathResolver, new HomeBlaze.Services.Messaging.EventBus(), null);
-        context.WithService(() => rootManager);
+        // RootManager registers a data directory provider that waits for a loaded root, so a test that brings its
+        // own provider keeps the manager on a separate context.
+        rootManager = new RootManager(
+            typeRegistry, serializer, dataDirectories is null ? context : InterceptorSubjectContext.Create(),
+            pathResolver, new HomeBlaze.Services.Messaging.EventBus(), null);
+        if (dataDirectories is null)
+        {
+            context.WithService(() => rootManager);
+        }
+        else
+        {
+            context.AddService<ISubjectPathResolver>(pathResolver);
+            context.AddService(dataDirectories);
+        }
 
         // PropertyAttributeInitializer turns the C# [State] attribute into the KnownAttributes.State
         // registry attribute that HasHistory() checks. Without it, HasHistory() is always false.
@@ -269,6 +282,90 @@ public class SqliteHistoryStoreRecordingTests
         finally
         {
             // Stops the store when the wait failed; a no-op once the Act stopped it.
+            await hostedService.StopAsync(CancellationToken.None);
+            DeleteDirectory(databasePath);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheDatabasePathIsEmpty_ThenTheStoreOpensInItsDataFolder()
+    {
+        // Arrange
+        var dataDirectory = Path.Combine(Path.GetTempPath(), "hb-sqlite-hist-" + Guid.NewGuid().ToString("N"));
+        var dataDirectories = new TestSubjectDataDirectories(dataDirectory);
+        var (context, root, _) = CreateGraph(dataDirectories);
+        var (store, databasePath) = CreateStore(context);
+        store.DatabasePath = string.Empty;
+        var hostedService = (IHostedService)store;
+        try
+        {
+            // Act
+            await hostedService.StartAsync(CancellationToken.None);
+            await RecordAndWaitForValueAsync(store, "/Temperature", value => root.Temperature = value, 21.5);
+
+            // Assert
+            Assert.Equal(TestSubjectDataDirectories.DataDirectoryId, store.DataDirectoryId);
+            Assert.NotEmpty(Directory.GetFiles(
+                Path.Combine(dataDirectory, "Subjects", TestSubjectDataDirectories.DataDirectoryId), "*.db"));
+        }
+        finally
+        {
+            await hostedService.StopAsync(CancellationToken.None);
+            DeleteDirectory(dataDirectory);
+            DeleteDirectory(databasePath);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheDatabasePathIsConfigured_ThenNoDataFolderIsRequested()
+    {
+        // Arrange
+        var dataDirectory = Path.Combine(Path.GetTempPath(), "hb-sqlite-hist-" + Guid.NewGuid().ToString("N"));
+        var dataDirectories = new TestSubjectDataDirectories(dataDirectory);
+        var (context, _, _) = CreateGraph(dataDirectories);
+        var (store, databasePath) = CreateStore(context);
+        var hostedService = (IHostedService)store;
+        try
+        {
+            // Act
+            await hostedService.StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(() => store.Status == "Running");
+
+            // Assert
+            Assert.Equal(0, dataDirectories.RequestCount);
+            Assert.Null(store.DataDirectoryId);
+        }
+        finally
+        {
+            await hostedService.StopAsync(CancellationToken.None);
+            DeleteDirectory(databasePath);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheDataFolderCannotBeRequested_ThenTheStoreReportsTheError()
+    {
+        // Arrange
+        var dataDirectory = Path.Combine(Path.GetTempPath(), "hb-sqlite-hist-" + Guid.NewGuid().ToString("N"));
+        var dataDirectories = new TestSubjectDataDirectories(dataDirectory)
+        {
+            Failure = new IOException("The configuration could not be saved.")
+        };
+        var (context, _, _) = CreateGraph(dataDirectories);
+        var (store, databasePath) = CreateStore(context);
+        store.DatabasePath = string.Empty;
+        var hostedService = (IHostedService)store;
+        try
+        {
+            // Act
+            await hostedService.StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(() => store.Status == "Error");
+
+            // Assert
+            Assert.Equal("The configuration could not be saved.", store.LastError);
+        }
+        finally
+        {
             await hostedService.StopAsync(CancellationToken.None);
             DeleteDirectory(databasePath);
         }

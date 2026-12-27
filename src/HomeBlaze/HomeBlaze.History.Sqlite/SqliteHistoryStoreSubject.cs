@@ -27,7 +27,7 @@ namespace HomeBlaze.History.Sqlite;
 [SubjectIcon("History")]
 [InterceptorSubject]
 public partial class SqliteHistoryStoreSubject :
-    BackgroundService, IConfigurable, ITitleProvider, IHistoryStore, ILifecycleHandler
+    BackgroundService, IConfigurable, ITitleProvider, IHistoryStore, ILifecycleHandler, IDataDirectoryOwner
 {
     private readonly ILogger<SqliteHistoryStoreSubject> _logger;
 
@@ -91,8 +91,8 @@ public partial class SqliteHistoryStoreSubject :
     public partial PartitionInterval PartitionInterval { get; set; }
 
     /// <summary>
-    /// Directory that holds the partition database files. Relative paths resolve under the <c>History</c> folder of
-    /// the instance data directory; absolute paths are used as-is; empty uses the default "Sqlite" folder.
+    /// Directory that holds the partition database files. Relative paths resolve against the instance data
+    /// directory; absolute paths are used as-is; empty uses the store's own data folder.
     /// </summary>
     [Configuration]
     public partial string DatabasePath { get; set; }
@@ -108,6 +108,10 @@ public partial class SqliteHistoryStoreSubject :
     /// </summary>
     [Configuration]
     public partial bool IsEnabled { get; set; }
+
+    /// <inheritdoc />
+    [Configuration]
+    public partial string? DataDirectoryId { get; set; }
 
     // State properties (runtime only)
 
@@ -264,12 +268,19 @@ public partial class SqliteHistoryStoreSubject :
             return;
         }
 
-        var dataDirectory = context.TryGetService<IDataDirectoryProvider>()?.DataDirectory;
-        var directory = SqliteDatabaseLocation.Resolve(DatabasePath, SqliteDatabaseLocation.DefaultBaseDirectory(dataDirectory));
-
+        var databasePath = DatabasePath;
+        string? directory = null;
         SqliteHistoryStore engine;
         try
         {
+            // Requested only for the default location, since the first request writes this subject's configuration.
+            var subjectDirectory = string.IsNullOrWhiteSpace(databasePath)
+                ? await this.GetDataDirectoryAsync(stoppingToken).ConfigureAwait(false)
+                : null;
+
+            var dataDirectory = context.TryGetService<IDataDirectoryProvider>()?.DataDirectory;
+            directory = SqliteDatabaseLocation.Resolve(databasePath, dataDirectory, subjectDirectory);
+
             engine = new SqliteHistoryStore(
                 priority: Priority,
                 databaseDirectory: directory,
@@ -278,6 +289,10 @@ public partial class SqliteHistoryStoreSubject :
                 maxJsonSize: MaxJsonSize,
                 getUtcNow: () => DateTimeOffset.UtcNow,
                 logger: _logger);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            return;
         }
         catch (Exception exception)
         {
