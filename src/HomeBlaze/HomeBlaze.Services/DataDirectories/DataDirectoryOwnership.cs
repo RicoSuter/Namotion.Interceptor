@@ -9,6 +9,10 @@ namespace HomeBlaze.Services.DataDirectories;
 /// Gives each data folder id one owner instance at a time: a request waits until the previous owner is detached and its
 /// hosted services have stopped, and the ids that several attached owners declared when the graph settled are refused.
 /// </summary>
+/// <remarks>
+/// <see cref="Attached"/> and <see cref="Detached"/> must see every attach and detach of an owner, the attach before the
+/// owner's hosted services restart, so that a re-attached owner keeps its id.
+/// </remarks>
 internal sealed class DataDirectoryOwnership
 {
     private static readonly TimeSpan WarningInterval = TimeSpan.FromSeconds(10);
@@ -96,9 +100,10 @@ internal sealed class DataDirectoryOwnership
     public async Task AcquireAsync(IDataDirectoryOwner owner, IInterceptorSubject subject, string id, CancellationToken cancellationToken)
     {
         var description = Describe(subject);
+        Holder? holder;
+        int generation;
         while (true)
         {
-            Holder? holder;
             lock (_lock)
             {
                 if (_startupDuplicates?.TryGetValue(id, out var message) == true)
@@ -108,10 +113,14 @@ internal sealed class DataDirectoryOwnership
 
                 if (!_holders.TryGetValue(id, out holder))
                 {
-                    _holders.Add(id, new Holder(owner, subject, id, description));
+                    holder = new Holder(owner, subject, id, description);
+                    generation = holder.Generation;
+                    _holders.Add(id, holder);
                     break;
                 }
 
+                // Also while the owner is detached: it holds the id until its stop has run, and a stop that asks for the
+                // folder must not wait for its own release.
                 if (ReferenceEquals(holder.Owner, owner))
                 {
                     return;
@@ -122,39 +131,71 @@ internal sealed class DataDirectoryOwnership
         }
 
         // The detach of a subject that was detached while it waited ran before it held the folder, so it releases now.
-        // The registry forgets a subject before this handler sees its detach, so either this check or Release sees it.
+        // The registry forgets a subject before this handler sees its detach, so either this check or Detached sees it;
+        // an attach or detach seen since the insertion changed the generation and is handled by its own event.
         if (subject.TryGetRegisteredSubject() is null)
         {
-            Release(owner);
+            int releaseGeneration;
+            lock (_lock)
+            {
+                if (holder.Generation != generation)
+                {
+                    return;
+                }
+
+                releaseGeneration = holder.MarkDetached();
+            }
+
+            _ = ReleaseAsync(holder, releaseGeneration);
         }
     }
 
     /// <summary>
-    /// Starts releasing every id that <paramref name="owner"/> holds: once its hosted services have stopped, or failed to
-    /// stop, the id goes to the next request. Returns without waiting and does not throw.
+    /// Keeps the ids that <paramref name="owner"/> holds with it: a release started by an earlier detach no longer hands
+    /// them over. Does not throw.
     /// </summary>
-    /// <param name="owner">The detached owner.</param>
-    public void Release(IDataDirectoryOwner owner)
+    /// <param name="owner">The attached owner.</param>
+    public void Attached(IDataDirectoryOwner owner)
     {
-        List<Holder>? releasing = null;
         lock (_lock)
         {
             foreach (var holder in _holders.Values)
             {
-                if (ReferenceEquals(holder.Owner, owner) && !holder.IsReleasing)
+                if (ReferenceEquals(holder.Owner, owner))
                 {
-                    holder.IsReleasing = true;
-                    (releasing ??= []).Add(holder);
+                    holder.MarkAttached();
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Starts releasing every id that <paramref name="owner"/> holds: once the hosted services it has now have stopped,
+    /// or failed to stop, the id goes to the next request, unless the owner was attached or detached again meanwhile.
+    /// Returns without waiting and does not throw.
+    /// </summary>
+    /// <param name="owner">The detached owner.</param>
+    public void Detached(IDataDirectoryOwner owner)
+    {
+        List<(Holder Holder, int Generation)>? releases = null;
+        lock (_lock)
+        {
+            foreach (var holder in _holders.Values)
+            {
+                if (ReferenceEquals(holder.Owner, owner))
+                {
+                    (releases ??= []).Add((holder, holder.MarkDetached()));
                 }
             }
         }
 
-        if (releasing is not null)
+        if (releases is not null)
         {
-            // Started inline, so the wait covers the hosted services that the subject had when it was detached.
-            foreach (var holder in releasing)
+            // Started inline, so the wait covers the hosted services that the subject had when it was detached. Each
+            // detach waits afresh: an earlier wait does not cover a restart and stop queued after it was taken.
+            foreach (var (holder, generation) in releases)
             {
-                _ = ReleaseAsync(holder);
+                _ = ReleaseAsync(holder, generation);
             }
         }
     }
@@ -228,7 +269,7 @@ internal sealed class DataDirectoryOwnership
         }
     }
 
-    private async Task ReleaseAsync(Holder holder)
+    private async Task ReleaseAsync(Holder holder, int generation)
     {
         try
         {
@@ -247,6 +288,13 @@ internal sealed class DataDirectoryOwnership
 
         lock (_lock)
         {
+            // Changed by a later attach, which keeps the id with the owner, or by a later detach, whose own release
+            // hands it over.
+            if (holder.Generation != generation)
+            {
+                return;
+            }
+
             _holders.Remove(holder.Id);
         }
 
@@ -266,7 +314,12 @@ internal sealed class DataDirectoryOwnership
 
         public TaskCompletionSource Released { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        /// <summary>Guarded by the lock of the ownership.</summary>
-        public bool IsReleasing { get; set; }
+        /// <summary>Counts the attaches and detaches seen since the owner took the id. Guarded by the lock of the ownership.</summary>
+        public int Generation { get; private set; }
+
+        public void MarkAttached() => Generation++;
+
+        /// <summary>Returns the generation that a release started now must still find to hand the id over.</summary>
+        public int MarkDetached() => ++Generation;
     }
 }

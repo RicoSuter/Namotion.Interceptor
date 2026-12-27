@@ -327,6 +327,8 @@ namespace HomeBlaze.Services.DataDirectories
 {
     [Namotion.Interceptor.Attributes.RunsAfter(new System.Type[] {
             typeof(Namotion.Interceptor.Registry.SubjectRegistry)})]
+    [Namotion.Interceptor.Attributes.RunsBefore(new System.Type[] {
+            typeof(Namotion.Interceptor.Tracking.Lifecycle.ContextInheritanceHandler)})]
     public sealed class SubjectDataDirectories : HomeBlaze.Abstractions.ISubjectDataDirectoryProvider, Namotion.Interceptor.Tracking.Lifecycle.ILifecycleHandler
     {
         public SubjectDataDirectories(string dataDirectory, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<Namotion.Interceptor.IInterceptorSubject>> waitForSettledAsync, System.Func<Namotion.Interceptor.IInterceptorSubject, HomeBlaze.Storage.Abstractions.IConfigurationWriter?> getConfigurationWriter, System.Func<Namotion.Interceptor.IInterceptorSubject, System.Threading.CancellationToken, System.Threading.Tasks.Task> waitForHostedServicesStoppedAsync, System.TimeProvider timeProvider, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Services.DataDirectories.SubjectDataDirectories> logger) { }

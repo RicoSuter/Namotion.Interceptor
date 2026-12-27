@@ -16,7 +16,10 @@ namespace HomeBlaze.Services.DataDirectories;
 /// </summary>
 // After the registry, so that a storage container that leaves the graph is out of the registry when this handler wakes
 // the settling to collect the containers again; before it, the settling could find the container again and wait on it.
+// Before the context inheritance, and so before the hosting handler that runs after it, so that a re-attached owner is
+// marked before its hosted services restart and ask for their folder.
 [RunsAfter(typeof(SubjectRegistry))]
+[RunsBefore(typeof(ContextInheritanceHandler))]
 public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILifecycleHandler
 {
     private static readonly ConditionalWeakTable<Type, StrongBox<bool>> IdPropertyIsConfiguration = new();
@@ -100,6 +103,16 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
     {
         try
         {
+            if (change.IsContextAttach)
+            {
+                if (change.Subject is IDataDirectoryOwner attachedOwner)
+                {
+                    _ownership.Attached(attachedOwner);
+                }
+
+                return;
+            }
+
             if (!change.IsContextDetach)
             {
                 return;
@@ -112,7 +125,7 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
 
             if (change.Subject is IDataDirectoryOwner owner)
             {
-                _ownership.Release(owner);
+                _ownership.Detached(owner);
             }
         }
         catch (Exception exception)

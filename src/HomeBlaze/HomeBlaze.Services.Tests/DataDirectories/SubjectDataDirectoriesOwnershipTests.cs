@@ -17,8 +17,7 @@ public class SubjectDataDirectoriesOwnershipTests : IDisposable
     private readonly RecordingConfigurationWriter _writer = new();
     private readonly FakeTimeProvider _timeProvider = new();
     private readonly RecordingLogger<SubjectDataDirectories> _logger = new();
-    private readonly ConcurrentQueue<IInterceptorSubject> _stopRequests = new();
-    private readonly ConcurrentDictionary<IInterceptorSubject, TaskCompletionSource> _stops = new(ReferenceEqualityComparer.Instance);
+    private readonly ConcurrentQueue<(IInterceptorSubject Subject, TaskCompletionSource Stop)> _stopRequests = new();
     private readonly TaskCompletionSource<IInterceptorSubject> _settled = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly SubjectDataDirectories _dataDirectories;
 
@@ -36,8 +35,10 @@ public class SubjectDataDirectoriesOwnershipTests : IDisposable
             _ => _writer,
             (subject, cancellationToken) =>
             {
-                _stopRequests.Enqueue(subject);
-                return GetStop(subject).Task.WaitAsync(cancellationToken);
+                // Continuations run inline, so a release has handled the end of the wait once the test completes it.
+                var stop = new TaskCompletionSource();
+                _stopRequests.Enqueue((subject, stop));
+                return stop.Task.WaitAsync(cancellationToken);
             },
             _timeProvider,
             _logger);
@@ -74,9 +75,9 @@ public class SubjectDataDirectoriesOwnershipTests : IDisposable
 
         // Act
         RemoveChild("old");
-        await AsyncTestHelpers.WaitUntilAsync(() => _stopRequests.Contains(oldOwner));
+        var stop = await WaitForStopRequestAsync(oldOwner);
         var completedBeforeTheStop = request.IsCompleted;
-        GetStop(oldOwner).SetResult();
+        stop.SetResult();
 
         // Assert
         Assert.False(completedBeforeTheDetach);
@@ -97,8 +98,8 @@ public class SubjectDataDirectoriesOwnershipTests : IDisposable
 
         // Act
         RemoveChild("old");
-        await AsyncTestHelpers.WaitUntilAsync(() => _stopRequests.Contains(oldOwner));
-        GetStop(oldOwner).SetException(new InvalidOperationException("The stop failed."));
+        var stop = await WaitForStopRequestAsync(oldOwner);
+        stop.SetException(new InvalidOperationException("The stop failed."));
 
         // Assert
         Assert.Equal(directory, await request.WaitAsync(TestTimeouts.Default));
@@ -117,7 +118,7 @@ public class SubjectDataDirectoriesOwnershipTests : IDisposable
         var newPath = _pathResolver.GetPath(newOwner, PathStyle.Canonical)!;
         var request = _dataDirectories.GetDataDirectoryAsync(newOwner, CancellationToken.None);
         RemoveChild("old");
-        await AsyncTestHelpers.WaitUntilAsync(() => _stopRequests.Contains(oldOwner));
+        await WaitForStopRequestAsync(oldOwner);
 
         // Act
         _timeProvider.Advance(TimeSpan.FromSeconds(10));
@@ -236,7 +237,7 @@ public class SubjectDataDirectoriesOwnershipTests : IDisposable
         var copy = AddOwner("copy", id);
         var request = _dataDirectories.GetDataDirectoryAsync(copy, CancellationToken.None);
         RemoveChild("original");
-        await AsyncTestHelpers.WaitUntilAsync(() => _stopRequests.Contains(original));
+        await WaitForStopRequestAsync(original);
 
         // Act
         _dataDirectories.Stop();
@@ -280,17 +281,66 @@ public class SubjectDataDirectoriesOwnershipTests : IDisposable
 
         // Act
         RemoveChild("original");
-        GetStop(original).SetResult();
+        (await WaitForStopRequestAsync(original)).SetResult();
         await detachedRequest.WaitAsync(TestTimeouts.Default);
-        await AsyncTestHelpers.WaitUntilAsync(() => _stopRequests.Contains(detached));
+        var detachedStop = await WaitForStopRequestAsync(detached);
         var next = AddOwner("next", id);
         var nextRequest = _dataDirectories.GetDataDirectoryAsync(next, CancellationToken.None);
         var nextCompletedBeforeTheDetachedOneStopped = nextRequest.IsCompleted;
-        GetStop(detached).SetResult();
+        detachedStop.SetResult();
 
         // Assert
         Assert.False(nextCompletedBeforeTheDetachedOneStopped);
         await nextRequest.WaitAsync(TestTimeouts.Default);
+    }
+
+    [Fact]
+    public async Task WhenAnOwnerIsMoved_ThenItKeepsTheFolderAfterItsFirstStop()
+    {
+        // Arrange
+        Settle();
+        var id = NewId();
+        var owner = AddOwner("before", id);
+        var directory = await RequestAsync(owner);
+
+        // Act
+        RemoveChild("before");
+        var firstStop = await WaitForStopRequestAsync(owner);
+        AddChild("after", owner);
+        var directoryAfterTheMove = await RequestAsync(owner);
+        firstStop.SetResult();
+        var copy = AddOwner("copy", id);
+        var copyRequest = _dataDirectories.GetDataDirectoryAsync(copy, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(directory, directoryAfterTheMove);
+        Assert.False(copyRequest.IsCompleted);
+    }
+
+    [Fact]
+    public async Task WhenAMovedOwnerIsReloadedWhileItsFirstStopRuns_ThenTheNewInstanceWaitsForTheSecondStop()
+    {
+        // Arrange
+        Settle();
+        var id = NewId();
+        var oldOwner = AddOwner("before", id);
+        var directory = await RequestAsync(oldOwner);
+        RemoveChild("before");
+        var firstStop = await WaitForStopRequestAsync(oldOwner);
+        AddChild("after", oldOwner);
+
+        // Act
+        RemoveChild("after");
+        var secondStop = await WaitForStopRequestAsync(oldOwner, 2);
+        firstStop.SetResult();
+        var newOwner = AddOwner("new", id);
+        var request = _dataDirectories.GetDataDirectoryAsync(newOwner, CancellationToken.None);
+        var completedBeforeTheSecondStop = request.IsCompleted;
+        secondStop.SetResult();
+
+        // Assert
+        Assert.False(completedBeforeTheSecondStop);
+        Assert.Equal(directory, await request.WaitAsync(TestTimeouts.Default));
     }
 
     [Fact]
@@ -365,14 +415,25 @@ public class SubjectDataDirectoriesOwnershipTests : IDisposable
     private Task<string> RequestAsync(OwnerSubject owner) =>
         _dataDirectories.GetDataDirectoryAsync(owner, CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
-    private TaskCompletionSource GetStop(IInterceptorSubject subject) =>
-        _stops.GetOrAdd(subject, static _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+    private async Task<TaskCompletionSource> WaitForStopRequestAsync(IInterceptorSubject subject, int number = 1)
+    {
+        await AsyncTestHelpers.WaitUntilAsync(() => GetStopRequests(subject).Count() >= number);
+        return GetStopRequests(subject).ElementAt(number - 1);
+    }
+
+    private IEnumerable<TaskCompletionSource> GetStopRequests(IInterceptorSubject subject) =>
+        _stopRequests.Where(request => ReferenceEquals(request.Subject, subject)).Select(request => request.Stop);
 
     private OwnerSubject AddOwner(string name, string id)
     {
         var owner = new OwnerSubject { DataDirectoryId = id };
-        _root.Children = new Dictionary<string, IInterceptorSubject>(_root.Children) { [name] = owner };
+        AddChild(name, owner);
         return owner;
+    }
+
+    private void AddChild(string name, IInterceptorSubject child)
+    {
+        _root.Children = new Dictionary<string, IInterceptorSubject>(_root.Children) { [name] = child };
     }
 
     private void RemoveChild(string name)
