@@ -1,6 +1,7 @@
 @implements IDisposable
 @using System.Reactive.Concurrency
 @using System.Reactive.Linq
+@using HomeBlaze.Abstractions
 @using HomeBlaze.Abstractions.Attributes
 @using HomeBlaze.Abstractions.Metadata
 
@@ -114,12 +115,14 @@ else
 
     /// <summary>
     /// Returns the configuration properties of the subject that get a field, in display order: those with a setter
-    /// that hold no subjects.
+    /// that hold no subjects, without <see cref="IDataDirectoryOwner.DataDirectoryId"/>.
     /// </summary>
     internal static List<RegisteredSubjectProperty> GetEditableProperties(IInterceptorSubject subject) =>
         // A slot or a nested subject is edited through the subjects it holds, which this editor has no field for.
+        // An edited data folder id would detach the subject from its data.
         subject.GetConfigurationProperties()
             .Where(p => p.HasSetter && !p.CanContainSubjects && !p.ReflectionAttributes.Any(attribute => attribute is SlotAttribute))
+            .Where(p => !(subject is IDataDirectoryOwner && p.Name == nameof(IDataDirectoryOwner.DataDirectoryId)))
             .OrderBy(p => p.GetDisplayPosition())
             .ToList();
 

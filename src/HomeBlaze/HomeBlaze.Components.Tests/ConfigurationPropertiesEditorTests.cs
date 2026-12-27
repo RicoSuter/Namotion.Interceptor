@@ -21,5 +21,20 @@ public sealed class ConfigurationPropertiesEditorTests : IDisposable
         Assert.DoesNotContain(nameof(PersistedDevice.Settings), names);
     }
 
+    [Fact]
+    public void WhenTheSubjectIsADataDirectoryOwner_ThenItsIdIsNotEditable()
+    {
+        // Arrange
+        var device = new DataDirectoryOwnerDevice(_graph.Context);
+
+        // Act
+        var properties = ConfigurationPropertiesEditor.GetEditableProperties(device);
+
+        // Assert
+        var names = properties.Select(property => property.Name).ToList();
+        Assert.Contains(nameof(DataDirectoryOwnerDevice.Label), names);
+        Assert.DoesNotContain(nameof(DataDirectoryOwnerDevice.DataDirectoryId), names);
+    }
+
     public void Dispose() => _graph.Dispose();
 }
