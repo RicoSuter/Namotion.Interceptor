@@ -58,6 +58,8 @@ internal sealed class HostedServiceSlot
     // Written and read by transition bodies only, which the queue serializes.
     private IHostedService? _stoppedInstance;
     private IHostedService? _stoppingCalledFor;
+    private Task? _abandonedHook;
+    private bool _startRefusedByShutdown;
     private bool _detached;
 
     /// <summary>
@@ -110,6 +112,9 @@ internal sealed class HostedServiceSlot
     public bool IsDetached => Volatile.Read(ref _detached);
 
     public void SetFault(Exception fault) => Volatile.Write(ref _fault, fault);
+
+    /// <summary>Records the fault unless one is recorded, such as the execution fault a stop follows.</summary>
+    public void SetFaultIfNone(Exception fault) => Interlocked.CompareExchange(ref _fault, fault, null);
 
     /// <summary>Records a failed start, as the slot's fault and as the start's own outcome.</summary>
     public void SetStartFault(Exception fault)
@@ -223,6 +228,29 @@ internal sealed class HostedServiceSlot
         _stoppingCalledFor = null;
         return stoppingCalled;
     }
+
+    /// <summary>
+    /// Keeps a hook of the current instance that the shutdown stopped waiting for at its token, so the instance is disposed
+    /// only once it returns. Only transition bodies call it.
+    /// </summary>
+    public void KeepAbandonedHook(Task hook) => _abandonedHook = hook;
+
+    /// <summary>Takes the hook <see cref="KeepAbandonedHook"/> kept, or null.</summary>
+    public Task? TakeAbandonedHook()
+    {
+        var hook = _abandonedHook;
+        _abandonedHook = null;
+        return hook;
+    }
+
+    /// <summary>
+    /// Whether the last start body returned without starting because the shutdown had begun. Written by start bodies, read
+    /// by an awaited attach once its start completed.
+    /// </summary>
+    public bool StartRefusedByShutdown => Volatile.Read(ref _startRefusedByShutdown);
+
+    /// <summary>Records the outcome <see cref="StartRefusedByShutdown"/> reports. Only start bodies call it.</summary>
+    public void SetStartRefusedByShutdown(bool refused) => Volatile.Write(ref _startRefusedByShutdown, refused);
 
     /// <summary>Takes the instance <see cref="KeepStoppedInstance"/> kept, or null.</summary>
     public IHostedService? TakeStoppedInstance()

@@ -65,7 +65,7 @@ public class RecordingLifecycleService : IHostedLifecycleService
         return RecordAsync("Stop", null, false, cancellationToken);
     }
 
-    public Task StoppedAsync(CancellationToken cancellationToken) => RecordAsync("Stopped", null, false, cancellationToken);
+    public virtual Task StoppedAsync(CancellationToken cancellationToken) => RecordAsync("Stopped", null, false, cancellationToken);
 
     public override string ToString() => _name;
 

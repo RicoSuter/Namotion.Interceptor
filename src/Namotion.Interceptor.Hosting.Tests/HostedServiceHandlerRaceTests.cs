@@ -1542,16 +1542,23 @@ public class HostedServiceHandlerRaceTests
         Assert.True(instance.IsStarted);
         Assert.Equal(0, handler.InFlightTransitionCount);
 
-        using var stop = attachment.GetSlot().HoldAtTransition();
+        // Armed from inside the seam, which follows the stopping phase, so it holds the drain's own stop rather than
+        // the stopping transition ahead of it.
+        using var snapshot = handler.HoldAtDrainEnqueue();
+        TestHook? stop = null;
+        snapshot.OnReached = () => stop = attachment.GetSlot().HoldAtTransition();
 
         // Act
-        var stopping = host.StopAsync();
+        var stopping = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => host.StopAsync());
+        await snapshot.WaitUntilReachedAsync();
+        snapshot.Release();
 
         // Assert - the drain's own stop is held, so a drain that did not wait for it returns here.
         var returnedEarly = await Task.WhenAny(stopping, Task.Delay(DrainMustNotReturnWithin)) == stopping;
 
-        stop.Release();
+        stop!.Release();
         await stopping.WaitAsync(TestTimeouts.Default);
+        stop.Dispose();
 
         Assert.False(
             returnedEarly,

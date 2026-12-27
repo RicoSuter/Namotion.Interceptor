@@ -8,7 +8,7 @@ namespace Namotion.Interceptor.Hosting.Registration;
 /// resolves is never built, and <see cref="IHostedService"/> is the only hook the generic host offers
 /// for forcing that construction.
 /// </summary>
-internal sealed class SubjectActivation<T> : IHostedService, IAsyncDisposable, IDisposable
+internal sealed class SubjectActivation<T> : IHostedLifecycleService, IAsyncDisposable, IDisposable
     where T : class, IInterceptorSubject
 {
     private readonly IServiceProvider _serviceProvider;
@@ -85,6 +85,31 @@ internal sealed class SubjectActivation<T> : IHostedService, IAsyncDisposable, I
         await subject.ActivateHostedServiceAsync(_serviceProvider, handler, cancellationToken).ConfigureAwait(false);
     }
 
+    public Task StartingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>
+    /// Runs the stopping phase of the private context host, so the services it runs get <c>StoppingAsync</c> in the host's
+    /// stopping phase, while every other hosted service still runs.
+    /// </summary>
+    public async Task StoppingAsync(CancellationToken cancellationToken)
+    {
+        if (_host is not { } host)
+        {
+            return;
+        }
+
+        try
+        {
+            await host.StoppingAsync(cancellationToken).WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Past the host's shutdown deadline, the stopping phase continues unobserved.
+        }
+    }
+
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         if (_host is not { } host)
@@ -103,6 +128,8 @@ internal sealed class SubjectActivation<T> : IHostedService, IAsyncDisposable, I
             // Past the host's shutdown deadline, the stop continues unobserved.
         }
     }
+
+    public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <summary>Stops the host this activation holds, a no-op once it has been stopped.</summary>
     /// <remarks>

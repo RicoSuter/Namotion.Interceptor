@@ -61,7 +61,9 @@ public static class InterceptorHostingExtensions
     /// </summary>
     /// <remarks>
     /// The token bounds the wait and not the start, which runs to completion. A wait canceled before
-    /// the start faulted leaves the attachment on the subject with its fault recorded.
+    /// the start faulted leaves the attachment on the subject with its fault recorded. Once the host's
+    /// shutdown has begun, the attach is refused: the attachment is removed again and the call throws an
+    /// <see cref="OperationCanceledException"/>, at the latest when the shutdown completed.
     /// </remarks>
     public static async Task<IHostedServiceAttachment<T>> AttachHostedServiceAsync<T>(
         this IInterceptorSubject subject, Func<T> factory, CancellationToken cancellationToken)
@@ -78,9 +80,11 @@ public static class InterceptorHostingExtensions
         {
             await start.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
-        else if (handler.IsShuttingDown)
+
+        if (start is null ? handler.IsShuttingDown : attachment.Slot.StartRefusedByShutdown)
         {
-            // Refused, so removed again rather than left for a later host, as a faulted start is.
+            // Refused, before the enqueue or by the start body, so removed again rather than left for a later host, as a
+            // faulted start is.
             RemoveAttachment(subject, attachment);
             attachment.Slot.MarkDetached();
             await handler.CompleteRefusedCallAsync(cancellationToken).ConfigureAwait(false);
@@ -244,6 +248,11 @@ public static class InterceptorHostingExtensions
     /// token is handed to the instance's own <c>StopAsync</c> as well as bounding the wait, so a
     /// canceled token cuts the stop short; the instance is disposed either way.
     /// </summary>
+    /// <remarks>
+    /// Once the host's shutdown has begun, the detach removes the attachment but leaves the stop to the
+    /// shutdown, and the call throws an <see cref="OperationCanceledException"/>, at the latest when the
+    /// shutdown completed.
+    /// </remarks>
     public static async Task<bool> DetachHostedServiceAsync(
         this IInterceptorSubject subject, IHostedServiceAttachment attachment, CancellationToken cancellationToken)
     {
@@ -341,7 +350,8 @@ public static class InterceptorHostingExtensions
 
         var slot = attachment.GetSlot();
         stop = MarkDetachedAndEnqueueStop(subject, slot, handler, out var stoppingHandler, cancellationToken);
-        if (stoppingHandler is { IsShuttingDown: true })
+        stoppingHandler?.DetachEnqueuedTestHook?.Invoke();
+        if (stop is null && stoppingHandler is { IsShuttingDown: true })
         {
             // Left tracked, so the shutdown, whose snapshot came after the gate drained, stops it in its phases.
             refusingHandler = stoppingHandler;
@@ -382,7 +392,8 @@ public static class InterceptorHostingExtensions
         // the mark, which refuses every later take, so no owner the read misses can still appear.
         stoppingHandler = slot.Owner ?? handler;
 
-        // A stop enqueued during the shutdown would run ahead of the StoppingAsync of other services.
+        // A stop enqueued during the shutdown would run ahead of the StoppingAsync of other services. One enqueued just
+        // before the shutdown began still can, as a subject that leaves the graph during the shutdown does.
         return stoppingHandler is { IsShuttingDown: false }
             ? stoppingHandler.EnqueueAttachmentStop(subject, slot, cancellationToken)
             : null;

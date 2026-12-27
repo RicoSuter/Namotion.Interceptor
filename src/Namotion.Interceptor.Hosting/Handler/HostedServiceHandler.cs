@@ -35,6 +35,7 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
 
     private readonly TaskCompletionSource _stoppingPhaseCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _shutdownCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _shutdownSnapshotTaken = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>
     /// The token the shutdown runs on, which completes refused calls. Written before the gate drains, so every reader
@@ -116,6 +117,12 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
     /// ownership is released.
     /// </summary>
     internal Func<Task>? DrainReleaseTestHook { get; set; }
+
+    /// <summary>Invoked in an explicit detach between the enqueue of its stop and its read of the shutdown.</summary>
+    internal Action? DetachEnqueuedTestHook { get; set; }
+
+    /// <summary>The bound of the shutdown a disposal runs; a test seam, <see cref="DisposeStopTimeout"/> in production.</summary>
+    internal TimeSpan DisposeTimeout { get; set; } = DisposeStopTimeout;
 
     public void HandleLifecycleChange(SubjectLifecycleChange change)
     {
@@ -269,7 +276,8 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
             // and the release below makes this the only stop the drain can get onto that queue. Only
             // while still owned: the drain can finish and another handler take the slot before this
             // runs, and every release that can take this ownership first has already enqueued a stop
-            // behind the start.
+            // behind the start. A start that was already committed is therefore stopped ahead of the
+            // StoppingAsync of other services, as a subject that leaves the graph during the shutdown is.
             _ = EnqueueStopIfOwned(subject, slot, waitFor: SubjectStopToAwait(subject, slot), CancellationToken.None);
             slot.ReleaseOwnership(this);
         }
@@ -294,14 +302,13 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
     {
         try
         {
+            slot.SetStartRefusedByShutdown(false);
             await _gate.WaitForOpenAsync().ConfigureAwait(false);
-            if (!MayStart(subject, slot))
+            if (!MayStart(subject, slot)
+                || (startDeferral is not null && !await WaitForStartDeferralAsync(subject, slot, startDeferral).ConfigureAwait(false)))
             {
-                return;
-            }
-
-            if (startDeferral is not null && !await WaitForStartDeferralAsync(subject, slot, startDeferral).ConfigureAwait(false))
-            {
+                // Read by an awaited attach, which reports a start the shutdown kept from running as refused.
+                slot.SetStartRefusedByShutdown(_gate.IsDraining);
                 return;
             }
 
@@ -608,6 +615,12 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
                 // null check below is what makes a stop idempotent.
                 await _gate.WaitForOpenAsync().ConfigureAwait(false);
 
+                if (!isShutdown && slot.TakeStoppedInstance() is { } stoppedInstance)
+                {
+                    // Stopped by the shutdown and then removed, which released the slot ahead of the stopped phase.
+                    await FinishStoppedInstanceAsync(slot, stoppedInstance, cancellationToken).ConfigureAwait(false);
+                }
+
                 var instance = slot.Current;
                 if (instance is null)
                 {
@@ -635,7 +648,8 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
 
                     if (fault is not null)
                     {
-                        slot.SetFault(fault);
+                        // The first exception is the fault, so an execution fault this stop follows is kept.
+                        slot.SetFaultIfNone(fault);
                     }
                 }
                 finally
@@ -646,9 +660,13 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
                     {
                         slot.KeepStoppedInstance(instance);
                     }
-                    else if (slot.IsFactoryAttachment)
+                    else
                     {
-                        await DisposeInstanceAsync(instance).ConfigureAwait(false);
+                        var abandonedHook = slot.TakeAbandonedHook();
+                        if (slot.IsFactoryAttachment)
+                        {
+                            await DisposeAfterHooksAsync(instance, abandonedHook, hook: null).ConfigureAwait(false);
+                        }
                     }
                 }
             }
@@ -681,8 +699,8 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
 
     /// <summary>
     /// Runs one step of a stop and returns its failure, which it logs, or null. A canceled StopAsync is the caller's
-    /// token expiring rather than a failure, and so is a hook that token canceled. Never throws, because the dispose after
-    /// the steps still has to run.
+    /// token expiring rather than a failure, and so is a hook that token canceled or that awaited a call the shutdown
+    /// refused. Never throws, because the dispose after the steps still has to run.
     /// </summary>
     private async Task<Exception?> StopStepAsync(
         IHostedService instance, IInterceptorSubject subject, StopStep step, CancellationToken cancellationToken)
@@ -698,7 +716,9 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
             return null;
         }
         catch (OperationCanceledException exception)
-            when (step == StopStep.Stop || HostedServiceLifecycleHooks.IsCanceledBy(exception, cancellationToken))
+            when (step == StopStep.Stop
+                || HostedServiceLifecycleHooks.IsCanceledBy(exception, cancellationToken)
+                || (_gate.IsDraining && exception.CancellationToken == _shutdownToken))
         {
             return null;
         }
@@ -768,44 +788,85 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
     private Func<Task> CreateStoppingBody(HostedServiceSlot slot, CancellationToken cancellationToken)
         => async () =>
         {
-            if (slot.Current is IHostedLifecycleService)
+            if (slot.Current is IHostedLifecycleService and var instance)
             {
-                slot.MarkStoppingCalled(slot.Current);
-                await RunShutdownHookAsync(slot.Current, stopped: false, cancellationToken)
-                    .WaitAsync(cancellationToken)
-                    .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                slot.MarkStoppingCalled(instance);
+                var hook = RunShutdownHookAsync(instance, stopped: false, cancellationToken);
+                await hook.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (!hook.IsCompleted)
+                {
+                    slot.KeepAbandonedHook(hook);
+                }
             }
         };
 
     /// <summary>
-    /// The stopped phase's transition for a slot: StoppedAsync of the instance its shutdown stop kept, then the dispose of
-    /// a factory instance.
+    /// The stopped phase's transition for a slot: finishes the instance its shutdown stop kept.
     /// </summary>
     private Func<Task> CreateStoppedBody(HostedServiceSlot slot, CancellationToken cancellationToken)
         => async () =>
         {
-            if (slot.TakeStoppedInstance() is not { } instance)
+            if (slot.TakeStoppedInstance() is { } instance)
             {
-                return;
-            }
-
-            try
-            {
-                if (instance is IHostedLifecycleService)
-                {
-                    await RunShutdownHookAsync(instance, stopped: true, cancellationToken)
-                        .WaitAsync(cancellationToken)
-                        .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                }
-            }
-            finally
-            {
-                if (slot.IsFactoryAttachment)
-                {
-                    await DisposeInstanceAsync(instance).ConfigureAwait(false);
-                }
+                await FinishStoppedInstanceAsync(slot, instance, cancellationToken).ConfigureAwait(false);
             }
         };
+
+    /// <summary>
+    /// Calls StoppedAsync of an instance a shutdown stop kept, abandoned at the token, then disposes a factory instance once
+    /// every hook of it returned.
+    /// </summary>
+    private async Task FinishStoppedInstanceAsync(HostedServiceSlot slot, IHostedService instance, CancellationToken cancellationToken)
+    {
+        Task? hook = null;
+        try
+        {
+            if (instance is IHostedLifecycleService)
+            {
+                hook = RunShutdownHookAsync(instance, stopped: true, cancellationToken);
+                await hook.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
+        }
+        finally
+        {
+            var abandonedHook = slot.TakeAbandonedHook();
+            if (slot.IsFactoryAttachment)
+            {
+                await DisposeAfterHooksAsync(instance, abandonedHook, hook).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Disposes a factory instance at once, or, while a hook the shutdown abandoned at its token still runs, once it
+    /// returns, so an instance is never disposed under its own hook. One whose hook never returns is never disposed.
+    /// </summary>
+    private Task DisposeAfterHooksAsync(IHostedService instance, Task? abandonedHook, Task? hook)
+    {
+        if (abandonedHook is { IsCompleted: false } || hook is { IsCompleted: false })
+        {
+            _ = DisposeWhenHooksReturnAsync(instance, abandonedHook, hook);
+            return Task.CompletedTask;
+        }
+
+        return DisposeInstanceAsync(instance);
+    }
+
+    private async Task DisposeWhenHooksReturnAsync(IHostedService instance, Task? abandonedHook, Task? hook)
+    {
+        // Never faulted: RunShutdownHookAsync contains every failure, and DisposeInstanceAsync too.
+        if (abandonedHook is not null)
+        {
+            await abandonedHook.ConfigureAwait(false);
+        }
+
+        if (hook is not null)
+        {
+            await hook.ConfigureAwait(false);
+        }
+
+        await DisposeInstanceAsync(instance).ConfigureAwait(false);
+    }
 
     private async Task DisposeInstanceAsync(IHostedService instance)
     {
@@ -949,18 +1010,24 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
 
     /// <summary>
     /// Completes an awaited attach or detach that the shutdown refused, canceled: at once for an uncancelable token or the
-    /// shutdown's own token, and otherwise once that token or the shutdown's token is canceled, so a
-    /// <c>BackgroundService</c> that passes its stopping token sees it canceled, which its own stop does.
+    /// shutdown's own token, and otherwise once that token or the shutdown's token is canceled or the shutdown completed,
+    /// so a <c>BackgroundService</c> that passes its stopping token sees it canceled, which its own stop does.
     /// </summary>
     internal async Task CompleteRefusedCallAsync(CancellationToken cancellationToken)
     {
         var shutdownToken = _shutdownToken;
         if (cancellationToken.CanBeCanceled && cancellationToken != shutdownToken)
         {
-            await Task.WhenAny(
-                    Task.Delay(Timeout.Infinite, cancellationToken),
-                    Task.Delay(Timeout.Infinite, shutdownToken))
-                .ConfigureAwait(false);
+            // Also ends with the shutdown, whose token a shutdown that finished in time never cancels.
+            if (shutdownToken.CanBeCanceled)
+            {
+                using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, shutdownToken);
+                await _shutdownCompleted.Task.WaitAsync(either.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
+            else
+            {
+                await _shutdownCompleted.Task.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
 
             if (cancellationToken.IsCancellationRequested)
             {
@@ -973,24 +1040,18 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
 
     /// <summary>
     /// The stopping phase of the shutdown: refuses every later attach, detach and start and calls StoppingAsync of every
-    /// running service, which all run while every other service still runs. A repeated shutdown waits for the first.
+    /// running service, which all run while every other service still runs. A repeated call waits for the first call's
+    /// stopping phase, bounded by its own token, and not for the whole shutdown, which only <see cref="StopAsync"/> ends.
     /// </summary>
     public async Task StoppingAsync(CancellationToken cancellationToken)
     {
         if (Interlocked.CompareExchange(ref _shutdownPhase, StoppingPhaseBegun, NoShutdown) != NoShutdown)
         {
-            await _shutdownCompleted.Task.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            await _stoppingPhaseCompleted.Task.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             return;
         }
 
-        try
-        {
-            await RunStoppingPhaseAsync(cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _stoppingPhaseCompleted.TrySetResult();
-        }
+        await RunStoppingPhaseAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1006,7 +1067,9 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
         }
         else if (Interlocked.CompareExchange(ref _shutdownPhase, StopPhasesBegun, StoppingPhaseBegun) == StoppingPhaseBegun)
         {
-            await _stoppingPhaseCompleted.Task.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            // Untokened: the stop phases read the stopping phase's snapshot and must not overtake its StoppingAsync calls.
+            // The stopping phase is bounded by its own caller's token.
+            await _stoppingPhaseCompleted.Task.ConfigureAwait(false);
         }
         else
         {
@@ -1014,6 +1077,11 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
             return;
         }
 
+        await RunStopPhasesAndCompleteAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task RunStopPhasesAndCompleteAsync(CancellationToken cancellationToken)
+    {
         try
         {
             await RunStopPhasesAsync(cancellationToken).ConfigureAwait(false);
@@ -1029,6 +1097,19 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
 
     private async Task RunStoppingPhaseAsync(CancellationToken cancellationToken)
     {
+        try
+        {
+            await RunStoppingPhaseCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Set whichever call ran the phase, so a repeated StoppingAsync after a StopAsync that ran it returns as well.
+            _stoppingPhaseCompleted.TrySetResult();
+        }
+    }
+
+    private async Task RunStoppingPhaseCoreAsync(CancellationToken cancellationToken)
+    {
         _shutdownToken = cancellationToken;
         _gate.BeginDraining();
 
@@ -1043,7 +1124,8 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
         _liveSubjects.Clear();
 
         var snapshot = _stopOnDrain.ToArray();
-        _shutdownSnapshot = snapshot;
+        Volatile.Write(ref _shutdownSnapshot, snapshot);
+        _shutdownSnapshotTaken.TrySetResult();
 
         List<Task>? stoppings = null;
         foreach (var (slot, _) in snapshot)
@@ -1062,7 +1144,7 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
 
     private async Task RunStopPhasesAsync(CancellationToken cancellationToken)
     {
-        var snapshot = _shutdownSnapshot;
+        var snapshot = Volatile.Read(ref _shutdownSnapshot);
 
         if (DrainEnqueueTestHook is { } drainEnqueueTestHook)
         {
@@ -1137,7 +1219,9 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
 
     /// <summary>
     /// Runs the shutdown of <see cref="StopAsync"/> when it has not begun, so a host disposed without being stopped still
-    /// stops and disposes what this handler started and refuses every later start. Does nothing after a stop.
+    /// stops and disposes what this handler started and refuses every later start. After a <see cref="StoppingAsync"/>
+    /// alone it first waits for the stopping phase within the same timeout, and past it runs the stop phases anyway, as
+    /// every phase still runs past a deadline. Does nothing after a stop.
     /// </summary>
     /// <remarks>
     /// The container disposes in reverse creation order, so a service it created after the handler, such
@@ -1146,12 +1230,28 @@ internal sealed class HostedServiceHandler : IHostedLifecycleService, ILifecycle
     /// </remarks>
     public async ValueTask DisposeAsync()
     {
-        if (Volatile.Read(ref _shutdownPhase) == StopPhasesBegun)
+        var phase = Volatile.Read(ref _shutdownPhase);
+        if (phase == StopPhasesBegun)
         {
             return;
         }
 
-        using var timeout = new CancellationTokenSource(DisposeStopTimeout);
+        using var timeout = new CancellationTokenSource(DisposeTimeout);
+        if (phase == StoppingPhaseBegun)
+        {
+            // StopAsync waits for the stopping phase without a token, so the timeout bounds that wait here.
+            await _stoppingPhaseCompleted.Task.WaitAsync(timeout.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (!_stoppingPhaseCompleted.Task.IsCompleted
+                && Interlocked.CompareExchange(ref _shutdownPhase, StopPhasesBegun, StoppingPhaseBegun) == StoppingPhaseBegun)
+            {
+                // Past the deadline: stops every service whose queue the hung StoppingAsync does not hold. The snapshot is
+                // taken without awaiting anything a service controls, so this wait is short.
+                await _shutdownSnapshotTaken.Task.ConfigureAwait(false);
+                await RunStopPhasesAndCompleteAsync(timeout.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                return;
+            }
+        }
+
         await StopAsync(timeout.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
