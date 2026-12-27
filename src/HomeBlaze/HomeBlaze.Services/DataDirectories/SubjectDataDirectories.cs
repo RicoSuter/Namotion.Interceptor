@@ -204,8 +204,8 @@ public sealed class SubjectDataDirectories : ISubjectDataDirectoryProvider, ILif
     }
 
     /// <summary>
-    /// Cancels every waiting and every later <see cref="GetDataDirectoryAsync"/>, and drops the deletions of
-    /// <see cref="DeleteWhenReleased"/> that have not run. Deletes and releases nothing.
+    /// Cancels every waiting and every later <see cref="GetDataDirectoryAsync"/> other than one of the instance that owns
+    /// the id, and drops the deletions of <see cref="DeleteWhenReleased"/> that have not run. Deletes and releases nothing.
     /// </summary>
     public void Stop()
     {
