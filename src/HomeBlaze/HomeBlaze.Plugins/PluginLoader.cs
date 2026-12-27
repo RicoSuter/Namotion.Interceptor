@@ -1,3 +1,4 @@
+using HomeBlaze.Plugins.StaticAssets;
 using Microsoft.Extensions.Logging;
 using Namotion.NuGet.Plugins;
 using Namotion.NuGet.Plugins.Configuration;
@@ -14,15 +15,19 @@ public class PluginLoader : IDisposable
     private readonly PluginConfiguration? _config;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<PluginLoader> _logger;
+    private readonly PluginStaticAssets _staticAssets;
+    private readonly List<IDisposable> _staticAssetHandles = [];
     private int _disposed;
 
     public PluginLoader(
         PluginConfiguration? config,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        PluginStaticAssets staticAssets)
     {
         _config = config;
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger<PluginLoader>();
+        _staticAssets = staticAssets;
     }
 
     public NuGetPluginLoader? Loader => _loader;
@@ -55,6 +60,18 @@ public class PluginLoader : IDisposable
             }
         }
 
+        foreach (var plugin in result.LoadedPlugins)
+        {
+            try
+            {
+                _staticAssetHandles.Add(_staticAssets.Add(plugin));
+            }
+            catch (InvalidOperationException exception)
+            {
+                _logger.LogError(exception, "Static files of plugin '{Plugin}' are not served.", plugin.PackageName);
+            }
+        }
+
         _logger.LogInformation("Plugin loading complete: {Loaded} loaded, {Failed} failed.",
             result.LoadedPlugins.Count, result.Failures.Count);
 
@@ -65,6 +82,13 @@ public class PluginLoader : IDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
+            // Before the loader: with no cache directory it deletes its temporary cache, which holds the files.
+            foreach (var handle in _staticAssetHandles)
+            {
+                handle.Dispose();
+            }
+
+            _staticAssetHandles.Clear();
             _loader?.Dispose();
             _loader = null;
         }
