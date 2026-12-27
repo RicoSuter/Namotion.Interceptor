@@ -7,48 +7,6 @@ namespace Namotion.NuGet.Plugins.Tests.Resolution;
 public class HostPackageVersionResolverTests
 {
     [Fact]
-    public void WhenSinglePluginNeedsPackage_ThenUsesItsRange()
-    {
-        // Arrange
-        var requirements = new Dictionary<string, List<(string PluginName, VersionRange Range)>>
-        {
-            ["SharedLib"] = [("PluginA", VersionRange.Parse("[1.2.0, 2.0.0)"))]
-        };
-
-        // Act
-        var result = HostPackageVersionResolver.ResolveVersions(requirements);
-
-        // Assert
-        Assert.True(result.Success);
-        Assert.True(result.ResolvedRanges["SharedLib"].Satisfies(NuGetVersion.Parse("1.2.0")));
-        Assert.True(result.ResolvedRanges["SharedLib"].Satisfies(NuGetVersion.Parse("1.9.0")));
-        Assert.False(result.ResolvedRanges["SharedLib"].Satisfies(NuGetVersion.Parse("2.0.0")));
-    }
-
-    [Fact]
-    public void WhenMultiplePluginsHaveCompatibleRanges_ThenResolvesCommonSubset()
-    {
-        // Arrange
-        var requirements = new Dictionary<string, List<(string PluginName, VersionRange Range)>>
-        {
-            ["SharedLib"] =
-            [
-                ("PluginA", VersionRange.Parse("[1.2.0, 2.0.0)")),
-                ("PluginB", VersionRange.Parse("[1.3.0, )"))
-            ]
-        };
-
-        // Act
-        var result = HostPackageVersionResolver.ResolveVersions(requirements);
-
-        // Assert
-        Assert.True(result.Success);
-        Assert.False(result.ResolvedRanges["SharedLib"].Satisfies(NuGetVersion.Parse("1.2.0")));
-        Assert.True(result.ResolvedRanges["SharedLib"].Satisfies(NuGetVersion.Parse("1.3.0")));
-        Assert.True(result.ResolvedRanges["SharedLib"].Satisfies(NuGetVersion.Parse("1.9.0")));
-    }
-
-    [Fact]
     public void WhenPluginsHaveIncompatibleRanges_ThenReturnsConflict()
     {
         // Arrange
@@ -62,12 +20,10 @@ public class HostPackageVersionResolverTests
         };
 
         // Act
-        var result = HostPackageVersionResolver.ResolveVersions(requirements);
+        var conflicts = HostPackageVersionResolver.FindConflicts(requirements);
 
         // Assert
-        Assert.False(result.Success);
-        Assert.Single(result.Conflicts);
-        Assert.Equal("SharedLib", result.Conflicts[0].PackageName);
+        Assert.Equal("SharedLib", Assert.Single(conflicts).PackageName);
     }
 
     [Fact]
@@ -89,12 +45,10 @@ public class HostPackageVersionResolverTests
         };
 
         // Act
-        var result = HostPackageVersionResolver.ResolveVersions(requirements);
+        var conflicts = HostPackageVersionResolver.FindConflicts(requirements);
 
         // Assert
-        Assert.False(result.Success);
-        Assert.Single(result.Conflicts); // Only LibB conflicts
-        Assert.True(result.ResolvedRanges.ContainsKey("LibA")); // LibA resolved fine
+        Assert.Equal("LibB", Assert.Single(conflicts).PackageName);
     }
 
     [Fact]
@@ -111,11 +65,10 @@ public class HostPackageVersionResolverTests
         };
 
         // Act
-        var result = HostPackageVersionResolver.ResolveVersions(requirements);
+        var conflicts = HostPackageVersionResolver.FindConflicts(requirements);
 
         // Assert
-        Assert.True(result.Success);
-        Assert.Empty(result.Conflicts);
+        Assert.Empty(conflicts);
     }
 
     [Fact]
@@ -132,12 +85,10 @@ public class HostPackageVersionResolverTests
         };
 
         // Act
-        var result = HostPackageVersionResolver.ResolveVersions(requirements);
+        var conflicts = HostPackageVersionResolver.FindConflicts(requirements);
 
         // Assert
-        Assert.False(result.Success);
-        Assert.Single(result.Conflicts);
-        Assert.Equal("SharedLib", result.Conflicts[0].PackageName);
+        Assert.Equal("SharedLib", Assert.Single(conflicts).PackageName);
     }
 
     [Fact]
@@ -155,11 +106,10 @@ public class HostPackageVersionResolverTests
         };
 
         // Act
-        var result = HostPackageVersionResolver.ResolveVersions(requirements);
+        var conflicts = HostPackageVersionResolver.FindConflicts(requirements);
 
         // Assert
-        Assert.False(result.Success);
-        Assert.Single(result.Conflicts);
+        Assert.Single(conflicts);
     }
 
     [Fact]
@@ -172,11 +122,10 @@ public class HostPackageVersionResolverTests
         };
 
         // Act
-        var result = HostPackageVersionResolver.ResolveVersions(requirements);
+        var conflicts = HostPackageVersionResolver.FindConflicts(requirements);
 
         // Assert
-        Assert.True(result.Success);
-        Assert.Empty(result.Conflicts);
+        Assert.Empty(conflicts);
     }
 
     [Fact]
@@ -198,11 +147,9 @@ public class HostPackageVersionResolverTests
         };
 
         // Act
-        var result = HostPackageVersionResolver.ResolveVersions(requirements);
+        var conflicts = HostPackageVersionResolver.FindConflicts(requirements);
 
         // Assert
-        Assert.False(result.Success);
-        Assert.Single(result.Conflicts);
-        Assert.Equal("Conflicting", result.Conflicts[0].PackageName);
+        Assert.Equal("Conflicting", Assert.Single(conflicts).PackageName);
     }
 }

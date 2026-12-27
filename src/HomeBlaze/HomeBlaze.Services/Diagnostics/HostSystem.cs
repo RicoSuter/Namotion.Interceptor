@@ -195,7 +195,7 @@ public partial class HostSystem : BackgroundService,
         OperatingSystemName = SystemInformation.ReadOperatingSystemName();
         Architecture = RuntimeInformation.OSArchitecture.ToString();
         ProcessorCount = Environment.ProcessorCount;
-        IsContainer = SystemInformation.IsContainer();
+        IsContainer = ContainerDetection.IsContainer();
         ContainerCpuLimit = SystemInformation.ReadContainerCpuLimit();
         ContainerMemoryLimit = null;
 
