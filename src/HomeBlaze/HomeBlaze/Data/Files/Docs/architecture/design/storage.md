@@ -8,7 +8,7 @@ status: Implemented
 
 ## Overview
 
-HomeBlaze persists several categories of data through a pluggable storage layer. Live state is NOT persisted — it recovers from the source of truth (devices, peers) on restart. Everything else flows through `IStorageContainer`.
+HomeBlaze persists several categories of data through a pluggable storage layer. Live state is NOT persisted: it recovers from the source of truth (devices, peers) on restart. Everything else flows through `IStorageContainer`.
 
 ## What Is Stored
 
@@ -19,7 +19,7 @@ HomeBlaze persists several categories of data through a pluggable storage layer.
 | Documents | PDFs, images, data files linked to subjects | Binary blobs | Yes |
 | Metadata | Titles, icons and order in navigation, notes, links, tags and comments (see [Metadata](metadata.md)) | JSON (separate from subject config) | Yes |
 | Plugin configuration | NuGet feed URLs, package list | JSON | Yes |
-| Property values (live state) | Sensor readings, device status | — | No — recovers from field devices (satellites), peers via WebSocket Welcome snapshot (central/standby) |
+| Property values (live state) | Sensor readings, device status | N/A | No: recovers from field devices (satellites), peers via WebSocket Welcome snapshot (central/standby) |
 | Time-series history | Property change history | Via history sink (see [History](history.md)) | Yes (separate concern) |
 
 ### Recovery on Restart
@@ -29,7 +29,7 @@ Each layer recovers from its source of truth:
 | Instance | Recovers from | Mechanism |
 |----------|--------------|-----------|
 | Satellite | Field devices | Connectors reconnect, read current values |
-| Central UNS | Satellites | Satellites reconnect, send Welcome snapshot with full state. Disconnected satellites are not visible — central only shows live-connected data |
+| Central UNS | Satellites | Satellites reconnect, send Welcome snapshot with full state. Disconnected satellites are not visible. Central only shows live-connected data |
 | Standby | Primary | Reconnects, receives Welcome snapshot |
 
 ## Storage Abstraction [Implemented]
@@ -254,8 +254,8 @@ Page.md                     MarkdownFile
 
 Files in storage become subjects in the knowledge graph through two different paths:
 
-- **Subject files** — `.json` files with a `$type` discriminator are deserialized into typed subjects (e.g., `Motor`, `OpcUaServer`). The file is the persistence format; the subject is what appears in the graph. Only `[Configuration]` properties are persisted.
-- **Documents** — all other files (Markdown, PDFs, images, plain JSON without `$type`) become document subjects (`MarkdownFile`, `JsonFile`, `GenericFile`, or custom types via `[FileExtension]` plugins). The file content is the document itself, visible as-is in the knowledge graph.
+- **Subject files**: `.json` files with a `$type` discriminator are deserialized into typed subjects (e.g., `Motor`, `OpcUaServer`). The file is the persistence format; the subject is what appears in the graph. Only `[Configuration]` properties are persisted.
+- **Documents**: all other files (Markdown, PDFs, images, plain JSON without `$type`) become document subjects (`MarkdownFile`, `JsonFile`, `GenericFile`, or custom types via `[FileExtension]` plugins). The file content is the document itself, visible as-is in the knowledge graph.
 
 Documents are browsable in the subject tree, editable in the Blazor UI (Monaco editor for text files), and accessible via MCP tools: `browse` or `search` finds them, and `invoke_query` reads them, for example `ReadEvaluatedContent` of a Markdown page. Markdown files can also be changed through `ReplaceText`, `ReplaceContent` and `CreateMarkdownFile`, which write through the same path as the editor but leave blocks, other than layout blocks for agents with `edit_page_layout`, and other active content to the page editor, see [Changing pages](../../administration/ai-agents.md#changing-pages). JSON and other files have no such operations. Linking documents to other subjects (e.g., "this PDF is the manual for motor CNC-01") is done with the links of metadata, see [Notes, Links and Tags](../../administration/metadata.md#notes-links-and-tags).
 
@@ -265,7 +265,7 @@ Subjects marked with `[Configuration]` properties have their settings persisted 
 
 The `[State]` attribute marks runtime-only properties that are not persisted.
 
-`IConfigurationWriter` forms a chain resolved via the subject's parent hierarchy — the nearest parent that implements `IConfigurationWriter` handles persistence. This allows different storage containers to own different subtrees.
+`IConfigurationWriter` forms a chain resolved via the subject's parent hierarchy: the nearest parent that implements `IConfigurationWriter` handles persistence. This allows different storage containers to own different subtrees.
 
 A storage container stores one subject per JSON file, so a subject nested in that file's configuration through `[Configuration]` properties, such as a cell of a grid layout, is written by rewriting the whole file. A markdown page rewrites the block of the subject instead, see Write-back under [Markdown Pages](#markdown-pages-implemented). A writer returns `false` when it wrote nothing, because it stores no configuration that contains the subject or is not connected, and its caller has to report that instead of success. `RootManager` writes the root configuration file one save at a time, so two saves of the root at once neither fail on the open file nor let the earlier state overwrite the later one.
 
@@ -275,7 +275,7 @@ For single-instance deployments, local filesystem storage is sufficient. For HA 
 
 **Current state:** each node has its own local filesystem. No shared storage is implemented.
 
-**Planned approach:** use `FluentStorageContainer`'s pluggable backends to point HA pairs at shared storage (Azure Blob, S3, or similar). The storage abstraction already supports this — the missing pieces are:
+**Planned approach:** use `FluentStorageContainer`'s pluggable backends to point HA pairs at shared storage (Azure Blob, S3, or similar). The storage abstraction already supports this. The missing pieces are:
 - Ensuring concurrent read/write safety when two nodes share a backend
 - File locking or optimistic concurrency for configuration writes
 - Change notification across nodes (filesystem watcher only works locally; shared backends need a different notification mechanism)
@@ -284,7 +284,7 @@ For single-instance deployments, local filesystem storage is sufficient. For HA 
 
 ### Why This Architecture Is Resilient
 
-The "recover from source of truth" model means most data does NOT need backup for disaster recovery. Live state (property values, device status, derived properties) is never persisted — it is recovered automatically from external devices and peers on restart. This eliminates the largest and most complex category of data from the backup problem.
+The "recover from source of truth" model means most data does NOT need backup for disaster recovery. Live state (property values, device status, derived properties) is never persisted: it is recovered automatically from external devices and peers on restart. This eliminates the largest and most complex category of data from the backup problem.
 
 ### What Needs Backup
 
@@ -294,16 +294,16 @@ The "recover from source of truth" model means most data does NOT need backup fo
 | Knowledge files (Markdown, documents) | No | Operational documentation and runbooks lost |
 | Metadata (`.metadata.json` files) | No | Titles, icons, order, notes, links and tags lost |
 | Plugin configuration | No | Must reconfigure plugin list and feeds |
-| Time-series history | **No — this is the critical one** | Historical data is generated locally and cannot be recovered from devices. Once lost, it is gone |
-| Live state (property values) | **Yes** — recovers from devices/peers | No backup needed |
+| Time-series history | **No: this is the critical one** | Historical data is generated locally and cannot be recovered from devices. Once lost, it is gone |
+| Live state (property values) | **Yes**, recovers from devices/peers | No backup needed |
 | Audit trail (when implemented) | No | Compliance and debugging history lost |
 
 ### What Does NOT Need Backup
 
-- **Property values and device state** — recovered from field devices (satellites) or WebSocket Welcome snapshots (central/standby)
-- **Derived property values** — recomputed automatically from their dependencies
-- **Connector state** — reconnection re-establishes subscriptions and reads current values
-- **In-memory change queues** — transient by design; new changes flow immediately after restart
+- **Property values and device state**: recovered from field devices (satellites) or WebSocket Welcome snapshots (central/standby)
+- **Derived property values**: recomputed automatically from their dependencies
+- **Connector state**: reconnection re-establishes subscriptions and reads current values
+- **In-memory change queues**: transient by design; new changes flow immediately after restart
 
 ### Backup Approaches by Backend
 
@@ -312,7 +312,7 @@ The "recover from source of truth" model means most data does NOT need backup fo
 | Local filesystem | File copy, rsync, or filesystem snapshots | Copy files back, restart instance |
 | Azure Blob / S3 | Provider-native snapshots and versioning | Restore from snapshot, restart instance |
 | PostgreSQL | `pg_dump` or continuous archiving with point-in-time recovery | `pg_restore` to target state, restart instance |
-| GitOps | Already versioned — every change is a commit | `git revert` or `git checkout` to any previous state |
+| GitOps | Already versioned: every change is a commit | `git revert` or `git checkout` to any previous state |
 
 Time-series history has its own backup story, depending on the history sink:
 
@@ -328,7 +328,7 @@ No special DR mechanism is needed beyond restoring persisted files. The architec
 
 1. Restore configuration, knowledge files, and plugin config from backup to new nodes
 2. Restore history sink data from backup (if available)
-3. Start instances — subjects are instantiated from restored configuration
+3. Start instances: subjects are instantiated from restored configuration
 4. Connectors reconnect to field devices and recover current live state automatically
 5. Central receives Welcome snapshots from reconnecting satellites
 6. System is fully operational; only history between last backup and disaster is lost
@@ -340,7 +340,7 @@ The only unrecoverable data loss in a disaster is:
 - **Time-series history** recorded since the last history backup
 - **Audit trail entries** since the last backup (when implemented)
 
-Live state has zero data loss — it recovers to the current device state, not the backup-time state.
+Live state has zero data loss: it recovers to the current device state, not the backup-time state.
 
 ## Key Decisions
 
