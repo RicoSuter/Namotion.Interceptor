@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,7 +85,7 @@ public class SubjectDataDirectoryStorageTests : StorageTestBase
         var child = owner.Child!;
         var ownerDirectory = await owner.WhenStartedAsync();
         var childDirectory = await child.WhenStartedAsync();
-        var deleteOperation = owner.TryGetRegisteredSubject()!.GetDeleteOperation(browsableOnly: false)!;
+        var deleteOperation = GetDeleteOperation(owner);
 
         // Act
         await deleteOperation.InvokeAsync(null, null, CancellationToken.None);
@@ -183,6 +184,41 @@ public class SubjectDataDirectoryStorageTests : StorageTestBase
         Assert.True(Directory.Exists(directory));
         Assert.Contains(owner.DataDirectoryId!, await File.ReadAllTextAsync(nestedOwnerFile));
     }
+
+    [Fact]
+    public async Task WhenAFileHoldingAStorageIsDeleted_ThenTheFoldersOfTheOwnersInsideItAreKept()
+    {
+        // Arrange
+        var nestedDirectory = CreateTemporaryDirectory();
+        File.WriteAllText(Path.Combine(nestedDirectory.FullName, "Owner.json"), DataOwnerDevice.Serialize("nested", NewId()));
+        WriteFile("Nested.json", SerializeStorage(nestedDirectory.FullName));
+        WriteFile("Sibling.json", DataOwnerDevice.Serialize("sibling", NewId()));
+        var storage = await StartApplicationAsync();
+        var nested = Assert.IsType<FluentStorageContainer>(storage.Children["Nested"]);
+        await nested.InitialLoad.WaitAsync(TestTimeouts.Default);
+        var nestedOwner = Assert.IsType<DataOwnerDevice>(nested.Children["Owner"]);
+        var sibling = Assert.IsType<DataOwnerDevice>(storage.Children["Sibling"]);
+        var nestedOwnerDirectory = await nestedOwner.WhenStartedAsync();
+        var siblingDirectory = await sibling.WhenStartedAsync();
+
+        // Act
+        await GetDeleteOperation(nested).InvokeAsync(null, null, CancellationToken.None);
+        await nestedOwner.WhenStoppedAsync();
+
+        // The deletion of the sibling starts after the nested owner stopped, so a deletion of the nested owner's folder
+        // that the first delete started would have run before the sibling's folder is gone.
+        await GetDeleteOperation(sibling).InvokeAsync(null, null, CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => !Directory.Exists(siblingDirectory));
+
+        // Assert
+        Assert.False(File.Exists(GetFullPath("Nested.json")));
+        Assert.True(File.Exists(Path.Combine(nestedDirectory.FullName, "Owner.json")));
+        Assert.True(Directory.Exists(nestedOwnerDirectory));
+        Assert.Equal("nested", await File.ReadAllTextAsync(Path.Combine(nestedOwnerDirectory, DataOwnerDevice.StateFileName)));
+    }
+
+    private static MethodMetadata GetDeleteOperation(IInterceptorSubject subject)
+        => subject.TryGetRegisteredSubject()!.GetDeleteOperation(browsableOnly: false)!;
 
     private static string NewId() => Guid.NewGuid().ToString("N");
 
