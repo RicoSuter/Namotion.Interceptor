@@ -59,9 +59,11 @@ For the design rationale (pluggable backends, recovery behavior), see [Storage D
 
 | Extension | Subject Type | Description |
 |-----------|--------------|-------------|
-| `.json` | Configured type or `JsonFile` | Subject defined by `$type` property |
+| `.json` | Configured type, `UnknownSubject` or `JsonFile` | Subject defined by its `$type` property, or JSON data |
 | `.md` | `MarkdownFile` | Interactive page with expressions |
 | Other | `GenericFile` | Basic file representation |
+
+An `UnknownSubject` shows the reason with a warning icon and keeps its file unchanged. It is replaced by the real subject when its file is read again and the type can be created: when it is saved, changed on disk, or HomeBlaze restarts. See [Unknown Types](../architecture/design/storage.md#unknown-types) for details.
 
 ---
 

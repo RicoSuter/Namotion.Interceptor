@@ -139,6 +139,75 @@ public class PathFollowingTests
         }
     }
 
+    [Fact]
+    public async Task WhenAPlaceholderWithALongTypeNameIsShownOnAPhone_ThenItsTextWraps()
+    {
+        // Arrange
+        var name = $"Placeholder{Guid.NewGuid():N}";
+        var typeName = $"MyCompany.{new string('X', 90)}";
+        var filePath = _fixture.GetPagePath($"{name}.json");
+        await File.WriteAllTextAsync(filePath, $$"""{ "$type": "{{typeName}}" }""");
+        try
+        {
+            await _fixture.ReconcileStorageAsync();
+            var page = await _fixture.CreatePageAsync();
+            await page.SetViewportSizeAsync(390, 844);
+
+            // Act
+            await page.GotoAsync($"{_fixture.ServerAddress}pages/{name}");
+
+            // Assert
+            var placeholder = page.Locator("[data-testid='unknown-subject']");
+            await Assertions.Expect(placeholder).ToContainTextAsync(typeName, new() { Timeout = PageLoadTimeout });
+            var right = await placeholder.GetByText(typeName).EvaluateAsync<double>(
+                "element => { const range = document.createRange(); range.selectNodeContents(element); return range.getBoundingClientRect().right; }");
+            Assert.InRange(right, 0, 390);
+        }
+        finally
+        {
+            File.Delete(filePath);
+            await _fixture.ReconcileStorageAsync();
+        }
+    }
+
+    [Fact]
+    public async Task WhenPlaceholderTypeIsFixedAndSaved_ThenPageShowsRealSubject()
+    {
+        // Arrange - the test data is reset from the source before the server starts
+        var page = await _fixture.CreatePageAsync();
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/MistypedMotor");
+        await Assertions.Expect(page).ToHaveTitleAsync("MistypedMotor - HomeBlaze", new() { Timeout = PageLoadTimeout });
+        var placeholder = page.Locator("[data-testid='unknown-subject']");
+        await Assertions.Expect(placeholder).ToContainTextAsync("HomeBlaze.Samples.MistypedMotor", new() { Timeout = PageLoadTimeout });
+        await Assertions.Expect(placeholder).ToContainTextAsync("Check the type name, or that its plugin has loaded.");
+
+        var editMenu = page.Locator("[data-testid='edit-mode-menu']");
+        await Assertions.Expect(editMenu).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
+        await editMenu.ClickAsync();
+        await page.GetByText("Source").ClickAsync();
+
+        // The JSON editor appears once the file was read, so the content is set after that.
+        await page.WaitForFunctionAsync(
+            "() => window.monaco?.editor?.getEditors().length > 0",
+            null,
+            new() { Timeout = PageLoadTimeout });
+        await page.EvaluateAsync(
+            "content => monaco.editor.getEditors()[0].setValue(content)",
+            """
+            {
+              "$type": "HomeBlaze.Samples.Motor",
+              "name": "E2E Saved Motor"
+            }
+            """);
+        await Assertions.Expect(page.Locator(".monaco-editor .view-lines")).ToContainTextAsync("HomeBlaze.Samples.Motor\"");
+
+        // Act
+        await page.Locator("[data-testid='save-button'] button").ClickAsync();
+
+        // Assert
+        await Assertions.Expect(page).ToHaveTitleAsync("E2E Saved Motor - HomeBlaze", new() { Timeout = PageLoadTimeout });
+    }
+
     private IInterceptorSubject Root => _fixture.ServerServices.GetRequiredService<RootManager>().Root!;
 
     private static async Task<Motor> AddMotorAsync(IInterceptorSubject root, string path, string name)

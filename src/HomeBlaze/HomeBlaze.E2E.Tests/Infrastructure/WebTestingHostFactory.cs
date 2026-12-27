@@ -66,7 +66,7 @@ public class WebTestingHostFactory<TProgram> : WebApplicationFactory<TProgram>
         builder.UseSetting("PluginConfigurationPath", Path.Combine(AppContext.BaseDirectory, "TestData", "Plugins.json"));
 
         // The types of the tests are added by a hosted service that starts before every other one, so that the root
-        // loads their files as subjects and not as plain JSON files.
+        // loads their files as subjects and not as placeholders.
         builder.ConfigureServices(services => services.Insert(0, ServiceDescriptor.Singleton<IHostedService>(
             provider => new TestTypeRegistration(this, provider.GetRequiredService<TypeProvider>()))));
 
@@ -109,7 +109,24 @@ public class WebTestingHostFactory<TProgram> : WebApplicationFactory<TProgram>
         // Set CWD to the test output directory so relative paths in test configuration
         // (testRoot.json, ./TestData) resolve correctly regardless of where dotnet test is run from.
         Environment.CurrentDirectory = AppContext.BaseDirectory;
+
+        ResetTestData();
+
         return base.CreateHost(builder);
+    }
+
+    private static void ResetTestData()
+    {
+        // Tests write to the copied test data, and the build only copies a file again when its source is newer,
+        // so a run that stopped before restoring a file would hand its changes to the next run.
+        var sourceDirectory = TestDataSource.DirectoryPath;
+        var targetDirectory = Path.Combine(AppContext.BaseDirectory, "TestData");
+        foreach (var sourceFile in Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories))
+        {
+            var targetFile = Path.Combine(targetDirectory, Path.GetRelativePath(sourceDirectory, sourceFile));
+            Directory.CreateDirectory(Path.GetDirectoryName(targetFile)!);
+            File.Copy(sourceFile, targetFile, overwrite: true);
+        }
     }
 
     private sealed class TestTypeRegistration(WebTestingHostFactory<TProgram> factory, TypeProvider typeProvider) : IHostedService

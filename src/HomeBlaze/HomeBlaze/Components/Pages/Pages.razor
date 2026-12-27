@@ -8,6 +8,7 @@
 @using HomeBlaze.Services.Components
 @using HomeBlaze.Services.Navigation
 @using HomeBlaze.Storage.Abstractions
+@using HomeBlaze.Storage.Files
 @using Microsoft.AspNetCore.Components.Sections
 @using Microsoft.JSInterop
 @using Namotion.Interceptor.Blazor
@@ -73,7 +74,7 @@ else
                                     <CascadingValue Value="@((ISubjectRevealTarget)this)" IsFixed="true">
                                         <SubjectComponent @key="_componentKey"
                                                           Subject="@_subject"
-                                                          Type="SubjectComponentType.Page"/>
+                                                          Type="@ViewComponentType"/>
                                     </CascadingValue>
                                 </CascadingValue>
                             </div>
@@ -129,7 +130,7 @@ else
                 <CascadingValue Value="@((ISubjectRevealTarget)this)" Name="@ISubjectRevealTarget.SourceEditorName" IsFixed="true">
                     <SubjectComponent @key="_componentKey"
                                       Subject="@_subject"
-                                      Type="SubjectComponentType.Page"/>
+                                      Type="@ViewComponentType"/>
                 </CascadingValue>
             </div>
         }
@@ -403,6 +404,10 @@ else
 
     private static string GetTitle(IInterceptorSubject subject)
         => (subject as ITitleProvider)?.Title ?? subject.GetType().Name;
+
+    // A placeholder has no page component, because one would put it into the navigation.
+    private SubjectComponentType ViewComponentType =>
+        _subject is UnknownSubject ? SubjectComponentType.Widget : SubjectComponentType.Page;
 
     private bool CanEdit()
     {

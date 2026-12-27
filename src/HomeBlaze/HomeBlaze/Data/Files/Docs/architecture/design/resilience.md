@@ -85,7 +85,7 @@ Configuration is persisted as JSON files on disk.
 **Remaining questions to investigate:**
 - Should configuration files include a checksum or schema version for validation on load?
 - Should the system keep a backup of the last known good configuration and fall back on load failure?
-- How should the system behave if configuration references a subject type from a plugin that is no longer available?
+- Configuration that references a subject type from a plugin that is no longer available (answered): see [Unknown Types](storage.md#unknown-types).
 
 ### 7. Time Synchronization
 

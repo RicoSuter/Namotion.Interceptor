@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Abstractions;
@@ -16,6 +17,7 @@ internal sealed class FileSubjectFactory
 {
     private readonly SubjectTypeRegistry _typeRegistry;
     private readonly ConfigurableSubjectSerializer _serializer;
+    private readonly TypeProvider _typeProvider;
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger? _logger;
 
@@ -27,6 +29,7 @@ internal sealed class FileSubjectFactory
     {
         _typeRegistry = typeRegistry;
         _serializer = serializer;
+        _typeProvider = serviceProvider.GetRequiredService<TypeProvider>();
         _serviceProvider = serviceProvider;
         _logger = logger;
     }
@@ -51,9 +54,10 @@ internal sealed class FileSubjectFactory
     }
 
     /// <summary>
-    /// Creates the subject of a JSON file from its text: the configurable subject it describes,
-    /// or a <see cref="JsonFile"/> when the text is plain or invalid JSON. Logs the values that cannot be read, see
-    /// <see cref="LogSkippedProperties"/>, and returns them in <paramref name="skipped"/>.
+    /// Creates the subject of a JSON file from its text: the configurable subject it describes, a <see cref="JsonFile"/>
+    /// when the text is plain JSON or invalid JSON without a <c>$type</c>, or an <see cref="UnknownSubject"/> when its
+    /// <c>$type</c> cannot be created or the text is invalid JSON with a <c>$type</c>. Logs the values that cannot be
+    /// read, see <see cref="LogSkippedProperties"/>, and returns them in <paramref name="skipped"/>.
     /// </summary>
     public IInterceptorSubject CreateFromJson(
         IStorageContainer storage, string path, string json, out IReadOnlyCollection<SkippedConfigurationProperty> skipped)
@@ -65,6 +69,7 @@ internal sealed class FileSubjectFactory
 
         skipped = [];
         IInterceptorSubject? created = null;
+        Exception? creationException = null;
         var skippedProperties = new List<SkippedConfigurationProperty>();
         try
         {
@@ -84,18 +89,79 @@ internal sealed class FileSubjectFactory
             skipped = skippedProperties;
             return created;
         }
-        catch (JsonException exception)
-        {
-            // Expected, for example for a file that is still being written.
-            _logger?.LogDebug(exception, "Not valid JSON, read as a plain file: {Path}", path);
-        }
         catch (Exception exception)
         {
-            _logger?.LogError(exception, "Failed to deserialize JSON subject from: {Path}", path);
+            // Classified below, once the text is known to be valid JSON with a type.
+            creationException = exception;
             Release(created);
         }
 
-        return new JsonFile(storage, path);
+        // Read again only for a file that gives no subject, so the file of a subject is parsed once.
+        string? typeName;
+        try
+        {
+            typeName = ReadTypeName(json);
+        }
+        catch (JsonException exception)
+        {
+            // A file with a $type marker is a subject file whose content is corrupt, not plain data, so it stays
+            // visible as a placeholder instead of becoming a plain file. Expected for a file that is still being written.
+            if (!json.Contains("\"$type\"", StringComparison.Ordinal))
+            {
+                _logger?.LogDebug(exception, "Not valid JSON, read as a plain file: {Path}", path);
+                return new JsonFile(storage, path);
+            }
+
+            // Not a warning: the placeholder shows the error, and a file that is still being written would warn on every save.
+            _logger?.LogDebug(exception, "Invalid JSON with a $type marker in: {Path}", path);
+            return new UnknownSubject(storage, path, string.Empty, FormatInvalidJson(exception));
+        }
+
+        if (typeName is null)
+        {
+            return new JsonFile(storage, path);
+        }
+
+        string reason;
+        if (creationException is not null)
+        {
+            _logger?.LogError(creationException, "Failed to create subject of type {Type} from: {Path}", typeName, path);
+
+            // The message of the constructor rather than an inner cause: only the wrapper of reflection is unwrapped.
+            reason = creationException is TargetInvocationException { InnerException: { } inner } ? inner.Message : creationException.Message;
+        }
+        else
+        {
+            reason = _typeProvider.TryGetType(typeName, out _)
+                ? UnknownSubject.TypeNotConfigurableReason
+                : UnknownSubject.TypeNotLoadedReason;
+        }
+
+        return new UnknownSubject(storage, path, typeName, reason);
+    }
+
+    // The reader counts lines from zero and ends its message with that position, while an editor counts from one.
+    private static string FormatInvalidJson(JsonException exception)
+    {
+        var positionStart = exception.Message.IndexOf(" LineNumber: ", StringComparison.Ordinal);
+        var message = positionStart < 0 ? exception.Message : exception.Message[..positionStart];
+        return $"Invalid JSON on line {exception.LineNumber + 1}: {message}";
+    }
+
+    /// <summary>Reads the <c>$type</c> of a JSON object, or null when the text is no object or has no such string.</summary>
+    /// <exception cref="JsonException">The text is not valid JSON.</exception>
+    private static string? ReadTypeName(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        if (document.RootElement.ValueKind != JsonValueKind.Object ||
+            !document.RootElement.TryGetProperty(ConfigurableSubjectSerializer.TypeDiscriminatorPropertyName, out var typeElement) ||
+            typeElement.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        var typeName = typeElement.GetString();
+        return string.IsNullOrWhiteSpace(typeName) ? null : typeName;
     }
 
     /// <summary>
