@@ -172,6 +172,7 @@ The navigation follows pages that are added, removed or changed while a browser 
 
 - **Sidebar.** The menu updates right after a page is added, removed or changed, including the contents of every expanded folder. A folder appears once it contains a page for the sidebar, at any depth.
 - **Top bar.** The top bar, including the entries of its menu, updates right after a page is added, removed or changed. It shows the pages with `location: AppBar` and the subjects whose metadata sets `location` to `AppBar`, from every folder.
+- **Open page.** A page that is open under `/pages/...` follows a subject that is added or replaced at its path, such as when the `$type` of its file changes, and shows the new subject without a reload. Unsaved changes in its editor are discarded when the subject is replaced or removed.
 
 How the navigation follows changes, how quickly, and what it does not follow is described in [Navigation](../architecture/design/navigation.md).
 
