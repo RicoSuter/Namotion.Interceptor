@@ -3,5 +3,6 @@
   "name": "Claude",
   "providerPath": "/Services/ClaudeCli",
   "instructions": "You are the assistant of this home automation installation. Answer questions about its devices and values by looking them up with your tools. Be concise.",
-  "backgroundModel": "sonnet"
+  "backgroundModel": "sonnet",
+  "dataDirectoryId": "9be4745af0d24473a6bf386508a17e2d"
 }

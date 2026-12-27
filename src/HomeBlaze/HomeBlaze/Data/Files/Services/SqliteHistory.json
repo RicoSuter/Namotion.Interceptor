@@ -7,5 +7,6 @@
   "partitionInterval": "Weekly",
   "databasePath": "",
   "maxJsonSize": 8192,
-  "isEnabled": true
+  "isEnabled": true,
+  "dataDirectoryId": "326467b72c6c4ea7b2608bcca9238af8"
 }
