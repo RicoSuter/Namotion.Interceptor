@@ -61,11 +61,7 @@ internal sealed class UniFiConnectionLoop
         while (!stoppingToken.IsCancellationRequested)
         {
             var hostAddress = UpdateHostAddress();
-            try
-            {
-                await LoadKnownClientsAsync(stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            if (!await TryRestoreKeptKnownClientsAsync(stoppingToken))
             {
                 break;
             }
@@ -116,9 +112,33 @@ internal sealed class UniFiConnectionLoop
     internal static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>
+    /// Restores the clients of a console that keeps them already, before it connects. Getting the first data folder
+    /// rewrites the configuration, which a console that never polls must not cause, so the others get theirs before
+    /// the first applied poll.
+    /// </summary>
+    /// <returns>False when the service stopped meanwhile.</returns>
+    private async Task<bool> TryRestoreKeptKnownClientsAsync(CancellationToken stoppingToken)
+    {
+        if (_console.KnownClientStore is null && _console.DataDirectoryId is null)
+        {
+            return true;
+        }
+
+        try
+        {
+            await LoadKnownClientsAsync(stoppingToken);
+            return true;
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Creates the known client store when none is set and the subject has a data folder, and restores the clients of
     /// its file once the store exists. A subject created at runtime can start before it has a data folder, so this runs
-    /// before every connection and every applied poll until it succeeds.
+    /// until it succeeds.
     /// </summary>
     private async Task LoadKnownClientsAsync(CancellationToken stoppingToken)
     {

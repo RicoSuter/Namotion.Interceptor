@@ -630,7 +630,7 @@ public class UniFiConsoleLoopTests
             Attach(CreateContext(new FakePathResolver(), directories), test.Console);
             await test.StartAsync();
             await test.WaitForTimerAsync(1);
-            Assert.True(directories.RequestCount > 1);
+            Assert.Equal(1, directories.RequestCount);
             Assert.Null(test.Console.KnownClientStore);
 
             // Act
@@ -641,6 +641,59 @@ public class UniFiConsoleLoopTests
             // Assert
             Assert.NotNull(test.Console.KnownClientStore);
             Assert.Single(logger.Warnings, warning => warning.Contains("data folder", StringComparison.Ordinal));
+        }
+        finally
+        {
+            await test.DisposeAsync();
+            DeleteDirectory(dataDirectory);
+        }
+    }
+
+    [Theory]
+    [InlineData(null, ApiKey)]
+    [InlineData(HostAddress, null)]
+    [InlineData(HostAddress, "rejected-api-key")]
+    public async Task WhenAConsoleWithoutADataFolderCannotPoll_ThenNoDataFolderIsRequested(string? hostAddress, string? apiKey)
+    {
+        // Arrange
+        var dataDirectory = CreateDataDirectoryPath();
+        var directories = new TestSubjectDataDirectories(dataDirectory);
+        await using var test = new TestConsole(_ => Fixtures.CreateHandler()
+            .Override("/info", HttpStatusCode.Unauthorized, UnauthorizedBody));
+        test.Console.HostAddress = hostAddress;
+        test.Console.ApiKey = apiKey;
+        Attach(CreateContext(new FakePathResolver(), directories), test.Console);
+
+        // Act
+        await test.StartAsync();
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => test.Console.StatusMessage is not (null or "Connecting..."),
+            message: "The console should report why it does not poll.");
+
+        // Assert
+        Assert.Equal(0, directories.RequestCount);
+        Assert.Null(test.Console.DataDirectoryId);
+    }
+
+    [Fact]
+    public async Task WhenAnUnconfiguredConsoleHasADataFolder_ThenTheStoredClientsAreRestored()
+    {
+        // Arrange
+        var dataDirectory = CreateDataDirectoryPath();
+        var expectedFile = Path.Combine(TestSubjectDataDirectories.GetDirectory(dataDirectory), "known-clients.json");
+        new UniFiKnownClientStore(expectedFile).Save(new KnownClientFile(SiteId.ToString(), StoredClients()));
+        var test = new TestConsole(_ => Fixtures.CreateHandler());
+        try
+        {
+            test.Console.HostAddress = null;
+            test.Console.DataDirectoryId = TestSubjectDataDirectories.DataDirectoryId;
+            Attach(CreateContext(new FakePathResolver(), new TestSubjectDataDirectories(dataDirectory)), test.Console);
+
+            // Act
+            await test.StartAsync();
+
+            // Assert
+            await AsyncTestHelpers.WaitUntilAsync(() => test.Console.Clients.Count == 2, message: "The console should restore the stored clients.");
         }
         finally
         {
