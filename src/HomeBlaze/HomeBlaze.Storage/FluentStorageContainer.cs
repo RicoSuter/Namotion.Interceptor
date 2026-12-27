@@ -58,6 +58,7 @@ public partial class FluentStorageContainer :
     private readonly ILogger<FluentStorageContainer>? _logger;
 
     private readonly SemaphoreSlim _connectGate = new(1, 1);
+    private readonly TaskCompletionSource _initialLoad = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     // Guards the status together with which connection is the current one, so that neither a pass of an ended
     // connection nor a connect that a Dispose overtook writes the status. Never held across an await.
@@ -144,6 +145,9 @@ public partial class FluentStorageContainer :
     /// </summary>
     [State]
     public partial StorageStatus Status { get; set; }
+
+    /// <inheritdoc />
+    public Task InitialLoad => _initialLoad.Task;
 
     /// <inheritdoc />
     public partial ImmutableArray<string> ChildOrder { get; private set; }
@@ -306,6 +310,7 @@ public partial class FluentStorageContainer :
                 if (!_isDisposed && _connection is null)
                 {
                     Status = StorageStatus.Error;
+                    _initialLoad.TrySetResult();
                 }
             }
 
@@ -433,6 +438,11 @@ public partial class FluentStorageContainer :
             }
 
             throw;
+        }
+        finally
+        {
+            // Connects run one at a time, so the first to get here is the first attempt.
+            _initialLoad.TrySetResult();
         }
     }
 
@@ -1274,6 +1284,7 @@ public partial class FluentStorageContainer :
         // Ended outside the lock, because canceling it runs code of the work it cancels.
         connection?.Dispose();
         base.Dispose();
+        _initialLoad.TrySetResult();
     }
 
     /// <summary>

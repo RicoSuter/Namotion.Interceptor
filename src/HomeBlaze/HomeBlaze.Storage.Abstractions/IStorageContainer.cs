@@ -19,6 +19,16 @@ public interface IStorageContainer
     StorageStatus Status { get; }
 
     /// <summary>
+    /// Completes once the first connection attempt has ended: the storage was loaded, connecting or loading it
+    /// failed, or the container was disposed. It never faults or cancels, so read <see cref="Status"/> for the
+    /// outcome. A later reconnect does not reset it.
+    /// </summary>
+    /// <remarks>
+    /// The loaded subjects are in the tree when it completes, but their hosted services may not have started yet.
+    /// </remarks>
+    Task InitialLoad { get; }
+
+    /// <summary>
     /// Gets a snapshot of the names under which the direct children of this container are stored: a subject
     /// stored as a JSON file without the file extension, any other file with its extension, and a folder
     /// with its folder name.

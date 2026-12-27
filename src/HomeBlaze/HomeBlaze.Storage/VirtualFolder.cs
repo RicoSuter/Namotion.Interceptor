@@ -51,6 +51,9 @@ public partial class VirtualFolder : ITitleProvider, IIconProvider, IStorageCont
     public StorageStatus Status => Storage.Status;
 
     /// <inheritdoc />
+    public Task InitialLoad => Storage.InitialLoad;
+
+    /// <inheritdoc />
     public IReadOnlyCollection<string> ChildNames => [.. Children.Keys];
 
     public VirtualFolder(IStorageContainer storage, string relativePath)

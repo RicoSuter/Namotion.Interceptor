@@ -154,6 +154,7 @@ namespace HomeBlaze.Storage
         [Namotion.Interceptor.Attributes.Derived]
         public string IconColor { get; }
         public string IconName { get; }
+        public System.Threading.Tasks.Task InitialLoad { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public int ReconcileIntervalSeconds { get; set; }
         [HomeBlaze.Abstractions.Attributes.State]
@@ -229,6 +230,7 @@ namespace HomeBlaze.Storage
         [Namotion.Interceptor.Registry.Attributes.InlinePaths]
         public System.Collections.Generic.Dictionary<string, Namotion.Interceptor.IInterceptorSubject> Children { get; set; }
         public string IconName { get; }
+        public System.Threading.Tasks.Task InitialLoad { get; }
         public string RelativePath { get; }
         public HomeBlaze.Storage.Abstractions.StorageStatus Status { get; }
         public HomeBlaze.Storage.Abstractions.IStorageContainer Storage { get; }
