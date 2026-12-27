@@ -86,7 +86,7 @@ Do not change the files of this folder while a loader uses it. Without a `CacheD
 | `HostDependencies` | `HostDependencyResolver?` | `null` | Host dependency map; the packages in it are provided by the host, skipped during resolution and version-checked |
 | `HostIdentifier` | `string?` | `null` | Host identifier for matching assembly-level host package attributes. When null, attribute discovery is skipped. |
 | `CacheDirectory` | `string?` | `null` | Local directory for downloaded packages (auto-generated temp dir if null) |
-| `IncludePrerelease` | `bool` | `false` | Whether to include pre-release package versions when resolving |
+| `IncludePrerelease` | `bool` | `false` | Whether a plugin package without a version may load a pre-release as its latest version; dependencies follow their ranges, see [Dependency Resolution](#dependency-resolution) |
 | `VerifyReferences` | `bool` | `false` | Whether each plugin's assemblies are checked after loading and a plugin whose references do not resolve is rejected, see [Reference Verification](#reference-verification) |
 
 The `CacheDirectory` option controls where extracted packages are stored. When omitted, a temporary directory with a unique name is created per loader instance -- packages are re-downloaded on every application restart. Set `CacheDirectory` to a stable path (e.g., `Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MyApp", "plugins")`) to cache packages across restarts. When using multiple `NuGetPluginLoader` instances in the same process, sharing a single `CacheDirectory` is recommended to avoid redundant downloads.
@@ -257,7 +257,7 @@ Everything else in the JSON file is consumer-defined and opaque to the loader. T
 }
 ```
 
-In this example, the loader reads `schemaVersion` and `hostDependencies`. The consuming application (e.g., HomeBlaze) reads `minimumHostVersion` and `diRegistrations` from `plugin.PluginManifest` -- no coupling between the loader and any specific consumer.
+In this example, the loader reads `schemaVersion` and `hostDependencies`. The consuming application reads `minimumHostVersion` and `diRegistrations` from `plugin.PluginManifest` -- no coupling between the loader and any specific consumer.
 
 ### Accessing the manifest
 
@@ -278,16 +278,18 @@ If the package does not contain a `plugin.json`, `PluginManifest` is `null`. If 
 
 ## Feeds and Authentication
 
-Configure multiple NuGet feeds with optional API key authentication. Downloads are retried up to 5 times with exponential backoff on transient HTTP errors.
+Configure multiple NuGet feeds with optional API key authentication. The NuGet client retries requests to HTTP feeds, downloads included, on transient errors. The loader's logger receives the client's retries and errors as warnings and its other messages, such as each HTTP request, as debug messages.
 
 ### Feed resolution order
 
-Feeds are tried in the order they are listed. When searching for a package:
-- If a feed **has the package**: it is used immediately; subsequent feeds are not tried.
-- If a feed **does not have the package** (not found): the next feed is tried.
-- If a feed **fails** (network error, authentication error): the error propagates immediately. Subsequent feeds are **not** tried as a fallback.
+Feeds are tried in the order they are listed. When choosing the version of a package (see [Dependency Resolution](#dependency-resolution)):
+- If a feed **has a matching version**: the version is chosen from this feed alone; subsequent feeds are not tried, even if they have a lower matching version.
+- If a feed **has no matching version** (the package is not found, or none of its versions satisfies the range): the next feed is tried.
+- If a feed **fails** (network error, authentication error, unreadable package): the plugin fails immediately with the feed's name, the package and the cause, such as the HTTP status code. Subsequent feeds are **not** tried as a fallback.
 
-This means feed order implies trust priority. An internal feed listed before nuget.org ensures internal packages are always resolved from the trusted source. If that feed is unreachable, loading fails rather than silently falling back to a public feed -- preventing dependency confusion attacks.
+A package is downloaded from the first feed that has the chosen version, which is the feed that decided.
+
+This means feed order implies trust priority. An internal feed listed before nuget.org resolves internal packages from the trusted source as long as it has a matching version. A range that only a later feed satisfies resolves there, so reserve the prefix of internal packages on public feeds or keep the internal feed complete. If the internal feed is unreachable, loading fails rather than silently falling back to a public feed -- preventing dependency confusion attacks. NuGet's restore instead picks the best matching version across all sources, where a public package of the same name with a lower matching version would win.
 
 Feeds can be remote NuGet V3 service index URLs or local folder paths. The NuGet SDK resolves packages from local directories natively, so a folder containing `.nupkg` files works as a feed without any special handling.
 
@@ -375,7 +377,7 @@ All failures are isolated to the affected plugin while other plugins continue lo
 - **No available version of a shared host package in the range all plugins accept, or its download fails** -- reported in `NuGetPluginLoadResult.Failures` for every plugin that requires it
 - **A shared host package depends on a package that the host does not provide and that is not host-shared** -- reported in `NuGetPluginLoadResult.Failures` with a reason that names both packages, see [External host packages](#external-host-packages)
 - **Package not found or download error** -- reported in `NuGetPluginLoadResult.Failures`
-- **Dependency resolution failure** -- reported in `NuGetPluginLoadResult.Failures`
+- **Dependency resolution failure** -- reported in `NuGetPluginLoadResult.Failures`, with NuGet's dependency paths for the failures restore reports, see [Dependency Resolution](#dependency-resolution)
 - **Load context or plugin creation error**: reported in `NuGetPluginLoadResult.Failures`
 - **Assembly load error or unresolved references, when `VerifyReferences` is on**: reported in `NuGetPluginLoadResult.Failures`, see [Reference Verification](#reference-verification). With the option off, an assembly that fails to load is logged and skipped.
 
@@ -477,7 +479,7 @@ flowchart TD
     D2 --> E["Phase 6: Load Host Packages"]
     E --> F["Phase 7: Load Plugins"]
 
-    A -.- A1["Recursively resolve transitive\ndependency trees via NuGet API\n(skips known host dependencies\nand shared framework packages)"]
+    A -.- A1["Resolve each dependency graph\nwith NuGet's restore algorithm\n(known host dependencies and\nshared framework packages are leaves)"]
     B -.- B1["Categorize each dependency\nas host, entry, or isolated"]
     C -.- C1["Check the required versions\nof deps.json host packages\nagainst the host"]
     D -.- D1["Download packages not\nalready in local cache"]
@@ -486,9 +488,33 @@ flowchart TD
     F -.- F1["Create isolated AssemblyLoadContext\nper plugin, load assemblies,\noptionally verify references"]
 ```
 
-The library is fully standalone with no application-specific dependencies. It uses the NuGet SDK (`NuGet.Protocol`, `NuGet.Frameworks`) for package resolution and download, and .NET's `AssemblyLoadContext` (collectible) for isolation and unloading.
+The library is fully standalone with no application-specific dependencies. It uses the NuGet SDK (`NuGet.Protocol`, `NuGet.Frameworks`, `NuGet.DependencyResolver.Core`) for package resolution and download, and .NET's `AssemblyLoadContext` (collectible) for isolation and unloading.
 
-Transitive dependencies are resolved recursively using the NuGet V3 API. For each package, the loader reads its dependency groups, selects the group matching the host's target framework, and resolves each dependency to the highest version satisfying the declared version range that supports the host's target framework, so a dependency release for a newer framework only is skipped. When multiple packages require the same transitive dependency, the highest resolved version is used.
+### Dependency Resolution
+
+The loader resolves the dependency graph of each plugin with NuGet's restore algorithm, the dependency walker and graph analysis of `NuGet.DependencyResolver.Core`, and reads the versions and the dependency group for the host's target framework from the feeds as restore does, so a plugin gets the versions `dotnet restore` resolved when it was built:
+
+- **A plugin package** loads in the version of its `NuGetPluginReference`, or else in the highest listed version that fits the host's target framework (see below), stable unless `IncludePrerelease`, of the first feed with one. Unlisted versions do not count, as with `dotnet add package`.
+- **A dependency** resolves to the lowest version that satisfies its range, so a new release on a feed, such as a new major for `>= 4.0.0`, does not change what loads. A pre-release resolves only for a range with a pre-release bound, regardless of `IncludePrerelease`, and unlisted versions count. A newer patch, such as a security fix, loads once the plugin author raises the range and republishes the plugin, or once the host references the package, which makes it a host package, see [Dependency Classification](#dependency-classification).
+- **The nearest range wins**: when a package and one of its descendants require the same package, the nearer range decides, also over the upper bound of the farther one (restore warns with NU1608).
+- **Cousins**: a package required on different paths resolves to the highest of the versions these paths resolve to. The dependencies of a losing version are neither downloaded nor checked.
+
+Resolution fails the plugin, with NuGet's dependency paths in the reason, where restore fails a build with the defaults of the .NET SDK:
+
+- **NU1108**: a cycle, such as `A -> B -> A`.
+- **NU1107**: a range the chosen version does not satisfy, such as cousins that require `[1.0.0]` and `[2.0.0]`.
+- **NU1605**: a downgrade, such as `A [1.0.0]` beside `B -> A >= 2.0.0`. Restore warns, and the .NET SDK treats this warning as an error.
+- **NU1106**: requests the algorithm cannot decide between, when disputed versions of two packages each lie beneath a disputed version of the other, such as dependencies on `NuGet.Packaging` 4.9.4, which depends on `NuGet.Packaging.Core`, and on the `NuGet.Packaging.Core` 5.11.6 facade, which depends on `NuGet.Packaging` 5.11.6. The legacy resolver of restore (`RestoreUseLegacyDependencyResolver`) fails the same way, while the default resolver of the .NET 10 SDK loads both in 5.11.6. A direct dependency on the higher version, here `NuGet.Packaging` 5.11.6, avoids it by the nearest range.
+- A missing package.
+
+A package version of the result must also fit the host's target framework: each of its `lib` and `ref` folders, where present, needs a folder for the target framework or a compatible one, the rule by which the loader picks the assemblies it loads from `lib`. A package without such folders fits every framework. As with restore, a later version in the range does not replace one that does not fit. Unlike restore, there is no `AssetTargetFallback`, so a .NET Framework-only package (only `lib/net4xx`), which restore accepts with warning NU1701, fails the plugin.
+
+Two deliberate differences remain:
+
+- **Feed order is trust order**: the first feed with a matching version decides, see [Feed resolution order](#feed-resolution-order), where restore takes the best match across all feeds.
+- **Packages the host provides**, those of `HostDependencies` and those named after a shared framework assembly, are leaves: they are neither looked up nor downloaded, their dependencies are not walked, and the ranges required of them are checked by major and minor version against the host's version, also where restore would report a downgrade, see [Version Validation Rules](#version-validation-rules).
+
+A load call lists the versions of a package once per feed, so all its plugins see the same versions. To read the dependencies of a package version on an HTTP feed, the NuGet client downloads the whole package into the user-wide NuGet HTTP cache (`NUGET_HTTP_CACHE_PATH`, `dotnet nuget locals http-cache --list` shows where), also for losing versions, and the framework check and the download read it from there. That cache lies outside `CacheDirectory`, grows with these packages and is not cleared with the plugin cache. Its entries are served for up to 30 minutes, so a package republished under the same version can load stale for that long, and after they expire a restart reads the packages from the feed again, also those the plugin cache holds. Folder feeds are read directly.
 
 ### Dependency Classification
 
@@ -533,7 +559,7 @@ The distinction between priority 2, 3, and 4 matters at runtime:
 
 The ranges plugins require of an external host package are checked against the version already loaded and across plugins, see [Version Validation Rules](#version-validation-rules).
 
-The default context holds one version of each external host package, which every plugin that requires it uses, and `NuGetPluginDependency.Version` reports. Phase 6 loads the version that an earlier `LoadPluginsAsync` call loaded, on this or another loader in the process. Otherwise it loads the highest version that one of the plugins still loading resolved within the common range of these plugins. Phase 6 selects the versions of all external host packages before it registers any: the plugins that require any package without such a version fail together, as do those of a package whose download fails, and the selection starts over without them. So only plugins that fail later, when their assemblies load, can narrow a range. This is deterministic regardless of plugin enumeration order and dependency declaration order. With separate cache directories, a loader that reuses a version another loader loaded downloads its own copy, so its feeds must also provide that version.
+The default context holds one version of each external host package, which every plugin that requires it uses, and `NuGetPluginDependency.Version` reports. Phase 6 loads the version that an earlier `LoadPluginsAsync` call loaded, on this or another loader in the process. Otherwise it loads the highest version that one of the plugins still loading resolved within the common range of these plugins, which with one feed is the lowest version all of them accept, since each resolves the lowest version in its range. A plugin of a later call that requires a higher minimum fails with a reason that names the version already loaded. Phase 6 selects the versions of all external host packages before it registers any: the plugins that require any package without such a version fail together, as do those of a package whose download fails, and the selection starts over without them. So only plugins that fail later, when their assemblies load, can narrow a range. This is deterministic regardless of plugin enumeration order and dependency declaration order. With separate cache directories, a loader that reuses a version another loader loaded downloads its own copy, so its feeds must also provide that version.
 
 A loaded version stays registered while a loader holds it. At the start and end of each `LoadPluginsAsync` call, a loader releases the external host packages that none of its loaded plugins requires, such as those of plugins that failed or that `UnloadPlugin` unloaded, and disposing the loader releases all of them. Once an assembly of the package is resolved into the default context, it stays loaded and its version stays registered for the rest of the process; only a package whose assemblies were never resolved is forgotten when its last loader releases it.
 
@@ -618,7 +644,7 @@ When extracting assemblies from a `.nupkg`, the loader uses the NuGet `Framework
 
 ### Version Validation Rules
 
-The loader checks versions in three places. Each plugin's requirements are the version ranges that its package and its transitive dependencies declare; when resolution upgrades a package, the requirements of the replaced version no longer count.
+The loader checks versions in three places. Each plugin's requirements are the version ranges that its package and its transitive dependencies declare; the requirements of a version that resolution does not choose do not count.
 
 - **deps.json host packages** (priority 2) are checked after resolution against the version in `HostDependencies`. The required version is the lower bound of a range, the highest one when several packages depend on the same host package; a range without a lower bound is not checked. The host's major and minor must be at least the required major and minor, so a plugin built against an older version loads and binds to the host's assembly, and one that requires a newer major or minor version fails with a `NuGetPluginHostConflict` per package. The patch is ignored and upper bounds are not checked.
 
@@ -632,7 +658,7 @@ The loader checks versions in three places. Each plugin's requirements are the v
 
 - **Shared framework packages** are checked during resolution by the same rule against the framework assembly's version, see [Shared framework packages](#shared-framework-packages) for its fallback for self-contained, single-file and AOT applications. A violation fails the plugin with a dependency resolution failure that names both versions. A package in `HostDependencies` that the framework also provides is checked by the deps.json rule against its `HostDependencies` version.
 
-- **External host packages** (priority 3 and 4) are not in the host's dependency map, so they are not checked against it. After the host-shared discovery (Phase 5), the loader collects the version ranges that all plugins require of each of them. When an earlier `LoadPluginsAsync` call, on this or another loader, loaded the package, the loaded version cannot change: a plugin with a range that excludes it fails with a `NuGetPluginHostConflict` per such range, whose `HostVersion` is the loaded version. The loader computes the common subset of the other plugins' ranges with `VersionRange.CommonSubSet()`. When a package has none (e.g., one plugin needs `>= 2.0.0` and another `< 2.0.0`), every plugin that requires it fails with a `NuGetPluginRangeConflict`, including one whose own dependencies require disjoint ranges. See [External host packages](#external-host-packages) for the version that loads.
+- **External host packages** (priority 3 and 4) are not in the host's dependency map, so they are not checked against it. After the host-shared discovery (Phase 5), the loader collects the version ranges that all plugins require of each of them. When an earlier `LoadPluginsAsync` call, on this or another loader, loaded the package, the loaded version cannot change: a plugin with a range that excludes it fails with a `NuGetPluginHostConflict` per such range, whose `HostVersion` is the loaded version. The loader computes the common subset of the other plugins' ranges with `VersionRange.CommonSubSet()`. When a package has none (e.g., one plugin needs `>= 2.0.0` and another `< 2.0.0`), every plugin that requires it fails with a `NuGetPluginRangeConflict`, including one whose own dependencies require disjoint ranges where the nearest range wins. Disjoint ranges of cousins already fail its dependency resolution (NU1107). See [External host packages](#external-host-packages) for the version that loads.
 
 > **Why the minimum major and minor:** An older requirement binds to the host's newer assembly, and a transitive library's lower bound is often a floor well below the host's version. A newer minor may use APIs the host's version lacks. A plugin built against an older major can still use an API the host's newer major removed; [Reference Verification](#reference-verification) catches that at load time when `VerifyReferences` is on.
 
@@ -673,7 +699,7 @@ public record NuGetPluginReference(
 ```
 
 - `PackageName` -- the NuGet package ID.
-- `Version` -- the desired version (optional; resolves to latest if null).
+- `Version` -- the desired version (optional; resolves to latest if null, see [Dependency Resolution](#dependency-resolution)).
 
 ### NuGetPluginLoadResult (`Namotion.NuGet.Plugins`)
 
@@ -754,7 +780,7 @@ public enum NuGetDependencyClassification
 | `HostDependencies` | `HostDependencyResolver?` | `null` | Host dependency map; the packages in it are provided by the host, skipped during resolution and version-checked |
 | `HostIdentifier` | `string?` | `null` | Host identifier for matching assembly-level host package attributes. When null, attribute discovery is skipped. |
 | `CacheDirectory` | `string?` | `null` | Local directory for downloaded packages (auto-generated temp dir if null) |
-| `IncludePrerelease` | `bool` | `false` | Whether to include pre-release package versions when resolving |
+| `IncludePrerelease` | `bool` | `false` | Whether a plugin package without a version may load a pre-release as its latest version; dependencies follow their ranges, see [Dependency Resolution](#dependency-resolution) |
 | `VerifyReferences` | `bool` | `false` | Whether each plugin's assemblies are checked after loading and a plugin whose references do not resolve is rejected, see [Reference Verification](#reference-verification) |
 
 ### HostDependencyResolver (`Namotion.NuGet.Plugins.Configuration`)
