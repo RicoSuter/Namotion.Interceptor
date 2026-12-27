@@ -39,6 +39,7 @@ public sealed class ZWaveHubStorageTests : IDisposable
               "$type": "{{typeof(ZWaveHub).FullName}}",
               "portName": "/dev/serial/by-id/simulated",
               "homeId": {{SimulatedController.HomeId}},
+              "dataDirectoryId": "{{TestSubjectDataDirectories.DataDirectoryId}}",
               "deviceConfigurations": { "20": { "name": "Plug" }, "24": { "name": "Old lamp" } }
             }
             """);

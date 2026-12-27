@@ -79,6 +79,15 @@ public partial class ZWaveTestHost : IConfigurationWriter
         return new ZWaveTestHost(context) { Hub = hub };
     }
 
+    /// <summary>
+    /// Configures a hub as the configuration that <paramref name="previous"/> saved, with its home ID and data folder id.
+    /// </summary>
+    internal static Action<ZWaveHub> RestartedFrom(ZWaveHub previous) => hub =>
+    {
+        hub.HomeId = SimulatedController.HomeId;
+        hub.DataDirectoryId = previous.DataDirectoryId;
+    };
+
     /// <summary>Starts the hub and stops and disposes it when the result is disposed.</summary>
     internal static async Task<IAsyncDisposable> StartAsync(ZWaveHub hub)
     {
