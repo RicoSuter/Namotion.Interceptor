@@ -86,8 +86,10 @@ public class OpcUaStorageTests
         }
         finally
         {
-            await rootManager.StopAsync(CancellationToken.None);
+            // In the order of the host.
             await hostingHandler.StopAsync(CancellationToken.None);
+            await rootManager.StopAsync(CancellationToken.None);
+            await rootManager.StoppedAsync(CancellationToken.None);
             (rootManager.Root as IDisposable)?.Dispose();
             Directory.Delete(storageDirectory, recursive: true);
             Directory.Delete(dataDirectory, recursive: true);

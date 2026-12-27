@@ -32,14 +32,16 @@ public class SubjectDataDirectoryStorageTests : StorageTestBase
     {
         try
         {
-            if (_rootManager is not null)
-            {
-                await _rootManager.StopAsync(CancellationToken.None);
-            }
-
+            // In the order of the host.
             if (_host is not null)
             {
                 await _host.StopAsync(CancellationToken.None);
+            }
+
+            if (_rootManager is not null)
+            {
+                await _rootManager.StopAsync(CancellationToken.None);
+                await _rootManager.StoppedAsync(CancellationToken.None);
             }
 
             if (_rootManager?.Root is FluentStorageContainer root)

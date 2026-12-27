@@ -117,7 +117,7 @@ namespace HomeBlaze.Services
         public static bool IsMethodEnabled(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty methodProperty) { }
         public static HomeBlaze.Abstractions.Metadata.MethodMetadata? TryGetMethodMetadata(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
     }
-    public class RootManager : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IDataDirectoryProvider, HomeBlaze.Storage.Abstractions.IConfigurationWriter
+    public class RootManager : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.IDataDirectoryProvider, HomeBlaze.Storage.Abstractions.IConfigurationWriter, Microsoft.Extensions.Hosting.IHostedLifecycleService, Microsoft.Extensions.Hosting.IHostedService
     {
         public RootManager(HomeBlaze.Services.SubjectTypeRegistry typeRegistry, HomeBlaze.Services.ConfigurableSubjectSerializer serializer, Namotion.Interceptor.IInterceptorSubjectContext context, HomeBlaze.Services.SubjectPathResolver pathResolver, HomeBlaze.Services.Messaging.EventBus eventBus, Microsoft.Extensions.Configuration.IConfiguration? configuration = null, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Services.RootManager>? logger = null, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null) { }
         public string ConfigurationPath { get; }
@@ -125,8 +125,12 @@ namespace HomeBlaze.Services
         public bool IsLoaded { get; }
         public Namotion.Interceptor.IInterceptorSubject? Root { get; }
         public System.Threading.Tasks.Task<Namotion.Interceptor.IInterceptorSubject> RootLoaded { get; }
+        public override void Dispose() { }
         protected override System.Threading.Tasks.Task ExecuteAsync(System.Threading.CancellationToken stoppingToken) { }
-        public override System.Threading.Tasks.Task StopAsync(System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task StartedAsync(System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task StartingAsync(System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task StoppedAsync(System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task StoppingAsync(System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task<bool> WriteConfigurationAsync(Namotion.Interceptor.IInterceptorSubject subject, System.Threading.CancellationToken cancellationToken) { }
     }
     public static class RootManagerExtensions
