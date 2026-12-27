@@ -401,6 +401,43 @@ public class SubscriptionManagerDiagnosticsTests
     }
 
     [Fact]
+    public async Task WhenTheSubjectOfAnItemKeptForRetryIsDetached_ThenTheItemIsNotEscalatedToPolling()
+    {
+        // Arrange
+        var configuration = CreateConfiguration();
+        await using var source = CreateClientSource(configuration: configuration);
+        var reportedErrors = new ConcurrentQueue<Exception>();
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        await using var pollingManager = new PollingManager(
+            source,
+            sessionProvider: () => default,
+            propertyWriter,
+            configuration,
+            source.PollingMetrics,
+            source.ReportBackgroundError,
+            NullLogger.Instance);
+        await using var manager = CreateManager(
+            source, propertyWriter, configuration, reportedErrors, (_, _) => Task.CompletedTask, pollingManager);
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        var monitoredItem = CreateFailedNameItem(source, StatusCodes.BadNodeIdUnknown);
+        subscription.AddItem(monitoredItem);
+        manager.TrackMonitoredItem(monitoredItem);
+        manager.TryAddSubscription(subscription);
+        await manager.ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, CancellationToken.None);
+
+        // Act
+        manager.RemoveItemsForSubject(source.RootSubject);
+        pollingManager.RemoveItemsForSubject(source.RootSubject);
+        for (var attempt = 0; attempt < SubscriptionManager.MaxHealAttemptsBeforeEscalation + 1; attempt++)
+        {
+            await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+        }
+
+        // Assert
+        Assert.Equal(0, pollingManager.PollingItemCount);
+    }
+
+    [Fact]
     public async Task WhenPrimaryApplyChangesTokenIsCancelled_ThenFailureIsNotReportedAndFilteringContinues()
     {
         // Arrange

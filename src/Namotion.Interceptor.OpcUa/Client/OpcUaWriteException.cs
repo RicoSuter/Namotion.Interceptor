@@ -10,12 +10,12 @@ namespace Namotion.Interceptor.OpcUa.Client;
 public sealed class OpcUaWriteException : InvalidOperationException
 {
     /// <summary>
-    /// Gets the number of transient failures (connectivity, timeouts - may be retried).
+    /// Gets the number of transient failures (connectivity, timeouts, unknown or inaccessible nodes - may succeed on retry).
     /// </summary>
     public int TransientFailureCount { get; }
 
     /// <summary>
-    /// Gets the number of permanent failures (invalid nodes, access denied - should not be retried).
+    /// Gets the number of permanent failures (invalid node ids, type mismatches, read-only nodes - should not be retried).
     /// </summary>
     public int PermanentFailureCount { get; }
 

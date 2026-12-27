@@ -313,6 +313,73 @@ public class PollingManagerTests
     }
 
     [Fact]
+    public async Task WhenAPolledNodeKeepsFailingWithTheSameStatus_ThenOnlyEachNewFailureIsAWarning()
+    {
+        // Arrange
+        // Reads 1 to 3 fail, read 4 succeeds, reads from 5 on fail again.
+        await using var source = CreateClientSource();
+        var readCount = 0;
+        var session = new Mock<ISession>();
+        session.SetupGet(value => value.Connected).Returns(true);
+        session
+            .Setup(value => value.ReadAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<double>(),
+                It.IsAny<TimestampsToReturn>(),
+                It.IsAny<ReadValueIdCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RequestHeader requestHeader, double _, TimestampsToReturn _, ReadValueIdCollection nodesToRead, CancellationToken _) =>
+            {
+                var read = Interlocked.Increment(ref readCount);
+                requestHeader.RequestHandle = (uint)read;
+                return new ReadResponse
+                {
+                    ResponseHeader = new ResponseHeader { RequestHandle = (uint)read },
+                    Results = new DataValueCollection(nodesToRead.Select(_ => new DataValue
+                    {
+                        Value = "polled",
+                        SourceTimestamp = DateTime.UtcNow,
+                        StatusCode = read == 4 ? StatusCodes.Good : StatusCodes.BadNodeIdUnknown
+                    })),
+                    DiagnosticInfos = []
+                };
+            });
+
+        var configuration = CreateConfiguration();
+        configuration.PollingInterval = TimeSpan.FromMilliseconds(10);
+        configuration.PollingDisposalTimeout = TestTimeouts.Default;
+
+        var registeredSubject = new RegisteredSubject((TestRoot)source.RootSubject);
+        var metrics = new PollingMetrics();
+        var logger = new RecordingLogger();
+        await using var manager = new PollingManager(
+            source,
+            sessionProvider: () => (session.Object, CancellationToken.None),
+            new SubjectPropertyWriter(source, NullLogger.Instance),
+            configuration,
+            metrics,
+            _ => { },
+            logger);
+        manager.AddItem(new MonitoredItem(NullTelemetryContext.Instance)
+        {
+            StartNodeId = new NodeId("Polled", 2),
+            AttributeId = Opc.Ua.Attributes.Value,
+            Handle = registeredSubject.TryGetProperty(nameof(TestRoot.Name))!
+        });
+
+        // Act
+        manager.Start();
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => metrics.FailedReads >= 6,
+            message: "The poll should fail three times, succeed once and fail again.",
+            pollInterval: TimeSpan.FromMilliseconds(10));
+        await manager.DisposeAsync();
+
+        // Assert - a warning for the first failure and for the first one after the recovery.
+        Assert.Equal(2, logger.Warnings.Count(message => message.StartsWith("Polling read failed", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public async Task WhenTheServerLimitsNodesPerRead_ThenEachPolledReadStaysWithinItAndAMismatchedBatchFails()
     {
         // Arrange

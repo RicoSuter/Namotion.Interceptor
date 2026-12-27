@@ -554,6 +554,17 @@ internal class SubscriptionManager : IAsyncDisposable
                     continue;
                 }
 
+                // Untracked: its subject was detached, which leaves the SDK item in the subscription until the session
+                // ends. Escalating it would register a detached subject's property with the polling manager.
+                if (!_monitoredItems.ContainsKey(monitoredItem.ClientHandle))
+                {
+                    if (!_healAttempts.IsEmpty)
+                    {
+                        _healAttempts.TryRemove(monitoredItem.ClientHandle, out _);
+                    }
+                    continue;
+                }
+
                 if (!SubscriptionHealthMonitor.IsRetryable(monitoredItem))
                 {
                     // A runtime transition to permanent-bad is left in the subscription until reconnect,
@@ -675,7 +686,7 @@ internal class SubscriptionManager : IAsyncDisposable
         return _configuration.DefaultSamplingInterval;
     }
 
-    private bool TryAddSubscription(Subscription subscription)
+    internal bool TryAddSubscription(Subscription subscription)
     {
         lock (_trackingMutationLock)
         {

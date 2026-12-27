@@ -138,7 +138,7 @@ internal sealed class PollingManager : IAsyncDisposable
 
         if (TryAddPollingItem(key, pollingItem))
         {
-            _logger.LogInformation("Added node {NodeId} to polling fallback (subscription not supported)", key);
+            _logger.LogInformation("Added node {NodeId} to polling fallback", key);
         }
     }
 
@@ -355,13 +355,34 @@ internal sealed class PollingManager : IAsyncDisposable
                 if (StatusCode.IsGood(dataValue.StatusCode))
                 {
                     _metrics.RecordRead();
+                    if (pollingItem.FailedStatusCode != 0)
+                    {
+                        var recovered = pollingItem with { FailedStatusCode = 0 };
+                        if (_pollingItems.TryUpdate(pollingItem.NodeId.ToString(), recovered, pollingItem))
+                        {
+                            pollingItem = recovered;
+                        }
+                    }
+
                     ProcessValueChange(pollingItem, dataValue, DateTimeOffset.UtcNow);
                 }
                 else if (StatusCode.IsBad(dataValue.StatusCode))
                 {
                     _metrics.RecordFailedRead();
-                    _logger.LogWarning("Polling read failed for {NodeId}: {Status}",
-                        pollingItem.NodeId, dataValue.StatusCode);
+
+                    // A warning per new failure, not per poll: a node the server no longer has fails every poll.
+                    var statusCode = dataValue.StatusCode.Code;
+                    if (statusCode != pollingItem.FailedStatusCode &&
+                        _pollingItems.TryUpdate(pollingItem.NodeId.ToString(), pollingItem with { FailedStatusCode = statusCode }, pollingItem))
+                    {
+                        _logger.LogWarning("Polling read failed for {NodeId}: {Status}",
+                            pollingItem.NodeId, dataValue.StatusCode);
+                    }
+                    else
+                    {
+                        _logger.LogDebug("Polling read failed again for {NodeId}: {Status}",
+                            pollingItem.NodeId, dataValue.StatusCode);
+                    }
                 }
             }
         }
@@ -506,9 +527,11 @@ internal sealed class PollingManager : IAsyncDisposable
         ClearPollingItems();
     }
 
+    // FailedStatusCode: the bad status the last read returned, or 0 after a good read.
     private record struct PollingItem(
         NodeId NodeId,
         RegisteredSubjectProperty Property,
-        object? LastValue
+        object? LastValue,
+        uint FailedStatusCode = 0
     );
 }
