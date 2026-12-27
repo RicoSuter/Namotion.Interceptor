@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using Namotion.NuGet.Plugins.Loading;
 
 namespace Namotion.NuGet.Plugins.Tests.Loading;
 
@@ -9,9 +8,10 @@ namespace Namotion.NuGet.Plugins.Tests.Loading;
 internal static class TestPackageWriter
 {
     /// <summary>
-    /// Gets the folder name of the framework the tests run on, such as net10.0.
+    /// Gets the folder name of the framework the tests run on, such as net10.0, for which the loader resolves packages.
     /// </summary>
-    public static string CurrentFramework { get; } = PackageExtractor.CurrentFramework.GetShortFolderName();
+    // Not read from the loader's internal PackageExtractor, because other test projects compile this file too.
+    public static string CurrentFramework { get; } = $"net{Environment.Version.Major}.{Environment.Version.Minor}";
 
     /// <summary>
     /// Gets the folder name of the next major framework, which the tests' runtime cannot load.

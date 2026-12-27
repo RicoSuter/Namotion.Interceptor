@@ -351,7 +351,7 @@ public class NuGetPluginProviderIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenASecondProviderLoadsTheSamePackageIntoTheSameTypes_ThenItsStatusNamesOnlyAFewOfTheSkippedTypes()
+    public async Task WhenASecondProviderLoadsTheSamePackageIntoTheSameTypes_ThenItsStatusNamesAFewOfTheSkippedTypesAndSaysWhatToDoInEveryCase()
     {
         // Arrange: the second copy's own types and those of its private dependencies, such as Bogus, are all skipped.
         var typeProvider = new TypeProvider();
@@ -366,6 +366,8 @@ public class NuGetPluginProviderIntegrationTests : IDisposable
         var statusMessage = secondProvider.LoadedPlugins[Plugin1].StatusMessage;
         Assert.NotNull(statusMessage);
         Assert.Matches(@"^Skipped \d+ types already provided by other assemblies, such as [^,]+(, [^,]+){4} and \d+ more\.", statusMessage);
+        Assert.Contains("If this plugin is configured twice, such as in two providers, keep one of the entries.", statusMessage);
+        Assert.Contains("If the file of its provider was renamed or its storage connected again, restart HomeBlaze.", statusMessage);
         Assert.Equal(ServiceStatus.Running, firstProvider.LoadedPlugins[Plugin1].Status);
     }
 

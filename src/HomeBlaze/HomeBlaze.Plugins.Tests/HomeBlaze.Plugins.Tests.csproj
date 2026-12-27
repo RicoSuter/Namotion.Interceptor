@@ -6,6 +6,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" />
         <PackageReference Include="PublicApiGenerator" />
         <PackageReference Include="Verify.Xunit" />
@@ -24,6 +25,8 @@
         <ProjectReference Include="..\HomeBlaze.Plugins\HomeBlaze.Plugins.csproj" />
         <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
         <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+        <!-- Runs over the subjects that tests compile into plugin packages. -->
+        <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj" />
         <!-- The sample plugins share these with the host. -->
         <ProjectReference Include="..\HomeBlaze.Components.Abstractions\HomeBlaze.Components.Abstractions.csproj" />
         <!-- Built for their packages in the Plugins folder, which the integration tests use as a feed. -->
@@ -35,6 +38,10 @@
             <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
             <Private>false</Private>
         </ProjectReference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="..\Namotion.NuGet.Plugins.Tests\Loading\TestPackageWriter.cs" Link="TestPackageWriter.cs" />
     </ItemGroup>
 
 </Project>

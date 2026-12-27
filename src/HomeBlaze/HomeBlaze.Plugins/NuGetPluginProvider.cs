@@ -30,6 +30,11 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
 {
     private const int MaximumShownSkippedTypes = 5;
 
+    // Every cause, because the provider cannot tell them apart: a renamed provider looks like a second one.
+    private const string SkippedTypesHint =
+        "The types that were there first stay in use. If plugins use their own copies of a package, declare it as shared (hostPackages, the host-package assembly attribute or plugin.json). " +
+        "If this plugin is configured twice, such as in two providers, keep one of the entries. If the file of its provider was renamed or its storage connected again, restart HomeBlaze.";
+
     private readonly TypeProvider _typeProvider;
     private readonly PluginStaticAssets _staticAssets;
     private readonly ILoggerFactory _loggerFactory;
@@ -409,7 +414,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
         foreach (var loadedPlugin in result.LoadedPlugins)
         {
             // Before the types, so a component of the plugin that renders as soon as its type is added finds its files.
-            var staticAssetHandle = AddStaticAssets(loadedPlugin, out var staticAssetsMessage);
+            var staticAssetHandle = _staticAssets.Add(loadedPlugin, out var staticAssetsMessage);
             var plugin = RegisterTypes(loadedPlugin);
             plugins[loadedPlugin.PackageName] = plugin;
             if (plugin.Status == ServiceStatus.Running)
@@ -425,7 +430,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
             {
                 // None of its types are registered, so unloading lets a retry load it again cleanly. The handle first,
                 // because it serves files of the plugin.
-                staticAssetHandle?.Dispose();
+                staticAssetHandle.Dispose();
                 _loader!.UnloadPlugin(loadedPlugin);
                 _restartTracker.RecordFailed(loadedPlugin.PackageName);
             }
@@ -439,28 +444,6 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
 
         _logger.LogInformation("Plugin loading complete: {Loaded} loaded, {Failed} failed.",
             result.LoadedPlugins.Count, result.Failures.Count);
-    }
-
-    private IDisposable? AddStaticAssets(NuGetPlugin loadedPlugin, out string? message)
-    {
-        try
-        {
-            message = null;
-            return _staticAssets.Add(loadedPlugin);
-        }
-        catch (InvalidOperationException exception)
-        {
-            // Another plugin, for example of another provider, already serves the files of a package of this name.
-            _logger.LogWarning("Static files of plugin '{Plugin}' are not served: {Reason}", loadedPlugin.PackageName, exception.Message);
-            message = exception.Message;
-            return null;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            _logger.LogWarning(exception, "Static files of plugin '{Plugin}' are not served because their folder cannot be read.", loadedPlugin.PackageName);
-            message = $"Static files are not served because their folder cannot be read: {exception.Message}";
-            return null;
-        }
     }
 
     // Never falls back to a public feed: whoever published the name of an internal package there would run code in the host.
@@ -491,7 +474,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
         try
         {
             // TypesChanged handlers run here under _loadLock, so they must not call back into this provider's reconcile.
-            skippedTypes = _typeProvider.AddAssemblies(loadedPlugin.Assemblies);
+            skippedTypes = _typeProvider.AddAssemblies([.. loadedPlugin.Assemblies, .. loadedPlugin.SharedAssemblies]);
         }
         catch (AggregateException exception)
         {
@@ -524,8 +507,9 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
             // A few names only: every private dependency that another plugin bundles too adds all its types.
             var shownTypes = string.Join(", ", skippedTypes.Take(MaximumShownSkippedTypes).Select(type => type.FullName));
             plugin.StatusMessage = skippedTypes.Count > MaximumShownSkippedTypes
-                ? $"Skipped {skippedTypes.Count} types already provided by other assemblies, such as {shownTypes} and {skippedTypes.Count - MaximumShownSkippedTypes} more."
-                : $"Skipped {skippedTypes.Count} types already provided by other assemblies: {shownTypes}.";
+                ? $"Skipped {skippedTypes.Count} types already provided by other assemblies, such as {shownTypes} and {skippedTypes.Count - MaximumShownSkippedTypes} more. {SkippedTypesHint}"
+                : $"Skipped {skippedTypes.Count} types already provided by other assemblies: {shownTypes}. {SkippedTypesHint}";
+            _logger.LogWarning("Plugin '{Plugin}': {Message}", loadedPlugin.PackageName, plugin.StatusMessage);
         }
 
         return plugin;
