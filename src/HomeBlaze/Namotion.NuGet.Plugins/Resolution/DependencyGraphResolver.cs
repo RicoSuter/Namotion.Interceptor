@@ -87,6 +87,19 @@ public class DependencyGraphResolver
         return result;
     }
 
+    /// <summary>
+    /// Collects the version ranges the tree requires of each package, including the packages resolution skips.
+    /// A node whose version is not the one in <paramref name="flatDependencies"/> was replaced by an upgrade,
+    /// so its own requirements are left out; those of its children are not.
+    /// </summary>
+    internal Dictionary<string, List<VersionRange>> FlattenRequirements(
+        DependencyNode root, Dictionary<string, NuGetVersion> flatDependencies)
+    {
+        var result = new Dictionary<string, List<VersionRange>>(StringComparer.OrdinalIgnoreCase);
+        FlattenRequirementsRecursive(root, flatDependencies, result);
+        return result;
+    }
+
     private static void FlattenRecursive(DependencyNode node, Dictionary<string, NuGetVersion> result)
     {
         if (!result.TryGetValue(node.PackageName, out var existing) || node.Version > existing)
@@ -100,6 +113,32 @@ public class DependencyGraphResolver
         }
     }
 
+    private static void FlattenRequirementsRecursive(
+        DependencyNode node,
+        Dictionary<string, NuGetVersion> flatDependencies,
+        Dictionary<string, List<VersionRange>> result)
+    {
+        if (flatDependencies[node.PackageName] == node.Version)
+        {
+            foreach (var (packageId, versionRange) in node.Requirements)
+            {
+                if (!result.TryGetValue(packageId, out var ranges))
+                {
+                    ranges = [];
+                    result[packageId] = ranges;
+                }
+
+                ranges.Add(versionRange);
+            }
+        }
+
+        // A child first visited under a replaced node gets no second node, so its requirements count.
+        foreach (var dependency in node.Dependencies)
+        {
+            FlattenRequirementsRecursive(dependency, flatDependencies, result);
+        }
+    }
+
     private async Task ResolveRecursiveAsync(
         DependencyNode node,
         Dictionary<string, NuGetVersion> visited,
@@ -107,6 +146,7 @@ public class DependencyGraphResolver
     {
         var dependencies = await _provider.GetDependenciesAsync(
             node.PackageName, node.Version.ToNormalizedString(), cancellationToken);
+        node.Requirements = dependencies;
 
         foreach (var (dependencyId, versionRange) in dependencies)
         {
@@ -172,13 +212,11 @@ public class DependencyGraphResolver
         }
     }
 
-    // Compares only major and minor: a framework assembly's version carries no patch,
-    // and an older required version binds to the newer assembly.
     private static void ThrowIfNewerThanAvailable(string packageId, VersionRange versionRange, Version availableVersion)
     {
         var requiredVersion = versionRange.MinVersion;
         if (requiredVersion != null &&
-            (requiredVersion.Major, requiredVersion.Minor).CompareTo((availableVersion.Major, availableVersion.Minor)) > 0)
+            !NuGetVersionCompatibility.IsCompatible(requiredVersion, new NuGetVersion(availableVersion.Major, availableVersion.Minor, 0)))
         {
             throw new InvalidOperationException(
                 $"The package '{packageId}' is required in version {requiredVersion.ToNormalizedString()}, " +

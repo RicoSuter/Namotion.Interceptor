@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using System.Runtime.Loader;
 using System.Text.Json;
 using Namotion.NuGet.Plugins.Configuration;
@@ -53,8 +52,8 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
         _cacheDirectory = fixture.CreateDirectory();
 
         // Version 2 of the host is a package the plugin depends on, so it only ever loads into the plugin's context.
-        Pack(ReferenceVerificationFixture.HostAssemblyName, "2.0.0", _fixture.HostVersion2Path);
-        Pack(ReferenceVerificationFixture.PluginAssemblyName, "1.0.0", _fixture.PluginPath,
+        TestPackageWriter.Write(_feedDirectory, ReferenceVerificationFixture.HostAssemblyName, "2.0.0", _fixture.HostVersion2Path);
+        TestPackageWriter.Write(_feedDirectory, ReferenceVerificationFixture.PluginAssemblyName, "1.0.0", _fixture.PluginPath,
             (ReferenceVerificationFixture.HostAssemblyName, "2.0.0"));
     }
 
@@ -102,7 +101,7 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
     {
         // Arrange
         var thinPluginPath = _fixture.CompileAssembly(ThinPluginName, ThinPluginSource, _fixture.PluginPath);
-        Pack(ThinPluginName, "1.0.0", thinPluginPath, (ReferenceVerificationFixture.PluginAssemblyName, "1.0.0"));
+        TestPackageWriter.Write(_feedDirectory, ThinPluginName, "1.0.0", thinPluginPath, (ReferenceVerificationFixture.PluginAssemblyName, "1.0.0"));
 
         using var loader = new NuGetPluginLoader(CreateOptions(verifyReferences: true));
 
@@ -123,16 +122,13 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
     {
         // Arrange
         // The plugin's manifest declares the package a host dependency, so it loads into the default context.
-        Pack(HostPackageName, "1.0.0", _fixture.CompileAssembly(HostPackageName, HostPackageSource));
+        TestPackageWriter.Write(_feedDirectory, HostPackageName, "1.0.0", _fixture.CompileAssembly(HostPackageName, HostPackageSource));
         var thinPluginPath = _fixture.CompileAssembly(ThinPluginName, ThinPluginSource, _fixture.PluginPath);
-        Pack(ThinPluginName, "1.0.0", thinPluginPath,
+        TestPackageWriter.Write(_feedDirectory, ThinPluginName, "1.0.0", thinPluginPath,
             (ReferenceVerificationFixture.PluginAssemblyName, "1.0.0"),
             (HostPackageName, "1.0.0"));
-        using (var archive = ZipFile.Open(Path.Combine(_feedDirectory, $"{ThinPluginName}.1.0.0.nupkg"), ZipArchiveMode.Update))
-        using (var writer = new StreamWriter(archive.CreateEntry("plugin.json").Open()))
-        {
-            writer.Write($$"""{ "schemaVersion": 1, "hostDependencies": ["{{HostPackageName}}"] }""");
-        }
+        TestPackageWriter.AddFile(_feedDirectory, ThinPluginName, "1.0.0", "plugin.json",
+            $$"""{ "schemaVersion": 1, "hostDependencies": ["{{HostPackageName}}"] }""");
 
         using var loader = new NuGetPluginLoader(CreateOptions(verifyReferences: false));
 
@@ -167,7 +163,7 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
         var pluginPath = _fixture.CompileAssembly(FrameworkPluginName, FrameworkPluginSource,
             Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, "System.Runtime.dll"),
             frameworkAssembly.Location);
-        Pack(FrameworkPluginName, "1.0.0", pluginPath,
+        TestPackageWriter.Write(_feedDirectory, FrameworkPluginName, "1.0.0", pluginPath,
             (frameworkAssembly.GetName().Name!, $"{frameworkAssembly.GetName().Version!.Major}.0.0"));
 
         using var loader = new NuGetPluginLoader(CreateOptions(verifyReferences: true));
@@ -192,34 +188,5 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
             CacheDirectory = _cacheDirectory,
             VerifyReferences = verifyReferences,
         };
-    }
-
-    private void Pack(string packageName, string version, string assemblyPath, params (string PackageName, string Version)[] dependencies)
-    {
-        var dependencyElements = string.Concat(dependencies.Select(dependency =>
-            $"""<dependency id="{dependency.PackageName}" version="{dependency.Version}" />"""));
-
-        using var archive = ZipFile.Open(Path.Combine(_feedDirectory, $"{packageName}.{version}.nupkg"), ZipArchiveMode.Create);
-
-        var nuspecEntry = archive.CreateEntry($"{packageName}.nuspec");
-        using (var writer = new StreamWriter(nuspecEntry.Open()))
-        {
-            writer.Write($"""
-                <?xml version="1.0" encoding="utf-8"?>
-                <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
-                  <metadata>
-                    <id>{packageName}</id>
-                    <version>{version}</version>
-                    <authors>Test</authors>
-                    <description>Test package.</description>
-                    <dependencies>
-                      <group targetFramework="net10.0">{dependencyElements}</group>
-                    </dependencies>
-                  </metadata>
-                </package>
-                """);
-        }
-
-        archive.CreateEntryFromFile(assemblyPath, $"lib/net10.0/{Path.GetFileName(assemblyPath)}");
     }
 }
