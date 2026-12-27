@@ -254,7 +254,7 @@ namespace HomeBlaze.Installation
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Stops HomeBlaze gracefully. A container with restart: always or unless-stopped st" +
-            "arts it again.", Icon="PowerSettingsNew", RequiresConfirmation=true, Title="Shut down")]
+            "arts it again.", Icon="PowerSettingsNew", RequiresAdministration=true, RequiresConfirmation=true, Title="Shut down")]
         public void ShutDown() { }
     }
     public enum InstallationChannel

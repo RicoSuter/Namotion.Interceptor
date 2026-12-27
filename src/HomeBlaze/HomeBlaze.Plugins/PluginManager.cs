@@ -131,6 +131,7 @@ public partial class PluginManager : IConfigurable, ITitleProvider, IIconProvide
         Title = "Clear cache",
         Icon = "DeleteSweep",
         RequiresConfirmation = true,
+        RequiresAdministration = true,
         Description = "Deletes the unpacked plugin packages at the next start, so a rebuilt package with the same version is loaded again.")]
     public void ClearCache()
     {

@@ -133,7 +133,7 @@ namespace HomeBlaze.Plugins
         public void AddPlugin(string packageName, string version) { }
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Description="Deletes the unpacked plugin packages at the next start, so a rebuilt package with" +
-            " the same version is loaded again.", Icon="DeleteSweep", RequiresConfirmation=true, Title="Clear cache")]
+            " the same version is loaded again.", Icon="DeleteSweep", RequiresAdministration=true, RequiresConfirmation=true, Title="Clear cache")]
         public void ClearCache() { }
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }

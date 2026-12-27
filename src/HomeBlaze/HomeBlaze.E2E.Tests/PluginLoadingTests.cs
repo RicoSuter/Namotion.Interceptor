@@ -1,3 +1,4 @@
+using System.Net;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using Microsoft.Playwright;
 
@@ -100,6 +101,25 @@ public class PluginLoadingTests
         Assert.Equal(200, response.Status);
         Assert.StartsWith("W/", response.Headers["etag"]);
         Assert.Contains("markLoaded", await response.TextAsync());
+    }
+
+    [Fact]
+    public async Task WhenAVisitorIsNotSignedIn_ThenThePluginsAreNeitherNamedNorServed()
+    {
+        // Arrange
+        using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+
+        // Act
+        using var script = await client.GetAsync(
+            $"{_fixture.ServerAddress}_content/MyCompany.SamplePlugin1.HomeBlaze/SampleDevice1Widget.razor.js");
+        using var page = await client.GetAsync(_fixture.ServerAddress);
+        var html = await page.Content.ReadAsStringAsync();
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, script.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.DoesNotContain("SamplePlugin", html, StringComparison.Ordinal);
     }
 
     [Fact]
