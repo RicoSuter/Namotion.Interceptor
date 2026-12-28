@@ -90,7 +90,7 @@ builder.Services.AddSubject<WeatherStation>(station =>
 
 It registers `T` as a singleton, forces its construction at host start and runs it: a subject that implements `IHostedService` is started, and a subject that implements `ISubjectHostedServiceFactory` is [activated](#a-subject-with-a-service) with the application's service provider. Host startup waits for those starts and fails if one throws, the way `AddHostedService<T>` does. A plain subject is only constructed and attached. Where the subject runs depends on `contextResolver`:
 
-- **Without a resolver** it runs in a private context, with property tracking, lifecycle, hosting and whatever the subject adds with [`IPrivateContextConfigurator`](#configuring-a-private-context), and ignores any context registered in the container. Host shutdown stops it and detaches it from that context.
+- **Without a resolver** it runs in a private context, with property tracking, lifecycle, hosting and whatever the subject adds with [`IPrivateContextConfigurator`](#configuring-a-private-context), and ignores any context registered in the container. Host shutdown stops it and detaches it from that context. The host's stopping phase reaches that private context too, so the [lifecycle hooks](#lifecycle-hooks) of the subject and its attachments follow the same phases as in a shared one.
 - **With a resolver** it joins the resolved context, whose handler runs it. Host startup throws when that context has no hosting, because `WithHostedServices()` was never called on it, while the subject has something to run.
 
 A subject in a private context belongs to that context alone. Do not place it in another tracked or hosting graph, for example by assigning it to a property of a subject in the application's context. The assignment does not throw, but the subject then reaches two lifecycle interceptors and two hosting handlers, so every single-service lookup on it and its children, such as `AttachHostedService`, throws far from the cause. What does throw is an instance that is already in a tracked graph when it joins its private context: for an instance `AddSubject` constructs, that is when it is first resolved, and for one you registered yourself, at host startup. To share the application's context instead, pass `contextResolver: serviceProvider => serviceProvider.GetRequiredService<IInterceptorSubjectContext>()`.
@@ -211,7 +211,7 @@ When a subject leaves the graph, the handler stops the subject first and holds e
 
 Nothing resolves that. The wedged queue never drains, the instance is never stopped and never disposed, and every later start or stop for the same service queues behind it for the rest of the process. Shutdown is the one thing the wedge cannot hold: the handler stops waiting for its outstanding stops when the host's `ShutdownTimeout` expires, so `StopAsync` returns even though the wedged service is still sitting there. That bounds the process, not the damage.
 
-Detaching from an operation, from a configuration change, or from any path not reached through the service's own stop is fine, with two exceptions. A subject must not await a detach of its own attachment from its own `StartAsync`. If shutdown begins while that start is still running, the detach queues behind shutdown's stop for the attachment, which waits for the subject's stop, which waits for that start. The subject leaving the graph while that start runs forms the same cycle, and a context detach has no deadline at all, so both queues stay wedged. The same holds for a `BackgroundService` whose `ExecuteAsync` awaits a detach of its own attachment with `CancellationToken.None` as shutdown begins: the subject's stop waits for `ExecuteAsync`, so the detach parks until the host's shutdown deadline. Pass the stopping token to that detach, which the subject's stop cancels first, or use the synchronous `DetachHostedService`. Nothing detects the bad shape, so it is a rule rather than a guard. A subject that wants to release an attachment as its own run ends usually should not hold an attachment at all: see [A service a hosted subject owns](#a-service-a-hosted-subject-owns). `HostedServiceHandlerTests.WhenASubjectOwningAnAttachmentIsStoppedByTheHost_ThenShutdownCompletes` is the regression guard.
+Detaching from an operation, from a configuration change, or from any path not reached through the service's own stop is fine, with two exceptions. A subject must not await a detach of its own attachment from its own `StartAsync`. If the subject leaves the graph while that start is still running, the detach queues behind the attachment's stop that the context detach enqueued, which waits for the subject's stop, which waits for that start. A context detach has no deadline at all, so both queues stay wedged. Once the host's shutdown has begun, such a detach is refused instead and completes canceled, as [Lifecycle Hooks](#lifecycle-hooks) describes, and so is one that a `BackgroundService` awaits from its `ExecuteAsync`. Nothing detects the bad shape, so it is a rule rather than a guard. A subject that wants to release an attachment as its own run ends usually should not hold an attachment at all: see [A service a hosted subject owns](#a-service-a-hosted-subject-owns). `HostedServiceHandlerTests.WhenASubjectOwningAnAttachmentIsStoppedByTheHost_ThenShutdownCompletes` is the regression guard.
 
 ### Keep the dispose path out of the lifecycle lock
 
@@ -296,7 +296,7 @@ parent.Child = null;    // that instance is stopped and disposed, the attachment
 parent.Child = child;   // the factory runs again, a different instance is now running
 ```
 
-Host shutdown does the same thing as a context detach for everything the handler owns, with the host's stopping token. The token bounds two things: each instance's own `StopAsync` receives it, and the handler stops waiting for its outstanding stops once it expires. So shutdown returns at `ShutdownTimeout` whatever the services do. It does not bound the services themselves. One that ignores its token keeps running after the host has stopped, is never disposed, and, if it was created by a factory attachment, is unreachable by then.
+Host shutdown stops everything the handler owns in the phases [Lifecycle Hooks](#lifecycle-hooks) describes, with the host's stopping token, and disposes the factory instances after the last phase. The token bounds two things: each instance's own `StopAsync` receives it, and the handler stops waiting for its outstanding stops once it expires. So shutdown returns at `ShutdownTimeout` whatever the services do. It does not bound the services themselves. One that ignores its token keeps running after the host has stopped, is disposed only if its stop ever returns, and, if it was created by a factory attachment, is unreachable by then.
 
 ## Subject as Hosted Service
 
@@ -333,6 +333,57 @@ This pattern fits when the subject's entire purpose is to run a background task 
 **A hand written `IHostedService` must honor `StopAsync`.** The handler passes `CancellationToken.None` to `StartAsync`, so a service that captured the `StartAsync` token as its only stop signal will never be canceled. `BackgroundService` is unaffected, because it cancels its own execution token in `StopAsync`.
 
 A run that faults, or that is canceled by anything but its stop, stops the subject. The handler records the exception, stops the subject and leaves it stopped until the next context attach, which restarts it in place and clears the fault. This differs from the generic host, which stops the whole application when a `BackgroundService` it hosts faults.
+
+## Lifecycle Hooks
+
+A hosted service that implements `IHostedLifecycleService`, subject and attachment alike, gets its hooks called as the .NET Generic Host defines them:
+
+- **Start**, at host start or later: `StartingAsync`, `StartAsync`, `StartedAsync`. An exception skips the later steps and fails the start, which stops the instance with all three stop hooks.
+- **Removal at run time**, when the subject leaves the graph or the attachment is detached: `StoppingAsync`, `StopAsync`, `StoppedAsync`, all three also when one of them throws. Every exception is logged, the first one is the attachment's `Fault`, and an awaited `DetachHostedServiceAsync` still returns `true`.
+- **Host stop**: `StoppingAsync` of every service, then `StopAsync` of every service, a subject's ahead of its attachments', then `StoppedAsync` of every service, and then the handler disposes the instances it created. Each phase completes before the next begins, so a `StoppingAsync` runs while every other service still runs. Exceptions of the hooks are logged and never skip a phase. The host's stop token covers all three phases.
+
+From the start of the stopping phase, attaches, detaches and starts are refused, so no service starts without getting its `StoppingAsync`. A start that is queued or deferred when stopping begins never runs. A start that is still running gets its `StoppingAsync` once it ended, without holding up the hooks of the others.
+
+An awaited `AttachHostedServiceAsync` or `DetachHostedServiceAsync` that is refused completes canceled: at once when it passes `CancellationToken.None` or the host's stop token, and otherwise when its own token is canceled, or at the latest when the host's stop token is or the host stop completed. A `BackgroundService` that passes its stopping token sees it canceled, which its own stop does, so `catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)` catches it. A hook the shutdown waits for and that awaits such a call with another cancelable token waits until that token or the host's stop token is canceled, because the shutdown cannot complete before the hook returns. A refused attach removes its attachment again, and so does an awaited attach whose start was queued or deferred when stopping began and therefore never ran. A refused detach removes the attachment, and the host stop stops and disposes the instance in its phases.
+
+A subject that leaves the graph during the stopping phase is stopped at once, as at run time, and released, so another host it joins can take it over. Its `StopAsync` can therefore come before the `StoppingAsync` of other services, and its `StoppingAsync` runs once. One that leaves after its `StopAsync` still gets its `StoppedAsync` and its dispose.
+
+Deviations from the Generic Host:
+
+- Host start does not wait for subjects that a graph starts. Their starts are queued, so there is no phase ordering across services at start, and a failing subject does not abort the host.
+- The hooks of several services run concurrently, while the host runs them sequentially by default. Their order within a phase is unspecified.
+- A hook that ignores the stop token is abandoned when the token is canceled and keeps running beside its service's `StopAsync`. A later exception of that hook is still logged, and an instance the handler created is disposed only once the hook returned. Past a canceled token the handler no longer waits for `StoppedAsync`, which still runs once the service's stop returned.
+- Exceptions of the hooks are logged, not rethrown from `IHost.StopAsync`.
+- The handler runs the stopped phase inside its own `StopAsync`, so it also runs when the handler is stopped without a host, as a private context and a disposal do. The `StoppedAsync` of these services therefore comes before the `StopAsync` of the hosted services the host stops after the handler.
+- A repeated or concurrent host stop calls no hook again, and waits for the first one only until its own stop token is canceled.
+
+Things to know:
+
+- On SIGTERM or `IHostApplicationLifetime.StopApplication()`, the `ApplicationStopping` token has already fired when `StoppingAsync` runs. The hooks come before any hosted service stops, not before every part of the host.
+- In a `StoppingAsync`, a refused call that passes `CancellationToken.None` or the hook's own token throws an `OperationCanceledException` at once, which ends the hook unless it is caught, and is not logged. A refused call that passes the stopping token of its `BackgroundService` waits for the host's stop token, because the service's own stop comes only after the stopping phase. A hook does not need to detach its services: the host stop stops them.
+- Docker kills a container 10 seconds after asking it to stop, while the host allows 30 seconds by default. Raise `stop_grace_period` when the stopping hooks need longer.
+
+A subject that hands control of its device back before anything stops:
+
+```csharp
+[InterceptorSubject]
+public partial class HeatingController : BackgroundService, IHostedLifecycleService
+{
+    public partial double Setpoint { get; set; }
+
+    public Task StartingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    // Every other hosted service still runs here, so the device is still reachable.
+    public Task StoppingAsync(CancellationToken cancellationToken)
+        => HandControlBackToDeviceScheduleAsync(cancellationToken);
+
+    public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => ControlAsync(stoppingToken);
+}
+```
 
 ## A Subject With a Service
 
