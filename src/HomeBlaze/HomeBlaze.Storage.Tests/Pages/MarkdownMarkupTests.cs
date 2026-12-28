@@ -83,33 +83,28 @@ public class MarkdownMarkupTests
         var page = await AddPageAsync("First.\n\nSecond {{ meter/Power }} end.\n\nThird.");
 
         // Act
-        var first = MarkdownMarkup.GetRenderSegments(page.Children);
-        var second = MarkdownMarkup.GetRenderSegments(page.Children);
+        var segments = MarkdownMarkup.GetRenderSegments(page.Children);
 
         // Assert
         Assert.Equal(
             new[] { null, "\n<p>First.</p>\n", $"<p>Second {GetPowerText(page)} end.</p>\n", "<p>Third.</p>\n" },
-            first.Select(segment => segment.GetMarkup(null)));
-        Assert.IsType<TestMeter>(first[0].Widget);
-        Assert.Same(first[1].Html, second[1].Html);
-        Assert.Same(first[3].Html, second[3].Html);
+            segments.Select(segment => segment.GetMarkup(null)));
+        Assert.IsType<TestMeter>(segments[0].Widget);
     }
 
     [Fact]
-    public async Task WhenAParagraphIsFollowedByAComment_ThenTheirMarkupIsTheSameStringOnEveryRender()
+    public async Task WhenAParagraphIsFollowedByAComment_ThenTheyAreOneBlock()
     {
         // Arrange
         var page = await AddPageAsync("First.\n\n<!-- note -->\n\nSecond {{ meter/Power }}.");
 
         // Act
-        var first = MarkdownMarkup.GetRenderSegments(page.Children);
-        var second = MarkdownMarkup.GetRenderSegments(page.Children);
+        var segments = MarkdownMarkup.GetRenderSegments(page.Children);
 
         // Assert
         Assert.Equal(
             new[] { null, "\n<p>First.</p>\n<!-- note -->\n", $"<p>Second {GetPowerText(page)}.</p>\n" },
-            first.Select(segment => segment.GetMarkup(null)));
-        Assert.Same(first[1].Html, second[1].Html);
+            segments.Select(segment => segment.GetMarkup(null)));
     }
 
     [Fact]

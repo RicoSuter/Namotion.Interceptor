@@ -70,8 +70,7 @@ public static class MarkdownMarkup
     }
 
     // Each top-level block is a segment of its own, so a value change replaces only the block that shows it. Only
-    // the parts at both ends can join an expression, so the parts between are added as they are, and so is a block that
-    // the segments before started without an expression in it.
+    // the parts at both ends can join the segments around them, so the parts between are added as they are.
     private static void AppendHtml(HtmlSegment html, BlockParts block, List<MarkdownRenderSegment> result)
     {
         var blocks = html.Blocks;
@@ -84,12 +83,7 @@ public static class MarkdownMarkup
                 block.Flush();
             }
 
-            if (joinsBefore && !joinsAfter && html.JoinedBlock is not null)
-            {
-                block.Clear();
-                result.Add(new MarkdownRenderSegment(html.JoinedBlock, null));
-            }
-            else if (joinsBefore || joinsAfter)
+            if (joinsBefore || joinsAfter)
             {
                 block.Add(blocks[index]);
             }
@@ -114,8 +108,6 @@ public static class MarkdownMarkup
 
         public void Add(RenderExpression expression) => _parts.Add(new MarkupTemplatePart(null, expression));
 
-        public void Clear() => _parts.Clear();
-
         public void Flush(HtmlSegment? start = null)
         {
             if (_parts.Exists(static part => part.Expression is not null))
@@ -127,7 +119,7 @@ public static class MarkdownMarkup
                 result.Add(new MarkdownRenderSegment(html, null, start));
             }
 
-            Clear();
+            _parts.Clear();
         }
 
         private ImmutableArray<MarkupTemplateFrame> ReadFrames()
