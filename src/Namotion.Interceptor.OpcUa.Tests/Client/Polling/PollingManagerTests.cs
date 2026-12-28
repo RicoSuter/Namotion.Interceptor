@@ -57,6 +57,117 @@ public class PollingManagerTests
         Assert.Equal(0, manager.PollingItemCount);
     }
 
+    [Fact]
+    public async Task WhenTwoPropertiesMapToOneNode_ThenBothAreUpdated()
+    {
+        // Act
+        var root = await PollAsync("polled", nameof(TestRoot.Name), nameof(TestRoot.Number_Unit));
+
+        // Assert
+        Assert.Equal("polled", root.Name);
+        Assert.Equal("polled", root.Number_Unit);
+    }
+
+    [Fact]
+    public async Task WhenOnePropertyMapsToTwoNodes_ThenBothArePolled()
+    {
+        // Arrange
+        await using var source = CreateClientSource();
+        var property = new RegisteredSubject((TestRoot)source.RootSubject).TryGetProperty(nameof(TestRoot.Name))!;
+        await using var manager = new PollingManager(
+            source,
+            sessionProvider: () => default,
+            new SubjectPropertyWriter(source, NullLogger.Instance),
+            CreateConfiguration(),
+            new PollingMetrics(),
+            reportError: static _ => { },
+            NullLogger.Instance);
+
+        // Act
+        foreach (var nodeName in new[] { "First", "Second" })
+        {
+            manager.AddItem(new MonitoredItem(NullTelemetryContext.Instance)
+            {
+                StartNodeId = new NodeId(nodeName, 2),
+                AttributeId = Opc.Ua.Attributes.Value,
+                Handle = property
+            });
+        }
+
+        // Assert
+        Assert.Equal(2, manager.PollingItemCount);
+    }
+
+    [Fact]
+    public async Task WhenAPolledValueHasTheTypeOfTheNode_ThenItIsConvertedToTheTypeOfTheProperty()
+    {
+        // Act
+        var root = await PollAsync(1.5d, nameof(TestRoot.Number));
+
+        // Assert
+        Assert.Equal(1.5m, root.Number);
+    }
+
+    /// <summary>
+    /// Polls one node with the given value for the given properties until each of them has received a value.
+    /// </summary>
+    private static async Task<TestRoot> PollAsync(object nodeValue, params string[] propertyNames)
+    {
+        var session = new Mock<ISession>();
+        session.SetupGet(value => value.Connected).Returns(true);
+        session
+            .Setup(value => value.ReadAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<double>(),
+                It.IsAny<TimestampsToReturn>(),
+                It.IsAny<ReadValueIdCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RequestHeader _, double _, TimestampsToReturn _, ReadValueIdCollection nodesToRead, CancellationToken _) => new ReadResponse
+            {
+                ResponseHeader = new ResponseHeader(),
+                Results = new DataValueCollection(nodesToRead.Select(_ => new DataValue
+                {
+                    Value = nodeValue,
+                    SourceTimestamp = DateTime.UtcNow,
+                    StatusCode = StatusCodes.Good
+                })),
+                DiagnosticInfos = []
+            });
+
+        await using var source = CreateClientSource();
+        var root = (TestRoot)source.RootSubject;
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        await propertyWriter.LoadInitialStateAndResumeAsync(CancellationToken.None);
+
+        var configuration = CreateConfiguration();
+        configuration.PollingInterval = TimeSpan.FromMilliseconds(10);
+        var metrics = new PollingMetrics();
+        await using var manager = new PollingManager(
+            source,
+            sessionProvider: () => (session.Object, CancellationToken.None),
+            propertyWriter,
+            configuration,
+            metrics,
+            reportError: static _ => { },
+            NullLogger.Instance);
+        foreach (var propertyName in propertyNames)
+        {
+            manager.AddItem(new MonitoredItem(NullTelemetryContext.Instance)
+            {
+                StartNodeId = new NodeId("Shared", 2),
+                AttributeId = Opc.Ua.Attributes.Value,
+                Handle = new RegisteredSubject(root).TryGetProperty(propertyName)!
+            });
+        }
+
+        manager.Start();
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => metrics.TotalReads >= 2 * propertyNames.Length,
+            message: "Every property should be polled twice, so the first poll was applied.",
+            pollInterval: TimeSpan.FromMilliseconds(10));
+        return root;
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
