@@ -589,14 +589,12 @@ public class AutomationChangeDispatcherTests
     }
 
     // Writes alternate between two subjects that stay attached elsewhere, so that the registry allocates the same for each;
-    // the smallest object takes 24 bytes, so less than 8 bytes a write leaves room only for allocations of the runtime
-    // that happen once.
+    // the smallest object takes 24 bytes, so an allocation of every write is well above the limit of 8 bytes a write.
     [Fact]
     public void WhenAPropertyOffEveryRouteChangesWhileNoListenerResolves_ThenTheDispatcherAllocatesNothing()
     {
         // Arrange
         const int writes = 1000;
-        const int limit = writes * 8;
         var (graph, weather) = CreateGraph();
         var holder = new TestSensorHolder();
         var first = new TestSensor();
@@ -607,38 +605,22 @@ public class AutomationChangeDispatcherTests
         using var observer = graph.Context.GetService<PropertyChangeInterceptor>().Subscribe(_ => { });
         var dispatcher = new AutomationChangeDispatcher();
         var listener = new RecordingListener();
-        var withoutListener = MeasureAllocations(writes, holder, first, second);
+        long MeasureWrites() => AllocationTestHelpers.MeasureAllocatedBytes(() =>
+        {
+            holder.Sensor = first;
+            holder.Sensor = second;
+        }, iterations: writes / 2);
+
+        var withoutListener = MeasureWrites();
         using var registration = dispatcher.Register(graph.Context, listener);
         registration.PublishRoute(Watch(Gust(weather)), isUnbounded: false);
 
         // Act
-        // A GC from a parallel test can make the runtime rebuild a cache it trims or holds weakly, which allocates once in
-        // whichever measurement it falls into; only an allocation in every round comes from the dispatcher.
-        var allocated = long.MaxValue;
-        for (var round = 0; round < 3 && allocated >= limit; round++)
-        {
-            allocated = Math.Min(allocated, MeasureAllocations(writes, holder, first, second) - withoutListener);
-        }
+        var allocated = MeasureWrites() - withoutListener;
 
         // Assert
         Assert.Equal(0, listener.GraphChanges);
-        Assert.True(allocated < limit, $"{allocated} bytes for {writes} writes");
-    }
-
-    private static long MeasureAllocations(int writes, TestSensorHolder holder, TestSensor first, TestSensor second)
-    {
-        for (var index = 0; index < 100; index++)
-        {
-            holder.Sensor = index % 2 == 0 ? first : second;
-        }
-
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var index = 0; index < writes; index++)
-        {
-            holder.Sensor = index % 2 == 0 ? first : second;
-        }
-
-        return GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated < writes * 8, $"{allocated} bytes for {writes} writes");
     }
 
     [Fact]

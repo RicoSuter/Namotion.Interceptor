@@ -4,6 +4,7 @@ using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace HomeBlaze.Storage.Tests.Pages;
@@ -31,9 +32,8 @@ public class MarkdownLinkCacheTests
         linkScope.ResolveLink(link);
 
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var second = linkScope.ResolveLink(link);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        string? second = null;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => second = linkScope.ResolveLink(link));
 
         // Assert
         Assert.Same(first, second);
