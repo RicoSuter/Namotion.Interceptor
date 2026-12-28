@@ -920,6 +920,59 @@ public class HistoryChartWidgetTests
     }
 
     [Fact]
+    public async Task WhenABarChartHasMoreLabelsThanFit_ThenItsShownLabelsKeepTheirGapAndEndInsideTheBox()
+    {
+        // Arrange
+        var page = await OpenBarsPageAsync();
+        var widget = GetChart(page, "Hourly energy");
+        await Assertions.Expect(widget.GetByTestId("history-chart-view")).ToHaveAttributeAsync("data-plot-ready", "", new() { Timeout = Timeout });
+
+        // Act - the labels are measured at several widths, because only some of them leave the newest label too close to the
+        // one before it. Returns the width, the number of shown labels, the least gap between two of them, and how far the
+        // newest one ends before the edge of the box.
+        var measurements = await widget.EvaluateAsync<double[][]>(
+            """
+            async (widget, timeout) => {
+                const lines = widget.querySelector('[data-testid=history-chart-lines]');
+                const start = performance.now();
+                const results = [];
+                for (let width = 320; width <= 960; width += 80) {
+                    widget.style.width = `${width}px`;
+                    let chart;
+                    do {
+                        if (performance.now() - start > timeout) {
+                            throw new Error(`The chart was not drawn at a width of ${width} pixels.`);
+                        }
+
+                        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                        chart = lines.querySelector('svg');
+                    } while (Math.abs(chart.viewBox.baseVal.width - parseFloat(getComputedStyle(chart).width)) > 1);
+
+                    const labels = [...chart.querySelectorAll('.mud-charts-xaxis text')];
+                    const shown = labels
+                        .filter(label => getComputedStyle(label).visibility === 'visible')
+                        .map(label => label.getBoundingClientRect());
+                    const gaps = shown.slice(1).map((label, index) => label.left - shown[index].right);
+                    const newest = labels[labels.length - 1].getBoundingClientRect();
+                    results.push([width, shown.length, Math.min(...gaps, width), lines.getBoundingClientRect().right - newest.right]);
+                }
+
+                return results;
+            }
+            """,
+            Timeout);
+
+        // Assert - the script of the chart keeps 8 pixels between two labels, less the rounding of their measured widths.
+        Assert.All(measurements, measurement =>
+        {
+            var text = $"{measurement[0]} px wide: {measurement[1]} labels, least gap {measurement[2]:F1}, end {measurement[3]:F1}";
+            Assert.True(measurement[1] >= 2, text);
+            Assert.True(measurement[2] >= 7, text);
+            Assert.True(measurement[3] >= -1, text);
+        });
+    }
+
+    [Fact]
     public async Task WhenTheBoxOfABarChartIsResizedWhileTheBrowserIsBusy_ThenTheBarsAreDrawnAtTheSizeOfTheBox()
     {
         // Arrange
