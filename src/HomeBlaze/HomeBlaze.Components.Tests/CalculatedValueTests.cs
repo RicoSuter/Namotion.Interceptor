@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
 using Xunit;
 
@@ -171,5 +172,57 @@ public class CalculatedValueTests : IAsyncLifetime
         // Assert
         Assert.Empty(editor.FindAll("[data-testid=calculated-value-expression-result]"));
         Assert.True(editor.Instance.IsValid);
+    }
+
+    [Fact]
+    public async Task WhenTheEditedExpressionUsesTheValueItself_ThenTheEditorShowsTheCircleAndCanSave()
+    {
+        // Arrange
+        var card = new Card(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
+        var value = new CalculatedValue(new SubjectPathResolver(((IInterceptorSubject)card).Context, () => card)) { Expression = "1 + 1" };
+        card.Content = value;
+        var editor = RenderEditor(value);
+
+        // Act
+        await editor.Find(FieldText).InputAsync("/Content/Value + 1");
+
+        // Assert
+        Assert.Equal(
+            "circular: /Content -> /Content",
+            editor.Find("[data-testid=calculated-value-expression-error]").TextContent.Trim());
+        Assert.True(editor.Instance.IsValid);
+        Assert.Null(value.GetError());
+    }
+
+    [Fact]
+    public async Task WhenTheExpressionHasAMistakeAndIsSaved_ThenTheValueKeepsItsExpressionAndTheEditorStaysDirty()
+    {
+        // Arrange
+        var value = CreateValue("1 + 1");
+        var editor = RenderEditor(value);
+
+        // Act
+        await editor.Find(FieldText).InputAsync("1 +");
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal("1 + 1", value.Expression);
+        Assert.True(editor.Instance.IsDirty);
+    }
+
+    [Fact]
+    public async Task WhenAnEditIsSaved_ThenTheHostIsToldThatNothingIsLeftToSave()
+    {
+        // Arrange
+        var editor = RenderEditor(CreateValue("1 + 1"));
+        var isDirtyChanges = new List<bool>();
+        editor.Instance.IsDirtyChanged += isDirtyChanges.Add;
+
+        // Act
+        await editor.Find(FieldText).InputAsync("2 * 4");
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal([true, false], isDirtyChanges);
     }
 }

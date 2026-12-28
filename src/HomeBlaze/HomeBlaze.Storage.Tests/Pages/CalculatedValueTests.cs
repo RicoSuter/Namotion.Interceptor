@@ -427,6 +427,27 @@ public class CalculatedValueTests
         Assert.Null(FindValue(page, "outside").GetError());
     }
 
+    [Theory]
+    [InlineData("InvalidOperationException")]
+    [InlineData("NullReferenceException")]
+    [InlineData("TimeoutException")]
+    public async Task WhenTheGetterOfAnOperandThrows_ThenTheOperandIsMissing(string failure)
+    {
+        // Arrange
+        var page = await AddPageAsync(
+            $":: {Namespace}.TestThrowing#sensor Failure={failure}", "::", "", Calculate("safe", "sensor/Reading ?? 5"));
+        var value = FindValue(page, "safe");
+
+        // Act
+        var whileThrowing = value.Value;
+        Find<TestThrowing>(page, "sensor").Failure = null;
+
+        // Assert
+        Assert.Equal(5m, whileThrowing);
+        Assert.Equal(1m, value.Value);
+        Assert.Null(value.GetError());
+    }
+
     [Fact]
     public async Task WhenValuesUseEachOtherInARowThroughOtherSubjects_ThenTheSameLimitHolds()
     {

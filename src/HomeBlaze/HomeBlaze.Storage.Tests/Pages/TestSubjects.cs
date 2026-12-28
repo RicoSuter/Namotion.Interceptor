@@ -871,3 +871,17 @@ public partial class TestCounter : IConfigurable
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
+
+/// <summary>Has a state whose getter throws while <see cref="Failure"/> names an exception type of the namespace System.</summary>
+[InterceptorSubject]
+public partial class TestThrowing : IConfigurable
+{
+    [Configuration]
+    public partial string? Failure { get; set; }
+
+    [Derived]
+    [State]
+    public decimal Reading => Failure is { } failure ? throw (Exception)Activator.CreateInstance(Type.GetType($"System.{failure}")!)! : 1;
+
+    public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+}
