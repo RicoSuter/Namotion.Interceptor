@@ -79,18 +79,12 @@ public static class StateUnitExtensions
     /// </summary>
     internal static string FormatDisplayValue(object value, StateUnit unit, ITimeZoneDisplay? timeZone = null)
     {
-        // Currency and HexColor use special formatting, not auto-scaling
-        if (unit == StateUnit.Currency)
-        {
-            return $"{value:C}";
-        }
-
         if (unit == StateUnit.HexColor)
         {
             return value.ToString() ?? "";
         }
 
-        // Try to convert to decimal for the percent form and for auto-scaling
+        // A decimal rounds a half away from zero in every format, while a double or a float with "C" rounds it to even
         try
         {
             var decimalValue = Convert.ToDecimal(value, CultureInfo.InvariantCulture);
@@ -99,7 +93,7 @@ public static class StateUnitExtensions
                 return FormatPercent(decimalValue);
             }
 
-            return FormatWithUnit(decimalValue, unit);
+            return unit == StateUnit.Currency ? $"{decimalValue:C}" : FormatWithUnit(decimalValue, unit);
         }
         catch
         {

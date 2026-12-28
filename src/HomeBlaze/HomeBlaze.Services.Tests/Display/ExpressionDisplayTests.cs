@@ -117,6 +117,8 @@ public class ExpressionDisplayTests
         { 0.51f, "Percent", "51%" },
         { 21.5, "DegreeCelsius", "21.5°C" },
         { 12.5m, "Currency", $"{12.5m:C}" },
+        { 0.125, "Currency", $"{0.125m:C}" },
+        { double.NaN, "Currency", "NaN" },
         { double.NaN, "Watt", "NaN" },
         { null, "Watt", "" },
         { "5", "Watt", "The pipe 'unit' needs a number" },
