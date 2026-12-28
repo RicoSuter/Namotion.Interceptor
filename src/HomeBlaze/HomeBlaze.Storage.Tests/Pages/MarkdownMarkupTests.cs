@@ -1,8 +1,11 @@
 using System.Net;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Internal.Templates;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Storage.Tests.Pages;
 
@@ -11,7 +14,8 @@ public class MarkdownMarkupTests
     private static readonly string Namespace = typeof(TestMeter).Namespace!;
 
     private static string?[] GetMarkup(params IInterceptorSubject[] children) =>
-        MarkdownMarkup.GetRenderSegments(children).Select(segment => segment.GetMarkup(null)).ToArray();
+        MarkdownMarkup.GetRenderSegments(children.Select((child, index) => (child, index)).ToDictionary(item => $"{item.index}", item => item.child))
+            .Select(segment => segment.GetMarkup(null)).ToArray();
 
     private static async Task<MarkdownFile> AddPageAsync(string text)
     {
@@ -79,8 +83,8 @@ public class MarkdownMarkupTests
         var page = await AddPageAsync("First.\n\nSecond {{ meter/Power }} end.\n\nThird.");
 
         // Act
-        var first = MarkdownMarkup.GetRenderSegments(page.Children.Values);
-        var second = MarkdownMarkup.GetRenderSegments(page.Children.Values);
+        var first = MarkdownMarkup.GetRenderSegments(page.Children);
+        var second = MarkdownMarkup.GetRenderSegments(page.Children);
 
         // Assert
         Assert.Equal(
@@ -98,8 +102,8 @@ public class MarkdownMarkupTests
         var page = await AddPageAsync("First.\n\n<!-- note -->\n\nSecond {{ meter/Power }}.");
 
         // Act
-        var first = MarkdownMarkup.GetRenderSegments(page.Children.Values);
-        var second = MarkdownMarkup.GetRenderSegments(page.Children.Values);
+        var first = MarkdownMarkup.GetRenderSegments(page.Children);
+        var second = MarkdownMarkup.GetRenderSegments(page.Children);
 
         // Assert
         Assert.Equal(
@@ -121,7 +125,7 @@ public class MarkdownMarkupTests
         // Assert
         Assert.Equal(
             new[] { "<p>Changed.</p>\n<!-- note -->\n", "<p>Second.</p>\n" },
-            MarkdownMarkup.GetRenderSegments(page.Children.Values).Select(segment => segment.GetMarkup(null)));
+            MarkdownMarkup.GetRenderSegments(page.Children).Select(segment => segment.GetMarkup(null)));
     }
 
     [Fact]
@@ -131,7 +135,7 @@ public class MarkdownMarkupTests
         var page = await AddPageAsync("An <img alt=\"{{ meter/Power }}\"> image.\n\nAfter.");
 
         // Act
-        var markup = MarkdownMarkup.GetRenderSegments(page.Children.Values);
+        var markup = MarkdownMarkup.GetRenderSegments(page.Children);
 
         // Assert
         Assert.Equal(
@@ -146,7 +150,7 @@ public class MarkdownMarkupTests
         var page = await AddPageAsync("First.\n\nSecond {{ meter/Power | raw }} end.\n\nThird.");
 
         // Act
-        var segments = MarkdownMarkup.GetRenderSegments(page.Children.Values);
+        var segments = MarkdownMarkup.GetRenderSegments(page.Children);
 
         // Assert
         Assert.Equal(new[] { null, "\n<p>First.</p>\n", null, "<p>Third.</p>\n" }, segments.Select(segment => segment.Html));
@@ -176,7 +180,7 @@ public class MarkdownMarkupTests
         var page = await AddPageAsync("<div title=\"&lt;{{ meter/Power | raw }}&gt;{{ meter/Power | raw }}\"></div>");
 
         // Act
-        var segments = MarkdownMarkup.GetRenderSegments(page.Children.Values);
+        var segments = MarkdownMarkup.GetRenderSegments(page.Children);
 
         // Assert
         var frames = segments.Single(segment => !segment.Frames.IsDefault).Frames;
@@ -195,7 +199,7 @@ public class MarkdownMarkupTests
         var page = await AddPageAsync(text);
 
         // Act
-        var segments = MarkdownMarkup.GetRenderSegments(page.Children.Values);
+        var segments = MarkdownMarkup.GetRenderSegments(page.Children);
 
         // Assert
         Assert.All(segments, segment => Assert.True(segment.Frames.IsDefault));
@@ -210,7 +214,7 @@ public class MarkdownMarkupTests
             $"<div>\n<b>{{{{ meter/Power | raw }}}}</b>\n\n:: {Namespace}.TestMeter Power=1\n::\n\n<i>{{{{ meter/Power | raw }}}}</i>\n</div>");
 
         // Act
-        var segments = MarkdownMarkup.GetRenderSegments(page.Children.Values);
+        var segments = MarkdownMarkup.GetRenderSegments(page.Children);
 
         // Assert
         Assert.All(segments, segment => Assert.True(segment.Frames.IsDefault));
@@ -225,7 +229,7 @@ public class MarkdownMarkupTests
         var page = await AddPageAsync("Power {{ meter/Power | raw }} W.");
 
         // Act
-        var segments = MarkdownMarkup.GetRenderSegments(page.Children.Values, groupsText: true);
+        var segments = MarkdownMarkup.GetRenderSegments(page.Children, groupsText: true);
 
         // Assert
         Assert.All(segments, segment => Assert.True(segment.Frames.IsDefault));
@@ -247,4 +251,48 @@ public class MarkdownMarkupTests
         Assert.NotSame(children, page.Children);
         Assert.Equal("First.", Assert.IsType<HtmlSegment>(Assert.Single(children).Value).Html.Trim()[3..^4]);
     }
+
+    [Fact]
+    public async Task WhenTwoViewersShowAPage_ThenTheyShareItsSegmentsUntilTheNextLoad()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var page = await fixture.AddPageAsync("page.md", "Title {{ Title }}");
+
+        // Act
+        var first = MarkdownMarkup.GetRenderSegments(page.Children);
+        var second = MarkdownMarkup.GetRenderSegments(page.Children);
+        var grouped = MarkdownMarkup.GetRenderSegments(page.Children, groupsText: true);
+        await fixture.UpdatePageAsync(page, "Changed {{ Title }}");
+        var reloaded = MarkdownMarkup.GetRenderSegments(page.Children);
+
+        // Assert: two of these arrays are equal when they are the same array.
+        Assert.True(first == second);
+        Assert.False(first == grouped);
+        Assert.Contains("Changed", Assert.Single(reloaded).GetMarkup(null));
+    }
+
+    [Fact]
+    public async Task WhenAPageWasReloaded_ThenTheSegmentsOfItsEarlierContentAreReleased()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var page = await fixture.AddPageAsync("page.md", "Title {{ Title }}");
+        var earlier = GetReferenceToSegments(page);
+
+        // Act
+        await fixture.UpdatePageAsync(page, "Changed {{ Title }}");
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+        {
+            GC.Collect();
+            return !earlier.IsAlive;
+        });
+    }
+
+    // A method of its own, so that no local of the test keeps the segments.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference GetReferenceToSegments(MarkdownFile page) =>
+        new(ImmutableCollectionsMarshal.AsArray(MarkdownMarkup.GetRenderSegments(page.Children)));
 }

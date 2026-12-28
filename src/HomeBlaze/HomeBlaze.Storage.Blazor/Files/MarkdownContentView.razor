@@ -1,3 +1,4 @@
+@using System.Collections.Immutable
 @using HomeBlaze.Components
 @using HomeBlaze.Components.Abstractions.Attributes
 @using HomeBlaze.Components.Abstractions.TimeZones
@@ -14,7 +15,7 @@
     var position = 0;
     var followsHiddenContent = false;
 }
-@if (showsInsertLines && segments.Count == 0)
+@if (showsInsertLines && segments.IsEmpty)
 {
     @* Empty content, such as a new item of a list, has a box to fill in place of its two lines, which would take no room. A
        double click on the box must not open the edit dialog of the widget around it. *@
@@ -119,16 +120,16 @@ else
 
     // The blocks and widgets of the children, which hold no values: the render reads those, so that it records them. A reload
     // replaces the children and all their segments, and with them these and the text parameters.
-    private List<MarkdownRenderSegment> _segments = [];
+    private ImmutableArray<MarkdownRenderSegment> _segments = [];
     private IDictionary<string, IInterceptorSubject>? _segmentedChildren;
     private bool _areSegmentsGrouped;
 
-    private List<MarkdownRenderSegment> GetRenderSegments(bool groupsText)
+    private ImmutableArray<MarkdownRenderSegment> GetRenderSegments(bool groupsText)
     {
         if (!ReferenceEquals(_segmentedChildren, Children) || _areSegmentsGrouped != groupsText)
         {
             _textParameters.Clear();
-            _segments = Children is null ? [] : MarkdownMarkup.GetRenderSegments(Children.Values, groupsText);
+            _segments = Children is null ? [] : MarkdownMarkup.GetRenderSegments(Children, groupsText);
             _segmentedChildren = Children;
             _areSegmentsGrouped = groupsText;
         }
