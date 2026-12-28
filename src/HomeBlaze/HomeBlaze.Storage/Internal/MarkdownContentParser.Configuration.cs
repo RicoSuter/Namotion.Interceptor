@@ -31,7 +31,7 @@ public sealed partial class MarkdownContentParser
     // The top-level keys of the configuration last applied to a subject. See CanUpdateInPlace.
     private readonly ConditionalWeakTable<IInterceptorSubject, string[]> _appliedConfigurationKeys = new();
 
-    // The configuration text last applied to a subject. See CreateOrUpdateAsync.
+    // The configuration text last applied to a subject, and whether it was applied completely. See CreateOrUpdateAsync.
     private readonly ConditionalWeakTable<IInterceptorSubject, AppliedConfiguration> _appliedConfigurations = new();
 
     // The text of the block last applied to a subject in full, with the subjects of the blocks inside it. See
@@ -159,7 +159,7 @@ public sealed partial class MarkdownContentParser
     internal void ForgetAppliedBlock(IInterceptorSubject subject) => _appliedBlocks.Remove(subject);
 
     // Not the subjects inside a block that this parse completed and that is not applied again itself: the next parse keeps
-    // that block and does not reach them, so without their records a later update of its content would reset their values.
+    // that block, but it would apply a block inside it in full without its record, and reset its values.
     private void ForgetAppliedSubjects(ParseState state)
     {
         var forgotten = state.AppliedSubjects.ToHashSet();
