@@ -13,7 +13,7 @@ Terms and concepts used throughout HomeBlaze documentation and codebase. Each en
 
 ### Subject
 
-An intercepted object in the HomeBlaze object graph. Classes decorated with `[InterceptorSubject]` participate in property tracking, change detection, and UI integration. See [Concepts — Subjects](concepts.md#subjects) and [Building Subjects](development/building-subjects.md).
+An intercepted object in the HomeBlaze object graph. Classes decorated with `[InterceptorSubject]` participate in property tracking, change detection, and UI integration. See [Concepts: Subjects](concepts.md#subjects) and [Building Subjects](development/building-subjects.md).
 
 ```csharp
 [InterceptorSubject]
@@ -25,7 +25,7 @@ public partial class Motor : IInterceptorSubject
 
 ### Object Graph
 
-The hierarchical tree of all subjects in the system, rooted at a storage container. See [Concepts — The Object Graph](concepts.md#the-object-graph).
+The hierarchical tree of all subjects in the system, rooted at a storage container. See [Concepts: The Object Graph](concepts.md#the-object-graph).
 
 ### Property
 
@@ -35,7 +35,7 @@ A value on a subject. Properties are categorized by attribute:
 - **State**: Displayed in the UI (`[State]`)
 - **Derived**: Computed from other properties (`[Derived]`)
 
-See [Concepts — Three Kinds of Properties](concepts.md#three-kinds-of-properties).
+See [Concepts: Three Kinds of Properties](concepts.md#three-kinds-of-properties).
 
 ### Context
 
@@ -160,7 +160,7 @@ The configuration file at the top of the data folder that defines the storage lo
 | `.md` | `MarkdownFile` | Interactive page with expressions and blocks |
 | Other | `GenericFile` | Basic file representation |
 
-See [Subjects — File Types](administration/subjects.md#file-types).
+See [Subjects: File Types](administration/subjects.md#file-types).
 
 ---
 
@@ -168,7 +168,7 @@ See [Subjects — File Types](administration/subjects.md#file-types).
 
 ### Frontmatter
 
-YAML metadata at the top of markdown files controlling navigation and display. See [Markdown Pages — Frontmatter](administration/pages.md#frontmatter).
+YAML metadata at the top of markdown files controlling navigation and display. See [Markdown Pages: Frontmatter](administration/pages.md#frontmatter).
 
 ### Live Expression
 
@@ -288,10 +288,10 @@ See the `StateUnit` enum for the full list, and [Building Subjects](development/
 
 ## Related Documentation
 
-- [Concepts](concepts.md) — 5-minute mental model
-- [Architecture Overview](architecture/overview.md) — System design (arc42)
-- [Subjects, Storage & Files](administration/subjects.md) — Admin guide
-- [Configuration](administration/configuration.md) — App-level settings
-- [Paths](administration/paths.md) — Path syntax reference
-- [Markdown Pages](administration/pages.md) — Interactive page authoring
-- [Building Subjects](development/building-subjects.md) — Creating custom subject types
+- [Concepts](concepts.md): 5-minute mental model
+- [Architecture Overview](architecture/overview.md): System design (arc42)
+- [Subjects, Storage & Files](administration/subjects.md): Admin guide
+- [Configuration](administration/configuration.md): App-level settings
+- [Paths](administration/paths.md): Path syntax reference
+- [Markdown Pages](administration/pages.md): Interactive page authoring
+- [Building Subjects](development/building-subjects.md): Creating custom subject types
