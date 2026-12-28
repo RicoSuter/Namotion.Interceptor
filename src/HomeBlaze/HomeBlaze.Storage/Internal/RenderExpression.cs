@@ -43,7 +43,7 @@ public partial class RenderExpression : ITitleProvider
     /// <summary>
     /// Gets the value as the page shows it to a viewer. A property that the viewer may not read is missing like one that
     /// does not exist, also in the cases of a value map, so that a hidden value cannot be told from a wrong path. A missing
-    /// value gives an empty text.
+    /// value gives an empty text. Call it during a render, so that what it reads is recorded and a change of it renders again.
     /// </summary>
     /// <param name="timeZone">The time zone of the viewer for dates, or null for the time zone of the server.</param>
     /// <param name="permissions">The permissions of the viewer the text is shown to.</param>
