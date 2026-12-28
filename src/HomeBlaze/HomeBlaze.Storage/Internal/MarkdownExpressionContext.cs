@@ -22,15 +22,10 @@ internal readonly struct MarkdownExpressionContext(
 {
     public ExpressionValue ResolvePath(string path)
     {
-        if (values is null)
-        {
-            return ReadPath(path);
-        }
-
-        if (!values.TryGet(path, out var value))
+        if (values is null || !values.TryGet(path, out var value))
         {
             value = ReadPath(path);
-            values.Add(path, value);
+            values?.Add(path, value);
         }
 
         return value;

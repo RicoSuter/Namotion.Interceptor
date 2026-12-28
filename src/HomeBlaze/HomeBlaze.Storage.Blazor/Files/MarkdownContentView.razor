@@ -125,7 +125,8 @@ else
     private IDictionary<string, IInterceptorSubject>? _segmentedChildren;
     private bool _areSegmentsGrouped;
 
-    // Cleared at the start of each render: a value kept from an earlier one would be outdated, and its read not recorded.
+    // Cleared at the start of each render, so also after one that threw: a value that is kept is outdated and its read is not
+    // recorded, so the page would not render again for it.
     private readonly MarkdownPathValues _pathValues = new();
 
     private ImmutableArray<MarkdownRenderSegment> GetRenderSegments(bool groupsText)

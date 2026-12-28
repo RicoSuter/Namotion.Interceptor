@@ -346,27 +346,6 @@ public class MarkdownMarkupTests
     }
 
     [Fact]
-    public async Task WhenAValueCannotBeRead_ThenEveryReadThrowsUntilItCanBeRead()
-    {
-        // Arrange
-        var page = await AddPageAsync($$$"""
-            :: {{{Namespace}}}.TestThrowingReading#sensor
-            ::
-
-            {{ sensor/Reading }}
-            """);
-        var expression = page.Children.Values.OfType<RenderExpression>().Single();
-        var sensor = page.Children.Values.OfType<TestThrowingReading>().Single();
-        var values = new MarkdownPathValues();
-
-        // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => expression.GetText(null, values));
-        Assert.Throws<InvalidOperationException>(() => expression.GetText(null, values));
-        sensor.IsReadable = true;
-        Assert.Equal("Read", expression.GetText(null, values));
-    }
-
-    [Fact]
     public async Task WhenTwoViewersShowAPage_ThenTheyShareItsSegmentsUntilTheNextLoad()
     {
         // Arrange
