@@ -30,23 +30,6 @@ public partial class RenderExpression : ITitleProvider
 
     public string? Title => null;
 
-    // No production code reads this: a render reads the text through GetText, which also reads the version of the paths,
-    // so it renders again when the target of an absolute path appears. It is the value before the pipes format it.
-    [Derived]
-    public object? Value
-    {
-        get
-        {
-            if (_expression is null)
-            {
-                return null;
-            }
-
-            var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone: null);
-            return _expression.EvaluateWithoutPipes(ref context).Value;
-        }
-    }
-
     public RenderExpression(string text, MarkdownFile parent, SubjectPathResolver pathResolver)
     {
         Text = text;
@@ -57,7 +40,8 @@ public partial class RenderExpression : ITitleProvider
     }
 
     /// <summary>
-    /// Gets the value as the page shows it. A missing value gives an empty text.
+    /// Gets the value as the page shows it. A missing value gives an empty text. Call it during a render, which records what
+    /// it reads and so renders again when a value changes or the target of a path appears.
     /// </summary>
     /// <param name="timeZone">The time zone of the viewer for dates, or null for the time zone of the server.</param>
     public string GetText(ITimeZoneDisplay? timeZone)
