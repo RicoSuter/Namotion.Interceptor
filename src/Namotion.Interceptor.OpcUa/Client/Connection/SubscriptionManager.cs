@@ -54,7 +54,7 @@ internal class SubscriptionManager : IAsyncDisposable
     private readonly Lock _trackingMutationLock = new();
 
     // Items the escalation untracked and has not yet handed to polling, by client handle, so a subject detach in
-    // between still reaches them. Guarded by _trackingMutationLock.
+    // between still reaches them. Guarded by _trackingMutationLock, which is taken before the polling manager's lock.
     private readonly Dictionary<uint, RegisteredSubjectProperty> _escalatingItems = new();
 
     private int _subscriptionCount;
@@ -123,7 +123,12 @@ internal class SubscriptionManager : IAsyncDisposable
             (static (subscription, cancellationToken) => subscription.ApplyChangesAsync(cancellationToken));
     }
 
-    public async Task CreateBatchedSubscriptionsAsync(
+    /// <summary>
+    /// Replaces the tracked subscriptions with new ones of <paramref name="session"/> holding
+    /// <paramref name="monitoredItems"/>, and sorts out the items that failed to be created.
+    /// </summary>
+    /// <returns>How many items were not created and are kept for the health monitor to retry.</returns>
+    public async Task<int> CreateBatchedSubscriptionsAsync(
         IReadOnlyList<MonitoredItem> monitoredItems,
         Session session,
         CancellationToken cancellationToken)
@@ -144,6 +149,7 @@ internal class SubscriptionManager : IAsyncDisposable
         // during the window between flag reset and collection clearing (defense-in-depth).
         _shuttingDown = false;
 
+        var keptForRetry = 0;
         var itemCount = monitoredItems.Count;
         var maxItemsPerSubscription = _configuration.MaxItemsPerSubscription;
         for (var i = 0; i < itemCount; i += maxItemsPerSubscription)
@@ -179,7 +185,7 @@ internal class SubscriptionManager : IAsyncDisposable
                 TrackMonitoredItem(item);
             }
 
-            await ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, cancellationToken).ConfigureAwait(false);
+            keptForRetry += await ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, cancellationToken).ConfigureAwait(false);
 
             // Register properties with ReadAfterWriteManager now that we know revised sampling intervals
             RegisterPropertiesWithReadAfterWriteManager(subscription);
@@ -187,6 +193,8 @@ internal class SubscriptionManager : IAsyncDisposable
             // Add to collection AFTER initialization (temporal separation - health monitor never sees partial state)
             TryAddSubscription(subscription);
         }
+
+        return keptForRetry;
     }
 
     /// <summary>
@@ -383,7 +391,12 @@ internal class SubscriptionManager : IAsyncDisposable
             transferredSubscriptions.Count, removedCount);
     }
 
-    internal async Task ApplyChangesAndFilterFailedMonitoredItemsAsync(
+    /// <summary>
+    /// Applies the changes of <paramref name="subscription"/>, tolerating a failure for the whole batch, and sorts out
+    /// the items that failed to be created.
+    /// </summary>
+    /// <returns>How many items were not created and are kept for the health monitor to retry.</returns>
+    internal async Task<int> ApplyChangesAndFilterFailedMonitoredItemsAsync(
         Subscription subscription,
         CancellationToken cancellationToken)
     {
@@ -397,10 +410,10 @@ internal class SubscriptionManager : IAsyncDisposable
             _logger.LogWarning(error, "ApplyChanges failed for a batch; attempting to keep valid OPC UA monitored items by removing failed ones.");
         }
 
-        await FilterOutFailedMonitoredItemsAsync(subscription, cancellationToken).ConfigureAwait(false);
+        return await FilterOutFailedMonitoredItemsAsync(subscription, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task FilterOutFailedMonitoredItemsAsync(Subscription subscription, CancellationToken cancellationToken)
+    private async Task<int> FilterOutFailedMonitoredItemsAsync(Subscription subscription, CancellationToken cancellationToken)
     {
         List<MonitoredItem>? removedItems = null;
         List<MonitoredItem>? polledItems = null;
@@ -421,10 +434,22 @@ internal class SubscriptionManager : IAsyncDisposable
             {
                 case FailedMonitoredItemDisposition.KeepForRetry:
                     // Keep it in the subscription so the health monitor heals it; removing it here
-                    // silently orphaned transiently-failed items.
+                    // silently orphaned transiently-failed items. Logged per item at Debug only: a server that
+                    // lacks every node keeps all of them, at every reconnect.
                     keptForRetry++;
-                    _logger.LogWarning("OPC UA monitored item {DisplayName} failed transiently ({Status}); keeping it for the health monitor to retry.",
-                        monitoredItem.DisplayName, statusCode);
+                    if (_logger.IsEnabled(LogLevel.Debug))
+                    {
+                        if (StatusCode.IsGood(statusCode))
+                        {
+                            _logger.LogDebug("OPC UA monitored item {DisplayName} was not created because the request failed for the whole subscription; keeping it for the health monitor to retry.",
+                                monitoredItem.DisplayName);
+                        }
+                        else
+                        {
+                            _logger.LogDebug("OPC UA monitored item {DisplayName} failed with {Status}; keeping it for the health monitor to retry.",
+                                monitoredItem.DisplayName, statusCode);
+                        }
+                    }
                     break;
 
                 case FailedMonitoredItemDisposition.FallbackToPolling:
@@ -459,6 +484,8 @@ internal class SubscriptionManager : IAsyncDisposable
                 "({Polled} switched to polling), kept {Kept} for the health monitor to retry.",
                 subscription.Id, removedItems?.Count ?? 0, polledItems?.Count ?? 0, keptForRetry);
         }
+
+        return keptForRetry;
     }
 
     /// <summary>
@@ -559,9 +586,10 @@ internal class SubscriptionManager : IAsyncDisposable
 
     /// <summary>
     /// Escalates a retryable item that keeps failing past <see cref="MaxHealAttemptsBeforeEscalation"/>
-    /// to polling instead of retrying forever, unless its node is unknown, which polling cannot read
-    /// either. Runs only when polling is enabled; reconnect clears the
-    /// polling set and re-attempts every item, so escalation is not permanent.
+    /// to polling instead of retrying forever, and an item whose node turns out not to support subscriptions
+    /// at once. An item whose node is unknown, which polling cannot read either, and an item without a status
+    /// of its own, which the whole batch's failure left behind, are never escalated. Runs only when polling is
+    /// enabled; reconnect clears the polling set and re-attempts every item, so escalation is not permanent.
     /// </summary>
     public async Task EscalatePersistentlyFailedItemsAsync(CancellationToken cancellationToken)
     {
@@ -587,17 +615,26 @@ internal class SubscriptionManager : IAsyncDisposable
 
                 if (!IsTracked(monitoredItem)
                     || !SubscriptionHealthMonitor.IsRetryable(monitoredItem)
-                    || SubscriptionHealthMonitor.IsNodeUnknown(monitoredItem))
+                    || SubscriptionHealthMonitor.IsNodeUnknown(monitoredItem)
+                    || SubscriptionHealthMonitor.HasNoStatus(monitoredItem))
                 {
                     // An untracked item belongs to a detached subject, and escalating it would register that subject's
                     // property for polling. A runtime transition to permanent-bad is left in the subscription until
                     // reconnect. An unknown node fails a read as it fails a subscription, so it stays subscribed and is
-                    // retried until it appears. Either way drop any heal counter, so an item that later fails for
-                    // another reason gets every retry before escalation.
+                    // retried until it appears. An item without a status failed with its whole request, which polling
+                    // does not fix either. Either way drop any heal counter, so an item that later fails for another
+                    // reason gets every retry before escalation.
                     if (!_healAttempts.IsEmpty)
                     {
                         _healAttempts.TryRemove(monitoredItem.ClientHandle, out _);
                     }
+                    continue;
+                }
+
+                // Matches the creation filter: retrying cannot make the node support subscriptions.
+                if (IsSubscriptionUnsupported(monitoredItem.Status.Error?.StatusCode ?? StatusCodes.Good))
+                {
+                    (toEscalate ??= []).Add(monitoredItem);
                     continue;
                 }
 
@@ -631,47 +668,74 @@ internal class SubscriptionManager : IAsyncDisposable
                 continue;
             }
 
+            var escalatedCount = 0;
             try
             {
                 await RemoveFromSubscriptionAsync(subscription, claimed, cancellationToken).ConfigureAwait(false);
 
-                foreach (var monitoredItem in claimed)
-                {
-                    _pollingManager.AddItem(monitoredItem);
+                // That ApplyChanges also retries the other failed items of the subscription, and creates those that can
+                // be created by now.
+                RegisterRecoveredItems(subscription);
 
-                    // Released only after AddItem: a detach that ran before AddItem found the item neither tracked
-                    // nor polled, and took its claim instead, so the item is removed from polling here.
-                    if (!TryReleaseEscalationClaim(monitoredItem.ClientHandle))
+                // Handed to polling under the lock a subject detach takes to remove claims and polled items, so a detach
+                // either removed the claim first or finds the item polled.
+                lock (_trackingMutationLock)
+                {
+                    foreach (var monitoredItem in claimed)
                     {
-                        _pollingManager.RemoveItem(monitoredItem);
+                        if (_escalatingItems.Remove(monitoredItem.ClientHandle))
+                        {
+                            _pollingManager.AddItem(monitoredItem);
+                            escalatedCount++;
+                        }
                     }
                 }
             }
             finally
             {
                 // Only an exception leaves a claim here; none may outlive this pass.
-                foreach (var monitoredItem in claimed)
+                lock (_trackingMutationLock)
                 {
-                    TryReleaseEscalationClaim(monitoredItem.ClientHandle);
+                    foreach (var monitoredItem in claimed)
+                    {
+                        _escalatingItems.Remove(monitoredItem.ClientHandle);
+                    }
                 }
             }
 
-            _logger.LogWarning(
-                "Escalated {Count} persistently-failing monitored items to polling in subscription {SubscriptionId} after {Max} retries.",
-                claimed.Count, subscription.Id, MaxHealAttemptsBeforeEscalation);
+            if (escalatedCount > 0)
+            {
+                _logger.LogWarning(
+                    "Escalated {Count} failing monitored items to polling in subscription {SubscriptionId}.",
+                    escalatedCount, subscription.Id);
+            }
         }
     }
 
     /// <summary>
-    /// Removes monitored items for a detached subject, including the ones being escalated to polling, which the
-    /// escalation then removes from polling itself. Idempotent. Must run before the polling manager's
-    /// <see cref="PollingManager.RemoveItemsForSubject"/> for the same subject.
+    /// Gets how many items the escalation to polling has claimed and not yet handed off.
+    /// </summary>
+    internal int EscalatingItemCount
+    {
+        get
+        {
+            lock (_trackingMutationLock)
+            {
+                return _escalatingItems.Count;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes the monitored items and the polled items of a detached subject, including the items being escalated to
+    /// polling, which the escalation then leaves out of polling. Idempotent.
     /// Note: OPC UA subscription items remain on server until session ends.
     /// This just cleans up local tracking to avoid memory leaks.
     /// </summary>
     public void RemoveItemsForSubject(IInterceptorSubject subject)
     {
-        // One lock hold, so an item the escalation moves from tracked to claimed is found in one of the two.
+        // One lock hold, which the escalation's hand-off to polling also takes, so an item moving from tracked to
+        // claimed to polled is found in exactly one of the three.
         lock (_trackingMutationLock)
         {
             foreach (var kvp in _monitoredItems)
@@ -690,6 +754,8 @@ internal class SubscriptionManager : IAsyncDisposable
                     _escalatingItems.Remove(kvp.Key);
                 }
             }
+
+            _pollingManager?.RemoveItemsForSubject(subject);
         }
     }
 

@@ -429,14 +429,25 @@ internal sealed class SessionManager : IAsyncDisposable, IDisposable
         IReadOnlyList<MonitoredItem> monitoredItems,
         Session session, CancellationToken cancellationToken)
     {
-        await SubscriptionManager.CreateBatchedSubscriptionsAsync(monitoredItems, session, cancellationToken).ConfigureAwait(false);
+        var keptForRetry = await SubscriptionManager.CreateBatchedSubscriptionsAsync(monitoredItems, session, cancellationToken).ConfigureAwait(false);
 
-        _logger.LogInformation(
-            "Created {SubscriptionCount} subscriptions with {Subscribed} " +
-            "total monitored items ({Polled} via polling).",
-            SubscriptionManager.SubscriptionCount,
-            SubscriptionManager.MonitoredItemCount,
-            PollingManager?.PollingItemCount ?? 0);
+        // The tracked items are the created ones and the ones kept for retry; the caller holds the structure lock, so
+        // no detach changes them in between.
+        var created = SubscriptionManager.MonitoredItemCount - keptForRetry;
+        var polled = PollingManager?.PollingItemCount ?? 0;
+        if (keptForRetry > 0)
+        {
+            _logger.LogInformation(
+                "Created {SubscriptionCount} subscriptions with {Created} monitored items ({Polled} via polling); " +
+                "{Kept} items failed to be created and are retried by the health monitor.",
+                SubscriptionManager.SubscriptionCount, created, polled, keptForRetry);
+        }
+        else
+        {
+            _logger.LogInformation(
+                "Created {SubscriptionCount} subscriptions with {Created} monitored items ({Polled} via polling).",
+                SubscriptionManager.SubscriptionCount, created, polled);
+        }
     }
 
     /// <summary>

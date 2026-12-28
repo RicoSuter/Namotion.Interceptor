@@ -437,6 +437,83 @@ public class SubscriptionHealthMonitorTests
         Assert.Equal([1, 2, 4, 8], checks.RetriedChecks);
     }
 
+    [Fact]
+    public async Task WhenTheHealOfUnknownNodesThrows_ThenTheGapBetweenRetriesStillDoubles()
+    {
+        // Arrange
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false));
+        var checks = new HealthCheckRecorder(
+            DefaultCheckInterval, onRetry: _ => throw new ServiceResultException(StatusCodes.BadServerHalted));
+
+        // Act
+        await checks.RunAsync(subscription, checkCount: 20, static _ => true);
+
+        // Assert
+        Assert.Equal([1, 2, 4, 8, 16], checks.RetriedChecks);
+    }
+
+    [Fact]
+    public async Task WhenTheSubjectOfAFailedItemIsDetachedDuringAHeal_ThenNoRecoveryIsReported()
+    {
+        // Arrange
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false));
+        var tracked = true;
+        var logger = new RecordingLogger();
+        var monitor = new SubscriptionHealthMonitor(
+            logger,
+            static _ => { },
+            DefaultCheckInterval,
+            applyChangesAsync: (_, _) =>
+            {
+                tracked = false;
+                return Task.CompletedTask;
+            });
+        var recovered = new List<Subscription>();
+
+        // Act
+        await monitor.CheckAndHealSubscriptionsAsync([subscription], _ => tracked, recovered.Add, CancellationToken.None);
+
+        // Assert
+        Assert.Empty(recovered);
+        Assert.DoesNotContain(logger.Entries, entry => entry.Message.Contains("healed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhenTheSubjectOfAnotherFailedItemIsDetachedDuringAHeal_ThenTheUnknownNodeKeepsBackingOff()
+    {
+        // Arrange
+        var unknownNodeItem = CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false);
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(unknownNodeItem);
+        subscription.AddItem(CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false));
+        var otherItemTracked = true;
+        var checks = new HealthCheckRecorder(DefaultCheckInterval, onRetry: _ => otherItemTracked = false);
+
+        // Act
+        await checks.RunAsync(subscription, checkCount: 8, item => item == unknownNodeItem || otherItemTracked);
+
+        // Assert
+        Assert.Equal([1, 2, 4, 8], checks.RetriedChecks);
+    }
+
+    [Fact]
+    public async Task WhenTheCheckIntervalIsLongerThanFiveMinutes_ThenUnknownNodesAreRetriedAtEveryCheck()
+    {
+        // Arrange
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false));
+        var checks = new HealthCheckRecorder(TimeSpan.FromMinutes(10));
+
+        // Act
+        await checks.RunAsync(subscription, checkCount: 4, static _ => true);
+
+        // Assert
+        Assert.Equal([1, 2, 3, 4], checks.RetriedChecks);
+        Assert.Empty(checks.ReportedErrors);
+    }
+
     private static MonitoredItem CreateMonitoredItem(uint statusCode, bool created)
     {
         var item = new MonitoredItem(NullTelemetryContext.Instance)
@@ -472,7 +549,7 @@ public class SubscriptionHealthMonitorTests
         {
             _monitor = new SubscriptionHealthMonitor(
                 NullLogger.Instance,
-                static _ => { },
+                ReportedErrors.Add,
                 checkInterval,
                 applyChangesAsync: (_, _) =>
                 {
@@ -483,6 +560,8 @@ public class SubscriptionHealthMonitorTests
         }
 
         public List<int> RetriedChecks { get; } = [];
+
+        public List<Exception> ReportedErrors { get; } = [];
 
         public async Task RunAsync(Subscription subscription, int checkCount, Func<MonitoredItem, bool> isTracked)
         {

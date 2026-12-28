@@ -475,6 +475,8 @@ builder.Services.AddOpcUaSubjectClientSource(
 **Automatic behavior:**
 - Nodes automatically switch to polling when subscriptions fail
 - Batched reads for efficiency (reduces network overhead)
+- A node mapped to several properties is read once per poll, and its value is written to each of them
+- Values are converted with `ValueConverter`, as for subscriptions and reads
 - Same value change detection as subscriptions (only updates on actual changes)
 - No configuration required - works out of the box
 
@@ -494,13 +496,19 @@ builder.Services.AddOpcUaSubjectClientSource(
 
 **Retry and escalation logic:**
 - Retries transient errors (for example `BadTooManyMonitoredItems`, `BadOutOfService`) for up to three consecutive health checks (roughly 15 seconds at the default interval), so a genuinely transient failure recovers on its own.
-- If an item keeps failing past that bound and `EnablePollingFallback` is enabled (the default), it escalates to polling rather than retrying the subscription forever. An item whose node the server does not know (`BadNodeIdUnknown`) is the exception: a read fails for it as well, so it stays subscribed and is retried until the node appears.
+- If an item keeps failing past that bound and `EnablePollingFallback` is enabled (the default), it escalates to polling rather than retrying the subscription forever. Two kinds of items are never escalated. An item whose node the server does not know (`BadNodeIdUnknown`) fails a read as well, so it stays subscribed and is retried until the node appears. An item left without a status by a request that failed for the whole subscription, for example while the server is halting, is not a problem of its node, so it stays subscribed and is retried at every health check until a request gets through.
 - With polling disabled there is nothing better to escalate to, so the item keeps being retried and recovers on its own once the node returns; it is never dropped.
-- A subscription whose failed items all wait for unknown nodes backs off instead of sending a request at every health check: it is retried at the next health check, then after 1, 2, 4, 8 and so on health checks, with the gap capped at the most health checks that fit into five minutes (60 at the default interval, and at least one). The backoff starts over as soon as one of its items recovers or one of its failed items fails with another status, because those need a retry at every health check and the escalation bound above. A subscription recreated on reconnect starts without a backoff.
-- Nodes that do not support subscriptions (`BadNotSupported`, `BadMonitoredItemFilterUnsupported`) fall back to polling when enabled: at once when the item is created, and past the retry bound when a retry first reports it.
-- Skips permanent design-time errors (`BadAttributeIdInvalid`, `BadIndexRangeInvalid`). `BadNodeIdUnknown` is retried: a server that is starting answers it for every node it has not created yet, and a node can be added later in the session. Only an item that failed to be created is retried; a node removed after its item was created is not detected until the next reconnect. An item left without a status by a request that failed for the whole batch is retried as well.
+- A subscription whose failed items all wait for unknown nodes backs off instead of sending a request at every health check: it is retried at the next health check, then after 1, 2, 4, 8 and so on health checks, with the gap capped at the most health checks that fit into five minutes (60 at the default interval, and at least one). A retry that fails for the whole subscription advances the backoff too. The backoff starts over as soon as one of its items recovers or one of its failed items fails with another status, because those need a retry at every health check and the escalation bound above. An item whose subject is detached while it is retried does not count as recovered. A subscription recreated on reconnect starts without a backoff.
+- Nodes that do not support subscriptions (`BadNotSupported`, `BadMonitoredItemFilterUnsupported`) fall back to polling when enabled: when the item is created, and at the health check where a retry first reports it, for example once an unknown node appears. With polling disabled such an item is dropped when it is created, but one that a retry first reports it for stays in its subscription and is retried at every health check until the next reconnect drops it.
+- Skips permanent design-time errors (`BadAttributeIdInvalid`, `BadIndexRangeInvalid`). `BadNodeIdUnknown` is retried: a server that is starting answers it for every node it has not created yet, and a node can be added later in the session. Only an item that failed to be created is retried; a node removed after its item was created is not detected until the next reconnect.
+- Each item kept for retry when the subscription is created is logged at `Debug`, and each subscription logs one warning that counts them, so a server that lacks every node does not log a warning per node at every reconnect.
 - Reconnect re-attempts a real subscription for every item, so escalation to polling is not permanent.
 - Health checks run at configurable intervals (minimum: 1 second, default: 5 seconds).
+
+**A server without the client's nodes at the first connect:**
+- If the first connect finds no node at `RootPath`, or no node there that maps to a property, the client loads nothing and subscribes to nothing. It then retries the whole load on the health checks with the same backoff as unknown nodes, and on every reconnect, until a load finds at least one node. That load subscribes to what it found and reads its values, as a first connect does.
+- A client whose model maps no node of the server at all keeps retrying, at most once every five minutes, because it cannot tell such a model from a server that has not created its nodes yet.
+- Once a load found a node, later reconnects set up the subscriptions for the properties that load found and do not browse again. A child node that was missing at that load, for example an item of a collection or a property whose node the server creates later, is not picked up until the connection loop restarts, which happens when a connect attempt fails, or the source is restarted.
 
 **Configuration validation:**
 - `SubscriptionHealthCheckInterval` minimum of 1 second enforced
@@ -745,7 +753,7 @@ This built-in client registers the `ClaimedPropertyCount` gauge, so it reports t
 
 | Member | Meaning |
 |---|---|
-| `Polling.ItemCount` | Items currently being polled. |
+| `Polling.ItemCount` | Properties currently being polled. A node mapped to several properties counts once per property and is read once per poll. |
 | `Polling.TotalSuccessfulReads` | Reads that succeeded. |
 | `Polling.TotalFailedReads` | Reads that failed. |
 | `Polling.TotalValueChanges` | Value changes detected by polling. |

@@ -33,6 +33,13 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
     private int _disposed; // 0 = false, 1 = true (thread-safe via Interlocked)
 
     private volatile bool _isStarted;
+
+    // Whether a load found the root node and at least one node to monitor. Until then a reconnect loads the subject
+    // again instead of rebuilding monitored items from owned properties, and the health loop retries the load with
+    // _subjectLoadBackoff. Both are changed only under _structureLock.
+    private volatile bool _isSubjectLoaded;
+    private readonly HealthCheckBackoff _subjectLoadBackoff;
+
     private long _reconnectStartedTimestamp; // 0 = not reconnecting, otherwise Stopwatch timestamp when reconnection started (for stall detection)
 
     internal string OpcUaNodeIdKey { get; } = "OpcUaNodeId:" + Guid.NewGuid();
@@ -144,6 +151,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
 
         _subjectLoader = new OpcUaSubjectLoader(subject, configuration, _ownership, this, logger);
         _subscriptionHealthMonitor = new SubscriptionHealthMonitor(logger, ReportBackgroundError, configuration.SubscriptionHealthCheckInterval);
+        _subjectLoadBackoff = new HealthCheckBackoff(HealthCheckBackoff.GetMaxGapChecks(configuration.SubscriptionHealthCheckInterval));
 
         Metrics.RegisterClaimedProperties(() => _ownership.Count);
         Metrics.RegisterResettable(ReconnectionMetrics);
@@ -195,22 +203,10 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             await _structureLock.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                var rootNode = await TryGetRootNodeAsync(session, cancellationToken).ConfigureAwait(false);
-                if (rootNode is not null)
+                var monitoredItems = await LoadSubjectFromServerAsync(session, cancellationToken).ConfigureAwait(false);
+                if (monitoredItems.Count > 0)
                 {
-                    var monitoredItems = await _subjectLoader.LoadSubjectAsync(_subject, rootNode, session, cancellationToken).ConfigureAwait(false);
-                    if (monitoredItems.Count > 0)
-                    {
-                        await _sessionManager.CreateSubscriptionsAsync(monitoredItems, session, cancellationToken).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        _logger.LogWarning("No OPC UA monitored items found.");
-                    }
-                }
-                else
-                {
-                    _logger.LogWarning("Connected to OPC UA server successfully but could not find root node.");
+                    await _sessionManager.CreateSubscriptionsAsync(monitoredItems, session, cancellationToken).ConfigureAwait(false);
                 }
             }
             finally
@@ -350,6 +346,67 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
     }
 
     /// <summary>
+    /// Gets whether a load found the root node and at least one node to monitor.
+    /// </summary>
+    internal bool IsSubjectLoaded => _isSubjectLoaded;
+
+    /// <summary>
+    /// Browses the server from the root node, claims the properties it finds and returns their monitored items. A load
+    /// that finds no root node or nothing to monitor, or that throws, advances the backoff of
+    /// <see cref="TryLoadSubjectIfDueAsync"/>. Must be called under <c>_structureLock</c>.
+    /// </summary>
+    internal async Task<IReadOnlyList<MonitoredItem>> LoadSubjectFromServerAsync(ISession session, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<MonitoredItem> monitoredItems;
+        try
+        {
+            var rootNode = await _subjectLoader.TryGetRootNodeAsync(session, cancellationToken).ConfigureAwait(false);
+            if (rootNode is null)
+            {
+                _subjectLoadBackoff.RecordFailure();
+                _logger.LogWarning("Connected to OPC UA server but could not find the root node; the load is retried.");
+                return [];
+            }
+
+            monitoredItems = await _subjectLoader.LoadSubjectAsync(_subject, rootNode, session, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            _subjectLoadBackoff.RecordFailure();
+            throw;
+        }
+
+        if (monitoredItems.Count == 0)
+        {
+            _subjectLoadBackoff.RecordFailure();
+            _logger.LogWarning("No OPC UA monitored items found; the load is retried.");
+            return monitoredItems;
+        }
+
+        _isSubjectLoaded = true;
+        _subjectLoadBackoff.Reset();
+        return monitoredItems;
+    }
+
+    /// <summary>
+    /// Loads the subject as <see cref="LoadSubjectFromServerAsync"/> does, unless the backoff after failed loads skips
+    /// this health check, then returns null. Must be called under <c>_structureLock</c>, once per health check.
+    /// </summary>
+    internal async Task<IReadOnlyList<MonitoredItem>?> TryLoadSubjectIfDueAsync(ISession session, CancellationToken cancellationToken) =>
+        _subjectLoadBackoff.ShouldSkip()
+            ? null
+            : await LoadSubjectFromServerAsync(session, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// Creates the monitored items for a new session: from the owned properties once the subject is loaded, otherwise
+    /// by loading the subject. Must be called under <c>_structureLock</c>.
+    /// </summary>
+    internal async Task<IReadOnlyList<MonitoredItem>> CreateMonitoredItemsForSessionAsync(ISession session, CancellationToken cancellationToken) =>
+        _isSubjectLoaded
+            ? CreateMonitoredItemsForReconnection()
+            : await LoadSubjectFromServerAsync(session, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
     /// Creates MonitoredItems for reconnection from owned properties.
     /// This recreates SDK objects on demand instead of holding them in memory.
     /// Used when a manual reconnect creates fresh subscriptions.
@@ -441,6 +498,11 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             return sessionManager.IsConnected;
         }
 
+        if (!_isSubjectLoaded)
+        {
+            await RetrySubjectLoadAsync(sessionManager, cancellationToken).ConfigureAwait(false);
+        }
+
         await _subscriptionHealthMonitor.CheckAndHealSubscriptionsAsync(
             sessionManager.Subscriptions,
             sessionManager.SubscriptionManager.IsTracked,
@@ -451,6 +513,54 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             .EscalatePersistentlyFailedItemsAsync(cancellationToken).ConfigureAwait(false);
 
         return false;
+    }
+
+    /// <summary>
+    /// Retries the load of a subject that no load has found yet, as the backoff allows, and subscribes and reads what
+    /// it finds. If subscribing or reading fails, the session is cleared, so the reconnect sets up the subscriptions
+    /// from the properties the load claimed.
+    /// </summary>
+    private async Task RetrySubjectLoadAsync(SessionManager sessionManager, CancellationToken cancellationToken)
+    {
+        var session = sessionManager.CurrentSession;
+        var propertyWriter = _propertyWriter;
+        if (session is null || propertyWriter is null)
+        {
+            return;
+        }
+
+        var isBuffering = false;
+        try
+        {
+            await _structureLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var monitoredItems = await TryLoadSubjectIfDueAsync(session, cancellationToken).ConfigureAwait(false);
+                if (monitoredItems is not { Count: > 0 })
+                {
+                    return;
+                }
+
+                _logger.LogInformation("Found {Count} OPC UA nodes to monitor on a retried load.", monitoredItems.Count);
+
+                // Started before the subscriptions exist, so their first notifications are buffered behind the read.
+                propertyWriter.StartBuffering();
+                isBuffering = true;
+                await sessionManager.CreateSubscriptionsAsync(monitoredItems, session, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _structureLock.Release();
+            }
+
+            await propertyWriter.LoadInitialStateAndResumeAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (isBuffering && !cancellationToken.IsCancellationRequested)
+        {
+            ReportBackgroundError(ex, cancellationToken);
+            _logger.LogError(ex, "Failed to subscribe to the OPC UA nodes of a retried load. Clearing session for manual reconnection.");
+            await sessionManager.ClearSessionAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private async Task HandleDeadSessionAsync(Session? currentSession, bool sessionIsConnected, CancellationToken cancellationToken)
@@ -555,7 +665,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             try
             {
                 // Recreate MonitoredItems from owned properties (avoids memory leak from holding SDK objects)
-                var monitoredItems = CreateMonitoredItemsForReconnection();
+                var monitoredItems = await CreateMonitoredItemsForSessionAsync(session, token).ConfigureAwait(false);
                 if (monitoredItems.Count > 0)
                 {
                     await sessionManager.CreateSubscriptionsAsync(monitoredItems, session, token).ConfigureAwait(false);
@@ -621,37 +731,6 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
         // Must stay after the finally cleared the reconnecting flag, so no reader sees the connector
         // reported as operational and reconnecting at once.
         sessionManager.ReportLivenessFromSessionState();
-    }
-
-    private async Task<ReferenceDescription?> TryGetRootNodeAsync(Session session, CancellationToken cancellationToken)
-    {
-        if (_configuration.RootPath is { Length: > 0 } rootPath)
-        {
-            var currentNodeId = ObjectIds.ObjectsFolder;
-
-            for (var i = 0; i < rootPath.Length; i++)
-            {
-                var references = await BrowseNodeAsync(session, currentNodeId, cancellationToken).ConfigureAwait(false);
-                var match = references.FirstOrDefault(reference => reference.BrowseName.Name == rootPath[i]);
-                if (match is null)
-                {
-                    return null;
-                }
-
-                if (i == rootPath.Length - 1)
-                {
-                    return match;
-                }
-
-                currentNodeId = ExpandedNodeId.ToNodeId(match.NodeId, session.NamespaceUris);
-            }
-        }
-
-        return new ReferenceDescription
-        {
-            NodeId = new ExpandedNodeId(ObjectIds.ObjectsFolder),
-            BrowseName = new QualifiedName("Objects", 0)
-        };
     }
 
     public override async ValueTask<WriteResult> WriteChangesAsync(ReadOnlyMemory<SubjectPropertyChange> changes, CancellationToken cancellationToken)
@@ -761,30 +840,11 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
         }
     }
 
-    private async Task<ReferenceDescriptionCollection> BrowseNodeAsync(
-        Session session,
-        NodeId nodeId,
-        CancellationToken cancellationToken)
-    {
-        const uint nodeClassMask = (uint)NodeClass.Variable | (uint)NodeClass.Object;
-
-        var (_, _, nodeProperties, _) = await session.BrowseAsync(
-            requestHeader: null,
-            view: null,
-            [nodeId],
-            maxResultsToReturn: 0u,
-            BrowseDirection.Forward,
-            ReferenceTypeIds.HierarchicalReferences,
-            includeSubtypes: true,
-            nodeClassMask,
-            cancellationToken).ConfigureAwait(false);
-
-        return nodeProperties[0];
-    }
-
     private void Reset()
     {
         _isStarted = false;
+        _isSubjectLoaded = false;
+        _subjectLoadBackoff.Reset();
         CleanupPropertyData();
     }
 
@@ -793,9 +853,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
         _structureLock.Wait();
         try
         {
-            // In this order: the escalation to polling does not hold the structure lock, see SubscriptionManager.RemoveItemsForSubject.
             _sessionManager?.SubscriptionManager.RemoveItemsForSubject(subject);
-            _sessionManager?.PollingManager?.RemoveItemsForSubject(subject);
         }
         finally
         {
