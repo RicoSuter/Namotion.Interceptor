@@ -427,6 +427,22 @@ public class CalculatedValueTests
         Assert.Null(FindValue(page, "outside").GetError());
     }
 
+    [Theory]
+    [InlineData(8, "Expression: circular: c1 -> c8 -> c7 -> c6 -> c5 -> c4 -> c3 -> c2 -> c1", null)]
+    [InlineData(9, "Expression: uses more than 8 calculated values in a row", "Expression: uses more than 8 calculated values in a row")]
+    public async Task WhenACircleHasMoreThan8Values_ThenItIsALongRowForItsValuesAndForAValueOutside(
+        int count, string expectedError, string? expectedErrorOutside)
+    {
+        // Act
+        var blocks = Enumerable.Range(2, count - 1).Select(index => Calculate($"c{index}", $"c{index - 1}/Value"));
+        var page = await AddPageAsync([Calculate("c1", $"c{count}/Value"), .. blocks, Calculate("outside", "c1/Value ?? 42")]);
+
+        // Assert
+        Assert.Equal(expectedError, FindValue(page, "c1").GetError());
+        Assert.Equal(expectedErrorOutside, FindValue(page, "outside").GetError());
+        Assert.Equal(expectedErrorOutside is null ? 42m : null, FindValue(page, "outside").Value);
+    }
+
     [Fact]
     public async Task WhenTheGetterOfAnOperandThrows_ThenTheOperandIsMissingUntilItCanBeRead()
     {
