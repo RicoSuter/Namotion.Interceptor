@@ -236,7 +236,64 @@ public class SubscriptionHealthMonitorTests
         }
 
         // Assert
-        Assert.Equal([1, 2, 4, 8, 9, 11], retriedChecks);
+        Assert.Equal([1, 2, 4, 8, 9, 10, 12], retriedChecks);
+    }
+
+    [Fact]
+    public async Task WhenTheServerCreatesAnItemAndReportsItsNodeAsUnknownAfterwards_ThenTheRetriesBackOff()
+    {
+        // Arrange
+        var item = CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false);
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(item);
+        var check = 0;
+        var retriedChecks = new List<int>();
+        var monitor = new SubscriptionHealthMonitor(NullLogger.Instance, static _ => { }, (_, _) =>
+        {
+            retriedChecks.Add(check);
+            item.ServerId = 1;
+            item.SetError(ServiceResult.Good);
+            return Task.CompletedTask;
+        });
+
+        // Act
+        for (check = 1; check <= 16; check++)
+        {
+            await monitor.CheckAndHealSubscriptionsAsync([subscription], onItemsRecovered: null, CancellationToken.None);
+            item.SetError(new ServiceResult(StatusCodes.BadNodeIdUnknown));
+        }
+
+        // Assert
+        Assert.Equal([1, 2, 4, 8, 16], retriedChecks);
+    }
+
+    [Fact]
+    public async Task WhenAnotherNodeBecomesUnknown_ThenTheBackoffStartsOver()
+    {
+        // Arrange - the second node becomes unknown after check 8.
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false));
+        var check = 0;
+        var retriedChecks = new List<int>();
+        var monitor = new SubscriptionHealthMonitor(NullLogger.Instance, static _ => { }, (_, _) =>
+        {
+            retriedChecks.Add(check);
+            return Task.CompletedTask;
+        });
+
+        // Act
+        for (check = 1; check <= 10; check++)
+        {
+            if (check == 9)
+            {
+                subscription.AddItem(CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false));
+            }
+
+            await monitor.CheckAndHealSubscriptionsAsync([subscription], onItemsRecovered: null, CancellationToken.None);
+        }
+
+        // Assert
+        Assert.Equal([1, 2, 4, 8, 9, 10], retriedChecks);
     }
 
     [Fact]
