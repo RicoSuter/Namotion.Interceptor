@@ -90,6 +90,20 @@ public class PackageExtractorTests : IDisposable
     }
 
     [Fact]
+    public void WhenCheckingCachedPackageInAnotherCasing_ThenReturnsItsPath()
+    {
+        // Arrange
+        var stream = CreateTestNupkg("TestPkg", "1.0.0-Beta", "net9.0");
+        _extractor.ExtractAndGetAssemblyPaths("TestPkg", "1.0.0-Beta", stream);
+
+        // Act
+        var cached = _extractor.GetCachedPackagePath("testpkg", "1.0.0-beta");
+
+        // Assert
+        Assert.NotNull(cached);
+    }
+
+    [Fact]
     public async Task WhenSamePackageIsExtractedConcurrently_ThenEveryCallSeesAllFiles()
     {
         // Arrange
