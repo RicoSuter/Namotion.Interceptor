@@ -119,6 +119,20 @@ public class ValueMapTests
     }
 
     [Fact]
+    public void WhenCaseTextRoundsAValueAndGivesItAUnit_ThenTheTextShowsBoth()
+    {
+        // Arrange
+        var map = new ValueMap { Cases = [new ValueMapCase { Text = "{{ round(value) | unit:Watt }}" }] };
+        var binding = new ValueBinding(null, 242.56m, null);
+
+        // Act
+        var text = map.GetText(binding, Resolver, null, FixedPermissions.Unrestricted);
+
+        // Assert
+        Assert.Equal("243 W", text);
+    }
+
+    [Fact]
     public void WhenCaseHasNoText_ThenTheMapGivesNoText()
     {
         // Arrange
@@ -134,6 +148,7 @@ public class ValueMapTests
     [Theory]
     [InlineData("value >", null, "When: expected a value after '>' at position 7")]
     [InlineData("value | raw", null, "When: A condition takes no pipes")]
+    [InlineData("value | unit:Watt", null, "When: A condition takes no pipes")]
     [InlineData("value/IsCharging", null, "When: 'value' has no members: write subject/... to read a property of its subject")]
     [InlineData("subject/", null, "When: expected a name after 'subject/'")]
     [InlineData("subject//IsCharging", null, "When: a path starts at the subject and cannot start with '/'")]
