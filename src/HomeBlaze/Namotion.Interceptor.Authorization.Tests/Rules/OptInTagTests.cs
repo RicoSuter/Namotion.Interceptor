@@ -305,13 +305,7 @@ public class OptInTagTests
         var isExpected = policy.CanRead(member) == expected;
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
-        {
-            for (var i = 0; i < 100; i++)
-            {
-                isExpected &= policy.CanRead(member) == expected;
-            }
-        });
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => isExpected &= policy.CanRead(member) == expected);
 
         // Assert
         Assert.True(isExpected);
@@ -367,13 +361,7 @@ public class OptInTagTests
 
         // Act
         var isExpected = true;
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
-        {
-            for (var i = 0; i < 10; i++)
-            {
-                isExpected &= Browse(policy, graph) == expectedReadable;
-            }
-        });
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => isExpected &= Browse(policy, graph) == expectedReadable, iterations: 10);
 
         // Assert
         Assert.True(policy.CanRead(Member(home.Rooms["Kitchen"].Lights["Ceiling"], nameof(Light.IsOn))));

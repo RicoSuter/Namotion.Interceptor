@@ -158,13 +158,8 @@ public class MayAllowTests
         var mayAllow = policy.MayAllow(Execute, "operation");
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
-        {
-            for (var i = 0; i < 100; i++)
-            {
-                mayAllow &= policy.MayAllow(PermissionAction.Read, "query") && policy.MayAllow(Execute, "OPERATION");
-            }
-        });
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(
+            () => mayAllow &= policy.MayAllow(PermissionAction.Read, "query") && policy.MayAllow(Execute, "OPERATION"));
 
         // Assert
         Assert.True(mayAllow);

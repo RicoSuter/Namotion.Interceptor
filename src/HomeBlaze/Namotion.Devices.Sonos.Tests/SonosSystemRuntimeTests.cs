@@ -129,7 +129,7 @@ public class SonosSystemRuntimeTests
     public async Task WhenSeedHostIsUnreachable_ThenStatusIsError()
     {
         // Arrange
-        var system = ConnectedSystem.CreateSystem($"127.0.0.1:{LoopbackPorts.GetFreePort()}");
+        var system = ConnectedSystem.CreateSystem(ConnectedSystem.UnreachableHost);
         await using var owner = ConnectedSystem.Own(system);
 
         // Act
@@ -150,7 +150,7 @@ public class SonosSystemRuntimeTests
         var logger = new RecordingLogger<SonosSystem>();
         await using var speaker = new FakeSonosSpeaker();
         await using var connected = await ConnectedSystem.StartAsync(speaker, logger: logger);
-        var deadHost = $"127.0.0.1:{LoopbackPorts.GetFreePort()}";
+        var deadHost = ConnectedSystem.UnreachableHost;
 
         // Act
         connected.System.SeedHost = deadHost;
@@ -170,7 +170,7 @@ public class SonosSystemRuntimeTests
         // Arrange
         await using var speaker = new FakeSonosSpeaker();
         speaker.RespondAsIdlePlayer(TestFixtures.KitchenUuid, "Küche");
-        var system = ConnectedSystem.CreateSystem($"127.0.0.1:{LoopbackPorts.GetFreePort()}");
+        var system = ConnectedSystem.CreateSystem(ConnectedSystem.UnreachableHost);
         system.DiscoverSpeakerAsync = _ => Task.FromResult<Uri?>(speaker.BaseUri);
         await using var owner = ConnectedSystem.Own(system);
 
@@ -189,7 +189,7 @@ public class SonosSystemRuntimeTests
     {
         // Arrange
         var logger = new RecordingLogger<SonosSystem>();
-        var system = ConnectedSystem.CreateSystem($"127.0.0.1:{LoopbackPorts.GetFreePort()}", logger: logger);
+        var system = ConnectedSystem.CreateSystem(ConnectedSystem.UnreachableHost, logger: logger);
         await using var owner = ConnectedSystem.Own(system);
 
         // Act

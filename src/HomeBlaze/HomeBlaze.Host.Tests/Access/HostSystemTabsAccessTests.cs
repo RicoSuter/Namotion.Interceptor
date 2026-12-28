@@ -173,8 +173,8 @@ public sealed class HostSystemTabsAccessTests : WidgetAccessTestBase
     private IRenderedComponent<HostSystemPage> RenderPage() =>
         Render<HostSystemPage>(parameters => parameters.Add(page => page.Subject, _hostSystem));
 
-    // Finds and clicks on the renderer's thread, as the page refreshes itself and a render in between would drop the handler
-    // of the element found.
+    // Waits for the click: Click alone returns before it is handled when the page is busy refreshing itself, and a new entry
+    // could then show before the pause.
     private static Task ClickAsync(IRenderedComponent<HostSystemPage> page, string selector) =>
         page.InvokeAsync(() => page.Find(selector).Click());
 
