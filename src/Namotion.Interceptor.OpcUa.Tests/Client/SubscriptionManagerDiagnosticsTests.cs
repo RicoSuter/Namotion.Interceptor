@@ -415,6 +415,30 @@ public class SubscriptionManagerDiagnosticsTests
     }
 
     [Fact]
+    public async Task WhenTheRequestAfterRemovingAnUnsupportedItemFails_ThenTheConnectFails()
+    {
+        // Arrange - the first request rejects only the item, the second one fails as a whole.
+        var error = new ServiceResultException(StatusCodes.BadRequestTimeout);
+        var applyAttempts = 0;
+        var configuration = CreateConfiguration();
+        await using var source = CreateClientSource(configuration: configuration);
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        await using var manager = CreateManager(
+            source, propertyWriter, configuration, new ConcurrentQueue<Exception>(),
+            (_, _) => ++applyAttempts == 1 ? Task.CompletedTask : Task.FromException(error));
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(CreateFailedNameItem(source, StatusCodes.BadNotSupported));
+
+        // Act
+        var thrown = await Assert.ThrowsAsync<ServiceResultException>(
+            () => manager.ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, CancellationToken.None));
+
+        // Assert
+        Assert.Same(error, thrown);
+        Assert.Equal(2, applyAttempts);
+    }
+
+    [Fact]
     public async Task WhenFallbackApplyChangesThrows_ThenSourceReportsExactFailureOnceAndContinues()
     {
         // Arrange
