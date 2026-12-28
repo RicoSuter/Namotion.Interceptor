@@ -1,0 +1,175 @@
+using Bunit;
+using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Components.Abstractions;
+using HomeBlaze.Components.Abstractions.TimeZones;
+using HomeBlaze.Components.Components;
+using HomeBlaze.Components.Inputs;
+using HomeBlaze.Services;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
+using MudBlazor.Services;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Tracking;
+using Xunit;
+
+namespace HomeBlaze.Components.Tests;
+
+// Owns the bUnit context, see EditorTestContext of the tests of the virtual editors: xUnit would dispose a base class
+// synchronously, which the popover services of MudBlazor do not support.
+public class CalculatedValueTests : IAsyncLifetime
+{
+    private const string FieldText = "[data-testid=calculated-value-expression-text]";
+
+    private readonly BunitContext _context = new();
+    private readonly SubjectPathResolver _resolver = new(InterceptorSubjectContext.Create(), () => null);
+
+    public CalculatedValueTests()
+    {
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
+        _context.Services.AddMudServices();
+        _context.Services.AddSingleton(TimeProvider.System);
+        _context.Services.AddSingleton(_resolver);
+        _context.Services.AddScoped<PreviewTicker>();
+        _context.Services.AddScoped<ITimeZoneDisplay, TimeZoneDisplayService>();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await _context.DisposeAsync();
+
+    private CalculatedValue CreateValue(string? expression, StateUnit unit = StateUnit.Default) =>
+        new(_resolver) { Expression = expression, Unit = unit };
+
+    private IRenderedComponent<CalculatedValueWidget> RenderWidget(CalculatedValue value, bool isEditing) =>
+        _context.Render<CalculatedValueWidget>(parameters => parameters
+            .Add(widget => widget.Subject, value)
+            .Add(widget => widget.IsEditing, isEditing)
+            .AddCascadingValue(new WidgetSelection()));
+
+    private IRenderedComponent<CalculatedValueEditComponent> RenderEditor(CalculatedValue value, bool isCreating = false)
+    {
+        _context.Render<MudPopoverProvider>();
+        return _context.Render<CalculatedValueEditComponent>(parameters => parameters
+            .Add(editor => editor.Subject, value)
+            .Add(editor => editor.IsCreating, isCreating));
+    }
+
+    [Theory]
+    [InlineData("1 + 1")]
+    [InlineData("/Missing/Power")]
+    public void WhenAValueWithoutErrorIsViewed_ThenItsWidgetRendersNothingAtAll(string expression)
+    {
+        // Act
+        var widget = RenderWidget(CreateValue(expression), isEditing: false);
+
+        // Assert: also no white space, which would give the wrapper a box
+        Assert.Equal(string.Empty, widget.Markup);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenTheExpressionHasAnError_ThenTheWidgetShowsItInEveryMode(bool isEditing)
+    {
+        // Act
+        var widget = RenderWidget(CreateValue("1 + 1 | raw"), isEditing);
+
+        // Assert
+        Assert.Equal(
+            "Expression: A calculated value takes no pipes",
+            widget.Find("[data-testid=widget-argument-error]").TextContent.Trim());
+    }
+
+    [Fact]
+    public void WhenThePageIsEdited_ThenTheWidgetIsAChip()
+    {
+        // Act
+        var widget = RenderWidget(CreateValue("1 + 1"), isEditing: true);
+
+        // Assert
+        Assert.Equal("CalculatedValue", widget.Find("[data-testid=invisible-widget-chip]").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("1 +", false)]
+    [InlineData("1 | raw", false)]
+    [InlineData("value", false)]
+    [InlineData("1 + 1", true)]
+    public void WhenTheEditorOpens_ThenItIsValidOnlyWithAnExpressionWithoutMistake(string? expression, bool expected)
+    {
+        // Act
+        var editor = RenderEditor(CreateValue(expression));
+
+        // Assert
+        Assert.Equal(expected, editor.Instance.IsValid);
+        Assert.False(editor.Instance.IsDirty);
+    }
+
+    [Fact]
+    public async Task WhenTheExpressionIsEditedAndSaved_ThenTheValueHasTheNewExpressionAndKeepsTheUnit()
+    {
+        // Arrange
+        var value = CreateValue("1 + 1", StateUnit.Watt);
+        var editor = RenderEditor(value);
+
+        // Act
+        await editor.Find(FieldText).InputAsync(" 2 * 4 ");
+        var isDirty = editor.Instance.IsDirty;
+        var beforeSave = value.Expression;
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.True(isDirty);
+        Assert.Equal("1 + 1", beforeSave);
+        Assert.Equal(8m, value.Value);
+        Assert.Equal(StateUnit.Watt, value.Unit);
+        Assert.False(editor.Instance.IsDirty);
+    }
+
+    [Theory]
+    [InlineData(StateUnit.Watt, StateUnit.Watt)]
+    [InlineData(null, StateUnit.Default)]
+    public async Task WhenAUnitIsChosenOrCleared_ThenTheValueHasIt(StateUnit? chosen, StateUnit expected)
+    {
+        // Arrange
+        var value = CreateValue("1 + 1", StateUnit.Hertz);
+        var editor = RenderEditor(value);
+        var select = editor.FindComponent<MudSelect<StateUnit?>>();
+
+        // Act
+        await editor.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync(chosen));
+        var isDirty = editor.Instance.IsDirty;
+        await editor.InvokeAsync(() => editor.Instance.SaveAsync(CancellationToken.None));
+
+        // Assert
+        Assert.True(isDirty);
+        Assert.Equal(expected, value.Unit);
+    }
+
+    [Theory]
+    [InlineData("1 + 1", false, "Result now: 2")]
+    [InlineData("1 + 1", true, "Result now: 2")]
+    [InlineData("/Missing/Power", true, "Result now: no value")]
+    public void WhenTheExpressionCanBeEvaluated_ThenTheEditorShowsTheResult(string expression, bool isCreating, string expected)
+    {
+        // Act
+        var editor = RenderEditor(CreateValue(expression), isCreating);
+
+        // Assert
+        Assert.Equal(expected, editor.Find("[data-testid=calculated-value-expression-result]").TextContent.Trim());
+    }
+
+    [Fact]
+    public void WhenANewValueHasARelativePath_ThenTheEditorShowsNoResultAsThePathHasNoPageYet()
+    {
+        // Act
+        var editor = RenderEditor(CreateValue("meter/Power"), isCreating: true);
+
+        // Assert
+        Assert.Empty(editor.FindAll("[data-testid=calculated-value-expression-result]"));
+        Assert.True(editor.Instance.IsValid);
+    }
+}
