@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.Connectors.Resilience;
@@ -14,6 +15,7 @@ namespace Namotion.Interceptor.OpcUa.Client.Polling;
 /// <summary>
 /// Polling fallback for nodes that don't support subscriptions. Circuit breaker prevents resource exhaustion.
 /// Thread-safe. Start() is idempotent. Values reset on reconnection (some data loss during disconnection is expected).
+/// A node mapped to several properties is read once per poll and its value written to each of them.
 /// </summary>
 internal sealed class PollingManager : IAsyncDisposable
 {
@@ -26,7 +28,10 @@ internal sealed class PollingManager : IAsyncDisposable
     private readonly PollingMetrics _metrics;
     private readonly Action<Exception> _reportError;
 
-    private readonly ConcurrentDictionary<string, PollingItem> _pollingItems = new();
+    // One entry per node. Entries are replaced, never mutated: the poll loop updates an entry's value with a
+    // compare-and-swap outside the lock, and every change of its properties goes through the lock and a
+    // compare-and-swap as well, so neither overwrites the other.
+    private readonly ConcurrentDictionary<NodeId, PollingItem> _pollingItems = new();
     private readonly Lock _pollingItemsMutationLock = new();
     private readonly PeriodicTimer _timer;
     private readonly CancellationTokenSource _cts = new();
@@ -64,7 +69,7 @@ internal sealed class PollingManager : IAsyncDisposable
     }
 
     /// <summary>
-    /// Gets the number of items currently being polled.
+    /// Gets the number of properties currently being polled.
     /// </summary>
     public int PollingItemCount => Volatile.Read(ref _pollingItemCount);
 
@@ -116,35 +121,51 @@ internal sealed class PollingManager : IAsyncDisposable
     }
 
     /// <summary>
-    /// Adds a monitored item to polling fallback.
+    /// Adds the property of a monitored item to polling fallback. Idempotent.
     /// Called when subscription creation fails for this item.
     /// </summary>
     public void AddItem(MonitoredItem monitoredItem)
     {
-        var key = monitoredItem.StartNodeId.ToString();
-
-        // Extract RegisteredSubjectProperty from handle
+        var nodeId = monitoredItem.StartNodeId;
         if (monitoredItem.Handle is not RegisteredSubjectProperty property)
         {
-            _logger.LogWarning("Cannot add item {NodeId} to polling - invalid handle", key);
+            _logger.LogWarning("Cannot add item {NodeId} to polling - invalid handle", nodeId);
             return;
         }
 
-        var pollingItem = new PollingItem(
-            monitoredItem.StartNodeId,
-            Property: property,
-            LastValue: null
-        );
-
-        if (TryAddPollingItem(key, pollingItem))
+        lock (_pollingItemsMutationLock)
         {
-            _logger.LogInformation("Added node {NodeId} to polling fallback", key);
+            if (Volatile.Read(ref _disposed) == 1)
+            {
+                return;
+            }
+
+            if (_pollingItems.TryGetValue(nodeId, out var pollingItem))
+            {
+                if (IndexOf(pollingItem.Properties, property) >= 0)
+                {
+                    return;
+                }
+
+                // Clearing the last value makes the next poll write the node's value to the added property too, as it
+                // does after a session change.
+                ReplaceUnderLock(nodeId, pollingItem, static (item, property) =>
+                    item with { Properties = item.Properties.Add(property), LastValue = null }, property);
+            }
+            else
+            {
+                _pollingItems[nodeId] = new PollingItem(nodeId, [property], LastValue: null);
+            }
+
+            Volatile.Write(ref _pollingItemCount, _pollingItemCount + 1);
         }
+
+        _logger.LogInformation("Added property {PropertyName} of node {NodeId} to polling fallback", property.Name, nodeId);
     }
 
     /// <summary>
-    /// Removes the polling item that <see cref="AddItem"/> added for <paramref name="monitoredItem"/>, if it is still
-    /// there. Idempotent.
+    /// Removes the property that <see cref="AddItem"/> added for <paramref name="monitoredItem"/>, if it is still
+    /// polled. Another property of the same node stays polled. Idempotent.
     /// </summary>
     public void RemoveItem(MonitoredItem monitoredItem)
     {
@@ -153,29 +174,28 @@ internal sealed class PollingManager : IAsyncDisposable
             return;
         }
 
-        var key = monitoredItem.StartNodeId.ToString();
+        var nodeId = monitoredItem.StartNodeId;
         lock (_pollingItemsMutationLock)
         {
-            // Another property with the same node keeps its polling item.
-            if (_pollingItems.TryGetValue(key, out var pollingItem) &&
-                ReferenceEquals(pollingItem.Property, property) &&
-                _pollingItems.TryRemove(key, out _))
+            if (_pollingItems.TryGetValue(nodeId, out var pollingItem))
             {
-                Volatile.Write(ref _pollingItemCount, _pollingItemCount - 1);
+                RemovePropertiesUnderLock(nodeId, pollingItem, static (candidate, property) =>
+                    candidate.Reference == property.Reference, property);
             }
         }
     }
 
     /// <summary>
-    /// Removes polling items for a detached subject. Idempotent.
+    /// Removes the polled properties of a detached subject. Idempotent.
     /// </summary>
     public void RemoveItemsForSubject(IInterceptorSubject subject)
     {
-        foreach (var kvp in _pollingItems)
+        lock (_pollingItemsMutationLock)
         {
-            if (kvp.Value.Property.Reference.Subject == subject)
+            foreach (var (nodeId, pollingItem) in _pollingItems)
             {
-                TryRemovePollingItem(kvp.Key);
+                RemovePropertiesUnderLock(nodeId, pollingItem, static (candidate, subject) =>
+                    candidate.Reference.Subject == subject, subject);
             }
         }
     }
@@ -223,7 +243,10 @@ internal sealed class PollingManager : IAsyncDisposable
         }
     }
 
-    private async Task PollItemsAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Polls every item once. Called by the polling loop; calls must not overlap.
+    /// </summary>
+    internal async Task PollItemsAsync(CancellationToken cancellationToken)
     {
         if (Volatile.Read(ref _disposed) == 1)
         {
@@ -330,8 +353,7 @@ internal sealed class PollingManager : IAsyncDisposable
         // Use TryUpdate to handle concurrent removal safely (matching pattern in ProcessValueChange)
         foreach (var item in _pollingItems.Values.ToArray())
         {
-            var key = item.NodeId.ToString();
-            _pollingItems.TryUpdate(key, item with { LastValue = null, FailedStatusCode = 0 }, item);
+            _pollingItems.TryUpdate(item.NodeId, item with { LastValue = null, FailedStatusCode = 0 }, item);
             // If TryUpdate fails, item was removed or modified concurrently - skip silently
         }
     }
@@ -382,7 +404,7 @@ internal sealed class PollingManager : IAsyncDisposable
                     if (pollingItem.FailedStatusCode != 0)
                     {
                         var recovered = pollingItem with { FailedStatusCode = 0 };
-                        if (_pollingItems.TryUpdate(pollingItem.NodeId.ToString(), recovered, pollingItem))
+                        if (_pollingItems.TryUpdate(pollingItem.NodeId, recovered, pollingItem))
                         {
                             pollingItem = recovered;
                         }
@@ -397,7 +419,7 @@ internal sealed class PollingManager : IAsyncDisposable
                     // A warning per new failure, not per poll: a node the server no longer has fails every poll.
                     var statusCode = dataValue.StatusCode.Code;
                     if (statusCode != pollingItem.FailedStatusCode &&
-                        _pollingItems.TryUpdate(pollingItem.NodeId.ToString(), pollingItem with { FailedStatusCode = statusCode }, pollingItem))
+                        _pollingItems.TryUpdate(pollingItem.NodeId, pollingItem with { FailedStatusCode = statusCode }, pollingItem))
                     {
                         _logger.LogWarning("Polling read failed for {NodeId}: {Status}",
                             pollingItem.NodeId, dataValue.StatusCode);
@@ -441,33 +463,37 @@ internal sealed class PollingManager : IAsyncDisposable
         {
             // Update cached value atomically - only if item still exists and hasn't changed
             // This prevents resurrection of items removed between snapshot and processing
-            var key = pollingItem.NodeId.ToString();
             var updatedItem = pollingItem with { LastValue = newValue };
 
-            if (!_pollingItems.TryUpdate(key, updatedItem, pollingItem))
+            if (!_pollingItems.TryUpdate(pollingItem.NodeId, updatedItem, pollingItem))
             {
                 // Item was removed or modified concurrently - skip notification
                 _logger.LogTrace("Skipping update for concurrently modified/removed item {NodeId}", pollingItem.NodeId);
                 return;
             }
 
-            var state = (source: _source, manager: this, property: pollingItem.Property, value: newValue,
-                timestamp: (DateTimeOffset)dataValue.SourceTimestamp, receivedTimestamp, logger: _logger);
+            var state = (source: _source, manager: this, properties: pollingItem.Properties, value: newValue,
+                converter: _configuration.ValueConverter, timestamp: (DateTimeOffset)dataValue.SourceTimestamp,
+                receivedTimestamp, logger: _logger);
             _propertyWriter.Write(state, static s =>
             {
-                try
+                foreach (var property in s.properties)
                 {
-                    s.property.SetValueFromSource(s.source, s.timestamp, s.receivedTimestamp, s.value);
-                }
-                catch (Exception e)
-                {
-                    s.manager.ReportErrorIfRunning(e);
-                    s.logger.LogError(e, "Failed to apply polled value change for {Path}", s.property.Name);
+                    try
+                    {
+                        var value = s.converter.ConvertToPropertyValue(s.value, property);
+                        property.SetValueFromSource(s.source, s.timestamp, s.receivedTimestamp, value);
+                    }
+                    catch (Exception e)
+                    {
+                        s.manager.ReportErrorIfRunning(e);
+                        s.logger.LogError(e, "Failed to apply polled value change for {Path}", property.Name);
+                    }
                 }
             });
 
             _metrics.RecordValueChange();
-            _source.IncomingThroughput.Add(1);
+            _source.IncomingThroughput.Add(pollingItem.Properties.Length);
 
             _logger.LogTrace("Polled value changed for {NodeId}: {OldValue} -> {NewValue}",
                 pollingItem.NodeId, oldValue, newValue);
@@ -484,28 +510,60 @@ internal sealed class PollingManager : IAsyncDisposable
         }
     }
 
-    private bool TryAddPollingItem(string key, PollingItem item)
+    private static int IndexOf(ImmutableArray<RegisteredSubjectProperty> properties, RegisteredSubjectProperty property)
     {
-        lock (_pollingItemsMutationLock)
+        for (var i = 0; i < properties.Length; i++)
         {
-            if (Volatile.Read(ref _disposed) == 1 || !_pollingItems.TryAdd(key, item))
+            if (properties[i].Reference == property.Reference)
             {
-                return false;
+                return i;
             }
-
-            Volatile.Write(ref _pollingItemCount, _pollingItemCount + 1);
-            return true;
         }
+
+        return -1;
     }
 
-    private void TryRemovePollingItem(string key)
+    /// <summary>
+    /// Removes the properties of an entry that match, and the entry once it has none left. Must be called under
+    /// <see cref="_pollingItemsMutationLock"/>.
+    /// </summary>
+    private void RemovePropertiesUnderLock<TState>(
+        NodeId nodeId, PollingItem pollingItem, Func<RegisteredSubjectProperty, TState, bool> match, TState state)
     {
-        lock (_pollingItemsMutationLock)
+        var properties = pollingItem.Properties;
+        var remaining = properties.RemoveAll(property => match(property, state));
+        var removedCount = properties.Length - remaining.Length;
+        if (removedCount == 0)
         {
-            if (_pollingItems.TryRemove(key, out _))
+            return;
+        }
+
+        if (remaining.IsEmpty)
+        {
+            // Only the poll loop changes an entry outside the lock, and only its value, so retrying with the current
+            // entry converges.
+            while (!_pollingItems.TryRemove(new KeyValuePair<NodeId, PollingItem>(nodeId, pollingItem)))
             {
-                Volatile.Write(ref _pollingItemCount, _pollingItemCount - 1);
+                pollingItem = _pollingItems[nodeId];
             }
+        }
+        else
+        {
+            ReplaceUnderLock(nodeId, pollingItem, static (item, remaining) => item with { Properties = remaining }, remaining);
+        }
+
+        Volatile.Write(ref _pollingItemCount, _pollingItemCount - removedCount);
+    }
+
+    /// <summary>
+    /// Replaces an entry with the result of <paramref name="update"/>, retrying when the poll loop changed its value
+    /// meanwhile. Must be called under <see cref="_pollingItemsMutationLock"/>.
+    /// </summary>
+    private void ReplaceUnderLock<TState>(NodeId nodeId, PollingItem pollingItem, Func<PollingItem, TState, PollingItem> update, TState state)
+    {
+        while (!_pollingItems.TryUpdate(nodeId, update(pollingItem, state), pollingItem))
+        {
+            pollingItem = _pollingItems[nodeId];
         }
     }
 
@@ -551,10 +609,11 @@ internal sealed class PollingManager : IAsyncDisposable
         ClearPollingItems();
     }
 
+    // Properties: every polled property mapped to the node, never empty.
     // FailedStatusCode: the bad status the last read returned, or 0 after a good read.
     private record struct PollingItem(
         NodeId NodeId,
-        RegisteredSubjectProperty Property,
+        ImmutableArray<RegisteredSubjectProperty> Properties,
         object? LastValue,
         uint FailedStatusCode = 0
     );

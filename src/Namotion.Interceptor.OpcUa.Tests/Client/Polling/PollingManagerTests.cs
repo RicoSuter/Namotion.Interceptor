@@ -60,7 +60,7 @@ public class PollingManagerTests
     [Fact]
     public async Task WhenAnItemIsRemoved_ThenOnlyThePollingItemOfItsPropertyIsRemoved()
     {
-        // Arrange - two properties mapped to the same node, of which only the first one is polled.
+        // Arrange - two properties mapped to the same node.
         await using var source = CreateClientSource();
         var subject = new RegisteredSubject((TestRoot)source.RootSubject);
         var polledItem = new MonitoredItem(NullTelemetryContext.Instance)
@@ -95,6 +95,112 @@ public class PollingManagerTests
         // Assert
         Assert.Equal(1, countAfterRemovingTheOtherItem);
         Assert.Equal(0, manager.PollingItemCount);
+    }
+
+    [Fact]
+    public async Task WhenTwoPropertiesShareANode_ThenEachPollReadsTheNodeOnceAndUpdatesBoth()
+    {
+        // Arrange
+        await using var source = CreateClientSource();
+        var root = (TestRoot)source.RootSubject;
+        var requestedNodeCounts = new List<int>();
+        var session = CreateSession(nodesToRead =>
+        {
+            requestedNodeCounts.Add(nodesToRead.Count);
+            return nodesToRead.Select(_ => new DataValue { Value = "polled", SourceTimestamp = DateTime.UtcNow, StatusCode = StatusCodes.Good });
+        });
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        await propertyWriter.LoadInitialStateAndResumeAsync(CancellationToken.None);
+        await using var manager = CreatePollingManager(source, session.Object, propertyWriter);
+        manager.AddItem(CreateItem(root, nameof(TestRoot.Name), "Shared"));
+        manager.AddItem(CreateItem(root, nameof(TestRoot.Number_Unit), "Shared"));
+
+        // Act
+        await manager.PollItemsAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(2, manager.PollingItemCount);
+        Assert.Equal([1], requestedNodeCounts);
+        Assert.Equal(("polled", "polled"), (root.Name, root.Number_Unit));
+    }
+
+    [Fact]
+    public async Task WhenAPropertyIsAddedToAPolledNode_ThenItGetsTheNodesValueAtTheNextPoll()
+    {
+        // Arrange
+        await using var source = CreateClientSource();
+        var root = (TestRoot)source.RootSubject;
+        var session = CreateSession(nodesToRead =>
+            nodesToRead.Select(_ => new DataValue { Value = "polled", SourceTimestamp = DateTime.UtcNow, StatusCode = StatusCodes.Good }));
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        await propertyWriter.LoadInitialStateAndResumeAsync(CancellationToken.None);
+        await using var manager = CreatePollingManager(source, session.Object, propertyWriter);
+        manager.AddItem(CreateItem(root, nameof(TestRoot.Name), "Shared"));
+        await manager.PollItemsAsync(CancellationToken.None);
+
+        // Act - the node's value has not changed since the last poll.
+        manager.AddItem(CreateItem(root, nameof(TestRoot.Number_Unit), "Shared"));
+        await manager.PollItemsAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal("polled", root.Number_Unit);
+    }
+
+    [Fact]
+    public async Task WhenOnePropertyOfASharedNodeIsDetached_ThenTheOtherOneIsStillUpdated()
+    {
+        // Arrange
+        await using var source = CreateClientSource();
+        var root = (TestRoot)source.RootSubject;
+        var otherSubject = new TestRoot(source.RootSubject.Context);
+        var session = CreateSession(nodesToRead =>
+            nodesToRead.Select(_ => new DataValue { Value = "polled", SourceTimestamp = DateTime.UtcNow, StatusCode = StatusCodes.Good }));
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        await propertyWriter.LoadInitialStateAndResumeAsync(CancellationToken.None);
+        await using var manager = CreatePollingManager(source, session.Object, propertyWriter);
+        manager.AddItem(CreateItem(root, nameof(TestRoot.Name), "Shared"));
+        manager.AddItem(CreateItem(otherSubject, nameof(TestRoot.Name), "Shared"));
+
+        // Act
+        manager.RemoveItemsForSubject(otherSubject);
+        await manager.PollItemsAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(1, manager.PollingItemCount);
+        Assert.Equal("polled", root.Name);
+        Assert.NotEqual("polled", otherSubject.Name);
+    }
+
+    [Fact]
+    public async Task WhenTheSessionChanges_ThenAFailureThatContinuesIsAWarningAgain()
+    {
+        // Arrange
+        await using var source = CreateClientSource();
+        var root = (TestRoot)source.RootSubject;
+        static IEnumerable<DataValue> Fail(ReadValueIdCollection nodesToRead) =>
+            nodesToRead.Select(_ => new DataValue { StatusCode = StatusCodes.BadNodeIdUnknown });
+        var firstSession = CreateSession(Fail);
+        var secondSession = CreateSession(Fail);
+        var currentSession = firstSession.Object;
+        var logger = new RecordingLogger();
+        await using var manager = new PollingManager(
+            source,
+            sessionProvider: () => (currentSession, CancellationToken.None),
+            new SubjectPropertyWriter(source, NullLogger.Instance),
+            CreateConfiguration(),
+            new PollingMetrics(),
+            reportError: static _ => { },
+            logger);
+        manager.AddItem(CreateItem(root, nameof(TestRoot.Name), "Name"));
+        await manager.PollItemsAsync(CancellationToken.None);
+        await manager.PollItemsAsync(CancellationToken.None);
+
+        // Act
+        currentSession = secondSession.Object;
+        await manager.PollItemsAsync(CancellationToken.None);
+
+        // Assert - one for the first session, one for the second.
+        Assert.Equal(2, logger.Warnings.Count(message => message.StartsWith("Polling read failed", StringComparison.Ordinal)));
     }
 
     [Theory]
@@ -496,4 +602,44 @@ public class PollingManagerTests
         Assert.Equal(1, metrics.FailedReads);
         Assert.Collection(reportedErrors, error => Assert.IsType<OpcUaResponseMismatchException>(error));
     }
+
+    private static PollingManager CreatePollingManager(
+        OpcUaSubjectClientSource source, ISession session, SubjectPropertyWriter propertyWriter) =>
+        new(
+            source,
+            sessionProvider: () => (session, CancellationToken.None),
+            propertyWriter,
+            CreateConfiguration(),
+            new PollingMetrics(),
+            reportError: static _ => { },
+            NullLogger.Instance);
+
+    private static Mock<ISession> CreateSession(Func<ReadValueIdCollection, IEnumerable<DataValue>> read)
+    {
+        var session = new Mock<ISession>();
+        session.SetupGet(value => value.Connected).Returns(true);
+        session
+            .Setup(value => value.ReadAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<double>(),
+                It.IsAny<TimestampsToReturn>(),
+                It.IsAny<ReadValueIdCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RequestHeader _, double _, TimestampsToReturn _, ReadValueIdCollection nodesToRead, CancellationToken _) =>
+                new ReadResponse
+                {
+                    ResponseHeader = new ResponseHeader(),
+                    Results = new DataValueCollection(read(nodesToRead)),
+                    DiagnosticInfos = []
+                });
+        return session;
+    }
+
+    private static MonitoredItem CreateItem(TestRoot subject, string propertyName, string nodeName) =>
+        new(NullTelemetryContext.Instance)
+        {
+            StartNodeId = new NodeId(nodeName, 2),
+            AttributeId = Opc.Ua.Attributes.Value,
+            Handle = new RegisteredSubject(subject).TryGetProperty(propertyName)!
+        };
 }
