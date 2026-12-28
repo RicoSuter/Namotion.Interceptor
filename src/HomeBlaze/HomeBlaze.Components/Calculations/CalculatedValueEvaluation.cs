@@ -1,7 +1,7 @@
 using HomeBlaze.Services;
 using Namotion.Interceptor.Expressions;
 
-namespace HomeBlaze.Components;
+namespace HomeBlaze.Components.Calculations;
 
 /// <summary>
 /// The evaluation of a <see cref="CalculatedValue"/> that runs on this thread, inside the one that reads it. A value that is read
@@ -111,7 +111,7 @@ internal sealed class CalculatedValueEvaluation
         for (var evaluation = this; !ReferenceEquals(evaluation, first);)
         {
             evaluation = evaluation._outer!;
-            way = $"{CalculatedValueGraph.GetName(evaluation.CurrentPath!)} -> {way}";
+            way = $"{ParsedCalculation.GetName(evaluation.CurrentPath!)} -> {way}";
         }
 
         return way;

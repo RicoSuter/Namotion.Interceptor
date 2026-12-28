@@ -3,7 +3,7 @@ using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor.Expressions;
 
-namespace HomeBlaze.Components;
+namespace HomeBlaze.Components.Calculations;
 
 /// <summary>
 /// Evaluates the expression of a <see cref="CalculatedValue"/>, whose paths resolve from the page that holds it. Created on the
@@ -25,6 +25,8 @@ internal readonly struct CalculatedValueContext(
 
         try
         {
+            // Only a value read here shares the graph. A read by another subject can run in a dependency recording of its own, or in
+            // none, so that a reused result would miss its sources, and in a circle it can see a fallback of that subject.
             var value = graph is not null && property is { Subject: CalculatedValue used, Name: nameof(CalculatedValue.Value) }
                 ? graph.GetResult(used, evaluation)
                 : property.GetValue();

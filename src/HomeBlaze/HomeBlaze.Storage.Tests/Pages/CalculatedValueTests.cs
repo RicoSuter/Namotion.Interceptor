@@ -427,24 +427,24 @@ public class CalculatedValueTests
         Assert.Null(FindValue(page, "outside").GetError());
     }
 
-    [Theory]
-    [InlineData("InvalidOperationException")]
-    [InlineData("NullReferenceException")]
-    [InlineData("TimeoutException")]
-    public async Task WhenTheGetterOfAnOperandThrows_ThenTheOperandIsMissing(string failure)
+    [Fact]
+    public async Task WhenTheGetterOfAnOperandThrows_ThenTheOperandIsMissingUntilItCanBeRead()
     {
         // Arrange
-        var page = await AddPageAsync(
-            $":: {Namespace}.TestThrowing#sensor Failure={failure}", "::", "", Calculate("safe", "sensor/Reading ?? 5"));
+        var fixture = await CreateFixtureAsync();
+        var page = await fixture.AddPageAsync("page.md", string.Join("\n",
+            $":: {Namespace}.TestThrowing#sensor IsFailing=true", "::", "", Calculate("safe", "sensor/Reading ?? 5")));
         var value = FindValue(page, "safe");
+        var published = new List<object?>();
+        using var subscription = Subscribe(fixture, value, published);
 
         // Act
         var whileThrowing = value.Value;
-        Find<TestThrowing>(page, "sensor").Failure = null;
+        Find<TestThrowing>(page, "sensor").IsFailing = false;
 
         // Assert
         Assert.Equal(5m, whileThrowing);
-        Assert.Equal(1m, value.Value);
+        Assert.Equal([1m], published);
         Assert.Null(value.GetError());
     }
 

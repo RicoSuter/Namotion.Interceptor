@@ -1,4 +1,4 @@
-namespace HomeBlaze.Components;
+namespace HomeBlaze.Components.Calculations;
 
 /// <summary>
 /// The calculated values that an evaluation reaches, each with its error and its result, so that a value which others use several
@@ -6,9 +6,7 @@ namespace HomeBlaze.Components;
 /// evaluated right now, so that the same expressions always give the same error.
 /// </summary>
 /// <remarks>
-/// For one evaluation and the ones it starts itself. A value that another subject reads must start a graph of its own: that read
-/// can run in a dependency recording of its own, or in none, and in a circle it can see a fallback of the other subject, so
-/// neither its result nor the sources it recorded hold for the outer evaluation.
+/// For one evaluation and the ones it starts itself. A value that another subject reads starts a graph of its own.
 /// </remarks>
 internal sealed class CalculatedValueGraph
 {
@@ -31,9 +29,9 @@ internal sealed class CalculatedValueGraph
     }
 
     /// <summary>
-    /// Gets the error of the evaluated value when it uses itself, which names the shortest way back to it such as <c>circular: a -> b -> a</c>,
-    /// or too many calculated values in a row, otherwise null. A circle of too many values is such a row. A row
-    /// ends at a value on a circle, which is not calculated.
+    /// Gets the error of the evaluated value when it uses itself, which names the shortest way back to it such as
+    /// <c>circular: a -> b -> a</c>, or when it uses too many calculated values in a row, otherwise null. A circle of too many
+    /// values is such a row. A row ends at a value on a circle, which is not calculated.
     /// </summary>
     public string? GetError()
     {
@@ -69,10 +67,6 @@ internal sealed class CalculatedValueGraph
         return result;
     }
 
-    /// <summary>Gets the path of a value without its property, which is the name of a block for a value on the same page.</summary>
-    public static string GetName(string path) =>
-        path.EndsWith(ParsedCalculation.ValuePathEnd, StringComparison.Ordinal) ? path[..^ParsedCalculation.ValuePathEnd.Length] : path;
-
     private CalculatedValueNode GetNode(CalculatedValue value)
     {
         if (!_nodes.TryGetValue(value, out var node))
@@ -93,7 +87,7 @@ internal sealed class CalculatedValueGraph
             {
                 if (node.Value.FindCalculatedValue(path) is { } used)
                 {
-                    uses.Add((GetName(path), GetNode(used)));
+                    uses.Add((ParsedCalculation.GetName(path), GetNode(used)));
                 }
             }
 

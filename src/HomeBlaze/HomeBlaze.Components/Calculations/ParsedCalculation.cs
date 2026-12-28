@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor.Expressions;
 
-namespace HomeBlaze.Components;
+namespace HomeBlaze.Components.Calculations;
 
 /// <summary>The expression of a <see cref="CalculatedValue"/>, parsed once per text.</summary>
 /// <param name="Text">The text as written.</param>
@@ -11,7 +11,11 @@ namespace HomeBlaze.Components;
 /// <param name="Error">What is wrong with the text, or null, also for an empty one.</param>
 internal sealed record ParsedCalculation(string? Text, ParsedExpression? Expression, ImmutableArray<string> ValuePaths, string? Error)
 {
-    public const string ValuePathEnd = "/" + nameof(CalculatedValue.Value);
+    private const string ValuePathEnd = "/" + nameof(CalculatedValue.Value);
+
+    /// <summary>Gets the path of a value without its property, which is the name of a block for a value on the same page.</summary>
+    public static string GetName(string path) =>
+        path.EndsWith(ValuePathEnd, StringComparison.Ordinal) ? path[..^ValuePathEnd.Length] : path;
 
     public static ParsedCalculation Parse(string? text)
     {

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Components.Calculations;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor;
@@ -53,6 +54,7 @@ public partial class CalculatedValue : IConfigurable, ITitleProvider, ICalculate
     public object? Value => Calculate(GetCalculation(), out _);
 
     /// <summary>The metadata of <see cref="Value"/>, which has the configured unit and turns the history off.</summary>
+    // The position is the one that [State] gives when none is set, which orders the value after the states that have one.
     [Derived]
     [PropertyAttribute(nameof(Value), KnownAttributes.State)]
     public StateMetadata Value_State => new() { Unit = Unit, IsHistorized = false, Position = int.MaxValue };

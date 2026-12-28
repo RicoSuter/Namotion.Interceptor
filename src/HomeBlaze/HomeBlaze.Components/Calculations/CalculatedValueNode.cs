@@ -1,4 +1,4 @@
-namespace HomeBlaze.Components;
+namespace HomeBlaze.Components.Calculations;
 
 /// <summary>What a <see cref="CalculatedValueGraph"/> knows of a calculated value.</summary>
 internal sealed class CalculatedValueNode(CalculatedValue value, ParsedCalculation calculation)
