@@ -7,13 +7,13 @@ namespace Namotion.Devices.Tesla;
 
 public static class TeslaServiceCollectionExtensions
 {
-    /// <summary>Adds a Tesla account as a hosted subject, and the system clock when no <see cref="TimeProvider"/> is registered.</summary>
+    /// <summary>Adds a Tesla account as a subject, and the system clock when no <see cref="TimeProvider"/> is registered.</summary>
     public static IServiceCollection AddTeslaAccount(
         this IServiceCollection services,
         Action<TeslaAccount>? configure = null,
-        Func<IServiceProvider, IInterceptorSubjectContext?>? contextResolver = null)
+        Func<IServiceProvider, IInterceptorSubjectContext>? contextResolver = null)
     {
         services.TryAddSingleton(TimeProvider.System);
-        return services.AddHostedSubject(configure, contextResolver);
+        return services.AddSubject(configure, contextResolver);
     }
 }
