@@ -77,6 +77,20 @@ public class HistoryChartAxisTests
         Assert.InRange(CountLabels(minimum, maximum, axis), 2, HistoryChartAxis.GetValueLabelCount(height));
     }
 
+    [Theory]
+    [InlineData(-9000, 9500, 155, 10_000)]
+    [InlineData(-10, 9500, 155, 10_000)]
+    [InlineData(-15, 25, 80, 25)]
+    public void WhenLowLinesCrossZero_ThenTheAxisHasALabelBelowAtAndAboveZero(double minimum, double maximum, double height, int expectedStep)
+    {
+        // Act
+        var axis = HistoryChartAxis.GetValueAxis(minimum, maximum, height);
+
+        // Assert
+        Assert.Equal(expectedStep, axis.Step);
+        Assert.Equal(3, CountLabels(minimum, maximum, axis));
+    }
+
     [Fact]
     public void WhenRangesGrow_ThenEveryStepIsOneTwoTwoAndAHalfOrFiveTimesAPowerOfTen()
     {

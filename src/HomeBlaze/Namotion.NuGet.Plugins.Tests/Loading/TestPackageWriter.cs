@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using Namotion.NuGet.Plugins.Loading;
 
 namespace Namotion.NuGet.Plugins.Tests.Loading;
 
@@ -8,13 +9,35 @@ namespace Namotion.NuGet.Plugins.Tests.Loading;
 internal static class TestPackageWriter
 {
     /// <summary>
-    /// Writes a package with the given dependencies, which are version ranges in nuspec syntax, and an optional assembly.
+    /// Gets the folder name of the framework the tests run on, such as net10.0.
+    /// </summary>
+    public static string CurrentFramework { get; } = PackageExtractor.CurrentFramework.GetShortFolderName();
+
+    /// <summary>
+    /// Gets the folder name of the next major framework, which the tests' runtime cannot load.
+    /// </summary>
+    public static string NextFramework { get; } = $"net{Environment.Version.Major + 1}.0";
+
+    /// <summary>
+    /// Writes a package for <see cref="CurrentFramework"/> with the given dependencies, which are version ranges in nuspec syntax, and an optional assembly.
     /// </summary>
     public static void Write(
         string feedDirectory,
         string packageName,
         string version,
         string? assemblyPath,
+        params (string PackageName, string Version)[] dependencies)
+        => Write(feedDirectory, packageName, version, assemblyPath, CurrentFramework, dependencies);
+
+    /// <summary>
+    /// Writes a package for the given target framework.
+    /// </summary>
+    public static void Write(
+        string feedDirectory,
+        string packageName,
+        string version,
+        string? assemblyPath,
+        string targetFramework,
         params (string PackageName, string Version)[] dependencies)
     {
         var dependencyElements = string.Concat(dependencies.Select(dependency =>
@@ -34,7 +57,7 @@ internal static class TestPackageWriter
                     <authors>Test</authors>
                     <description>Test package.</description>
                     <dependencies>
-                      <group targetFramework="net10.0">{dependencyElements}</group>
+                      <group targetFramework="{targetFramework}">{dependencyElements}</group>
                     </dependencies>
                   </metadata>
                 </package>
@@ -43,12 +66,12 @@ internal static class TestPackageWriter
 
         if (assemblyPath is not null)
         {
-            archive.CreateEntryFromFile(assemblyPath, $"lib/net10.0/{Path.GetFileName(assemblyPath)}");
+            archive.CreateEntryFromFile(assemblyPath, $"lib/{targetFramework}/{Path.GetFileName(assemblyPath)}");
         }
     }
 
     /// <summary>
-    /// Adds a file to a package that <see cref="Write"/> wrote.
+    /// Adds a file to a package that <c>Write</c> wrote.
     /// </summary>
     public static void AddFile(string feedDirectory, string packageName, string version, string entryName, string content)
     {

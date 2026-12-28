@@ -8,7 +8,7 @@ status: Implemented
 
 ## Overview
 
-HomeBlaze persists several categories of data through a pluggable storage layer. Live state is NOT persisted — it recovers from the source of truth (devices, peers) on restart. Everything else flows through `IStorageContainer`.
+HomeBlaze persists several categories of data through a pluggable storage layer. Live state is NOT persisted: it recovers from the source of truth (devices, peers) on restart. Everything else flows through `IStorageContainer`.
 
 ## What Is Stored
 
@@ -19,7 +19,7 @@ HomeBlaze persists several categories of data through a pluggable storage layer.
 | Documents | PDFs, images, data files linked to subjects | Binary blobs | Yes |
 | Metadata | Titles, icons and order in navigation, notes, links, tags and comments (see [Metadata](metadata.md)) | JSON (separate from subject config) | Yes |
 | Plugin configuration | NuGet feed URLs, package list | JSON | Yes |
-| Property values (live state) | Sensor readings, device status | — | No — recovers from field devices (satellites), peers via WebSocket Welcome snapshot (central/standby) |
+| Property values (live state) | Sensor readings, device status | N/A | No: recovers from field devices (satellites), peers via WebSocket Welcome snapshot (central/standby) |
 | Time-series history | Property change history | Via history sink (see [History](history.md)) | Yes (separate concern) |
 
 ### Recovery on Restart
@@ -29,7 +29,7 @@ Each layer recovers from its source of truth:
 | Instance | Recovers from | Mechanism |
 |----------|--------------|-----------|
 | Satellite | Field devices | Connectors reconnect, read current values |
-| Central UNS | Satellites | Satellites reconnect, send Welcome snapshot with full state. Disconnected satellites are not visible — central only shows live-connected data |
+| Central UNS | Satellites | Satellites reconnect, send Welcome snapshot with full state. Disconnected satellites are not visible. Central only shows live-connected data |
 | Standby | Primary | Reconnects, receives Welcome snapshot |
 
 ## Storage Abstraction [Implemented]
@@ -244,7 +244,7 @@ Page.md                     MarkdownFile
   - Nothing in such a reload, such as the configuration of a subject on the page, may write the page, because that write would wait for the lock the write holds while it waits for the reload. Such a write is refused at once, with the message of the storage worker when it comes from work on that worker, and with `MarkdownFile.CallFromWithinWriteMessage` when it comes from within a write of the same page, such as the configuration a refused write-back applies when it reads the page again.
   - Once decided, the content is written and reloaded without the cancellation of the caller, so a cancelled reload cannot leave a parse snapshot of the old content behind.
   - A configuration file needs no lock of its own, because the worker serializes, reads and writes it in one item.
-- **Unchanged blocks.** A reload applies the configuration of a block only when its text differs from the text that was last applied to the subject. When the whole block did not change, with its content and the blocks inside it, the reload keeps its subject as it is in memory, with its slot values and the subjects of the blocks inside it, and only gives those subjects to the blocks of the new parse. A value that is not saved yet therefore survives the reload that the save of another block of the page causes, also a value added to or removed from a slot: the save of its owner then inserts or removes its block. Until the owner is saved, the kept block still gives a removed value its block and its `#name`, which the save of the owner needs to find the block it removes. A save of that removed subject itself writes its block, and the read that follows applies the owner in full and puts a value for that block back into the slot. A value whose save failed is kept the same way: a reload of the unchanged file does not reset it, so the graph can differ from the file until the block changes. A block with an error box inside, and every block of a page with a lone carriage return, is always applied in full. Such a block loses a value that is added to one of its slots while the save of another block of the page runs: the reload inside that save applies the text of the slot again, and the save of the owner that waited for it finds nothing to insert and still returns `true`. A change of the block itself, in the editor or in the file, applies the text and drops what was not saved. A write-back counts as such a change for the block it writes and the blocks around it, so the read that follows applies them in full. A kept block also keeps the HTML of its content, which is not rendered again when something elsewhere on the page changes how it renders, such as a reference link definition, the numbering of footnotes or the ids that make the anchors of equal headings unique, until the block is applied in full.
+- **Unchanged blocks.** A reload applies the configuration of a block only when its text differs from the text that was last applied to the subject. When the whole block did not change, with its content and the blocks inside it, the reload keeps its subject as it is in memory, with its slot values and the subjects of the blocks inside it, and only gives those subjects to the blocks of the new parse. A value that is not saved yet therefore survives the reload that the save of another block of the page causes, also a value added to or removed from a slot: the save of its owner then inserts or removes its block. Until the owner is saved, the kept block still gives a removed value its block and its `#name`, which the save of the owner needs to find the block it removes. A save of that removed subject itself writes its block, and the read that follows applies the owner in full and puts a value for that block back into the slot. A value whose save failed is kept the same way: a reload of the unchanged file does not reset it, so the graph can differ from the file until the block changes. A block with an error box inside, and every block of a page with a lone carriage return, is always applied in full. Such a block loses a value that is added to one of its slots while the save of another block of the page runs: the reload inside that save applies the text of the slot again, and the save of the owner that waited for it finds nothing to insert and still returns `true`. A change of the block itself, in the editor or in the file, applies the text and drops what was not saved, also when the reload that applied it was canceled and the file has the earlier text again. A write-back counts as such a change for the block it writes and the blocks around it, so the read that follows applies them in full. Something elsewhere on the page can change how the content of a kept block renders, such as a reference link definition, the numbering of footnotes or the ids that make the anchors of equal headings unique. The reload then updates only the HTML in that block, and its configuration and slot values stay as they are in memory.
 - **Graph ahead of the snapshot.** A reload changes the subjects it reuses before it publishes its snapshot, so for that time, and after a reload that failed once it had begun, the slot values of the graph do not belong to the blocks of the snapshot. A reload marks that time with a flag, and a write-back that would insert or remove blocks then is refused until the page has been read again. A write-back publishes its page and writes the file only over the snapshot that it started from. When a reload published in between, its text would undo that change, so it writes nothing and returns `false`, and the change is saved again.
 - **On the worker.** A page is loaded and parsed on the worker of its storage, so what Following Changes in the Storage says about code on the worker holds for the content parser and for the subjects on a page. Nothing in a load calls an operation of that storage, and its size and time come from the listing of the pass and not from a call of the page. The read of the text is limited like a call on the storage. The parser creates, updates and releases a subject without the execution flow, and assigns the slots, the children of a fragment and the children of the page the same way, so that work a lifecycle handler starts there is not part of the pass.
 - **Release.** A subject gets its context when it is created, which also starts its hosted service, and it leaves the context when the property that holds it lets it go. A subject that a parse created and that never reaches the page would therefore run forever: the subject of a block that ends as an error box, the slot values collected for such a block, and everything a parse created before it failed or was cancelled. The content parser records what it creates and hands these subjects to `ConfigurableSubjectSerializer.Release`, which detaches them with everything below them. It gets a new subject through a callback of `Deserialize` before the configuration is set, so that it also knows a subject whose configuration could not be applied. A release that fails is logged and does not stop the others. The checks that need no instance, such as an unknown slot name or content for a type without a default slot, run before the instance is created, so the common mistakes create nothing. A new subject that was already put into a reused subject is not released, because it is on the page through that subject.
@@ -254,8 +254,8 @@ Page.md                     MarkdownFile
 
 Files in storage become subjects in the knowledge graph through two different paths:
 
-- **Subject files** — `.json` files with a `$type` discriminator are deserialized into typed subjects (e.g., `Motor`, `OpcUaServer`). The file is the persistence format; the subject is what appears in the graph. Only `[Configuration]` properties are persisted.
-- **Documents** — all other files (Markdown, PDFs, images, plain JSON without `$type`) become document subjects (`MarkdownFile`, `JsonFile`, `GenericFile`, or custom types via `[FileExtension]` plugins). The file content is the document itself, visible as-is in the knowledge graph.
+- **Subject files**: `.json` files with a `$type` discriminator are deserialized into typed subjects (e.g., `Motor`, `OpcUaServer`). The file is the persistence format; the subject is what appears in the graph. Only `[Configuration]` properties are persisted.
+- **Documents**: all other files (Markdown, PDFs, images, plain JSON without `$type`) become document subjects (`MarkdownFile`, `JsonFile`, `GenericFile`, or custom types via `[FileExtension]` plugins). The file content is the document itself, visible as-is in the knowledge graph.
 
 Documents are browsable in the subject tree, editable in the Blazor UI (Monaco editor for text files), and accessible via MCP tools: `browse` or `search` finds them, and `invoke_query` reads them, for example `ReadRawContent` of a Markdown page. Markdown files can also be changed through `ReplaceText`, `ReplaceContent` and `CreateMarkdownFile`, which write through the same path as the editor but leave blocks other than layout blocks, and other active content, to the page editor, see [Changing pages](../../administration/ai-agents.md#changing-pages). JSON and other files have no such operations. Linking documents to other subjects (e.g., "this PDF is the manual for motor CNC-01") is done with the links of metadata, see [Notes, Links and Tags](../../administration/metadata.md#notes-links-and-tags).
 
@@ -265,7 +265,7 @@ Subjects marked with `[Configuration]` properties have their settings persisted 
 
 The `[State]` attribute marks runtime-only properties that are not persisted.
 
-`IConfigurationWriter` forms a chain resolved via the subject's parent hierarchy — the nearest parent that implements `IConfigurationWriter` handles persistence. This allows different storage containers to own different subtrees.
+`IConfigurationWriter` forms a chain resolved via the subject's parent hierarchy: the nearest parent that implements `IConfigurationWriter` handles persistence. This allows different storage containers to own different subtrees.
 
 A storage container stores one subject per JSON file, so a subject nested in that file's configuration through `[Configuration]` properties, such as a cell of a grid layout, is written by rewriting the whole file. A markdown page rewrites the block of the subject instead, see Write-back under [Markdown Pages](#markdown-pages-implemented). A writer returns `false` when it wrote nothing, because it stores no configuration that contains the subject or is not connected, and its caller has to report that instead of success. `RootManager` writes the root configuration file one save at a time, so two saves of the root at once neither fail on the open file nor let the earlier state overwrite the later one.
 
@@ -275,7 +275,7 @@ For single-instance deployments, local filesystem storage is sufficient. For HA 
 
 **Current state:** each node has its own local filesystem. No shared storage is implemented.
 
-**Planned approach:** use `FluentStorageContainer`'s pluggable backends to point HA pairs at shared storage (Azure Blob, S3, or similar). The storage abstraction already supports this — the missing pieces are:
+**Planned approach:** use `FluentStorageContainer`'s pluggable backends to point HA pairs at shared storage (Azure Blob, S3, or similar). The storage abstraction already supports this. The missing pieces are:
 - Ensuring concurrent read/write safety when two nodes share a backend
 - File locking or optimistic concurrency for configuration writes
 - Change notification across nodes (filesystem watcher only works locally; shared backends need a different notification mechanism)
@@ -284,7 +284,7 @@ For single-instance deployments, local filesystem storage is sufficient. For HA 
 
 ### Why This Architecture Is Resilient
 
-The "recover from source of truth" model means most data does NOT need backup for disaster recovery. Live state (property values, device status, derived properties) is never persisted — it is recovered automatically from external devices and peers on restart. This eliminates the largest and most complex category of data from the backup problem.
+The "recover from source of truth" model means most data does NOT need backup for disaster recovery. Live state (property values, device status, derived properties) is never persisted: it is recovered automatically from external devices and peers on restart. This eliminates the largest and most complex category of data from the backup problem.
 
 ### What Needs Backup
 
@@ -294,16 +294,16 @@ The "recover from source of truth" model means most data does NOT need backup fo
 | Knowledge files (Markdown, documents) | No | Operational documentation and runbooks lost |
 | Metadata (`.metadata.json` files) | No | Titles, icons, order, notes, links and tags lost |
 | Plugin configuration | No | Must reconfigure plugin list and feeds |
-| Time-series history | **No — this is the critical one** | Historical data is generated locally and cannot be recovered from devices. Once lost, it is gone |
-| Live state (property values) | **Yes** — recovers from devices/peers | No backup needed |
+| Time-series history | **No: this is the critical one** | Historical data is generated locally and cannot be recovered from devices. Once lost, it is gone |
+| Live state (property values) | **Yes**, recovers from devices/peers | No backup needed |
 | Audit trail (when implemented) | No | Compliance and debugging history lost |
 
 ### What Does NOT Need Backup
 
-- **Property values and device state** — recovered from field devices (satellites) or WebSocket Welcome snapshots (central/standby)
-- **Derived property values** — recomputed automatically from their dependencies
-- **Connector state** — reconnection re-establishes subscriptions and reads current values
-- **In-memory change queues** — transient by design; new changes flow immediately after restart
+- **Property values and device state**: recovered from field devices (satellites) or WebSocket Welcome snapshots (central/standby)
+- **Derived property values**: recomputed automatically from their dependencies
+- **Connector state**: reconnection re-establishes subscriptions and reads current values
+- **In-memory change queues**: transient by design; new changes flow immediately after restart
 
 ### Backup Approaches by Backend
 
@@ -312,7 +312,7 @@ The "recover from source of truth" model means most data does NOT need backup fo
 | Local filesystem | File copy, rsync, or filesystem snapshots | Copy files back, restart instance |
 | Azure Blob / S3 | Provider-native snapshots and versioning | Restore from snapshot, restart instance |
 | PostgreSQL | `pg_dump` or continuous archiving with point-in-time recovery | `pg_restore` to target state, restart instance |
-| GitOps | Already versioned — every change is a commit | `git revert` or `git checkout` to any previous state |
+| GitOps | Already versioned: every change is a commit | `git revert` or `git checkout` to any previous state |
 
 Time-series history has its own backup story, depending on the history sink:
 
@@ -328,7 +328,7 @@ No special DR mechanism is needed beyond restoring persisted files. The architec
 
 1. Restore configuration, knowledge files, and plugin config from backup to new nodes
 2. Restore history sink data from backup (if available)
-3. Start instances — subjects are instantiated from restored configuration
+3. Start instances: subjects are instantiated from restored configuration
 4. Connectors reconnect to field devices and recover current live state automatically
 5. Central receives Welcome snapshots from reconnecting satellites
 6. System is fully operational; only history between last backup and disaster is lost
@@ -340,7 +340,7 @@ The only unrecoverable data loss in a disaster is:
 - **Time-series history** recorded since the last history backup
 - **Audit trail entries** since the last backup (when implemented)
 
-Live state has zero data loss — it recovers to the current device state, not the backup-time state.
+Live state has zero data loss: it recovers to the current device state, not the backup-time state.
 
 ## Key Decisions
 
