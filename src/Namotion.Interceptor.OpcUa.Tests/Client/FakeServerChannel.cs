@@ -5,53 +5,18 @@ using Opc.Ua.Client;
 namespace Namotion.Interceptor.OpcUa.Tests.Client;
 
 /// <summary>
-/// A transport channel that answers the requests of a real <see cref="Session"/> in memory, as a server with the address
-/// space of <see cref="Browse"/> would: it browses, creates subscriptions and monitored items, and reads values.
-/// Requests it does not model are answered with an empty response.
+/// A transport channel that answers the requests of a real <see cref="Session"/> in memory, as a server would: it creates
+/// subscriptions and monitored items, and answers every read with <c>BadNodeIdUnknown</c>. Requests it does not model are
+/// answered with an empty response.
 /// </summary>
 internal sealed class FakeServerChannel(ITelemetryContext telemetry) : ITransportChannel
 {
     private readonly ConcurrentQueue<IServiceRequest> _requests = new();
 
     /// <summary>
-    /// Gets or sets the references a browse of a node returns. Defaults to none.
-    /// </summary>
-    public Func<NodeId, ReferenceDescriptionCollection> Browse { get; set; } = _ => [];
-
-    /// <summary>
-    /// Gets or sets what runs before a browse of a node is answered, for example to hold it.
-    /// </summary>
-    public Func<NodeId, Task>? BeforeBrowseAsync { get; set; }
-
-    /// <summary>
-    /// Gets or sets the error a browse fails with, after <see cref="BeforeBrowseAsync"/>, or null.
-    /// </summary>
-    public Exception? BrowseError { get; set; }
-
-    /// <summary>
     /// Gets or sets the status the creation of a monitored item reports. Defaults to good.
     /// </summary>
     public Func<MonitoredItemCreateRequest, StatusCode> GetMonitoredItemStatus { get; set; } = _ => StatusCodes.Good;
-
-    /// <summary>
-    /// Gets or sets the error a subscription creation fails with, or null.
-    /// </summary>
-    public Exception? CreateSubscriptionError { get; set; }
-
-    /// <summary>
-    /// Gets or sets the error a read fails with, or null.
-    /// </summary>
-    public Exception? ReadError { get; set; }
-
-    /// <summary>
-    /// Gets or sets the value a read of a node returns.
-    /// </summary>
-    public Func<NodeId, DataValue> Read { get; set; } = _ => new DataValue(StatusCodes.BadNodeIdUnknown);
-
-    /// <summary>
-    /// Gets or sets what runs when a request arrives, before it is answered.
-    /// </summary>
-    public Action<IServiceRequest>? OnRequest { get; set; }
 
     public TransportChannelFeatures SupportedFeatures => TransportChannelFeatures.None;
 
@@ -90,48 +55,18 @@ internal sealed class FakeServerChannel(ITelemetryContext telemetry) : ITranspor
         return session;
     }
 
-    public static ReferenceDescription CreateReference(string browseName, NodeId nodeId, NodeClass nodeClass) =>
-        new()
-        {
-            NodeId = new ExpandedNodeId(nodeId),
-            BrowseName = new QualifiedName(browseName, 2),
-            DisplayName = new LocalizedText(browseName),
-            NodeClass = nodeClass
-        };
-
-    public async ValueTask<IServiceResponse> SendRequestAsync(IServiceRequest request, CancellationToken ct = default)
+    public ValueTask<IServiceResponse> SendRequestAsync(IServiceRequest request, CancellationToken ct = default)
     {
         _requests.Enqueue(request);
-        OnRequest?.Invoke(request);
+        return ValueTask.FromResult(CreateResponse(request));
+    }
 
+    private IServiceResponse CreateResponse(IServiceRequest request)
+    {
         var header = new ResponseHeader { RequestHandle = request.RequestHeader.RequestHandle, Timestamp = DateTime.UtcNow };
         switch (request)
         {
-            case BrowseRequest browse:
-                var results = new BrowseResultCollection();
-                foreach (var description in browse.NodesToBrowse)
-                {
-                    if (BeforeBrowseAsync is { } beforeBrowse)
-                    {
-                        await beforeBrowse(description.NodeId).ConfigureAwait(false);
-                    }
-
-                    if (BrowseError is { } browseError)
-                    {
-                        throw browseError;
-                    }
-
-                    results.Add(new BrowseResult { StatusCode = StatusCodes.Good, References = Browse(description.NodeId) });
-                }
-
-                return new BrowseResponse { ResponseHeader = header, Results = results, DiagnosticInfos = [] };
-
             case CreateSubscriptionRequest createSubscription:
-                if (CreateSubscriptionError is { } createSubscriptionError)
-                {
-                    throw createSubscriptionError;
-                }
-
                 return new CreateSubscriptionResponse
                 {
                     ResponseHeader = header,
@@ -168,15 +103,10 @@ internal sealed class FakeServerChannel(ITelemetryContext telemetry) : ITranspor
                 };
 
             case ReadRequest read:
-                if (ReadError is { } readError)
-                {
-                    throw readError;
-                }
-
                 return new ReadResponse
                 {
                     ResponseHeader = header,
-                    Results = new DataValueCollection(read.NodesToRead.Select(node => Read(node.NodeId))),
+                    Results = new DataValueCollection(read.NodesToRead.Select(_ => new DataValue(StatusCodes.BadNodeIdUnknown))),
                     DiagnosticInfos = []
                 };
 

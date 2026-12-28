@@ -767,7 +767,7 @@ public class SubscriptionManagerDiagnosticsTests
             item.ItemToMonitor.NodeId == new NodeId("Unsupported", 2) ? StatusCodes.BadNotSupported :
             channel.Count<CreateMonitoredItemsRequest>() == 1 ? StatusCodes.BadTooManyMonitoredItems :
             StatusCodes.Good;
-        var (sessionManager, _) = ConnectToFakeServer(source, configuration, channel);
+        var sessionManager = ConnectToFakeServer(source, configuration, channel);
         await using var _ = sessionManager;
         var subject = new RegisteredSubject((TestRoot)source.RootSubject);
         MonitoredItem[] monitoredItems =

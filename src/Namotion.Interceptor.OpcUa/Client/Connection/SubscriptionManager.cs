@@ -558,8 +558,7 @@ internal class SubscriptionManager : IAsyncDisposable
     /// <summary>
     /// Removes the given items from the SDK subscription and applies the change (tolerating an
     /// ApplyChanges failure), then hands the polled items to the polling manager. Only for callers
-    /// that hold the source's structure lock, whose release removes the items of a subject detached
-    /// during the hand-off again.
+    /// that hold the source's structure lock, which keeps a subject detach out of the hand-off.
     /// </summary>
     internal async Task RemoveAndFallBackToPollingAsync(
         Subscription subscription,

@@ -32,41 +32,6 @@ internal class OpcUaSubjectLoader
         _logger = logger;
     }
 
-    /// <summary>
-    /// Finds the node that <see cref="OpcUaClientConfiguration.RootPath"/> names under the Objects folder, or the
-    /// Objects folder itself without a root path. Returns null if the server has no such node.
-    /// </summary>
-    public async Task<ReferenceDescription?> TryGetRootNodeAsync(ISession session, CancellationToken cancellationToken)
-    {
-        if (_configuration.RootPath is { Length: > 0 } rootPath)
-        {
-            var currentNodeId = ObjectIds.ObjectsFolder;
-
-            for (var i = 0; i < rootPath.Length; i++)
-            {
-                var references = await BrowseNodeAsync(currentNodeId, session, cancellationToken).ConfigureAwait(false);
-                var match = references.FirstOrDefault(reference => reference.BrowseName.Name == rootPath[i]);
-                if (match is null)
-                {
-                    return null;
-                }
-
-                if (i == rootPath.Length - 1)
-                {
-                    return match;
-                }
-
-                currentNodeId = ExpandedNodeId.ToNodeId(match.NodeId, session.NamespaceUris);
-            }
-        }
-
-        return new ReferenceDescription
-        {
-            NodeId = new ExpandedNodeId(ObjectIds.ObjectsFolder),
-            BrowseName = new QualifiedName("Objects", 0)
-        };
-    }
-
     public async Task<IReadOnlyList<MonitoredItem>> LoadSubjectAsync(
         IInterceptorSubject subject,
         ReferenceDescription node,

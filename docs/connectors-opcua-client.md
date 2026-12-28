@@ -505,12 +505,6 @@ builder.Services.AddOpcUaSubjectClientSource(
 - Reconnect re-attempts a real subscription for every item, so escalation to polling is not permanent.
 - Health checks run at configurable intervals (minimum: 1 second, default: 5 seconds).
 
-**A server without the client's nodes at the first connect:**
-- If the first connect finds no node at `RootPath`, or no node there that maps to a property, the client loads nothing and subscribes to nothing. It then retries the whole load on the health checks with the same backoff as unknown nodes, and on every reconnect, until a load finds at least one node. That load subscribes to what it found and reads its values, as a first connect does.
-- The load of a connect counts as the attempt of the health check that follows it, so a missing root is not browsed twice in a row. A reconnect starts the backoff over, because a new session often means a restarted server that may have its nodes by now.
-- A client whose model maps no node of the server at all keeps retrying, at most once every five minutes, because it cannot tell such a model from a server that has not created its nodes yet.
-- Once a load found a node, later reconnects set up the subscriptions for the properties that load found and do not browse again. A child node that was missing at that load, for example an item of a collection or a property whose node the server creates later, is not picked up until the connection loop restarts, which happens when a connect attempt fails, or the source is restarted.
-
 **Configuration validation:**
 - `SubscriptionHealthCheckInterval` minimum of 1 second enforced
 - `PollingInterval` minimum of 100 milliseconds enforced
@@ -860,7 +854,6 @@ The OPC UA client hooks into the interceptor lifecycle system (see [Subject Life
 - Polling items in `PollingManager._pollingItems` are also cleaned up
 - Property data (OPC UA node IDs) associated with the subject is cleared
 - OPC UA subscription items remain on the server until session ends
-- A detach never waits for a load or a subscription setup in progress, because a load's own collection and dictionary writes can detach subjects and take the same lifecycle lock. The detached subject's items stop delivering values at once, and whatever the running load still tracks or claims for the subject is removed when that load finishes
 
 See also [Lifecycle Limitations](connectors-opcua.md#lifecycle-limitations) that apply to both client and server.
 
