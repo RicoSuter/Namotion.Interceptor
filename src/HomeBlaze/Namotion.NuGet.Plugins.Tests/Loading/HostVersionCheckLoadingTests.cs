@@ -96,6 +96,33 @@ public sealed class HostVersionCheckLoadingTests : IDisposable
         Assert.Equal($"Host version conflicts: {HostPackageName} requires 9.2.0 but host has 9.1.0", failure.Reason);
     }
 
+    [Fact]
+    public async Task WhenACousinRequiresAHigherVersion_ThenTheDependenciesOnlyTheLowerVersionNeededAreNotLoadedOrChecked()
+    {
+        // Arrange -- the first cousin requires A 1.0, which needs the old library; the second requires A 2.0, which does not
+        const string upgradedName = "VersionCheckUpgraded";
+        const string firstCousinName = "VersionCheckFirstCousin";
+        const string secondCousinName = "VersionCheckSecondCousin";
+        TestPackageWriter.Write(_feedDirectory, PluginName, "1.0.0", null, (firstCousinName, "1.0.0"), (secondCousinName, "1.0.0"));
+        TestPackageWriter.Write(_feedDirectory, upgradedName, "1.0.0", null, (LibraryName, "1.0.0"));
+        TestPackageWriter.Write(_feedDirectory, upgradedName, "2.0.0", null);
+        TestPackageWriter.Write(_feedDirectory, firstCousinName, "1.0.0", null, (upgradedName, "1.0.0"));
+        TestPackageWriter.Write(_feedDirectory, secondCousinName, "1.0.0", null, (upgradedName, "2.0.0"));
+        TestPackageWriter.Write(_feedDirectory, LibraryName, "1.0.0", null, (HostPackageName, "9.2.0"));
+        using var loader = new NuGetPluginLoader(CreateOptions(HostPackageName, new Version(9, 1, 0)));
+
+        // Act
+        var result = await loader.LoadPluginsAsync(
+            [new NuGetPluginReference(PluginName, "1.0.0")],
+            CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Success, string.Join(", ", result.Failures.Select(failure => failure.Reason)));
+        var plugin = Assert.Single(result.LoadedPlugins);
+        Assert.DoesNotContain(plugin.Dependencies, dependency => dependency.PackageName == LibraryName);
+        Assert.Equal("2.0.0", Assert.Single(plugin.Dependencies, dependency => dependency.PackageName == upgradedName).Version);
+    }
+
     public void Dispose()
     {
         Directory.Delete(_feedDirectory, recursive: true);

@@ -108,8 +108,9 @@ public sealed class ExternalHostPackageVersionLoadingTests : IDisposable
         var failure = Assert.Single(result.Failures);
         Assert.Equal(FirstPluginName, failure.PackageName);
         Assert.Equal(
-            $"Host-shared package version conflicts: {SharedPackageName}: incompatible ranges from " +
-            $"'{FirstPluginName}' ([1.0.0, 2.0.0)), '{FirstPluginName}' ([2.0.0, ))",
+            $"Dependency resolution failed: Version conflict detected for {SharedPackageName} (NU1107): " +
+            $"{FirstPluginName} 1.0.0 -> SharedCheckLibraryB 1.0.0 -> {SharedPackageName} (>= 2.0.0) and " +
+            $"{FirstPluginName} 1.0.0 -> SharedCheckLibraryA 1.0.0 -> {SharedPackageName} (>= 1.0.0 && < 2.0.0).",
             failure.Reason);
     }
 

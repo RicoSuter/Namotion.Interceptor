@@ -53,7 +53,9 @@
     <PackageVersion Include="NaCl.Core" Version="2.2.0" />
     <PackageVersion Include="NBench" Version="2.0.1" />
     <PackageVersion Include="NSwag.AspNetCore" Version="14.6.1" />
+    <PackageVersion Include="NuGet.DependencyResolver.Core" Version="7.3.1" />
     <PackageVersion Include="NuGet.Frameworks" Version="7.3.1" />
+    <PackageVersion Include="NuGet.LibraryModel" Version="7.3.1" />
     <PackageVersion Include="NuGet.Protocol" Version="7.3.1" />
     <PackageVersion Include="NuGet.Versioning" Version="7.3.1" />
     <PackageVersion Include="OPCFoundation.NetStandard.Opc.Ua.Client" Version="1.5.378.196" />
