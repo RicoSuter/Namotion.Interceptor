@@ -29,7 +29,7 @@ sum        := product ( ( '+' | '-' ) product )*
 product    := negation ( ( '*' | '/' ) negation )*
 negation   := '-' negation | operand            unless the '-' is the sign of a number, see the Arithmetic rule below
 operand    := literal | path | function | '(' or ')'
-function   := name '(' coalesce ( ',' coalesce )+ ')'   the name directly followed by '(', see Functions below
+function   := name '(' coalesce ( ',' coalesce )* ')'   the name directly followed by '(', see Functions below
 literal    := number | duration | "text" | 'text' | true | false | null
 ```
 
@@ -106,7 +106,7 @@ Two values that are not null compute by these rules:
 - **Negation**: `-` gives a number or a `TimeSpan` the other sign. An integer negates to a `decimal`, and a `float`, a `double` and a `decimal` keep their type.
 - **Every other pair**, such as a text, a boolean, an instant plus an instant or a duration times a number, is missing, and so is a result beyond the range of its type.
 
-A missing operand makes the result missing, like a path that leads nowhere. A computed value has no property, so a host shows it without the unit of a property. Each operator and negation boxes its result, so it allocates one small object per evaluation; comparisons, literals, conditions, `??`, `min` and `max` allocate nothing, and neither does a negated number or duration literal, such as `-(5)` or `- 5m`, which is read as a literal.
+A missing operand makes the result missing, like a path that leads nowhere. A computed value has no property, so a host shows it without the unit of a property. Each operator, negation and call of `round` boxes its result, so it allocates one small object per evaluation; comparisons, literals, conditions, `??`, `min` and `max` allocate nothing, and neither does a negated number or duration literal, such as `-(5)` or `- 5m`, which is read as a literal.
 
 ## Fallback values
 
@@ -124,10 +124,15 @@ A function call is a name directly followed by `(`, with arguments divided by co
 |----------|-------|
 | `min(a, b, ...)` | The smallest argument |
 | `max(a, b, ...)` | The largest argument |
+| `round(x)`, `round(x, digits)` | The number `x` with at most `digits` decimals, none by default |
 
-Each takes two or more arguments, and each argument is a value with arithmetic and `??`, such as `max(0, Grid)` or `min(1, max(0, Share))`. A comparison or a condition as an argument needs parentheses. The arguments are ordered by the rules of [Comparisons](#comparisons), so numbers of different types, durations and instants compare as `<` compares them. When an argument is missing, or two arguments have no order, such as a number and a text, the result is missing, like the result of arithmetic. Among equal arguments the first one is the result. The result is the chosen argument itself, with its property, so a call allocates nothing.
+Each argument is a value with arithmetic and `??`, such as `max(0, Grid)`, `min(1, max(0, Share))` or `round(Import - Export, 1)`. A comparison or a condition as an argument needs parentheses.
 
-A name followed by white space or anything other than `(` is no function call, so a path named `max` is still a path, as in `max > 5`. Another name followed by `(` is the error `unknown function 'name'`, and a call with fewer than two arguments is the error `'max' takes two or more arguments`. Paths in arguments are listed in `ParsedExpression.Paths` like any other path. A comma ends a path token only inside the arguments of a function, so `Devices[a,b].Power` keeps its comma inside the brackets and a pipe argument such as `format:#,##0` keeps its commas.
+**`min` and `max`** take two or more arguments. The arguments are ordered by the rules of [Comparisons](#comparisons), so numbers of different types, durations and instants compare as `<` compares them. When an argument is missing, or two arguments have no order, such as a number and a text, the result is missing, like the result of arithmetic. Among equal arguments the first one is the result. The result is the chosen argument itself, with its property, so a call allocates nothing.
+
+**`round`** takes one or two arguments, and `digits` is a literal whole number from 0 to 10. A half rounds away from zero, so `round(0.5)` is `1`, `round(-0.5)` is `-1` and `round(2.5)` is `3`. A `float` or a `double` rounds the digits it is written with, so `round(X, 2)` is `2.68` for a `double` of `2.675`. The result is a `decimal` without trailing zeros and without a negative zero, so `round(1.5, 2)` is `1.5` and `round(-0.4)` is `0`. An integer and a number beyond the range of a `decimal` stay as they are. A NaN, an infinity and a value that is no number, such as a text, a boolean, a date or a duration, give a missing result, and so does a missing value. The result is a computed value without a property, also when the rounding changes nothing.
+
+A name followed by white space or anything other than `(` is no function call, so a path named `max` is still a path, as in `max > 5`. Another name followed by `(` is the error `unknown function 'name'`, and a call with a wrong number of arguments is the error `'max' takes two or more arguments` or `'round' takes one or two arguments`. Any other second argument of `round`, such as a path, `-1` or `1.5`, is the error `the digits of 'round' must be a whole number from 0 to 10`. Paths in arguments are listed in `ParsedExpression.Paths` like any other path. A comma ends a path token only inside the arguments of a function, so `Devices[a,b].Power` keeps its comma inside the brackets and a pipe argument such as `format:#,##0` keeps its commas.
 
 ## Hosting an expression
 
