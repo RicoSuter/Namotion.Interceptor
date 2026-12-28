@@ -164,6 +164,8 @@ public class MarkdownExpressionFormatTests
     [InlineData("{{ round(meter/Power / 5) }} W", "247 W")]
     [InlineData("{{ round(meter/Power / 5) | unit:Watt }}", "247 W")]
     [InlineData("{{ meter/Power / 5 | unit:Watt }}", "246.9 W")]
+    [InlineData("{{ max(0, meter/Power) | unit:Watt }}", "1.23 kW")]
+    [InlineData("{{ meter/Power / 5 / 1000 }} kW", "0.25 kW")]
     [InlineData("{{ meter/Power * 2 | unit:Watt | raw }}", "2.47 kW")]
     [InlineData("{{ meter/Power * 2 | unit:Watt | display }}", "2.47 kW")]
     [InlineData("{{ round(0.514) | unit:Percent }}", "100%")]

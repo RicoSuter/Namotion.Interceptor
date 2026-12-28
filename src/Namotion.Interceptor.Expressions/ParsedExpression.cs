@@ -7,9 +7,9 @@ namespace Namotion.Interceptor.Expressions;
 /// An expression parsed once: paths and literals, computed with <c>+ - * /</c>, negated with <c>-</c>, chosen with
 /// <c>min</c> and <c>max</c>, rounded with <c>round</c> and replaced when missing with <c>??</c>, compared with
 /// <c>== != &lt; &lt;= &gt; &gt;=</c> and combined with <c>and</c> (<c>&amp;&amp;</c>), <c>or</c> (<c>||</c>),
-/// <c>not</c> (<c>!</c>) and parentheses, followed by pipes such as <c>| raw</c>. A bare word after a comparison operator is text, such as the name of an enum
-/// value, unless it holds the path separator or an index, is a variable, is an operand of arithmetic or stands before
-/// <c>??</c>.
+/// <c>not</c> (<c>!</c>) and parentheses, followed by pipes such as <c>| raw</c>. A bare word after a comparison
+/// operator is text, such as the name of an enum value, unless it holds the path separator or an index, is a variable,
+/// is an operand of arithmetic or stands before <c>??</c>.
 /// </summary>
 public sealed class ParsedExpression
 {

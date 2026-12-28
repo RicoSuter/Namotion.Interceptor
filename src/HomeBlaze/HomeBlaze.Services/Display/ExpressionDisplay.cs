@@ -313,7 +313,7 @@ public static class ExpressionDisplay
         return unit == StateUnit.HexColor ? $"'{name}' is not a unit of a number" : null;
     }
 
-    // Compares the symbol exactly, since case tells units apart, as in "mW" and "MW".
+    // Compares the symbol exactly, since case tells units apart, as in "mA" and "MA".
     private static StateUnit? FindUnitWithSymbol(string symbol)
     {
         foreach (var unit in Enum.GetValues<StateUnit>())

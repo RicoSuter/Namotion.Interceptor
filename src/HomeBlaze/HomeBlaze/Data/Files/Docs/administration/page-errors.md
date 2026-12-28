@@ -113,7 +113,7 @@ A pipe `unit` shows these messages as the text of the expression, since they dep
 | Message | Cause | Fix |
 |---------|-------|-----|
 | `The pipe 'unit' needs a number` | The value is no number, such as a text, a boolean, a date or a duration | Remove the pipe |
-| `The value already has the unit Watt` | The value comes from a property that has another unit than the pipe, like `{{ motor/Power \| unit:Kilowatt }}`. The pipe says what a number is and converts nothing | Remove the pipe, since the formatted value scales the unit where it can, or write the unit of the property. To convert the value, calculate it in the other unit, like `{{ motor/Power / 1000 \| unit:Kilowatt }}` |
+| `The value already has the unit Watt` | The value comes from a property that has another unit than the pipe, like `{{ motor/Power \| unit:Kilowatt }}` | Remove the pipe, since the formatted value scales the unit where it can, or write the unit of the property. To always show kW, calculate the number and write the unit after the expression, like `{{ motor/Power / 1000 }} kW` |
 
 ## Value Widget Errors
 
