@@ -209,6 +209,7 @@ public sealed partial class MarkdownContentParser
     /// </summary>
     private async Task<BlockError?> ApplyContentAsync(
         IInterceptorSubject subject,
+        MarkdownBlock owner,
         SlotMap slots,
         BlockContent content,
         ParseState state,
@@ -247,7 +248,7 @@ public sealed partial class MarkdownContentParser
         if (content.DefaultContent.Count > 0)
         {
             var existing = slots.Default!.GetValue(subject) as IInterceptorSubject;
-            var fragment = await CreateFragmentAsync(existing, content.DefaultContent, state, cancellationToken);
+            var fragment = await CreateFragmentAsync(existing, owner, content.DefaultContent, state, cancellationToken);
             SetSlotValues(subject, slots.Default, [fragment]);
             filled.Add(slots.Default);
         }
@@ -273,7 +274,7 @@ public sealed partial class MarkdownContentParser
     {
         if (slot.IsOpen)
         {
-            return (await CreateFragmentAsync(existing, segment.Content, state, cancellationToken), null);
+            return (await CreateFragmentAsync(existing, segment.Block, segment.Content, state, cancellationToken), null);
         }
 
         var result = await CreateBlockSubjectAsync(
@@ -292,9 +293,11 @@ public sealed partial class MarkdownContentParser
         return result;
     }
 
-    // The fragment of a slot is kept across parses, so that the subjects in it are found again by their key.
+    // The fragment of a slot is kept across parses, so that the subjects in it are found again by their key. The block is
+    // the slot block that holds the content, or the owner for its loose content.
     private async Task<MarkdownFragment> CreateFragmentAsync(
         IInterceptorSubject? existing,
+        MarkdownBlock block,
         IReadOnlyList<MarkdownSegment> content,
         ParseState state,
         CancellationToken cancellationToken)
@@ -309,6 +312,7 @@ public sealed partial class MarkdownContentParser
             fragment.Children = children;
         }
 
+        state.Fragments[block.Index] = fragment;
         return fragment;
     }
 

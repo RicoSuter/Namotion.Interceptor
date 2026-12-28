@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Pages;
+using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
 using static HomeBlaze.Storage.Tests.Pages.TestTypeNames;
 
@@ -237,6 +238,102 @@ public class MarkdownUnchangedBlockTests
         // Assert
         Assert.True(isWritten);
         Assert.Equal([7, 2, 9], Assert.IsType<TestBoard>(page.Children["board"]).Tiles.Select(tile => tile.Position));
+    }
+
+    [Fact]
+    public async Task WhenContentOfAnUnchangedBlockWasMovedInMemory_ThenItsTextIsUpdatedWhereItIsNow()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var block =
+            $":: {Namespace}.TestPanel#panel\n" +
+            $"::: Item\nA [n]\n:::: {LeafType} Count=1\n::::\n:::\n" +
+            $"::: Item\nB [n]\n:::: {LeafType} Count=2\n::::\n:::\n::\n";
+        var page = await fixture.AddPageAsync("page.md", block);
+        var panel = Assert.IsType<TestPanel>(page.Children["panel"]);
+        var first = Assert.IsType<TestLeaf>(page.GetBlockSubject(2));
+        var second = Assert.IsType<TestLeaf>(page.GetBlockSubject(4));
+        second.Count = 5;
+        panel.Items = [panel.Items[1]];
+
+        // Act
+        await fixture.UpdatePageAsync(page, block + "\n[n]: https://example.com\n");
+
+        // Assert
+        var text = GetText(Assert.Single(panel.Items));
+        Assert.Contains("B <a href=\"https://example.com\"", text);
+        Assert.DoesNotContain("A ", text);
+        Assert.Equal(5, second.Count);
+        Assert.Same(first, page.GetBlockSubject(2));
+        Assert.Same(second, page.GetBlockSubject(4));
+    }
+
+    [Fact]
+    public async Task WhenContentThatWasReplacedInMemoryIsPutBack_ThenItShowsTheTextOfTheReloadBetween()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var block = $":: {Namespace}.TestPanel#panel\nA [n]\n::\n";
+        var page = await fixture.AddPageAsync("page.md", block);
+        var panel = Assert.IsType<TestPanel>(page.Children["panel"]);
+        var content = Assert.IsType<MarkdownFragment>(panel.Content);
+        panel.Content = new TestLeaf();
+
+        // Act
+        await fixture.UpdatePageAsync(page, block + "\n[n]: https://example.com\n");
+        panel.Content = content;
+        await fixture.UpdatePageAsync(page, block + "\n[n]: https://example.com\n\nBelow.\n");
+
+        // Assert
+        Assert.Contains("(2, 2)<p>A <a href=\"https://example.com\"", GetText(content, page));
+    }
+
+    [Fact]
+    public async Task WhenTheExpressionInTheTitleOfALinkDefinitionChanges_ThenAnUnchangedBlockShowsTheNewExpression()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var block = $":: {Namespace}.TestPanel#panel\nSee [n].\n::\n\n";
+        var page = await fixture.AddPageAsync("page.md", block + "[n]: https://example.com \"{{ x/Count }}\"\n");
+        Assert.Contains("{x/Count}", GetText(page));
+
+        // Act
+        await fixture.UpdatePageAsync(page, block + "[n]: https://example.com \"{{ y/Count }}\"\n");
+
+        // Assert
+        Assert.Contains("{y/Count}", GetText(page));
+    }
+
+    [Theory]
+    [InlineData("Row")]
+    [InlineData("Footer")]
+    public async Task WhenAReloadIsCanceledAfterItUpdatedTheTextOfABlock_ThenTheNextReloadShowsTheTextOfThePage(string slot)
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var content =
+            $":: {Namespace}.TestPanel#panel\n::: {slot}\nA [n]\n:::\n" +
+            $"::: Item\n:::: {CallbackType}#callback Label={{0}}\n::::\n:::\n::\n\n[n]: https://example.{{1}}\n";
+        var page = await fixture.AddPageAsync("page.md", string.Format(content, 1, "com"));
+        var callback = Assert.IsType<TestCallback>(((IPathScope)page).TryGetNamedSubject("callback"));
+        using var cancellation = new CancellationTokenSource();
+        callback.OnApply = () =>
+        {
+            cancellation.Cancel();
+            return Task.FromCanceled(cancellation.Token);
+        };
+
+        // Act
+        var parser = fixture.Services.GetRequiredService<MarkdownContentParser>();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => parser.ParseAsync(string.Format(content, 2, "org"), page, page.Children, cancellation.Token));
+        callback.OnApply = null;
+        await fixture.UpdatePageAsync(page, string.Format(content, 1, "com"));
+
+        // Assert
+        var text = GetText(page);
+        Assert.Contains("https://example.com", text);
+        Assert.DoesNotContain("https://example.org", text);
     }
 
     // What the subject shows, in the order of the page, with the lines of each text that can be edited or shown in the source.

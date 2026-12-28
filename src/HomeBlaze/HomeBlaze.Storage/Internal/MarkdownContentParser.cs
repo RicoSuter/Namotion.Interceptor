@@ -668,6 +668,13 @@ public sealed partial class MarkdownContentParser
                 return (existing, null);
             }
 
+            if (existing is not null)
+            {
+                // Remembered again once the block is applied without an error box. Until then its subject can have a part of
+                // the new content, also when this parse fails.
+                ForgetAppliedBlock(existing);
+            }
+
             // Everything that can be checked without an instance is checked before one is created or updated,
             // so that a block which can never be filled runs no constructor and changes no subject on the page.
             var slots = SlotMap.For(type);
@@ -698,19 +705,13 @@ public sealed partial class MarkdownContentParser
             }
             else
             {
-                error = await ApplyContentAsync(subject, slots, content, state, cancellationToken);
+                error = await ApplyContentAsync(subject, block, slots, content, state, cancellationToken);
                 if (error is null)
                 {
                     state.Register(block, block.Head!.Id, subject);
                     if (state.ErrorBoxCount == errorBoxCount)
                     {
                         RememberAppliedBlock(subject, segment, state, registrationCount);
-                    }
-                    else
-                    {
-                        // The remembered text is the one before the error, so keeping the block when its text returns
-                        // to it would keep the content that shows the error.
-                        ForgetAppliedBlock(subject);
                     }
 
                     return (subject, null);
@@ -854,6 +855,9 @@ public sealed partial class MarkdownContentParser
 
         /// <summary>The HTML segment that starts each text block of this parse, the reverse of <see cref="TextBlocks"/>.</summary>
         public Dictionary<MarkdownTextBlock, HtmlSegment> SegmentsByTextBlock { get; } = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>The content that this parse created or updated, by the index of the slot block or of the owner that holds it.</summary>
+        public Dictionary<int, MarkdownFragment> Fragments { get; } = new();
 
         public void AddTextBlock(HtmlSegment segment, MarkdownTextBlock textBlock)
         {
