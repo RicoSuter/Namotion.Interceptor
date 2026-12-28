@@ -26,6 +26,12 @@ namespace HomeBlaze.History
     {
         public static string? GetHistoryPath(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, HomeBlaze.Abstractions.ISubjectPathResolver resolver) { }
     }
+    public sealed class HistoryStartingValueRecorder : System.IDisposable
+    {
+        public HistoryStartingValueRecorder(Namotion.Interceptor.IInterceptorSubjectContext context, HomeBlaze.History.HistoryChangeRecorder recorder, System.Func<System.DateTimeOffset> getUtcNow) { }
+        public void Dispose() { }
+        public void RecordPending() { }
+    }
     public static class HistoryStoreMerger
     {
         public static System.Threading.Tasks.Task<HomeBlaze.History.Abstractions.HistoryPoint?> GetValueAtAsync(this Namotion.Interceptor.Registry.Abstractions.ISubjectRegistry registry, string propertyPath, System.DateTimeOffset asOf, System.Threading.CancellationToken cancellationToken) { }

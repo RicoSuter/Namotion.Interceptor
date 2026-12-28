@@ -2,7 +2,6 @@ using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
-using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.Logging;
@@ -119,7 +118,7 @@ public class HistoryChangeRecorderTests
         // Arrange
         var (subject, resolver) = CreateGraph();
         var logger = new CountingLogger();
-        var recorder = new HistoryChangeRecorder(new CapturingEngine(), resolver, logger);
+        var recorder = new HistoryChangeRecorder(new CapturingHistoryRecorder(), resolver, logger);
 
         // Act
         await recorder.RecordBatch(new[]
@@ -155,7 +154,7 @@ public class HistoryChangeRecorderTests
         // Arrange
         var (subject, _) = CreateGraph();
         var resolver = new SettablePathResolver { Path = "/Old" };
-        var engine = new CapturingEngine();
+        var engine = new CapturingHistoryRecorder();
         var recorder = new HistoryChangeRecorder(engine, resolver, NullLogger.Instance);
         var temperature = nameof(RecorderTestSubject.Temperature);
 
@@ -175,10 +174,10 @@ public class HistoryChangeRecorderTests
             engine.Moves);
     }
 
-    private static (RecorderTestSubject Subject, CapturingEngine Engine, HistoryChangeRecorder Recorder) CreateRecorder()
+    private static (RecorderTestSubject Subject, CapturingHistoryRecorder Engine, HistoryChangeRecorder Recorder) CreateRecorder()
     {
         var (subject, resolver) = CreateGraph();
-        var engine = new CapturingEngine();
+        var engine = new CapturingHistoryRecorder();
         return (subject, engine, new HistoryChangeRecorder(engine, resolver, NullLogger.Instance));
     }
 
@@ -205,24 +204,6 @@ public class HistoryChangeRecorderTests
             null,
             default(TValue),
             newValue);
-
-    private sealed class CapturingEngine : IHistoryRecorder
-    {
-        public List<(string Path, object? Value, Type Type)> Samples { get; } = [];
-
-        public bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType)
-        {
-            Samples.Add((propertyPath, value, propertyType));
-            return true;
-        }
-
-        public List<(string FromPath, string ToPath)> Moves { get; } = [];
-
-        public void RecordMove(DateTimeOffset timestamp, string fromPath, string toPath)
-        {
-            Moves.Add((fromPath, toPath));
-        }
-    }
 
     private sealed class SettablePathResolver : ISubjectPathResolver
     {

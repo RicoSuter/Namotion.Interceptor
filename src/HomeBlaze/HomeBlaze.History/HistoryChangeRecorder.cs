@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking.Change;
 
 namespace HomeBlaze.History;
@@ -68,62 +69,74 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
                 continue;
             }
 
-            _incomingThroughput.Add(1);
-
-            var subject = change.Property.Subject;
-            var subjectPath = resolver.GetPath(subject, PathStyle.Canonical);
-            if (subjectPath is null)
-            {
-                // Subject is no longer reachable (detached between change and flush); skip.
-                continue;
-            }
-
-            var propertyName = change.Property.Name;
-            string fullPath;
-
-            lock (_pathCacheLock)
-            {
-                var pathsByProperty = _lastSubjectPath.GetValue(
-                    subject, _ => new Dictionary<string, (string SubjectPath, string FullPath)>(StringComparer.Ordinal));
-
-                var seen = pathsByProperty.TryGetValue(propertyName, out var previous);
-                if (seen && string.Equals(previous.SubjectPath, subjectPath, StringComparison.Ordinal))
-                {
-                    fullPath = previous.FullPath;
-                }
-                else
-                {
-                    fullPath = HistoryPaths.Join(subjectPath, propertyName);
-                    if (seen)
-                    {
-                        engine.RecordMove(change.ChangedTimestamp, previous.FullPath, fullPath);
-                    }
-
-                    pathsByProperty[propertyName] = (subjectPath, fullPath);
-                }
-            }
-
-            // A null keeps typeof(JsonElement) so the engine routes it into the same JSON column as the property's
-            // other values. An unserializable value is recorded as null rather than skipped, so history stops carrying
-            // the previous value forward as current.
-            var value = change.GetNewValue<object>();
-            var valueType = registered.Type;
-            if (HistoryEligibility.IsRecordedAsJson(valueType))
-            {
-                valueType = typeof(JsonElement);
-                if (value is not null)
-                {
-                    value = SerializeOrNull(fullPath, value, registered.Type);
-                }
-            }
-
-            if (engine.TryRecord(fullPath, change.ChangedTimestamp, value, valueType))
-            {
-                _recordedThroughput.Add(1);
-            }
+            Record(registered, change.ChangedTimestamp, change.GetNewValue<object>());
         }
 
         return ValueTask.CompletedTask;
+    }
+
+    /// <summary>
+    /// Returns whether values of the subject can be recorded, which needs a path.
+    /// </summary>
+    internal bool HasPath(IInterceptorSubject subject) => resolver.GetPath(subject, PathStyle.Canonical) is not null;
+
+    /// <summary>
+    /// Resolves the path of a property with history and records one value of it.
+    /// </summary>
+    internal void Record(RegisteredSubjectProperty property, DateTimeOffset timestamp, object? value)
+    {
+        _incomingThroughput.Add(1);
+
+        var subject = property.Subject;
+        var subjectPath = resolver.GetPath(subject, PathStyle.Canonical);
+        if (subjectPath is null)
+        {
+            // Subject is no longer reachable (detached between change and flush); skip.
+            return;
+        }
+
+        var propertyName = property.Name;
+        string fullPath;
+
+        lock (_pathCacheLock)
+        {
+            var pathsByProperty = _lastSubjectPath.GetValue(
+                subject, _ => new Dictionary<string, (string SubjectPath, string FullPath)>(StringComparer.Ordinal));
+
+            var seen = pathsByProperty.TryGetValue(propertyName, out var previous);
+            if (seen && string.Equals(previous.SubjectPath, subjectPath, StringComparison.Ordinal))
+            {
+                fullPath = previous.FullPath;
+            }
+            else
+            {
+                fullPath = HistoryPaths.Join(subjectPath, propertyName);
+                if (seen)
+                {
+                    engine.RecordMove(timestamp, previous.FullPath, fullPath);
+                }
+
+                pathsByProperty[propertyName] = (subjectPath, fullPath);
+            }
+        }
+
+        // A null keeps typeof(JsonElement) so the engine routes it into the same JSON column as the property's
+        // other values. An unserializable value is recorded as null rather than skipped, so history stops carrying
+        // the previous value forward as current.
+        var valueType = property.Type;
+        if (HistoryEligibility.IsRecordedAsJson(valueType))
+        {
+            valueType = typeof(JsonElement);
+            if (value is not null)
+            {
+                value = SerializeOrNull(fullPath, value, property.Type);
+            }
+        }
+
+        if (engine.TryRecord(fullPath, timestamp, value, valueType))
+        {
+            _recordedThroughput.Add(1);
+        }
     }
 
     private object? SerializeOrNull(string path, object value, Type declaredType)

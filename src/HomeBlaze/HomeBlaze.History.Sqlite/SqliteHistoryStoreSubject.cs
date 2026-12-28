@@ -314,6 +314,7 @@ public partial class SqliteHistoryStoreSubject :
                 logger: _logger);
 
             engine.BeginCoverageSession();
+            using var startingValues = new HistoryStartingValueRecorder(context, recorder, () => DateTimeOffset.UtcNow);
             _engine = engine;
             isEnginePublished = true;
 
@@ -322,7 +323,7 @@ public partial class SqliteHistoryStoreSubject :
             LastError = null;
             Status = "Running";
 
-            flushTask = RunFlushLoopAsync(engine, stoppingToken);
+            flushTask = RunFlushLoopAsync(engine, startingValues, stoppingToken);
             await processor.ProcessAsync(stoppingToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -376,7 +377,7 @@ public partial class SqliteHistoryStoreSubject :
         }
     }
 
-    private async Task RunFlushLoopAsync(SqliteHistoryStore engine, CancellationToken stoppingToken)
+    private async Task RunFlushLoopAsync(SqliteHistoryStore engine, HistoryStartingValueRecorder startingValues, CancellationToken stoppingToken)
     {
         try
         {
@@ -384,6 +385,7 @@ public partial class SqliteHistoryStoreSubject :
             {
                 try
                 {
+                    startingValues.RecordPending();
                     await engine.FlushAsync(stoppingToken).ConfigureAwait(false);
                     engine.Sweep();
                 }

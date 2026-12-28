@@ -207,6 +207,16 @@ Only strings and `[Historizable]` values are unbounded. A JSON value larger than
 
 The subject adapter resolves each canonical subject path and caches the last path per `(subject, property)`. Structural lifecycle changes invalidate the resolver cache. The storage engines only see complete property path strings.
 
+### Starting samples
+
+History records changes, so each store also records the current value of every eligible property once: when its recording starts, and for a subject that is attached while it records. This makes a value known from the start of each coverage session.
+
+- The sample gets the time at which recording started or the subject was attached, not the older time of the value, because nothing was recorded in between. A value that was written since then gets the time of that write, which is the time of its change sample, so both are one sample.
+- A value that was never written and a null are not recorded, so the default of a property that no device has reported yet does not appear as a reading. A derived property counts as written.
+- `HistoryStartingValueRecorder` queues the subjects and records them before the periodic sweep (in-memory) or flush (SQLite). A subject without a path stays queued, because it can be created with the context of the graph and get its place in the tree later.
+- A change that is written between the attach and that recording replaces the value the subject was attached with, which is then not recorded.
+- A starting sample is a sample like any other: `Count`, `Sum`, `SampleAverage` and `StandardDeviation` include it.
+
 ## Move tracking
 
 Move support remains local to every store. When a subject is renamed or reparented, the adapter compares the newly resolved path with the last path for that subject and property. It records:
@@ -381,7 +391,7 @@ The band distinguishes three states, which is the distinction a line chart canno
 
 Filling the start of a window needs the value held entering it, which a raw query does not return, so the merger exposes `GetValueAtAsync`. Without it a property whose last change predates the window renders as unknown rather than as its actual state.
 
-A held value never crosses a coverage gap. The look-back follows coverage that adjoins or overlaps across stores (see [Cross-store merge](#cross-store-merge)), and a value recorded before a gap ends at the gap, so the band shows "No data" from the gap until the next sample. A value that holds since startup or since a restart therefore shows as "No data" until it next changes, because nothing records it when recording starts (see the known limitations below). Recording a starting sample is planned separately.
+A held value never crosses a coverage gap. The look-back follows coverage that adjoins or overlaps across stores (see [Cross-store merge](#cross-store-merge)), and a value recorded before a gap ends at the gap, so the band shows "No data" from the gap until the next sample. After a restart the band continues from the [starting sample](#starting-samples).
 
 A `[Historizable]` value that is neither a number nor a state, such as a `GeoCoordinate`, opens on raw samples and renders as a newest-first table. For raw samples the oldest row is the value held at the start of the range, so a value that did not change in it still shows, unless the range holds more samples than the point cap and the result is truncated. An object shows its members as `name value` pairs, a recorded null shows as "no value", and an oversize value as "(value too large)". The `HistoryChart` widget shows such a property as "not chartable".
 
@@ -437,7 +447,7 @@ Queries should send the relevant range predicate to PostgreSQL rather than loadi
 - Per-property time resolution is bounded by the change queue's coalescing interval.
 - When the requested bucket size exceeds `InMemory.MaxAge`, no store covers the whole newest bucket, so it is served partially, usually by the persistent store, whose coverage covers the bucket start but ends at its last flush. It omits the samples outside that store's coverage, so its `Count` and `Sum` are lower bounds. Raise `MaxAgeSeconds` for a complete live edge.
 - A held value is unknown at the live edge when the coverage of the stores does not meet there, such as when the persistent store's flush interval exceeds `InMemory.MaxAge`: a value that has not changed since then is null until the persistent store flushes past it.
-- No sample is recorded when recording starts or resumes, so a value set at startup or held across a restart is unknown until it next changes, and the state timeline shows it as "No data". Recording a starting sample is planned separately.
+- A value without a [starting sample](#starting-samples) is unknown until it next changes, for example a value set before its subject was attached. The coverage range that starts after a pending queue overflow has no starting samples either.
 - Subject-bearing state, full graph snapshots, `Rate`, `StateDuration`, interpolation, compression, and continuous aggregates are future work.
 
 The planned snapshot layer stores periodic compressed whole-graph snapshots and reconstructs a requested time by finding the nearest prior snapshot and replaying scalar, structural, and move events. Planned MCP tools are `get_snapshot` and capped `get_snapshots`.
