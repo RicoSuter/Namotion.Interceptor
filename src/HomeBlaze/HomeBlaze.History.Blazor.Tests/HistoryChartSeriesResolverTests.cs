@@ -1226,7 +1226,7 @@ public class HistoryChartSeriesResolverTests
     {
         public List<string> Paths { get; } = [];
 
-        public bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType)
+        public bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType, bool isCorrection = false)
         {
             Paths.Add(propertyPath);
             return true;

@@ -17,7 +17,7 @@ public sealed class HistoryStartingValueRecorder : IDisposable
     private readonly LifecycleInterceptor _lifecycle;
 
     // The time from which on the current values of a subject are known.
-    private readonly ConcurrentDictionary<IInterceptorSubject, DateTimeOffset> _pending = new();
+    private readonly ConcurrentDictionary<IInterceptorSubject, DateTimeOffset> _pending = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// Takes note of all attached subjects and of every subject that is attached from now on.

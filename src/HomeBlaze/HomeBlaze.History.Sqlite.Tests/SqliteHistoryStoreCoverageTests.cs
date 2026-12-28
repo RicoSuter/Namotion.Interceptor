@@ -366,6 +366,53 @@ public sealed class SqliteHistoryStoreCoverageTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenACorrectionOfThePastIsPending_ThenCoverageStaysAndTheCorrectionIsStored()
+    {
+        // Arrange
+        var now = Base;
+        using var store = NewStore(() => now);
+        store.Record("/a/Value", Base, 1d, typeof(double));
+        now = Base.AddSeconds(10);
+        await store.FlushAsync(CancellationToken.None);
+        var coverage = store.CoverageRanges;
+
+        // Act
+        store.TryRecord("/a/Value", Base, 2d, typeof(double), isCorrection: true);
+        var coverageWhilePending = store.CoverageRanges;
+        now = Base.AddSeconds(20);
+        await store.FlushAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(coverage.AsEnumerable(), coverageWhilePending);
+        Assert.Equal(2d, store.GetSampleAtOrBefore("/a/Value", Base.AddSeconds(15))?.Number);
+    }
+
+    [Fact]
+    public async Task WhenACorrectionOfThePastArrivesDuringAFlush_ThenDurableCoverageStillAdvances()
+    {
+        // Arrange: the flush reads the clock after it has written its batch, which is when the correction arrives.
+        var now = Base;
+        Action? onClockRead = null;
+        using (var store = NewStore(() =>
+        {
+            Interlocked.Exchange(ref onClockRead, null)?.Invoke();
+            return now;
+        }))
+        {
+            store.Record("/a/Value", Base, 1d, typeof(double));
+            now = Base.AddSeconds(10);
+            onClockRead = () => store.TryRecord("/a/Value", Base, 2d, typeof(double), isCorrection: true);
+
+            // Act
+            await store.FlushAsync(CancellationToken.None);
+        }
+
+        // Assert: the reopened store reads what was persisted.
+        using var reopened = NewStore(() => now);
+        Assert.Equal(Base.AddSeconds(10).AddTicks(1), Assert.Single(reopened.CoverageRanges).To);
+    }
+
+    [Fact]
     public async Task WhenAStaleChangeArrivesDuringAFlush_ThenDurableCoverageStillAdvances()
     {
         // Arrange: the flush swaps the queue out, then computes how far the new range may reach from

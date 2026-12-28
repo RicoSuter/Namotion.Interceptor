@@ -272,7 +272,7 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
     }
 
     /// <inheritdoc />
-    public bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType)
+    public bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType, bool isCorrection = false)
     {
         var column = HistoryColumns.GetValueColumnFor(propertyType);
         var isUlong = HistoryColumns.IsUlongProperty(propertyType);
@@ -289,9 +289,12 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
                 return false;
             }
 
-            _pending.Add(new PendingSample(propertyPath, timestamp, routed.Row, column, isUlong));
-            _earliestPendingTimestamp = EarlierInSession(_earliestPendingTimestamp, timestamp);
-            PublishUncommittedWatermark();
+            _pending.Add(new PendingSample(propertyPath, timestamp, routed.Row, column, isUlong, isCorrection));
+            if (!isCorrection)
+            {
+                _earliestPendingTimestamp = EarlierInSession(_earliestPendingTimestamp, timestamp);
+                PublishUncommittedWatermark();
+            }
         }
 
         if (routed.IsOversized)
@@ -408,7 +411,7 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
                     // stopped advancing while the rows themselves kept landing on disk.
                     foreach (var sample in _pending)
                     {
-                        if (sample.Timestamp >= coverageStart && sample.Timestamp < coverageEnd)
+                        if (!sample.IsCorrection && sample.Timestamp >= coverageStart && sample.Timestamp < coverageEnd)
                         {
                             coverageEnd = sample.Timestamp;
                         }
@@ -748,7 +751,7 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
         if (_earliestPendingTimestamp < value)
         {
             _earliestPendingTimestamp = null;
-            foreach (var sample in _pending)
+            foreach (var sample in _pending.Where(sample => !sample.IsCorrection))
             {
                 _earliestPendingTimestamp = EarlierInSession(_earliestPendingTimestamp, sample.Timestamp);
             }

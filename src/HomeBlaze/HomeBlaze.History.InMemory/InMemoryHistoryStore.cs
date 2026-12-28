@@ -173,7 +173,7 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
     /// arrival is older than everything a full ring retains; that loss is reported through coverage
     /// rather than through this return value.
     /// </remarks>
-    public bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType)
+    public bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType, bool isCorrection = false)
     {
         Record(propertyPath, timestamp, value, propertyType);
         return true;

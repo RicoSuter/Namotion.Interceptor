@@ -88,25 +88,7 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
     /// </summary>
     internal void Record(RegisteredSubjectProperty property, DateTimeOffset timestamp, object? value)
     {
-        lock (_recordLock)
-        {
-            RecordCore(property, timestamp, value);
-        }
-    }
-
-    /// <summary>
-    /// Sets the time from which on the values of the subject are recorded.
-    /// </summary>
-    internal void SetStart(IInterceptorSubject subject, DateTimeOffset start)
-    {
-        lock (_recordLock)
-        {
-            _subjects.GetOrCreateValue(subject).Start = start;
-        }
-    }
-
-    private void RecordCore(RegisteredSubjectProperty property, DateTimeOffset timestamp, object? value)
-    {
+        using var scope = _recordLock.EnterScope();
         _incomingThroughput.Add(1);
 
         var subject = property.Subject;
@@ -158,7 +140,18 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
         // starting value, which would otherwise count as the newer one.
         if (timestamp < recorded.Start)
         {
-            engine.TryRecord(fullPath, recorded.Start, value, valueType);
+            engine.TryRecord(fullPath, recorded.Start, value, valueType, isCorrection: true);
+        }
+    }
+
+    /// <summary>
+    /// Sets the time from which on the values of the subject are recorded.
+    /// </summary>
+    internal void SetStart(IInterceptorSubject subject, DateTimeOffset start)
+    {
+        lock (_recordLock)
+        {
+            _subjects.GetOrCreateValue(subject).Start = start;
         }
     }
 

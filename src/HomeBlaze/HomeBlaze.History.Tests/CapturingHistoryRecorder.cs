@@ -9,7 +9,7 @@ public sealed class CapturingHistoryRecorder : IHistoryRecorder
 
     public List<(string FromPath, string ToPath)> Moves { get; } = [];
 
-    public bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType)
+    public bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType, bool isCorrection = false)
     {
         Samples.Add((propertyPath, value, propertyType, timestamp));
         return true;

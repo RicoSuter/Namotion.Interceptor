@@ -13,8 +13,10 @@ public interface IHistoryRecorder
     /// queue), so the caller can tell an accepted change from a dropped one. With
     /// <paramref name="propertyType"/> <c>typeof(JsonElement)</c>, <paramref name="value"/> is a
     /// <see cref="System.Text.Json.JsonElement"/> already encoded as JSON, or null.
+    /// Set <paramref name="isCorrection"/> for a sample that corrects the past: an engine that writes
+    /// later keeps its coverage while such a sample waits, instead of ending it at the sample.
     /// </summary>
-    bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType);
+    bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType, bool isCorrection = false);
 
     /// <summary>
     /// Records that the property at <paramref name="fromPath"/> is henceforth found at
