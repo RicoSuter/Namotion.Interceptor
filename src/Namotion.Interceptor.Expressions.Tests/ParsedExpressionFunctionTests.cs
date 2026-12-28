@@ -208,7 +208,7 @@ public class ParsedExpressionFunctionTests
     [InlineData("max()", "'max' takes two or more arguments at position 0")]
     [InlineData("x > MIN( a )", "'MIN' takes two or more arguments at position 4")]
     [InlineData("foo(a, b)", "unknown function 'foo' at position 0")]
-    [InlineData("x > round(a, 1)", "unknown function 'round' at position 4")]
+    [InlineData("x > average(a, 1)", "unknown function 'average' at position 4")]
     [InlineData("max(a, b", "expected ',' or ')' at position 8")]
     [InlineData("max(a b)", "expected ',' or ')' at position 6")]
     [InlineData("max(a,)", "expected a value after ',' at position 6")]

@@ -47,6 +47,8 @@ public class WidgetTextTests
     [InlineData("Wallbox {{ subject/ChargingPower }}", "wallbox/IsCharging", "Wallbox 7.4 kW")]
     [InlineData("{{ subject/ChargingPower | raw }} W", "wallbox", "7400 W")]
     [InlineData("{{ meter/Power }}", null, "1.23 kW")]
+    [InlineData("{{ value / 1000 | unit:Kilowatt }}", "wallbox/ChargingPower", "7.4 kW")]
+    [InlineData("{{ value | unit:Volt }}", "wallbox/ChargingPower", "The value already has the unit Watt")]
     [InlineData("{{ value | map:charging }}", "wallbox/IsCharging", "Charging 7.4 kW")]
     [InlineData("{{ subject | map:charging }}", "wallbox", "Charging 7.4 kW")]
     [InlineData("{{ subject/IsCharging and value > 1000 }}", "wallbox/ChargingPower", "Yes")]
@@ -100,6 +102,21 @@ public class WidgetTextTests
         // Assert
         Assert.Null(rendered);
         Assert.Equal("Title: 'subject' is not available in a widget without a Path", error);
+    }
+
+    [Fact]
+    public async Task WhenWidgetHasNoPathAndTextHasAUnit_ThenTheNumberIsShownInIt()
+    {
+        // Arrange
+        var (resolver, page) = await AddPageAsync();
+        var title = new WidgetText("Title", ExpressionUse.WidgetTextWithoutPath);
+
+        // Act
+        var rendered = title.Render("{{ meter/Power * 2 | unit:Watt }}", resolver, page, default(ValueBinding), null, out var error);
+
+        // Assert
+        Assert.Null(error);
+        Assert.Equal("2.47 kW", rendered);
     }
 
     [Fact]
