@@ -11,7 +11,7 @@ internal static class PluginManifestReader
 
     /// <summary>
     /// Reads plugin.json from the given extracted package directory.
-    /// Returns null if the file does not exist or is malformed.
+    /// Returns null if the file does not exist or does not hold a JSON object.
     /// </summary>
     public static JsonElement? Read(string extractedPackagePath)
     {
@@ -25,7 +25,7 @@ internal static class PluginManifestReader
         {
             var json = File.ReadAllText(pluginJsonPath);
             using var document = JsonDocument.Parse(json);
-            return document.RootElement.Clone();
+            return document.RootElement.ValueKind == JsonValueKind.Object ? document.RootElement.Clone() : null;
         }
         catch (JsonException)
         {
