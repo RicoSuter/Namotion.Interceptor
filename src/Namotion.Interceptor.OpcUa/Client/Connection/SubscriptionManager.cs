@@ -415,7 +415,6 @@ internal class SubscriptionManager : IAsyncDisposable
                 case FailedMonitoredItemDisposition.FallbackToPolling:
                     removedItems ??= [];
                     removedItems.Add(monitoredItem);
-                    TryRemoveMonitoredItem(monitoredItem.ClientHandle);
                     polledItems ??= [];
                     polledItems.Add(monitoredItem);
                     _logger.LogWarning("Monitored item {DisplayName} does not support subscriptions ({Status}), falling back to polling",
@@ -519,7 +518,16 @@ internal class SubscriptionManager : IAsyncDisposable
         {
             foreach (var monitoredItem in toPoll)
             {
-                _pollingManager.AddItem(monitoredItem);
+                // Polled before it is untracked, and only if a detach has not untracked it meanwhile. A detach clears
+                // the tracked items first and the polled items second, so it finds the item in at least one of them.
+                lock (_trackingMutationLock)
+                {
+                    if (_monitoredItems.ContainsKey(monitoredItem.ClientHandle))
+                    {
+                        _pollingManager.AddItem(monitoredItem);
+                        TryRemoveMonitoredItem(monitoredItem.ClientHandle);
+                    }
+                }
             }
         }
     }
@@ -577,7 +585,6 @@ internal class SubscriptionManager : IAsyncDisposable
 
             foreach (var monitoredItem in toEscalate)
             {
-                TryRemoveMonitoredItem(monitoredItem.ClientHandle);
                 _healAttempts.TryRemove(monitoredItem.ClientHandle, out _);
             }
 
@@ -672,7 +679,7 @@ internal class SubscriptionManager : IAsyncDisposable
         return _configuration.DefaultSamplingInterval;
     }
 
-    private bool TryAddSubscription(Subscription subscription)
+    internal bool TryAddSubscription(Subscription subscription)
     {
         lock (_trackingMutationLock)
         {
