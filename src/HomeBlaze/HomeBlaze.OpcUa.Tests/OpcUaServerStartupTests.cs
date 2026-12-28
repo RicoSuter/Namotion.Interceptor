@@ -86,7 +86,7 @@ public class OpcUaServerStartupTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenStartupDoesNotCompleteInTime_ThenTheServerStartsAnywayAndWarns()
+    public async Task WhenStartupTakesLongerThanTheWaitTimeout_ThenTheServerStartsAnywayAndWarns()
     {
         // Arrange
         var timeProvider = new FakeTimeProvider();
@@ -167,6 +167,7 @@ public class OpcUaServerStartupTests : IAsyncLifetime
         Assert.StartsWith("Could not resolve subject", server.StatusMessage);
     }
 
+    // No subject is at /Missing, so a start ends in the status Error, which shows that it ran without opening a port.
     private OpcUaServer CreateServer(ILogger<OpcUaServer>? logger = null, TimeProvider? timeProvider = null)
     {
         var server = new OpcUaServer(_rootManager!, _pathResolver!, logger ?? NullLogger<OpcUaServer>.Instance)
