@@ -96,8 +96,9 @@ An expression with a mistake does not take a block down. The page shows the mess
 | `invalid duration '5M' at position 11` | A duration with an unknown or upper-case unit, or with units that are not from the largest to the smallest | Write the units `d`, `h`, `m`, `s` and `ms` in lower case and in this order, like `1h30m` |
 | `duration out of range '10675200d' at position 11` | A duration longer than about 29,000 years. A number too large for a computer, like `1e999`, gives `number out of range` | Write a smaller value |
 | `The pipe 'map' takes the name of a value map, such as map:wallbox` | The pipe `map` without a name, or with more than one | Write `map:` and the name of the map |
-| `The pipe 'unit' takes the name of a unit, such as unit:Watt` | The pipe `unit` without a name, or with more than one | Write `unit:` and the name of the unit |
-| `Unknown unit 'kW': write the name of a unit, such as Watt` | The name after `unit:` is no name of a unit, like a symbol, a number or `Default` | Write a name such as `Kilowatt`, see [Pipes](pages.md#pipes) |
+| `The pipe 'unit' takes the name of a unit, such as unit:Watt` | The pipe `unit` alone, like `{{ motor/Power \| unit }}`, or with more than one name | Write `unit:` and the name of the unit |
+| `expected an argument after ':' at position 19` | A pipe with a colon and no name directly after it, like `{{ motor/Power \| unit: }}`, or with a space after the colon, like `{{ motor/Power \| unit: Watt }}` | Write the name directly after the colon, like `unit:Watt` |
+| `Unknown unit 'kW': write Kilowatt` | The text after `unit:` is the symbol of a unit and not its name. For a text that is no symbol either, like `Knots`, a number or `Default`, the message ends with `write the name of a unit, such as Watt` | Write the name, see the list "Available units" in [State Properties](../development/building-subjects.md#state-properties) |
 | `'HexColor' is not a unit of a number` | The pipe `unit` with `HexColor`, which is the unit of a color | Remove the pipe |
 | `'value' is not available in the text of a page` | The text of a page uses `value` or `subject`, which are reserved for the values that widgets give their expressions | Write the path of the property |
 | `The pipe 'map' must be the first pipe` | The pipe `map` stands after another pipe, like `{{ motor/Status \| raw \| map:motorstate }}`. The map reads the value itself, which a pipe before it has already turned into text | Write `map` first, or remove the pipes before it |
@@ -112,7 +113,7 @@ A pipe `unit` shows these messages as the text of the expression, since they dep
 | Message | Cause | Fix |
 |---------|-------|-----|
 | `The pipe 'unit' needs a number` | The value is no number, such as a text, a boolean, a date or a duration | Remove the pipe |
-| `The value already has the unit Kilowatt` | The value comes from a property that has another unit than the pipe. The pipe says what a number is and converts nothing | Remove the pipe, or write the unit of the property |
+| `The value already has the unit Watt` | The value comes from a property that has another unit than the pipe, like `{{ motor/Power \| unit:Kilowatt }}`. The pipe says what a number is and converts nothing | Remove the pipe, since the formatted value scales the unit where it can, or write the unit of the property. To convert the value, calculate it in the other unit, like `{{ motor/Power / 1000 \| unit:Kilowatt }}` |
 
 ## Value Widget Errors
 
