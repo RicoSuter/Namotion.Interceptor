@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Reactive.Concurrency;
 using System.Reflection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Connectors;
@@ -15,25 +17,28 @@ using static Namotion.Interceptor.OpcUa.Tests.Client.ClientSourceTestFactory;
 namespace Namotion.Interceptor.OpcUa.Tests.Client;
 
 /// <summary>
-/// A server that omits the source timestamp of its values, on each path that brings a value into the model. East of UTC
-/// the conversion of the missing timestamp threw, west of it the value was stamped with the year 1.
+/// A server that omits the source timestamp of its values, on each path that brings a value into the model except
+/// read-after-write.
 /// </summary>
 public class MissingSourceTimestampTests
 {
     private static readonly NodeId NameNode = new("Name", 2);
 
     [Fact]
-    public async Task WhenTheInitialStateHasNoSourceTimestamp_ThenTheValueIsAppliedWithTheTimeItWasReceived()
+    public async Task WhenTheInitialStateHasNoSourceTimestamp_ThenTheValueIsAppliedWithTheTimeItWasRequested()
     {
         // Arrange
         await using var client = new Client();
         client.ClaimName();
+        var startedAt = DateTimeOffset.UtcNow;
 
         // Act
         await client.PropertyWriter.LoadInitialStateAndResumeAsync(CancellationToken.None);
 
         // Assert
-        client.AssertAppliedWithReceivedTime();
+        var change = Assert.Single(client.Changes);
+        Assert.Equal("value", change.GetNewValue<string>());
+        Assert.InRange(change.ChangedTimestamp, startedAt, client.ReadAt);
     }
 
     [Fact]
@@ -82,14 +87,15 @@ public class MissingSourceTimestampTests
     /// </summary>
     private sealed class Client : IAsyncDisposable
     {
-        private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
+        private readonly ConcurrentQueue<SubjectPropertyChange> _changes = [];
+        private readonly IDisposable _changeSubscription;
 
         public Client()
         {
             var configuration = CreateConfiguration();
             configuration.PollingInterval = TimeSpan.FromMilliseconds(100);
             Source = CreateClientSource(configuration: configuration);
-            var channel = new FakeServerChannel(configuration.ResolvedTelemetryContext) { Read = _ => CreateValue() };
+            var channel = new FakeServerChannel(configuration.ResolvedTelemetryContext) { Read = Read };
             PropertyWriter = new SubjectPropertyWriter(Source, NullLogger.Instance);
             SessionManager = new SessionManager(
                 Source, PropertyWriter, configuration, Source.PollingMetrics, Source.ReadAfterWriteMetrics, NullLogger.Instance);
@@ -97,6 +103,9 @@ public class MissingSourceTimestampTests
             typeof(OpcUaSubjectClientSource)
                 .GetField("_sessionManager", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(Source, SessionManager);
+            _changeSubscription = Source.RootSubject.Context
+                .GetPropertyChangeObservable(ImmediateScheduler.Instance)
+                .Subscribe(_changes.Enqueue);
         }
 
         public OpcUaSubjectClientSource Source { get; }
@@ -104,6 +113,13 @@ public class MissingSourceTimestampTests
         public SessionManager SessionManager { get; }
 
         public SubjectPropertyWriter PropertyWriter { get; }
+
+        public IReadOnlyCollection<SubjectPropertyChange> Changes => _changes;
+
+        /// <summary>
+        /// Gets when the server answered the last read.
+        /// </summary>
+        public DateTimeOffset ReadAt { get; private set; }
 
         private RegisteredSubjectProperty Name =>
             new RegisteredSubject(Source.RootSubject).TryGetProperty(nameof(TestRoot.Name))!;
@@ -126,11 +142,21 @@ public class MissingSourceTimestampTests
 
         public void AssertAppliedWithReceivedTime()
         {
-            Assert.Equal("value", ((TestRoot)Source.RootSubject).Name);
-            Assert.InRange(Name.Reference.TryGetWriteTimestamp()!.Value, _startedAt, DateTimeOffset.UtcNow);
+            var change = Assert.Single(Changes);
+            Assert.Equal("value", change.GetNewValue<string>());
+            Assert.Equal(change.ReceivedTimestamp, change.ChangedTimestamp);
         }
 
-        // Disposes the session manager as well.
-        public ValueTask DisposeAsync() => Source.DisposeAsync();
+        public async ValueTask DisposeAsync()
+        {
+            _changeSubscription.Dispose();
+            await Source.DisposeAsync(); // Disposes the session manager as well.
+        }
+
+        private DataValue Read(NodeId nodeId)
+        {
+            ReadAt = DateTimeOffset.UtcNow;
+            return CreateValue();
+        }
     }
 }
