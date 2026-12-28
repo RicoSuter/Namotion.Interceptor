@@ -14,7 +14,8 @@ public interface ISubjectSetupService
     /// </summary>
     /// <param name="target">The container the new subjects are going to be stored in.</param>
     /// <param name="addSubjectAsync">
-    /// Stores a created subject. When it throws, the prompt reports the error and the user can try again.
+    /// Stores a created subject, whose hosted service is activated once this has returned. When it throws, the prompt
+    /// reports the error and the user can try again; the subject is activated only when it was already attached.
     /// </param>
     /// <param name="cancellationToken">The cancellation token, which is passed on to <paramref name="addSubjectAsync"/>.</param>
     /// <returns>
