@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Change;
 using Namotion.Interceptor.Tracking.Tests.Models;
 
@@ -570,15 +571,8 @@ public class SubjectPropertyChangeTests
 
         Run(100);
 
-        // Act: a GC from a parallel test can make the runtime rebuild a trimmed cache, which allocates once
-        // in whichever round it falls into; only an allocation in every round comes from the change.
-        var allocated = long.MaxValue;
-        for (var round = 0; round < 3 && allocated > 0; round++)
-        {
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            Run(1000);
-            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        }
+        // Act
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => Run(1000));
 
         // Assert
         Assert.NotEqual(0m, accumulator);
@@ -1292,12 +1286,8 @@ public class SubjectPropertyChangeTests
             accumulator += read(change.ToRollbackChange());
         }
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1000; i++)
-        {
-            accumulator += read(change.ToRollbackChange());
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(
+            () => accumulator += read(change.ToRollbackChange()), iterations: 1000);
 
         Assert.NotEqual(0L, accumulator);
         return allocated;

@@ -612,8 +612,8 @@ public class AutomationChangeDispatcherTests
         registration.PublishRoute(Watch(Gust(weather)), isUnbounded: false);
 
         // Act
-        // A GC from a parallel test can make the runtime rebuild a cache it trims or holds weakly, which allocates once in
-        // whichever measurement it falls into; only an allocation in every round comes from the dispatcher.
+        // A background GC of a parallel test can add bytes nobody allocated to one of the measurements (see
+        // AllocationTestHelpers); only an allocation in every round comes from the dispatcher.
         var allocated = long.MaxValue;
         for (var round = 0; round < 3 && allocated >= limit; round++)
         {

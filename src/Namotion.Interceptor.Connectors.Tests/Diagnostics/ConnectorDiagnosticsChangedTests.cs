@@ -137,19 +137,10 @@ public class ConnectorDiagnosticsChangedTests
         }
 
         var error = new InvalidOperationException("Test");
+        _metrics.ReportError(error);
 
-        // Act: the best of several rounds, because the runtime may allocate once, for example while it recompiles.
-        var allocatedBytes = long.MaxValue;
-        for (var round = 0; round < 10; round++)
-        {
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < 100; i++)
-            {
-                _metrics.ReportError(error);
-            }
-
-            allocatedBytes = Math.Min(allocatedBytes, GC.GetAllocatedBytesForCurrentThread() - before);
-        }
+        // Act
+        var allocatedBytes = AllocationTestHelpers.MeasureAllocatedBytes(() => _metrics.ReportError(error), iterations: 100);
 
         // Assert
         Assert.Equal(0, allocatedBytes);

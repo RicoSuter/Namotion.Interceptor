@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Connectors.Tests.Models;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Change;
 
@@ -576,14 +577,9 @@ public class ChangeMergerTests
     // One-time costs (the property index capacity, the pooled buffer, the sticky written-out mark) land
     // in the warmup. A batch that leaves the buffer oversized returns it on every fourth reset and rents
     // it again on the next merge, which allocates when the pool was trimmed. The warmup count is one above
-    // a multiple of four and three rounds follow it, so no measured merge is the one after a trim.
+    // a multiple of four and at most three measured rounds follow it, so none of them rents a buffer.
     private const int AllocationWarmupRounds = 101;
-    private const int AllocationMeasuredRounds = 3;
 
-    // A background GC started by a parallel test discards the unused rest of this thread's allocation
-    // context (up to 8 KB) without taking it off the thread's counter, so a round can report bytes nobody
-    // allocated. The rounds allocate nothing that would refill the context, so this happens in one round
-    // at most, while an allocation of the merge shows in every round.
     private static (long Allocated, int SurvivorCount) MeasureMergeAllocations(
         ChangeMerger merger, SubjectPropertyChange[] changes, ChangeDeliveryRule? deliveryRule)
     {
@@ -593,15 +589,12 @@ public class ChangeMergerTests
             merger.Reset();
         }
 
-        var allocated = long.MaxValue;
         var survivorCount = 0;
-        for (var round = 0; round < AllocationMeasuredRounds && allocated > 0; round++)
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
         {
-            var before = GC.GetAllocatedBytesForCurrentThread();
             survivorCount = merger.Merge(changes, deliveryRule).Length;
-            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             merger.Reset();
-        }
+        });
 
         return (allocated, survivorCount);
     }

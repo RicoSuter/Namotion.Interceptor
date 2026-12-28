@@ -13,6 +13,7 @@ using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Attributes;
 using Namotion.Interceptor.Registry.Paths;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
@@ -672,9 +673,8 @@ public class MqttMappingCacheTests
         }
 
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var included = server.IsPropertyIncluded(comment);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var included = true;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => included = server.IsPropertyIncluded(comment));
 
         // Assert
         Assert.False(included);
@@ -696,9 +696,8 @@ public class MqttMappingCacheTests
         }
 
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var topic = server.TryGetTopicForProperty(property.Reference).Topic;
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        string? topic = null;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => topic = server.TryGetTopicForProperty(property.Reference).Topic);
 
         // Assert
         Assert.Equal("name", topic);
@@ -1097,9 +1096,8 @@ public class MqttMappingCacheTests
         }
 
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var topic = client.TryGetTopicForProperty(property.Reference).Topic;
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        string? topic = null;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => topic = client.TryGetTopicForProperty(property.Reference).Topic);
 
         // Assert
         Assert.Equal("name", topic);

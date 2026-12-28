@@ -1,4 +1,5 @@
 using Namotion.Interceptor.Expressions;
+using Namotion.Interceptor.Testing;
 
 namespace Namotion.Interceptor.Expressions.Tests;
 
@@ -287,14 +288,8 @@ public class ParsedExpressionFunctionTests
         expression.Evaluate(ref context);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
         object? result = null;
-        for (var iteration = 0; iteration < 100; iteration++)
-        {
-            result = expression.Evaluate(ref context).Value;
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => result = expression.Evaluate(ref context).Value, iterations: 100);
 
         // Assert
         Assert.Same(power, result);

@@ -1,5 +1,5 @@
-using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Parent;
 using Namotion.Interceptor.Tracking.Tests.Models;
 
@@ -9,7 +9,6 @@ public class ParentTraversalTests
 {
     private const int WarmUpSearches = 1000;
     private const int MeasuredSearches = 1000;
-    private const int MeasuredWindows = 5;
 
     [Fact]
     public void WhenParentIsValueEqualToChild_ThenFindsDistinctParent()
@@ -346,25 +345,19 @@ public class ParentTraversalTests
         Assert.Equal(0L, allocated);
     }
 
-    // Optimized from the start, so the measuring loop is never replaced by on-stack replacement while it runs.
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static (long Allocated, int Matches) MeasureSearch(IInterceptorSubject subject)
     {
         // Warm up so JIT compilation and the first read of each parent list do not land inside the
-        // measured windows.
+        // measurement.
         for (var i = 0; i < WarmUpSearches; i++)
         {
             subject.TryGetFirstParent<ITraversalMarker>();
         }
 
-        // A tiered recompilation of the search path can still allocate on this thread inside one window,
-        // while an allocation of the search itself shows in every window, so the least allocating window counts.
-        var minimumAllocated = long.MaxValue;
         var matches = 0;
-        for (var window = 0; window < MeasuredWindows; window++)
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
         {
             matches = 0;
-            var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < MeasuredSearches; i++)
             {
                 if (subject.TryGetFirstParent<ITraversalMarker>() is not null)
@@ -372,11 +365,9 @@ public class ParentTraversalTests
                     matches++;
                 }
             }
+        });
 
-            minimumAllocated = Math.Min(minimumAllocated, GC.GetAllocatedBytesForCurrentThread() - before);
-        }
-
-        return (minimumAllocated, matches);
+        return (allocated, matches);
     }
 }
 
