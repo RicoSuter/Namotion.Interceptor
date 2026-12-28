@@ -5,6 +5,7 @@ using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Components.Abstractions.Pages;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Messaging;
 using HomeBlaze.Storage;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
@@ -397,8 +398,8 @@ public class MarkdownFileTests
         var expressions = markdown.Children.Values.OfType<RenderExpression>().ToDictionary(expression => expression.Text);
 
         // Assert
-        Assert.Null(expressions["/Devices/motor/Password"].Value);
-        Assert.Equal("visible", expressions["/Devices/motor/Host"].Value);
+        Assert.Equal(string.Empty, expressions["/Devices/motor/Password"].GetText(timeZone: null));
+        Assert.Equal("visible", expressions["/Devices/motor/Host"].GetText(timeZone: null));
     }
 
     [Theory]
@@ -577,7 +578,7 @@ public class MarkdownFileTests
             $":: HomeBlaze.Components.ValueTile#tile Path=\"../..{path}\"\n::\n\n" +
             $":: HomeBlaze.Components.Indicator#indicator Path=\"../..{path}\"\n::\n";
         var markdown = await CreatePageInGraphAsync(content, new EmbeddedSecretDevice { Password = "s3cr3t", Host = "visible" });
-        var resolver = new SubjectPathResolver(() => null);
+        var resolver = new SubjectPathResolver(((IInterceptorSubject)markdown).Context, () => null);
         var scope = (IPathScope)markdown;
 
         // Act
@@ -592,10 +593,7 @@ public class MarkdownFileTests
         Assert.StartsWith("Raw: , display: , public: visible.", evaluated);
         Assert.StartsWith("Raw: , display: , public: visible (/Devices/motor/Host).", withSourcePaths);
         Assert.All(expressions.Where(expression => expression.Text == path), expression =>
-        {
-            Assert.Null(expression.Value);
-            Assert.Equal(string.Empty, expression.GetText(timeZone: null));
-        });
+            Assert.Equal(string.Empty, expression.GetText(timeZone: null)));
         Assert.True(HomeBlaze.Components.ValueReader.Read(resolver, tile, tile.Path, null, null).IsMissing);
         Assert.Null(HomeBlaze.Components.ValueReader.ReadValue(resolver, indicator, indicator.Path));
         Assert.Equal("visible", hostReading.Value);
@@ -618,10 +616,10 @@ public class MarkdownFileTests
         // Assert
         Assert.EndsWith("Own: , relative: , absolute: , title: Page.", evaluated);
         Assert.DoesNotContain("s3cr3t", evaluated);
-        Assert.Null(expressions["Content"].Value);
-        Assert.Null(expressions["../page.md/Content"].Value);
-        Assert.Null(expressions["/Docs/page.md/Content"].Value);
-        Assert.Equal("Page", expressions["Title"].Value);
+        Assert.Equal(string.Empty, expressions["Content"].GetText(timeZone: null));
+        Assert.Equal(string.Empty, expressions["../page.md/Content"].GetText(timeZone: null));
+        Assert.Equal(string.Empty, expressions["/Docs/page.md/Content"].GetText(timeZone: null));
+        Assert.Equal("Page", expressions["Title"].GetText(timeZone: null));
     }
 
     [Fact]
@@ -677,8 +675,8 @@ public class MarkdownFileTests
             .ToDictionary(expression => expression.Text);
 
         // Assert
-        Assert.Null(expressions["/Devices/motor/Password"].Value);
-        Assert.Equal("visible", expressions["/Devices/motor/Host"].Value);
+        Assert.Equal(string.Empty, expressions["/Devices/motor/Password"].GetText(timeZone: null));
+        Assert.Equal("visible", expressions["/Devices/motor/Host"].GetText(timeZone: null));
     }
 
     [Fact]
@@ -857,8 +855,9 @@ public class MarkdownFileTests
         services.AddSingleton<IInterceptorSubjectContext>(context);
         services.AddSingleton<SubjectFactory>();
         services.AddSingleton<ConfigurableSubjectSerializer>();
+        services.AddSingleton<EventBus>();
         services.AddSingleton<RootManager>();
-        services.AddSingleton(sp => new SubjectPathResolver(() => sp.GetRequiredService<RootManager>().Root));
+        services.AddSingleton(sp => new SubjectPathResolver(context, () => sp.GetRequiredService<RootManager>().Root));
         services.AddSingleton<MarkdownContentParser>();
 
         var serviceProvider = services.BuildServiceProvider();
@@ -882,7 +881,7 @@ public class MarkdownFileTests
         await WriteFileAsync(storage, "Docs/page.md", content);
 
         VirtualFolder? root = null;
-        var pathResolver = new SubjectPathResolver(() => root);
+        var pathResolver = new SubjectPathResolver(context, () => root);
         var parser = new MarkdownContentParser(
             serviceProvider.GetRequiredService<ConfigurableSubjectSerializer>(), pathResolver, serviceProvider.GetRequiredService<TypeProvider>());
         var markdown = new MarkdownFile(storage, "Docs/page.md", parser, serviceProvider.GetRequiredService<ConfigurableSubjectSerializer>());

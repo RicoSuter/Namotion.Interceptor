@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using Namotion.Devices.SunSpec.Blocks;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Modbus;
 
@@ -19,6 +20,7 @@ public partial class SunSpecUnit : IModbusUnitIdProvider, ITitleProvider
         UnitId = unitId;
         MarkerAddress = null;
         Devices = [];
+        Blocks = new Dictionary<string, SunSpecBlock>(StringComparer.Ordinal);
     }
 
     /// <inheritdoc />
@@ -36,9 +38,20 @@ public partial class SunSpecUnit : IModbusUnitIdProvider, ITitleProvider
     /// </summary>
     public partial SunSpecLogicalDevice[] Devices { get; internal set; }
 
+    /// <summary>
+    /// Gets the configured vendor blocks of this unit by name.
+    /// </summary>
+    public partial Dictionary<string, SunSpecBlock> Blocks { get; internal set; }
+
     /// <inheritdoc />
     public string Title => $"Unit {UnitId}";
 
     // The chain as logged last, so discovery logs it again only when it changes.
     internal string? ChainDescription { get; set; }
+
+    // The manufacturer and model of the Common model the chain starts with, as discovery read them, because the polled
+    // Common model has no values yet when suggestions are made.
+    internal string? Manufacturer { get; set; }
+
+    internal string? Model { get; set; }
 }

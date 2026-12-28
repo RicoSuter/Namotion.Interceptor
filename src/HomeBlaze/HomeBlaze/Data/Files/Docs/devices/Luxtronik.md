@@ -54,6 +54,7 @@ The controller shows the SHI as "Standby" after 10 minutes without requests and 
 | `HostAddress` | string | - | Controller (or proxy) IP address or host name |
 | `Port` | int | 502 | Modbus TCP port |
 | `PollingInterval` | TimeSpan | 30 seconds | Time between reads; values below 10 seconds are raised to 10 seconds, values above 1 hour lowered to 1 hour |
+| `ConnectRequestDelay` | TimeSpan | 100 ms | 0 to 1000 ms; pause between requests while connecting (discovery and initial load), 0 turns it off |
 
 A configuration change restarts the connection.
 
@@ -66,7 +67,7 @@ A configuration change restarts the connection.
 | Running | Connected and polling | "Heat pump error N" when the controller reports error N, otherwise empty |
 | Error | The connection failed (stays set while reconnecting), or the configuration is invalid | The last error, or the configuration error |
 
-A controller error does not change `Status`: the connection is healthy, so it stays Running and the error number is shown in `StatusMessage`, which the widget displays. The status is refreshed every second, independent of the polling interval.
+A controller error does not change `Status`: the connection is healthy, so it stays Running and the error number is shown in `StatusMessage`, which the widget displays. The status follows a new or lost connection at once, and the error number follows every poll.
 
 ## State Properties
 
@@ -118,9 +119,10 @@ Power and energy values are marked as estimated. The controller calculates them 
 {
   "$type": "Namotion.Devices.Luxtronik.LuxtronikHeatPump",
   "name": "Heat Pump",
-  "hostAddress": "192.168.1.50",
+  "hostAddress": "192.0.2.50",
   "port": 502,
-  "pollingInterval": "00:00:30"
+  "pollingInterval": "00:00:30",
+  "connectRequestDelay": "00:00:00.100"
 }
 ```
 

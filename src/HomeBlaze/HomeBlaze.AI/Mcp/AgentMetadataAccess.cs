@@ -59,7 +59,7 @@ internal static class AgentMetadataAccess
             return FluentStorageContainer.GetNoSubjectMessage(path);
         }
 
-        if (forAgents && target.Subject.TryGetFirstParentOrSelf<LlmAgentBase>() is not null)
+        if (forAgents && target.Subject.TryGetFirstParentOrSelf<LlmAgent>() is not null)
         {
             return "Agents cannot change the metadata of agents.";
         }

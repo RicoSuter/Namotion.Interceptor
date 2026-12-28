@@ -124,16 +124,20 @@ public class CardSizeTests
     {
         // Arrange
         var cache = new CardStyleCache();
-        var first = cache.GetStyle(240, null, out _);
+        var first = cache.GetStyle(240, null, null, null, out _);
 
         // Act
-        var second = cache.GetStyle(240, null, out var error);
-        var changed = cache.GetStyle(null, "4:3", out _);
-        var invalid = cache.GetStyle(null, "wide", out var invalidError);
+        var second = cache.GetStyle(240, null, null, null, out var error);
+        var colored = cache.GetStyle(240, null, "Warning", null, out _);
+        var textColored = cache.GetStyle(240, null, "Warning", "#000000", out _);
+        var changed = cache.GetStyle(null, "4:3", null, null, out _);
+        var invalid = cache.GetStyle(null, "wide", null, null, out var invalidError);
 
         // Assert
         Assert.Same(first, second);
         Assert.Null(error);
+        Assert.Equal("height: 240px; background-color: var(--mud-palette-warning)", colored);
+        Assert.Equal("height: 240px; background-color: var(--mud-palette-warning); --mud-palette-text-primary: #000000; --mud-palette-text-secondary: color-mix(in srgb, #000000 75%, transparent)", textColored);
         Assert.Equal("aspect-ratio: 4 / 3", changed);
         Assert.Null(invalid);
         Assert.Equal("AspectRatio must look like 4:3: wide", invalidError);

@@ -484,12 +484,14 @@ public class SonosSystemRuntimeTests
             speaker.FailSubscriptions = false;
             using var cancellation = new CancellationTokenSource();
 
-            // AVTransport is subscribed first and succeeds; the refresh then waits for the held RenderingControl subscription.
+            // The refresh sends all subscriptions at once, and the held RenderingControl one keeps it running. Cancelling
+            // drops every subscription still without a SID, so AVTransport must have its own before.
             var refresh = system.RefreshAsync(cancellation.Token);
+            var avTransportKey = system.Players[TestFixtures.KitchenUuid].AvTransportSubscriptionKey;
             await AsyncTestHelpers.WaitUntilAsync(
-                () => speaker.GetCallback(renderingControlEventPath) is not null,
+                () => system.CurrentEventListener!.TryGetSubscription(avTransportKey, out var subscription) && subscription.Sid is not null,
                 ConnectedSystem.WaitTimeout,
-                message: "The refresh should subscribe to RenderingControl after AVTransport.");
+                message: "The refresh should subscribe to AVTransport.");
 
             // Act
             await cancellation.CancelAsync();
@@ -592,7 +594,7 @@ public class SonosSystemRuntimeTests
         await using var owner = ConnectedSystem.Own(system);
         kitchen.Respond("Browse", ("Result", TestFixtures.Read("favorites.xml")), ("NumberReturned", "4"), ("TotalMatches", "3"), ("UpdateID", "2"));
         await kitchen.NotifyAsync(ConnectedSystem.ContentDirectoryEventPath, SonosEventBodies.Properties(
-            ("ContainerUpdateIDs", "R:0,2,FV:2,2"), ("FavoritesUpdateID", "RINCON_C43875930F2801400,12")));
+            ("ContainerUpdateIDs", "R:0,2,FV:2,2"), ("FavoritesUpdateID", "RINCON_000E58A0F00D01400,12")));
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(

@@ -72,8 +72,7 @@ internal static class HistoryDispatchPlanner
         var bucket = query.Bucket!.Value;
         var segments = new List<PlannedSegment>();
         var isAlwaysAvailable = HistoryAggregations.AlwaysAvailable.Contains(query.Aggregation);
-        var preferStartCovering =
-            query.Aggregation is HistoryAggregations.Last or HistoryAggregations.TimeWeightedAverage;
+        var preferStartCovering = HistoryAggregations.IsCarryDependent(query.Aggregation);
 
         StoreCoverageSnapshot? currentOwner = null;
         DateTimeOffset segmentStart = default;

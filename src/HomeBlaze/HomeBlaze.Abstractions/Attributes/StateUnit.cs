@@ -51,5 +51,30 @@ public enum StateUnit
     /// <summary>
     /// A power level in decibels relative to one milliwatt, such as the received signal strength of a radio.
     /// </summary>
-    DecibelMilliwatt
+    DecibelMilliwatt,
+
+    /// <summary>
+    /// A speed in kilometers per hour, such as the speed of a vehicle.
+    /// </summary>
+    KilometerPerHour,
+
+    /// <summary>
+    /// A pressure in bar, such as the pressure of a tire.
+    /// </summary>
+    Bar,
+
+    /// <summary>
+    /// A concentration in parts per million, such as the carbon dioxide in the air.
+    /// </summary>
+    PartsPerMillion,
+
+    /// <summary>
+    /// A mass concentration in micrograms per cubic meter, such as the particulate matter in the air.
+    /// </summary>
+    MicrogramPerCubicMeter,
+
+    /// <summary>
+    /// A frequency or bandwidth in megahertz, such as the channel width of a Wi-Fi radio.
+    /// </summary>
+    Megahertz
 }

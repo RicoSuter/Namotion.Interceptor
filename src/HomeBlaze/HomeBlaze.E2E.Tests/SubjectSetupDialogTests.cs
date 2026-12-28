@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using HomeBlaze.Components;
 using HomeBlaze.E2E.Tests.Infrastructure;
+using HomeBlaze.E2E.Tests.Models;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
 using HomeBlaze.Storage;
@@ -44,7 +45,7 @@ public class SubjectSetupDialogTests
 
     internal static ILocator Dialog(IPage page) => page.Locator("[data-testid='create-subject-dialog']");
 
-    private static ILocator DialogTitle(IPage page) => page.Locator("[data-testid='create-dialog-title']");
+    internal static ILocator DialogTitle(IPage page) => page.Locator("[data-testid='create-dialog-title']");
 
     private static ILocator SearchInput(IPage page) => page.GetByPlaceholder("Search types");
 
@@ -63,9 +64,11 @@ public class SubjectSetupDialogTests
         return Dialog(page).Locator(".mud-input-helper-text").Filter(new() { HasText = text });
     }
 
-    private async Task OpenSubjectBrowserAsync(IPage page)
+    private Task OpenSubjectBrowserAsync(IPage page) => OpenSubjectBrowserAsync(_fixture, page);
+
+    private static async Task OpenSubjectBrowserAsync(PlaywrightFixture fixture, IPage page)
     {
-        await page.GotoAsync($"{_fixture.ServerAddress}");
+        await page.GotoAsync($"{fixture.ServerAddress}");
         await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
 
         // Prerendered links are already clickable, but navigating then can race the old page's hydration.
@@ -74,16 +77,21 @@ public class SubjectSetupDialogTests
         var browserLink = page.GetByRole(AriaRole.Link, new() { Name = "Browser" });
         await Assertions.Expect(browserLink).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
         await browserLink.ClickAsync();
-        await _fixture.WaitForUrlAsync(page, url => url.Contains("/browser"), PageLoadTimeout);
+        await fixture.WaitForUrlAsync(page, url => url.Contains("/browser"), PageLoadTimeout);
 
         // The URL changes before the browser has built its panes, and the pane's Create operation is
         // what the dialog is opened from, so that button is the condition the next step depends on.
         await Assertions.Expect(PaneCreateButton(page)).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
     }
 
-    private async Task OpenDialogAsync(IPage page)
+    private Task OpenDialogAsync(IPage page) => OpenDialogAsync(_fixture, page);
+
+    /// <summary>
+    /// Opens the create dialog from the subject browser and waits until it lists the types.
+    /// </summary>
+    internal static async Task OpenDialogAsync(PlaywrightFixture fixture, IPage page)
     {
-        await OpenSubjectBrowserAsync(page);
+        await OpenSubjectBrowserAsync(fixture, page);
         await PaneCreateButton(page).ClickAsync();
 
         // The dialog frame appears before its content, so the first type row is the condition to hold for.
@@ -94,6 +102,27 @@ public class SubjectSetupDialogTests
     {
         await TypeRow(page, typeName).ClickAsync();
         await ExpectConfigurePageAsync(page);
+    }
+
+    /// <summary>
+    /// Opens the create dialog, picks the subject type with entries, such as a virtual or an HTTP subject, enters the
+    /// name and waits until the editor of its entries is shown; returns the dialog.
+    /// </summary>
+    internal static async Task<ILocator> OpenEditorAsync(PlaywrightFixture fixture, IPage page, string typeName, string name)
+    {
+        await OpenDialogAsync(fixture, page);
+        await PickTypeAsync(page, typeName);
+        await page.GetByTestId("create-name-input").FillAsync(name);
+        await Assertions.Expect(Dialog(page).GetByTestId("virtual-editor")).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+        return Dialog(page);
+    }
+
+    /// <summary>Selects Create once it is enabled and waits until the dialog has closed.</summary>
+    internal static async Task CreateAsync(IPage page)
+    {
+        await Assertions.Expect(CreateButton(page)).ToBeEnabledAsync(new() { Timeout = ElementVisibilityTimeout });
+        await CreateButton(page).ClickAsync();
+        await Assertions.Expect(Dialog(page)).Not.ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
     }
 
     /// <summary>
@@ -174,6 +203,57 @@ public class SubjectSetupDialogTests
         // Assert - an unknown name silently shows the fallback icon instead of failing.
         Assert.NotEmpty(descriptors);
         Assert.Empty(unresolvedIcons);
+    }
+
+    [Fact]
+    public async Task WhenTheCreateDialogOpensOnAPhone_ThenItFillsTheScreen()
+    {
+        // Arrange - a phone hides the menu with the Browser link, so the Browser is opened by its address.
+        var page = await _fixture.CreatePageAsync();
+        await page.SetViewportSizeAsync(375, 812);
+        await page.GotoAsync($"{_fixture.ServerAddress}browser");
+        await page.WaitUntilInteractiveAsync(PageLoadTimeout);
+        await Assertions.Expect(PaneCreateButton(page)).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
+
+        // Act
+        await PaneCreateButton(page).ClickAsync();
+        await Assertions.Expect(TypeRows(page).First).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+
+        // Assert - the test id marks the content of the dialog, so the frame is found by its class.
+        var frame = page.Locator(".mud-dialog.subject-setup-dialog");
+        await Assertions.Expect(frame).ToHaveCSSAsync("width", "375px");
+        await Assertions.Expect(frame).ToHaveCSSAsync("height", "812px");
+    }
+
+    [Fact]
+    public async Task WhenTheCreateDialogOpensOnADesktop_ThenItKeepsItsMargin()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+        await page.SetViewportSizeAsync(1280, 720);
+
+        // Act
+        await OpenDialogAsync(page);
+
+        // Assert
+        var width = await page.Locator(".mud-dialog.subject-setup-dialog").EvaluateAsync<double>("element => element.getBoundingClientRect().width");
+        Assert.True(width < 1280, $"The create dialog is {width} px wide on a desktop of 1280 px.");
+    }
+
+    [Fact]
+    public async Task WhenTheEditDialogOpensOnAPhone_ThenItFillsTheScreen()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+        await page.SetViewportSizeAsync(375, 812);
+
+        // Act
+        await OpenEditDialogAsync(page, "Demo/Motor");
+
+        // Assert
+        var dialog = page.Locator(".mud-dialog");
+        await Assertions.Expect(dialog).ToHaveCSSAsync("width", "375px");
+        await Assertions.Expect(dialog).ToHaveCSSAsync("height", "812px");
     }
 
     [Fact]
@@ -285,11 +365,12 @@ public class SubjectSetupDialogTests
         Assert.Equal(["solid", "2px"], outline);
     }
 
+    // A phone shows fewer rows, because the toggle between the type list and the Discover page sits above the list.
     [Theory]
-    [InlineData(1300, 880)]
-    [InlineData(375, 812)]
-    [InlineData(812, 375)]
-    public async Task WhenTheViewportIsDesktopOrPhoneSized_ThenTheTypeListAndTheActionsStayInView(int width, int height)
+    [InlineData(1300, 880, 3)]
+    [InlineData(375, 812, 2)]
+    [InlineData(812, 375, 2)]
+    public async Task WhenTheViewportIsDesktopOrPhoneSized_ThenTheTypeListAndTheActionsStayInView(int width, int height, int minimumVisibleRows)
     {
         // Arrange - the navigation to the browser is in a drawer that a narrow viewport closes, so the
         // viewport is only resized once the pane is there.
@@ -318,13 +399,16 @@ public class SubjectSetupDialogTests
                     .filter(row => row.height > 0 && row.top >= list.top - 0.5 && row.bottom <= list.bottom + 0.5 && isInViewport(row));
                 const content = document.querySelector('.mud-dialog-content');
                 const cancel = document.querySelector("[data-testid='cancel-button']").getBoundingClientRect();
-                return [visibleRows.length, content.scrollHeight - content.clientHeight, isInViewport(cancel) ? 1 : 0];
+                const toggle = document.querySelector("[data-testid='picker-mode-toggle']");
+                const isToggleWhole = toggle !== null && toggle.clientHeight >= toggle.scrollHeight && isInViewport(toggle.getBoundingClientRect());
+                return [visibleRows.length, content.scrollHeight - content.clientHeight, isInViewport(cancel) ? 1 : 0, isToggleWhole ? 1 : 0];
             }
             """);
 
-        Assert.True(pickerLayout[0] >= 3, $"Only {pickerLayout[0]} type rows are completely visible in the list.");
+        Assert.True(pickerLayout[0] >= minimumVisibleRows, $"Only {pickerLayout[0]} type rows are completely visible in the list.");
         Assert.True(pickerLayout[1] <= 0, $"The dialog content scrolls by {pickerLayout[1]} pixels, although only the list should.");
         Assert.True(pickerLayout[2] == 1, "The cancel button is outside the viewport.");
+        Assert.True(pickerLayout[3] == 1, "The toggle between the type list and the Discover page is missing, clipped or outside the viewport.");
 
         // Act
         await PickTypeAsync(page, "shellydevice");
@@ -1156,6 +1240,194 @@ public class SubjectSetupDialogTests
                 _output.WriteLine($"Deleting {filePath} failed: {exception}");
             }
         }
+    }
+
+    [Fact]
+    public async Task WhenFoundDevicesAreCreatedFromAFolder_ThenEachStartsFromItsDeviceAndTheDialogReturnsToTheDiscoverPage()
+    {
+        // The files are written to the test output directory, which later runs reuse, so they are removed again.
+        var firstName = $"Discovered{Guid.NewGuid():N}";
+        var secondName = $"Discovered{Guid.NewGuid():N}";
+        var firstFilePath = Path.Combine(AppContext.BaseDirectory, "TestData", $"{firstName}.json");
+        var secondFilePath = Path.Combine(AppContext.BaseDirectory, "TestData", $"{secondName}.json");
+        var root = Assert.IsType<FluentStorageContainer>(_fixture.ServerServices.GetRequiredService<RootManager>().Root);
+        bool IsStored(string name, string hostAddress) =>
+            root.Children.TryGetValue(name, out var subject) && subject is DiscoverableTestSubject { HostAddress: var stored } && stored == hostAddress;
+
+        var isCompleted = false;
+        try
+        {
+            // Arrange
+            var page = await _fixture.CreatePageAsync();
+            await OpenDialogAsync(page);
+            await Dialog(page).GetByTestId("picker-mode-discover").ClickAsync();
+            var discoverPage = Dialog(page).GetByTestId("subject-discovery-page");
+            var firstRow = discoverPage.GetByTestId("discovery-row").Filter(new() { HasText = DiscoverableTestDiscovery.HostAddress });
+            var secondRow = discoverPage.GetByTestId("discovery-row").Filter(new() { HasText = DiscoverableTestDiscovery.SecondHostAddress });
+            await Assertions.Expect(firstRow).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+            await Assertions.Expect(secondRow).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+            var scanCount = DiscoverableTestDiscovery.ScanCount;
+
+            // Act
+            await firstRow.ClickAsync();
+            await ExpectConfigurePageAsync(page);
+
+            // Assert - the component and the name start from the device.
+            await Assertions.Expect(Dialog(page).GetByTestId("discoverable-host"))
+                .ToHaveTextAsync($"Host: {DiscoverableTestDiscovery.HostAddress}", new() { Timeout = ElementVisibilityTimeout });
+            await Assertions.Expect(NameInput(page)).ToHaveValueAsync(DiscoverableTestDiscovery.DeviceName);
+
+            // Act
+            await NameInput(page).FillAsync(firstName);
+            await Assertions.Expect(CreateButton(page)).ToBeEnabledAsync(new() { Timeout = ElementVisibilityTimeout });
+            await CreateButton(page).ClickAsync();
+
+            // Assert - the dialog stays open on the Discover page, where the device is now listed as added, after
+            // the devices that are not.
+            await Assertions.Expect(discoverPage).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+            await Assertions.Expect(CreateButton(page)).Not.ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+            await Assertions.Expect(page.GetByText($"Created \"{firstName}\"")).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+            await Assertions.Expect(page.Locator("[data-testid='cancel-button']")).ToHaveTextAsync("Done");
+
+            var testDeviceRows = discoverPage.Locator("[data-testid^='discovery-row']").Filter(new()
+            {
+                HasTextRegex = new Regex($"{Regex.Escape(DiscoverableTestDiscovery.HostAddress)}|{Regex.Escape(DiscoverableTestDiscovery.SecondHostAddress)}")
+            });
+            await Assertions.Expect(testDeviceRows).ToHaveTextAsync(
+                [new Regex(Regex.Escape(DiscoverableTestDiscovery.SecondHostAddress)), new Regex($"{Regex.Escape(DiscoverableTestDiscovery.HostAddress)}, already added")],
+                new() { Timeout = ElementVisibilityTimeout });
+            await Assertions.Expect(testDeviceRows.Nth(1)).ToHaveAttributeAsync("data-testid", "discovery-row-existing");
+
+            await _fixture.WaitForFileTextAsync(
+                firstFilePath,
+                text => text.Contains(DiscoverableTestDiscovery.HostAddress, StringComparison.Ordinal),
+                "The created file does not contain the host address of the found device.");
+
+            // Act - the second device is created from the same results, without a new scan.
+            await secondRow.ClickAsync();
+            await ExpectConfigurePageAsync(page);
+
+            // Assert - the name that was typed for the first device is not kept, and leaving the form is a cancel.
+            await Assertions.Expect(Dialog(page).GetByTestId("discoverable-host"))
+                .ToHaveTextAsync($"Host: {DiscoverableTestDiscovery.SecondHostAddress}", new() { Timeout = ElementVisibilityTimeout });
+            await Assertions.Expect(NameInput(page)).ToHaveValueAsync(DiscoverableTestDiscovery.SecondDeviceName);
+            await Assertions.Expect(page.Locator("[data-testid='cancel-button']")).ToHaveTextAsync("Cancel");
+
+            // Act
+            await NameInput(page).FillAsync(secondName);
+            await Assertions.Expect(CreateButton(page)).ToBeEnabledAsync(new() { Timeout = ElementVisibilityTimeout });
+            await CreateButton(page).ClickAsync();
+
+            // Assert
+            await Assertions.Expect(discoverPage.GetByTestId("discovery-row-existing").Filter(new() { HasText = DiscoverableTestDiscovery.SecondHostAddress }))
+                .ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+            await _fixture.WaitForFileTextAsync(
+                secondFilePath,
+                text => text.Contains(DiscoverableTestDiscovery.SecondHostAddress, StringComparison.Ordinal),
+                "The second created file does not contain the host address of the second found device.");
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => IsStored(firstName, DiscoverableTestDiscovery.HostAddress) && IsStored(secondName, DiscoverableTestDiscovery.SecondHostAddress),
+                message: "The folder does not hold both created subjects.");
+            Assert.Equal(scanCount, DiscoverableTestDiscovery.ScanCount);
+
+            // Act - a new scan matches the found devices against the subjects that exist now, not when the dialog opened.
+            var matchCount = DiscoverableTestDiscovery.MatchedHostAddresses.Count;
+            var scanAgainButton = discoverPage.GetByTestId("discovery-scan-again-button");
+            await Assertions.Expect(scanAgainButton).ToBeEnabledAsync(new() { Timeout = ElementVisibilityTimeout });
+            await scanAgainButton.ClickAsync();
+
+            // Assert - the rows before the new scan already show both devices as added, so the matches of the
+            // subject discovery tell that the new scan received the created subjects.
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => DiscoverableTestDiscovery.MatchedHostAddresses.Skip(matchCount).Distinct().Count() == 2,
+                message: "The new scan did not match both found devices to the created subjects.");
+            await Assertions.Expect(testDeviceRows).ToHaveCountAsync(2, new() { Timeout = ElementVisibilityTimeout });
+            await Assertions.Expect(testDeviceRows.Nth(0)).ToHaveAttributeAsync("data-testid", "discovery-row-existing");
+            await Assertions.Expect(testDeviceRows.Nth(1)).ToHaveAttributeAsync("data-testid", "discovery-row-existing");
+
+            // Act
+            await page.Locator("[data-testid='cancel-button']").ClickAsync();
+
+            // Assert
+            await Assertions.Expect(Dialog(page)).Not.ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+            isCompleted = true;
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(firstFilePath);
+                File.Delete(secondFilePath);
+                await _fixture.ReconcileStorageAsync();
+            }
+            catch (Exception exception) when (!isCompleted)
+            {
+                // The failure of the test itself is the one to report.
+                _output.WriteLine($"Deleting {firstFilePath} or {secondFilePath} failed: {exception}");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(1300, 880)]
+    [InlineData(375, 812)]
+    public async Task WhenTheExpanderOfAFoundDeviceIsClicked_ThenItsIncludedItemsAreShownAndAreNotSelectable(int width, int height)
+    {
+        // Arrange - the navigation to the browser is in a drawer that a narrow viewport closes, so the viewport is
+        // only resized once the pane is there.
+        var page = await _fixture.CreatePageAsync();
+        await OpenSubjectBrowserAsync(page);
+        await page.SetViewportSizeAsync(width, height);
+        await PaneCreateButton(page).ClickAsync();
+        await Assertions.Expect(TypeRows(page).First).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+        await Dialog(page).GetByTestId("picker-mode-discover").ClickAsync();
+
+        var hubRow = Dialog(page).Locator(".subject-discovery-row").Filter(new() { HasText = DiscoverableTestDiscovery.HubName });
+        var expander = hubRow.GetByTestId("discovery-row-expander");
+        var items = hubRow.GetByTestId("discovery-included-item");
+        await Assertions.Expect(expander).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+        await Assertions.Expect(expander).ToHaveAttributeAsync("aria-expanded", "false");
+        await Assertions.Expect(expander).ToHaveAccessibleNameAsync("Show 2 included items");
+        await Assertions.Expect(items).ToHaveCountAsync(0);
+
+        // Act
+        await expander.ClickAsync();
+
+        // Assert
+        await Assertions.Expect(items).ToHaveTextAsync(
+            ["Kitchen speaker, Test model, 192.0.2.20", "Office speaker"], new() { Timeout = ElementVisibilityTimeout });
+        await Assertions.Expect(expander).ToHaveAttributeAsync("aria-expanded", "true");
+        await Assertions.Expect(expander).ToHaveAccessibleNameAsync("Hide 2 included items");
+        await Assertions.Expect(hubRow.GetByTestId("discovery-included-items").Locator("button, a, [tabindex]")).ToHaveCountAsync(0);
+
+        // The select button and the expander are siblings on one line, both completely in view.
+        var layout = await hubRow.EvaluateAsync<double[]>(
+            """
+            row => {
+                const select = row.querySelector("[data-testid='discovery-row']").getBoundingClientRect();
+                const expander = row.querySelector("[data-testid='discovery-row-expander']").getBoundingClientRect();
+                const list = row.closest('.subject-type-list');
+                const isInViewport = box => box.left >= 0 && box.right <= innerWidth;
+                return [
+                    row.querySelector("[data-testid='discovery-row'] [data-testid='discovery-row-expander']") ? 1 : 0,
+                    select.right <= expander.left + 0.5 ? 1 : 0,
+                    isInViewport(select) && isInViewport(expander) ? 1 : 0,
+                    list.scrollWidth - list.clientWidth
+                ];
+            }
+            """);
+        Assert.Equal([0, 1, 1], layout[..3]);
+        Assert.True(layout[3] <= 0, $"The list scrolls sideways by {layout[3]} pixels.");
+
+        // Act - events of a circuit are handled in order, so once the second click of the expander has collapsed the
+        // items, the click on an item has been handled before it.
+        await items.First.ClickAsync();
+        await expander.ClickAsync();
+
+        // Assert - the item did not pick the device, which would have left the Discover page.
+        await Assertions.Expect(items).ToHaveCountAsync(0, new() { Timeout = ElementVisibilityTimeout });
+        await Assertions.Expect(Dialog(page).GetByTestId("subject-discovery-page")).ToBeVisibleAsync();
+        await Assertions.Expect(CreateButton(page)).Not.ToBeVisibleAsync();
     }
 
     [Fact]

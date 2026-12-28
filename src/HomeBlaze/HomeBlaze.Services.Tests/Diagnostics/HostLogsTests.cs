@@ -67,6 +67,21 @@ public class HostLogsTests
     }
 
     [Fact]
+    public void WhenEntryIsKept_ThenHostLogsChangeVersionIncreases()
+    {
+        // Arrange
+        var store = new RecentLogStore();
+        var logs = CreateHost(store).Logs;
+        var changeVersion = logs.ChangeVersion;
+
+        // Act
+        store.Add("Category", LogLevel.Error, default, "Error", null);
+
+        // Assert
+        Assert.True(logs.ChangeVersion > changeVersion);
+    }
+
+    [Fact]
     public async Task WhenLogsConfigurationIsApplied_ThenStoreFollowsIt()
     {
         // Arrange

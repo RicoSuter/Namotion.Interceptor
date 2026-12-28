@@ -24,7 +24,7 @@
                 @if (_model.Html is { } html)
                 {
                     @* Only HTML that ToHtml returned, which the host renders the same way. *@
-                    @((MarkupString)html)
+                    <CompactMarkdown>@((MarkupString)html)</CompactMarkdown>
                 }
                 else if (string.IsNullOrEmpty(Value))
                 {

@@ -40,8 +40,8 @@ public class SqliteHistoryStoreRecordingTests
         // The resolver reads the root lazily, so it can be built before the manager that owns it,
         // and RootManager registers it into the context.
         RootManager? rootManager = null;
-        var pathResolver = new SubjectPathResolver(() => rootManager!.Root);
-        rootManager = new RootManager(typeRegistry, serializer, context, pathResolver, null);
+        var pathResolver = new SubjectPathResolver(context, () => rootManager!.Root);
+        rootManager = new RootManager(typeRegistry, serializer, context, pathResolver, new HomeBlaze.Services.Messaging.EventBus(), null);
         context.WithService(() => rootManager);
 
         // PropertyAttributeInitializer turns the C# [State] attribute into the KnownAttributes.State
@@ -133,6 +133,98 @@ public class SqliteHistoryStoreRecordingTests
         {
             // best effort temp cleanup
         }
+    }
+
+    [Fact]
+    public async Task WhenTheStoreCannotOpen_ThenNobodyHasToWaitForItsRecording()
+    {
+        // Arrange: the directory of the databases is a file.
+        var (context, _, _) = CreateGraph();
+        var (store, databasePath) = CreateStore(context);
+        await File.WriteAllTextAsync(databasePath, string.Empty);
+        try
+        {
+            // Act
+            await ((IHostedService)store).StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(() => !store.IsRecording);
+
+            // Assert
+            Assert.Equal("Error", store.Status);
+        }
+        finally
+        {
+            await ((IHostedService)store).StopAsync(CancellationToken.None);
+            File.Delete(databasePath);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, "Running")]
+    [InlineData(false, "Disabled")]
+    public async Task WhenTheStoreIsSwitchedWhileItRuns_ThenItRecordsAsItWasStarted(bool isEnabled, string status)
+    {
+        // Arrange
+        var (context, _, _) = CreateGraph();
+        var (store, databasePath) = CreateStore(context);
+        store.IsEnabled = isEnabled;
+        var hostedService = (IHostedService)store;
+        try
+        {
+            await hostedService.StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(() => store.Status == status && store.ExecuteTask!.IsCompleted == !isEnabled);
+
+            // Act
+            store.IsEnabled = !isEnabled;
+
+            // Assert: the setting is read at the start.
+            Assert.Equal(isEnabled, store.IsRecording);
+        }
+        finally
+        {
+            await hostedService.StopAsync(CancellationToken.None);
+            DeleteDirectory(databasePath);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheStoreStopsAndStartsAgain_ThenItRecordsOnlyBetweenStartAndStop()
+    {
+        // Arrange
+        var (context, _, _) = CreateGraph();
+        var (store, databasePath) = CreateStore(context);
+        var hostedService = (IHostedService)store;
+        try
+        {
+            await hostedService.StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(() => store.Status == "Running");
+
+            // Act
+            await hostedService.StopAsync(CancellationToken.None);
+            var isRecordingAfterStop = store.IsRecording;
+            await hostedService.StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(() => store.Status == "Running");
+
+            // Assert
+            Assert.False(isRecordingAfterStop);
+            Assert.True(store.IsRecording);
+        }
+        finally
+        {
+            await hostedService.StopAsync(CancellationToken.None);
+            DeleteDirectory(databasePath);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenTheStoreHasNotStarted_ThenItRecordsOnlyWhenItIsEnabled(bool isEnabled)
+    {
+        // Arrange
+        var store = new SqliteHistoryStoreSubject(NullLogger<SqliteHistoryStoreSubject>.Instance) { IsEnabled = isEnabled };
+
+        // Act & Assert
+        Assert.Equal(isEnabled, ((IHistoryStore)store).IsRecording);
     }
 
     [Fact]
@@ -367,7 +459,7 @@ public class SqliteHistoryStoreRecordingTests
         // Arrange - a resolver but no property tracking, so subscribing to the change queue throws once the
         // engine already exists.
         var context = InterceptorSubjectContext.Create();
-        context.WithService<ISubjectPathResolver>(() => new SubjectPathResolver(() => null));
+        context.WithService<ISubjectPathResolver>(() => new SubjectPathResolver(context, () => null));
         var (store, databasePath) = CreateStore(context);
         var hostedService = (IHostedService)store;
         try
@@ -379,6 +471,7 @@ public class SqliteHistoryStoreRecordingTests
             // Assert
             Assert.Equal("Error", store.Status);
             Assert.Equal(exception.Message, store.LastError);
+            Assert.False(store.IsRecording);
             Assert.Null(store.Engine);
             Assert.Equal(0, store.OpenConnectionCount);
             Assert.True(Directory.Exists(databasePath), "The engine was never built.");

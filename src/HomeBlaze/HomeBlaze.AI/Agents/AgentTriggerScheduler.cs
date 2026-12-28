@@ -70,6 +70,16 @@ internal sealed class AgentTriggerScheduler
         }
     }
 
+    /// <summary>Lifts a configuration pause without changing the intervals; see <see cref="AgentTriggerPolicy.ClearConfigurationPause"/>.</summary>
+    public void ClearConfigurationPause()
+    {
+        lock (_lock)
+        {
+            _policy.ClearConfigurationPause(_timeProvider.GetUtcNow());
+            Wake();
+        }
+    }
+
     /// <summary>Requests an automatic run; a pending request keeps its first reason.</summary>
     public void RequestRun(string reason)
     {

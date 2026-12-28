@@ -16,6 +16,7 @@ public class SubjectFilterExpressionTests
     [InlineData("Temperature >= 21.5", true)]
     [InlineData("Temperature <= 21.4", false)]
     [InlineData("Temperature > -5", true)]
+    [InlineData("round(Temperature) == 22", true)]
     [InlineData("Name == \"kitchen\"", true)]
     [InlineData("Name == 'Kitchen'", true)]
     [InlineData("Name == Kitchen", true)]

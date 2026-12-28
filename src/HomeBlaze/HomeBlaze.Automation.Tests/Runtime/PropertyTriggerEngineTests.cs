@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Testing;
 using static HomeBlaze.Automation.Tests.Testing.RuleBuilder;
 
 namespace HomeBlaze.Automation.Tests.Runtime;
@@ -99,7 +100,6 @@ public class PropertyTriggerEngineTests
     public void WhenNothingIsDueOrReadByATrigger_ThenATickAReadersCheckAndTheNextDueTimeAllocateNothing()
     {
         // Arrange
-        const int repetitions = 1000;
         var graph = new TestGraph();
         var weather = new TestSensor();
         graph.Add("Weather", weather);
@@ -109,20 +109,17 @@ public class PropertyTriggerEngineTests
         engine.Activate([rule], [rule]);
         IReadOnlyList<CompiledRule> rules = [rule];
         IReadOnlySet<PropertyReference> unread = new HashSet<PropertyReference> { new(weather, nameof(TestSensor.Rain)) };
-        engine.OnTick(rules);
-        engine.ObserveReaders(rules, unread);
-        engine.GetNextDueAt(rules, Now);
-
-        // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var index = 0; index < repetitions; index++)
+        void Tick()
         {
             engine.OnTick(rules);
             engine.ObserveReaders(rules, unread);
             engine.GetNextDueAt(rules, Now);
         }
 
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Tick();
+
+        // Act
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(Tick);
 
         // Assert
         Assert.Equal(0, allocated);

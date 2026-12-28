@@ -66,7 +66,15 @@ public partial class HueBridge : BackgroundService,
     /// </summary>
     public const int MaximumIntervalSeconds = 3600;
 
+    private const string InvalidHostAddressMessage =
+        "Enter an IP address or host name, optionally with a port, without https://. An IPv6 address needs brackets.";
+
+    private static readonly TimeSpan HostAddressTimeout = TimeSpan.FromSeconds(5);
+
     private readonly ILogger<HueBridge> _logger;
+    private readonly Func<HttpMessageHandler> _createIdentityHandler;
+    private readonly Func<IReadOnlyList<IBridgeLocator>> _createLocators;
+    private readonly TimeProvider _timeProvider;
     private readonly SemaphoreSlim _configChangedSignal = new(0, 1);
     private readonly Lock _clientLock = new();
 
@@ -77,10 +85,21 @@ public partial class HueBridge : BackgroundService,
     private HttpClient? _httpClient;
     private LocalHueApi? _client;
 
+    // Used only by the polling loop, one poll at a time.
+    private readonly HueResourceReaders _resourceReaders;
+
     internal HueDevice[] Devices { get; set; }
 
     [Configuration]
     public partial string? BridgeId { get; set; }
+
+    /// <summary>
+    /// The IP address or host name of the bridge, optionally with a port (443 by default), or null to always search
+    /// for the bridge. An IPv6 address is enclosed in brackets. Each connection attempt tries it before the search
+    /// and uses it only when the device there reports the <see cref="BridgeId"/>.
+    /// </summary>
+    [Configuration]
+    public partial string? HostAddress { get; set; }
 
     [Configuration(IsSecret = true)]
     public partial string? AppKey { get; set; }
@@ -145,8 +164,31 @@ public partial class HueBridge : BackgroundService,
         IsConnected ? Power + Lights.Values.Sum(light => light.Power ?? 0m) : null;
 
     public HueBridge(ILogger<HueBridge> logger)
+        : this(
+            logger,
+            HueBridgeIdentity.CreateHandler,
+            () =>
+            [
+                new HttpBridgeLocator(),
+                new MdnsBridgeLocator(),
+                new SsdpBridgeLocator(),
+                new LocalNetworkScanBridgeLocator()
+            ],
+            TimeProvider.System)
+    {
+    }
+
+    internal HueBridge(
+        ILogger<HueBridge> logger,
+        Func<HttpMessageHandler> createIdentityHandler,
+        Func<IReadOnlyList<IBridgeLocator>> createLocators,
+        TimeProvider timeProvider)
     {
         _logger = logger;
+        _createIdentityHandler = createIdentityHandler;
+        _createLocators = createLocators;
+        _timeProvider = timeProvider;
+        _resourceReaders = new HueResourceReaders(timeProvider);
 
         // The event stream carries state changes; this poll only reconciles the device set, so it is
         // deliberately slow.
@@ -184,7 +226,7 @@ public partial class HueBridge : BackgroundService,
                     "Bridge is not connected. " + (StatusMessage ?? "Waiting for the connection to be established."));
             }
 
-            return ConnectClient();
+            return ConnectClient(out _);
         }
     }
 
@@ -192,7 +234,7 @@ public partial class HueBridge : BackgroundService,
     /// The connection loop's own entry point. It is what establishes the connection, so unlike an
     /// operation it is not subject to the connected check.
     /// </summary>
-    private LocalHueApi ConnectClient()
+    private LocalHueApi ConnectClient(out HttpClient connectedHttpClient)
     {
         lock (_clientLock)
         {
@@ -200,6 +242,7 @@ public partial class HueBridge : BackgroundService,
 
             if (_client is not null)
             {
+                connectedHttpClient = _httpClient!;
                 return _client;
             }
 
@@ -221,9 +264,11 @@ public partial class HueBridge : BackgroundService,
 
             try
             {
+                // Configures the base address and the application key header of the HttpClient.
                 var client = new LocalHueApi(Bridge.IpAddress, AppKey, httpClient);
                 _httpClient = httpClient;
                 _client = client;
+                connectedHttpClient = httpClient;
                 return client;
             }
             catch
@@ -322,7 +367,7 @@ public partial class HueBridge : BackgroundService,
 
                 Bridge = bridge;
 
-                client = ConnectClient();
+                client = ConnectClient(out var httpClient);
 
                 using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
 
@@ -335,7 +380,7 @@ public partial class HueBridge : BackgroundService,
                 // leaving the first poll outside meant a bridge that rejected every poll reconnected
                 // forever without the tolerance ever running.
                 var eventStreamTask = RunEventStreamAsync(client, linkedCts.Token);
-                var pollingTask = RunPollingLoopAsync(client, linkedCts.Token);
+                var pollingTask = RunPollingLoopAsync(httpClient, linkedCts.Token);
 
                 // Either one finishing means the connection is no longer whole, so the other is
                 // cancelled and both are observed. Awaiting them together instead let a faulted event
@@ -382,20 +427,17 @@ public partial class HueBridge : BackgroundService,
     }
 
     /// <summary>
-    /// Finds the configured bridge, keeping a failure local to the locator that caused it: the SDK's
-    /// aggregate helpers let one locator's exception abandon the whole discovery.
+    /// Finds the configured bridge, first at the <see cref="HostAddress"/>, keeping a failure local to the
+    /// locator that caused it: the SDK's aggregate helpers let one locator's exception abandon the whole discovery.
     /// </summary>
-    private async Task<LocatedBridge?> DiscoverBridgeAsync(CancellationToken cancellationToken)
+    internal async Task<LocatedBridge?> DiscoverBridgeAsync(CancellationToken cancellationToken)
     {
-        IBridgeLocator[] locators =
-        [
-            new HttpBridgeLocator(),
-            new MdnsBridgeLocator(),
-            new SsdpBridgeLocator(),
-            new LocalNetworkScanBridgeLocator()
-        ];
+        if (await LocateAtHostAddressAsync(cancellationToken) is { } bridgeAtHostAddress)
+        {
+            return bridgeAtHostAddress;
+        }
 
-        foreach (var locator in locators)
+        foreach (var locator in _createLocators())
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -413,7 +455,9 @@ public partial class HueBridge : BackgroundService,
                 // Enumerated inside the try: the interface returns IEnumerable, so a lazy locator
                 // would otherwise throw past the catch that exists to contain it.
                 var bridges = await locator.LocateBridgesAsync(locatorCancellation.Token);
-                bridge = bridges.FirstOrDefault(locatedBridge => locatedBridge.BridgeId == BridgeId);
+                // Locators and the mDNS announcement differ in the case of the ID.
+                bridge = bridges.FirstOrDefault(locatedBridge =>
+                    string.Equals(locatedBridge.BridgeId, BridgeId, StringComparison.OrdinalIgnoreCase));
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
@@ -429,6 +473,63 @@ public partial class HueBridge : BackgroundService,
 
         return null;
     }
+
+    /// <summary>
+    /// Gets the bridge at the <see cref="HostAddress"/>, or null when none is configured or the device there
+    /// does not report the configured <see cref="BridgeId"/>.
+    /// </summary>
+    private async Task<LocatedBridge?> LocateAtHostAddressAsync(CancellationToken cancellationToken)
+    {
+        var hostAddress = HostAddress?.Trim();
+        if (string.IsNullOrEmpty(hostAddress))
+        {
+            return null;
+        }
+
+        if (HueBridgeIdentity.TryCreateBaseAddress(hostAddress) is not { } baseAddress)
+        {
+            _logger.LogWarning(
+                "The Hue host address {HostAddress} is invalid, searching for the bridge. {Reason}",
+                hostAddress, InvalidHostAddressMessage);
+            return null;
+        }
+
+        using var timeoutCancellation = new CancellationTokenSource(HostAddressTimeout, _timeProvider);
+        using var requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken, timeoutCancellation.Token);
+
+        string reportedBridgeId;
+        try
+        {
+            reportedBridgeId = await HueBridgeIdentity.ReadBridgeIdAsync(
+                _createIdentityHandler(), baseAddress, requestCancellation.Token);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(
+                exception, "No Hue bridge answered at the host address {HostAddress}, searching for the bridge.", hostAddress);
+            return null;
+        }
+
+        var bridgeId = BridgeId;
+        if (!string.Equals(reportedBridgeId, bridgeId, StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogWarning(
+                "The Hue bridge at the host address {HostAddress} is {ReportedBridgeId} and not {BridgeId}, searching for the bridge.",
+                hostAddress, reportedBridgeId, bridgeId);
+            return null;
+        }
+
+        return new LocatedBridge(reportedBridgeId, hostAddress, null);
+    }
+
+    /// <summary>
+    /// Gets why <paramref name="hostAddress"/> is no valid <see cref="HostAddress"/>, or null when it is valid or blank.
+    /// </summary>
+    public static string? ValidateHostAddress(string? hostAddress) =>
+        string.IsNullOrWhiteSpace(hostAddress) || HueBridgeIdentity.TryCreateBaseAddress(hostAddress.Trim()) is not null
+            ? null
+            : InvalidHostAddressMessage;
 
     private async Task RunEventStreamAsync(LocalHueApi client, CancellationToken cancellationToken)
     {
@@ -467,7 +568,7 @@ public partial class HueBridge : BackgroundService,
         return configured < minimum ? minimum : configured > maximum ? maximum : configured;
     }
 
-    private async Task RunPollingLoopAsync(LocalHueApi client, CancellationToken cancellationToken)
+    private async Task RunPollingLoopAsync(HttpClient httpClient, CancellationToken cancellationToken)
     {
         var consecutiveFailures = 0;
 
@@ -475,7 +576,7 @@ public partial class HueBridge : BackgroundService,
         {
             try
             {
-                await PollDevicesAsync(client, cancellationToken);
+                await PollDevicesAsync(httpClient, cancellationToken);
                 consecutiveFailures = 0;
                 StatusMessage = null;
             }
@@ -516,35 +617,29 @@ public partial class HueBridge : BackgroundService,
         }
     }
 
-    private async Task PollDevicesAsync(LocalHueApi client, CancellationToken cancellationToken)
+    internal async Task PollDevicesAsync(HttpClient httpClient, CancellationToken cancellationToken)
     {
         // Issued one at a time: 11 at once trips the bridge's rate limiter, which answers 429 with an
-        // HTML error page that the SDK then fails to parse as JSON.
-        async Task<HueResponse<T>> PollAsync<T>(Func<Task<HueResponse<T>>> request, string resource)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return (await request()).ThrowOnError(resource);
-        }
-
-        var zigbeeConnectivities = await PollAsync(() => client.ZigbeeConnectivity.GetAllAsync(), "zigbee_connectivity");
-        var devicePowers = await PollAsync(() => client.DevicePower.GetAllAsync(), "device_power");
-        var devices = await PollAsync(() => client.Device.GetAllAsync(), "device");
-        var rooms = await PollAsync(() => client.Room.GetAllAsync(), "room");
-        var zones = await PollAsync(() => client.Zone.GetAllAsync(), "zone");
-        var lights = await PollAsync(() => client.Light.GetAllAsync(), "light");
-        var buttons = await PollAsync(() => client.Button.GetAllAsync(), "button");
-        var motions = await PollAsync(() => client.Motion.GetAllAsync(), "motion");
-        var groupedLights = await PollAsync(() => client.GroupedLight.GetAllAsync(), "grouped_light");
-        var temperatures = await PollAsync(() => client.Temperature.GetAllAsync(), "temperature");
-        var lightLevels = await PollAsync(() => client.LightLevel.GetAllAsync(), "light_level");
+        // HTML error page.
+        var zigbeeConnectivities = await _resourceReaders.ZigbeeConnectivity.ReadAsync(httpClient, cancellationToken);
+        var devicePowers = await _resourceReaders.DevicePower.ReadAsync(httpClient, cancellationToken);
+        var devices = await _resourceReaders.Device.ReadAsync(httpClient, cancellationToken);
+        var rooms = await _resourceReaders.Room.ReadAsync(httpClient, cancellationToken);
+        var zones = await _resourceReaders.Zone.ReadAsync(httpClient, cancellationToken);
+        var lights = await _resourceReaders.Light.ReadAsync(httpClient, cancellationToken);
+        var buttons = await _resourceReaders.Button.ReadAsync(httpClient, cancellationToken);
+        var motions = await _resourceReaders.Motion.ReadAsync(httpClient, cancellationToken);
+        var groupedLights = await _resourceReaders.GroupedLight.ReadAsync(httpClient, cancellationToken);
+        var temperatures = await _resourceReaders.Temperature.ReadAsync(httpClient, cancellationToken);
+        var lightLevels = await _resourceReaders.LightLevel.ReadAsync(httpClient, cancellationToken);
 
         var existingDevices = Devices;
-        var allDevices = devices.Data
+        var allDevices = devices
             .Select(device =>
             {
                 var services = device.Services?.Select(service => service.Rid).ToArray() ?? [];
-                var zigbeeConnectivity = zigbeeConnectivities.Data.SingleOrDefault(item => services.Contains(item.Id));
-                var devicePower = devicePowers.Data.SingleOrDefault(item => services.Contains(item.Id));
+                var zigbeeConnectivity = zigbeeConnectivities.SingleOrDefault(item => services.Contains(item.Id));
+                var devicePower = devicePowers.SingleOrDefault(item => services.Contains(item.Id));
 
                 // Try to find existing device by ResourceId
                 var existingDevice = existingDevices.SingleOrDefault(existing => existing.ResourceId == device.Id);
@@ -553,7 +648,7 @@ public partial class HueBridge : BackgroundService,
                 var lightService = device.Services?.SingleOrDefault(service => service.Rtype == "light");
                 if (lightService is not null)
                 {
-                    var light = lights.Data.SingleOrDefault(item => item.Id == lightService.Rid);
+                    var light = lights.SingleOrDefault(item => item.Id == lightService.Rid);
                     if (light is not null)
                     {
                         if (existingDevice is HueLightbulb existingLightbulb)
@@ -569,11 +664,11 @@ public partial class HueBridge : BackgroundService,
                 var motionService = device.Services?.SingleOrDefault(service => service.Rtype == "motion");
                 if (motionService is not null)
                 {
-                    var motion = motions.Data.SingleOrDefault(item => item.Id == motionService.Rid);
+                    var motion = motions.SingleOrDefault(item => item.Id == motionService.Rid);
                     if (motion is not null)
                     {
-                        var temperature = temperatures.Data.SingleOrDefault(item => services.Contains(item.Id));
-                        var lightLevel = lightLevels.Data.SingleOrDefault(item => services.Contains(item.Id));
+                        var temperature = temperatures.SingleOrDefault(item => services.Contains(item.Id));
+                        var lightLevel = lightLevels.SingleOrDefault(item => services.Contains(item.Id));
 
                         if (existingDevice is HueMotionDevice existingMotion)
                         {
@@ -587,7 +682,7 @@ public partial class HueBridge : BackgroundService,
                 // Button device
                 var buttonServices = device.Services?
                     .Where(service => service.Rtype == "button")
-                    .Select(service => buttons.Data.SingleOrDefault(button => button.Id == service.Rid))
+                    .Select(service => buttons.SingleOrDefault(button => button.Id == service.Rid))
                     .Where(button => button is not null)
                     .ToArray();
 
@@ -637,14 +732,14 @@ public partial class HueBridge : BackgroundService,
 
         // Rooms
         var existingRooms = Rooms.Values;
-        var newRooms = rooms.Data
+        var newRooms = rooms
             .Select(room =>
             {
                 var roomServices = room.Services?.Select(service => service.Rid).ToArray() ?? [];
-                var groupedLight = groupedLights.Data.SingleOrDefault(grouped => roomServices.Contains(grouped.Id));
+                var groupedLight = groupedLights.SingleOrDefault(grouped => roomServices.Contains(grouped.Id));
                 var roomLights = allDevices
                     .OfType<HueLightbulb>()
-                    .Where(light => room.Children.Any(child => child.Rid == light.ResourceId || child.Rid == light.ReferenceId))
+                    .Where(light => IsGroupChild(light, room.Children))
                     .ToArray();
 
                 var existingRoom = existingRooms.SingleOrDefault(existing => existing.ResourceId == room.Id);
@@ -662,14 +757,14 @@ public partial class HueBridge : BackgroundService,
 
         // Zones
         var existingZones = Zones.Values;
-        var newZones = zones.Data
+        var newZones = zones
             .Select(zone =>
             {
                 var zoneServices = zone.Services?.Select(service => service.Rid).ToArray() ?? [];
-                var groupedLight = groupedLights.Data.SingleOrDefault(grouped => zoneServices.Contains(grouped.Id));
+                var groupedLight = groupedLights.SingleOrDefault(grouped => zoneServices.Contains(grouped.Id));
                 var zoneLights = allDevices
                     .OfType<HueLightbulb>()
-                    .Where(light => zone.Children.Any(child => child.Rid == light.ResourceId || child.Rid == light.ReferenceId))
+                    .Where(light => IsGroupChild(light, zone.Children))
                     .ToArray();
 
                 var existingZone = existingZones.SingleOrDefault(existing => existing.ResourceId == zone.Id);
@@ -688,6 +783,22 @@ public partial class HueBridge : BackgroundService,
         LastUpdated = DateTimeOffset.Now;
     }
 
+    /// <summary>
+    /// Gets whether a room or zone holds the light, either as a device or as a light service.
+    /// </summary>
+    internal static bool IsGroupChild(HueLightbulb light, List<ResourceIdentifier> children)
+    {
+        foreach (var child in children)
+        {
+            if (child.Rid == light.ResourceId || child.Rid == light.ReferenceId)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void OnEventStreamMessage(string bridgeIp, List<EventStreamResponse> events)
     {
         foreach (var eventResponse in events)
@@ -703,9 +814,7 @@ public partial class HueBridge : BackgroundService,
                     var button = buttonDevice?.Buttons.SingleOrDefault(existingButton => existingButton.ResourceId == data.Id);
                     if (button is not null)
                     {
-                        button.ButtonResource = Merge(button.ButtonResource, data);
-                        button.LastUpdated = DateTimeOffset.Now;
-                        button.RefreshButtonState();
+                        button.ApplyEventStreamUpdate(current => Merge(current, data));
                     }
                 }
                 else if (data.Type == "light")

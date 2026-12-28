@@ -1,5 +1,5 @@
+using System.ComponentModel;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services;
 using Namotion.Interceptor.Expressions;
@@ -14,7 +14,7 @@ namespace HomeBlaze.Storage.Internal;
 /// resolves from the page, and its first segment can be the name of a block on that page.
 /// </summary>
 [InterceptorSubject]
-[ExcludeFrom(ExclusionTarget.All)]
+[Browsable(false)]
 public partial class RenderExpression : ITitleProvider
 {
     private readonly SubjectPathResolver _pathResolver;
@@ -30,24 +30,6 @@ public partial class RenderExpression : ITitleProvider
 
     public string? Title => null;
 
-    // No production code reads this: a render reads the text through GetText, which also reads the version of the paths,
-    // so it renders again when the target of an absolute path appears. Its change notification tells other observers when
-    // the value changes, but not when a target appears. It is the value before the pipes format it.
-    [Derived]
-    public object? Value
-    {
-        get
-        {
-            if (_expression is null)
-            {
-                return null;
-            }
-
-            var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone: null);
-            return _expression.EvaluateWithoutPipes(ref context).Value;
-        }
-    }
-
     public RenderExpression(string text, MarkdownFile parent, SubjectPathResolver pathResolver)
     {
         Text = text;
@@ -58,7 +40,8 @@ public partial class RenderExpression : ITitleProvider
     }
 
     /// <summary>
-    /// Gets the value as the page shows it. A missing value gives an empty text.
+    /// Gets the value as the page shows it. A missing value gives an empty text. Call it during a render, so that
+    /// what it reads is recorded and a change of it renders again.
     /// </summary>
     /// <param name="timeZone">The time zone of the viewer for dates, or null for the time zone of the server.</param>
     public string GetText(ITimeZoneDisplay? timeZone)

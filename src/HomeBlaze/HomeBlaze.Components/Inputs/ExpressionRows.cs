@@ -24,7 +24,7 @@ internal static class ExpressionRows
     private static readonly string[] Keywords = ["and", "or", "not", "true", "false", "null"];
 
     // The characters that end a token of the expression parser, so that a token holding one outside brackets is no path or value.
-    private static readonly char[] Delimiters = ['(', ')', '"', '\'', '|', '&', '=', '!', '<', '>'];
+    private static readonly char[] Delimiters = ['(', ')', '"', '\'', '|', '&', '=', '!', '<', '>', '?'];
 
     /// <summary>Reads the expression as rows; false for any other form. An empty expression has no rows.</summary>
     public static bool TryParse(string? text, out IReadOnlyList<ExpressionRow> rows)

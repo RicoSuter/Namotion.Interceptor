@@ -13,7 +13,7 @@ namespace HomeBlaze.Services.Tests.Display;
 
 public class StateUnitExtensionsTests
 {
-    private static IInterceptorSubjectContext CreateContext()
+    internal static IInterceptorSubjectContext CreateContext()
     {
         return InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()
@@ -48,6 +48,11 @@ public class StateUnitExtensionsTests
     [InlineData(StateUnit.WattPerSquareMeter, 850, "850 W/m²")]
     [InlineData(StateUnit.DecibelMilliwatt, -75, "-75 dBm")]
     [InlineData(StateUnit.DecibelMilliwatt, -1500, "-1500 dBm")]
+    [InlineData(StateUnit.KilometerPerHour, 87.5, "87.5 km/h")]
+    [InlineData(StateUnit.Bar, 2.9, "2.9 bar")]
+    [InlineData(StateUnit.PartsPerMillion, 612, "612 ppm")]
+    [InlineData(StateUnit.MicrogramPerCubicMeter, 12.5, "12.5 µg/m³")]
+    [InlineData(StateUnit.Megahertz, 80, "80 MHz")]
     [InlineData(StateUnit.WattHour, 10500, "10.5 kWh")]
     [InlineData(StateUnit.WattHour, 500, "500 Wh")]
     [InlineData(StateUnit.KilowattHour, 0.8, "800 Wh")]
@@ -71,11 +76,19 @@ public class StateUnitExtensionsTests
     [InlineData(StateUnit.Kilobyte, 500, "500 kB")]
     [InlineData(StateUnit.KilobytePerSecond, 1500, "1.5 MB/s")]
     [InlineData(StateUnit.KilobytePerSecond, 500, "500 kB/s")]
+    [InlineData(StateUnit.MegabitPerSecond, 100, "100 Mbit/s")]
+    [InlineData(StateUnit.MegabitPerSecond, 2500, "2.5 Gbit/s")]
+    [InlineData(StateUnit.MegabitPerSecond, 0.03436, "34.36 kbit/s")]
+    [InlineData(StateUnit.MegabitPerSecond, 0.000128, "128 bit/s")]
     [InlineData(StateUnit.Volt, 230, "230 V")]
     [InlineData(StateUnit.DegreeCelsius, 23.5, "23.5°C")]
     [InlineData(StateUnit.Kelvin, 1.5, "1.5 K")]
     [InlineData(StateUnit.Minute, 30, "30 min")]
     [InlineData(StateUnit.Hour, 1234, "1234 h")]
+    [InlineData(StateUnit.Watt, 1225, "1.23 kW")]
+    [InlineData(StateUnit.Watt, -1225, "-1.23 kW")]
+    [InlineData(StateUnit.DegreeCelsius, 21.125, "21.13°C")]
+    [InlineData(StateUnit.DegreeCelsius, -0.004, "0°C")]
     public void WhenFormatWithUnit_ThenAutoScalesCorrectly(StateUnit unit, double value, string expected)
     {
         // Act
@@ -170,6 +183,8 @@ public class StateUnitExtensionsTests
     [InlineData("1", "100%")]
     [InlineData("0.33333", "33.3%")]
     [InlineData("-0.25", "-25%")]
+    [InlineData("0.1225", "12.3%")]
+    [InlineData("-0.1225", "-12.3%")]
     public void WhenFractionIsFormattedAsPercent_ThenRoundsToOneDecimalPlace(string fraction, string expected)
     {
         // Act

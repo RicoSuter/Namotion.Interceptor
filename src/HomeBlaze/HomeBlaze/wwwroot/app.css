@@ -1,3 +1,11 @@
+/* Mobile browsers enlarge text they consider too small in a block wider than the screen (text autosizing). A layout
+   with fixed sizes, such as a canvas scaled to the screen, then overflows. The pages set width=device-width and size
+   their text themselves; 100% rather than none keeps page zoom working. */
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
 /* FocusOnNavigate (Routes.razor) focuses the title for screen readers, which gives it tabindex="-1". Tab never reaches
    it, so the outline only marks this programmatic focus, which Chrome treats as :focus-visible after a full page load. */
 h1[tabindex="-1"]:focus {
@@ -7,4 +15,20 @@ h1[tabindex="-1"]:focus {
 /* A Mermaid diagram (mermaid-diagrams.js) is hidden while it renders; one that cannot render keeps its source as code. */
 pre.mermaid[data-mermaid-state="pending"] {
     visibility: hidden;
+}
+
+/* A dialog with the class full-screen-on-phone, such as the edit and create dialogs of a subject (HomeBlaze.Components),
+   fills the screen of a phone, so that an editor gets its full width; small dialogs such as a confirmation keep their
+   size. The container in the selector outweighs the height rule of the create dialog. */
+@media (max-width: 599.98px) {
+    .mud-dialog-container .mud-dialog.full-screen-on-phone {
+        width: 100%;
+        max-width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        max-height: 100vh;
+        max-height: 100dvh;
+        margin: 0;
+        border-radius: 0;
+    }
 }

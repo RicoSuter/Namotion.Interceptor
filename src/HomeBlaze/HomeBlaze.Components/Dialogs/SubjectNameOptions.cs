@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Globalization;
 
 namespace HomeBlaze.Components.Dialogs;
 
@@ -10,8 +11,10 @@ namespace HomeBlaze.Components.Dialogs;
 /// <param name="ExistingNames">The names that are already used, with or without the suffix. The dialog rejects them.</param>
 public sealed record SubjectNameOptions(string Label, string Suffix, IReadOnlyCollection<string> ExistingNames)
 {
+    // The Windows set on every platform, because a folder on Linux is often shared with Windows;
+    // Path.GetInvalidFileNameChars() has only '/' and NUL there.
     private static readonly SearchValues<char> InvalidFileNameCharacters =
-        SearchValues.Create(Path.GetInvalidFileNameChars());
+        SearchValues.Create([.. Enumerable.Range(0, 32).Select(code => (char)code), '"', '<', '>', '|', ':', '*', '?', '\\', '/']);
 
     /// <summary>
     /// A rule that a name must fit in addition, or null when there is none. It gets the name without surrounding
@@ -21,7 +24,8 @@ public sealed record SubjectNameOptions(string Label, string Suffix, IReadOnlyCo
 
     /// <summary>
     /// Validates a name, ignoring surrounding whitespace: it must not be empty, must fit the <see cref="Rule"/>,
-    /// must be usable as a file name and must not equal an existing name, with or without the suffix, ignoring case.
+    /// must be usable as a file name on every platform and must not equal an existing name, with or without the suffix,
+    /// ignoring case.
     /// </summary>
     /// <returns>The error message, or null when the name is valid.</returns>
     public string? Validate(string? name)
@@ -64,6 +68,51 @@ public sealed record SubjectNameOptions(string Label, string Suffix, IReadOnlyCo
         }
 
         return name;
+    }
+
+    /// <summary>
+    /// Suggests a name for a new subject that represents a found device: <paramref name="preferredName"/> without
+    /// surrounding whitespace, with a space and a number from 2 appended while it is taken, when it has no control or
+    /// Unicode format characters, does not start with a dot and <see cref="Validate"/> accepts it; otherwise
+    /// <see cref="SuggestName(Type)"/>.
+    /// </summary>
+    public string SuggestName(string preferredName, Type type)
+    {
+        var trimmedName = preferredName.Trim();
+        if (!IsPlainName(trimmedName))
+        {
+            return SuggestName(type);
+        }
+
+        var name = trimmedName;
+        for (var number = 2; IsTaken(name); number++)
+        {
+            name = trimmedName + " " + number.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return Validate(name) is null ? name : SuggestName(type);
+    }
+
+    /// <summary>
+    /// Whether a name that a device announced shows as what it reads: format characters such as U+202E reorder
+    /// the text around them, and a leading dot hides the file.
+    /// </summary>
+    private static bool IsPlainName(string name)
+    {
+        if (name.StartsWith('.'))
+        {
+            return false;
+        }
+
+        foreach (var character in name)
+        {
+            if (char.IsControl(character) || CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.Format)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private bool IsTaken(string name)

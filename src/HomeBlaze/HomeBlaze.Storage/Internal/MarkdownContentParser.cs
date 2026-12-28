@@ -95,8 +95,7 @@ public sealed partial class MarkdownContentParser
         }
 
         var path = url.AsSpan(0, pathEnd);
-        if (path.IsEmpty || path.EndsWith(FileExtensions.Markdown, StringComparison.OrdinalIgnoreCase) ||
-            path.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase))
+        if (path.IsEmpty || StoragePath.IsMarkdown(path))
         {
             return LinkKind.Page;
         }
@@ -393,6 +392,9 @@ public sealed partial class MarkdownContentParser
         {
             // Nothing of this parse is published, so nothing would ever detach the subjects it created.
             ReleaseCreatedSince(state, 0);
+
+            // No snapshot lists what it applied to the subjects it updated in place, so the next parse applies it again.
+            ForgetAppliedSubjects(state);
             throw;
         }
     }
@@ -649,11 +651,6 @@ public sealed partial class MarkdownContentParser
         CancellationToken cancellationToken)
     {
         var block = segment.Block;
-        if (existing is not null && existing.GetType() == type && TryKeepUnchangedBlock(existing, segment, state))
-        {
-            return (existing, null);
-        }
-
         var registrationCount = state.RegistrationCount;
         var createdCount = state.CreatedCount;
         var errorBoxCount = state.ErrorBoxCount;
@@ -661,6 +658,19 @@ public sealed partial class MarkdownContentParser
         BlockError? error;
         try
         {
+            if (existing is not null && existing.GetType() == type &&
+                await TryKeepUnchangedBlockAsync(existing, segment, state, cancellationToken))
+            {
+                return (existing, null);
+            }
+
+            if (existing is not null)
+            {
+                // Remembered again once the block is applied without an error box. Until then its subject can have a part of
+                // the new content, also when this parse fails.
+                ForgetAppliedBlock(existing);
+            }
+
             // Everything that can be checked without an instance is checked before one is created or updated,
             // so that a block which can never be filled runs no constructor and changes no subject on the page.
             var slots = SlotMap.For(type);
@@ -691,19 +701,13 @@ public sealed partial class MarkdownContentParser
             }
             else
             {
-                error = await ApplyContentAsync(subject, slots, content, state, cancellationToken);
+                error = await ApplyContentAsync(subject, block, slots, content, state, cancellationToken);
                 if (error is null)
                 {
                     state.Register(block, block.Head!.Id, subject);
                     if (state.ErrorBoxCount == errorBoxCount)
                     {
                         RememberAppliedBlock(subject, segment, state, registrationCount);
-                    }
-                    else
-                    {
-                        // The remembered text is the one before the error, so keeping the block when its text returns
-                        // to it would keep the content that shows the error.
-                        ForgetAppliedBlock(subject);
                     }
 
                     return (subject, null);
@@ -800,6 +804,7 @@ public sealed partial class MarkdownContentParser
     {
         private readonly List<(int BlockIndex, string? Id, IInterceptorSubject Subject)> _registrations = [];
         private readonly List<IInterceptorSubject> _created = [];
+        private List<IInterceptorSubject>? _appliedSubjects;
         private readonly Dictionary<string, int> _nameOwners = new();
         private readonly string _source;
         private bool? _hasLoneCarriageReturn;
@@ -844,14 +849,13 @@ public sealed partial class MarkdownContentParser
         /// <summary>The text block that each HTML segment of this parse starts.</summary>
         public Dictionary<HtmlSegment, MarkdownTextBlock> TextBlocks { get; } = new(ReferenceEqualityComparer.Instance);
 
-        /// <summary>The HTML segment that starts each text block of this parse, the reverse of <see cref="TextBlocks"/>.</summary>
-        public Dictionary<MarkdownTextBlock, HtmlSegment> SegmentsByTextBlock { get; } = new(ReferenceEqualityComparer.Instance);
+        /// <summary>The subjects whose block this parse remembered as applied.</summary>
+        public List<IInterceptorSubject> RememberedSubjects { get; } = [];
 
-        public void AddTextBlock(HtmlSegment segment, MarkdownTextBlock textBlock)
-        {
-            TextBlocks[segment] = textBlock;
-            SegmentsByTextBlock[textBlock] = segment;
-        }
+        /// <summary>The content that this parse created or updated, by the index of the slot block or of the owner that holds it.</summary>
+        public Dictionary<int, MarkdownFragment> Fragments { get; } = new();
+
+        public void AddTextBlock(HtmlSegment segment, MarkdownTextBlock textBlock) => TextBlocks[segment] = textBlock;
 
         public int RegistrationCount => _registrations.Count;
 
@@ -865,6 +869,12 @@ public sealed partial class MarkdownContentParser
         public void AddCreated(IInterceptorSubject subject) => _created.Add(subject);
 
         public void AddErrorBox() => ErrorBoxCount++;
+
+        /// <summary>The subjects that this parse applied configuration to.</summary>
+        public IReadOnlyList<IInterceptorSubject> AppliedSubjects => _appliedSubjects ?? [];
+
+        /// <summary>Records that this parse applied configuration to the subject.</summary>
+        public void AddAppliedSubject(IInterceptorSubject subject) => (_appliedSubjects ??= []).Add(subject);
 
         /// <summary>The text of the page that this parse reads.</summary>
         public string Source => _source;

@@ -38,7 +38,8 @@ public partial class ValueMapCase : IConfigurable
 
     /// <summary>
     /// The text shown for the value, in which an expression between double braces, such as <c>{{ subject/ChargingPower }}</c>,
-    /// shows its value with the pipes <c>display</c> and <c>raw</c>. Without it the formatted value is shown.
+    /// shows its value with the pipes <c>display</c>, <c>raw</c> and <c>unit</c>. Without it the formatted value is
+    /// shown.
     /// </summary>
     [Configuration]
     [TextTemplate]

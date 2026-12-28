@@ -82,15 +82,23 @@ public class MethodMetadata
     public bool RequiresConfirmation { get; init; }
 
     /// <summary>
+    /// Whether only a person at a user interface can complete this method; see
+    /// <see cref="Attributes.OperationAttribute.RequiresUserInterface"/>.
+    /// </summary>
+    public bool RequiresUserInterface { get; init; }
+
+    /// <summary>
     /// What the operation is for, see <see cref="OperationPurpose"/>; <see cref="OperationPurpose.None"/> for a query and
     /// for an operation with a parameter that requires input.
     /// </summary>
     public OperationPurpose Purpose { get; init; }
 
     /// <summary>
-    /// The targets the method is excluded from, from its <see cref="ExcludeFromAttribute"/>; none by default.
+    /// Whether user interfaces list the method, such as with an operation button or in a picker; false when the method,
+    /// a method it overrides or an interface method it implements is marked <c>[Browsable(false)]</c>. A method that is
+    /// not browsable is still part of the subject's API and is called by its path. True by default.
     /// </summary>
-    public ExclusionTarget ExcludedFrom { get; init; }
+    public bool IsBrowsable { get; init; } = true;
 
     /// <summary>
     /// The method's parameter descriptors.
@@ -102,11 +110,6 @@ public class MethodMetadata
     /// For <c>Task&lt;T&gt;</c> return types this is <c>T</c>.
     /// </summary>
     public Type? ResultType { get; init; }
-
-    /// <summary>
-    /// Gets whether the method is excluded from any of the given targets.
-    /// </summary>
-    public bool IsExcludedFrom(ExclusionTarget target) => (ExcludedFrom & target) != 0;
 
     /// <summary>
     /// Invokes the method on the bound subject with the provided user-input parameters.

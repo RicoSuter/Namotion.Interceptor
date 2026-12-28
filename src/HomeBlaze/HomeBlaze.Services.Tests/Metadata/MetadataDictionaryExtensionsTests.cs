@@ -4,6 +4,7 @@ using System.Text.Json;
 using HomeBlaze.Components.Abstractions.Pages;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
+using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Services.Tests.Metadata;
 
@@ -322,9 +323,8 @@ public class MetadataDictionaryExtensionsTests
         var firstResult = Check();
 
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var result = Check();
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var result = false;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => result = Check());
 
         // Assert
         Assert.True(firstResult);

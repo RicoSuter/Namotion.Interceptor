@@ -293,6 +293,34 @@ public class RecentLogStoreTests
     }
 
     [Fact]
+    public void WhenEntryIsKept_ThenChangeVersionIncreases()
+    {
+        // Arrange
+        var store = new RecentLogStore();
+        var changeVersion = store.ChangeVersion;
+
+        // Act
+        store.Add("Category", LogLevel.Warning, default, "Warning", null);
+
+        // Assert
+        Assert.True(store.ChangeVersion > changeVersion);
+    }
+
+    [Fact]
+    public void WhenEntryIsBelowMinimumLevel_ThenChangeVersionIsUnchanged()
+    {
+        // Arrange
+        var store = new RecentLogStore();
+        var changeVersion = store.ChangeVersion;
+
+        // Act
+        store.Add("Category", LogLevel.Information, default, "Information", null);
+
+        // Assert
+        Assert.Equal(changeVersion, store.ChangeVersion);
+    }
+
+    [Fact]
     public void WhenEntriesAreAddedConcurrently_ThenAllAreCountedAndCapacityIsKept()
     {
         // Arrange

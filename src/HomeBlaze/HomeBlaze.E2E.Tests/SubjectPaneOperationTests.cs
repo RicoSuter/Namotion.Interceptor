@@ -59,6 +59,27 @@ public class SubjectPaneOperationTests
     }
 
     [Fact]
+    public async Task WhenAConfirmationOpensOnAPhone_ThenItKeepsItsSize()
+    {
+        // Arrange
+        var (page, pane) = await OpenPaneAsync(MotorPath);
+        var operation = Method(pane, "Restart Controller");
+        await Assertions.Expect(operation).ToBeEnabledAsync(new() { Timeout = PageLoadTimeout });
+        await operation.ClickAsync();
+        var dialog = page.Locator(".mud-dialog");
+        await Assertions.Expect(dialog).ToContainTextAsync("Restarts the motor controller", new() { Timeout = PageLoadTimeout });
+
+        // Act
+        await page.SetViewportSizeAsync(375, 812);
+
+        // Assert - only the dialogs that hold an editor fill the screen of a phone.
+        var height = await dialog.EvaluateAsync<double>("element => element.getBoundingClientRect().height");
+        Assert.True(height < 812, $"The confirmation is {height} px high on a phone of 812 px.");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Cancel", Exact = true }).ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0);
+    }
+
+    [Fact]
     public async Task WhenAConfirmationIsCanceled_ThenTheButtonIsEnabledAgain()
     {
         // Arrange

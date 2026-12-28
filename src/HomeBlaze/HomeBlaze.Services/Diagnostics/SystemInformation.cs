@@ -24,13 +24,6 @@ internal static class SystemInformation
         return RuntimeInformation.OSDescription;
     }
 
-    public static bool IsContainer()
-    {
-        return string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase) ||
-               File.Exists("/.dockerenv") ||
-               File.Exists("/run/.containerenv");
-    }
-
     /// <summary>
     /// Returns the cgroup memory limit, or null outside Linux, without a limit, or when it is not below the total memory.
     /// </summary>

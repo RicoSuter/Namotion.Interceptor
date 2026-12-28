@@ -1,12 +1,14 @@
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Components.Tests;
 
 public class ValueMapTests
 {
     // Conditions on the value need no graph; a path of a case leads nowhere here.
-    private static readonly SubjectPathResolver Resolver = new(() => null);
+    private static readonly SubjectPathResolver Resolver = new(InterceptorSubjectContext.Create(), () => null);
 
     private static ValueMapCase? Find(ValueMap map, object? value) =>
         map.FindCase(new ValueBinding(null, value, null), Resolver);
@@ -116,6 +118,20 @@ public class ValueMapTests
     }
 
     [Fact]
+    public void WhenCaseTextRoundsAValueAndGivesItAUnit_ThenTheTextShowsBoth()
+    {
+        // Arrange
+        var map = new ValueMap { Cases = [new ValueMapCase { Text = "{{ round(value) | unit:Watt }}" }] };
+        var binding = new ValueBinding(null, 242.56m, null);
+
+        // Act
+        var text = map.GetText(binding, Resolver, null);
+
+        // Assert
+        Assert.Equal("243 W", text);
+    }
+
+    [Fact]
     public void WhenCaseHasNoText_ThenTheMapGivesNoText()
     {
         // Arrange
@@ -131,6 +147,7 @@ public class ValueMapTests
     [Theory]
     [InlineData("value >", null, "When: expected a value after '>' at position 7")]
     [InlineData("value | raw", null, "When: A condition takes no pipes")]
+    [InlineData("value | unit:Watt", null, "When: A condition takes no pipes")]
     [InlineData("value/IsCharging", null, "When: 'value' has no members: write subject/... to read a property of its subject")]
     [InlineData("subject/", null, "When: expected a name after 'subject/'")]
     [InlineData("subject//IsCharging", null, "When: a path starts at the subject and cannot start with '/'")]
@@ -189,13 +206,7 @@ public class ValueMapTests
         map.FindCase(binding, Resolver);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var iteration = 0; iteration < 100; iteration++)
-        {
-            map.FindCase(binding, Resolver);
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => map.FindCase(binding, Resolver));
 
         // Assert
         Assert.Equal(0, allocated);
@@ -213,13 +224,7 @@ public class ValueMapTests
         map.FindCase(binding, Resolver);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var iteration = 0; iteration < 100; iteration++)
-        {
-            map.FindCase(binding, Resolver);
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => map.FindCase(binding, Resolver));
 
         // Assert
         Assert.Equal(0, allocated);

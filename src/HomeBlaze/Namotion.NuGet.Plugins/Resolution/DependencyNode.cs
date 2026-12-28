@@ -3,31 +3,9 @@ using NuGet.Versioning;
 namespace Namotion.NuGet.Plugins.Resolution;
 
 /// <summary>
-/// A node in the resolved dependency graph, representing a package and its transitive dependencies.
+/// A package of a resolved dependency graph.
 /// </summary>
-internal class DependencyNode
-{
-    /// <summary>
-    /// Initializes a new instance of the <see cref="DependencyNode"/> class.
-    /// </summary>
-    public DependencyNode(string packageName, NuGetVersion version)
-    {
-        PackageName = packageName;
-        Version = version;
-    }
-
-    /// <summary>
-    /// Gets the NuGet package identifier.
-    /// </summary>
-    public string PackageName { get; }
-
-    /// <summary>
-    /// Gets the resolved version of this package.
-    /// </summary>
-    public NuGetVersion Version { get; }
-
-    /// <summary>
-    /// Gets the list of transitive dependencies of this package.
-    /// </summary>
-    public List<DependencyNode> Dependencies { get; } = [];
-}
+/// <param name="PackageName">The NuGet package identifier.</param>
+/// <param name="Version">The resolved version.</param>
+/// <param name="Requirements">The dependencies this version declares with their version ranges, including those of the packages the host provides.</param>
+internal sealed record DependencyNode(string PackageName, NuGetVersion Version, IReadOnlyList<(string PackageId, VersionRange VersionRange)> Requirements);

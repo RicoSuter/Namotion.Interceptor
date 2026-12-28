@@ -46,6 +46,7 @@ Guides for building custom subjects, plugins, and UI components.
 
 - [Building Subjects](development/building-subjects.md): Creating custom subject types
 - [Configurable Subjects](development/configurable-subject.md): Subject serialization and persistence
+- [Subject Discovery](development/subject-discovery.md): Finding devices on the network for the Discover page of the create dialog
 - [Notifications](development/notifications.md): Notification channel interface
 - [Aspire](development/aspire.md): Development environment with Seq
 - [Testing the AI Agents](development/testing-ai-agents.md): Fakes and the opt-in integration tests of the AI agents
@@ -57,15 +58,21 @@ Per-device documentation and setup guides.
 - [Ecowitt](devices/Ecowitt.md): Ecowitt weather station gateways (GW1000/GW2000 family)
 - [FRITZ!Box](devices/FritzBox.md): AVM FRITZ!Box routers over the local TR-064 interface, with clients and presence, mesh access points, internet connection and WLANs
 - [GPIO](devices/Gpio.md): Raspberry Pi / Linux GPIO with optional MCP3008 and ADS1115 ADCs
+- [Hyundai Bluelink](devices/Bluelink.md): Hyundai electric vehicles in Europe, with charging and climate commands
 - [Luxtronik](devices/Luxtronik.md): Luxtronik 2.1 heat pumps (Alpha Innotec, Novelan) via the Smart Home Interface, read only
 - [myStrom](devices/MyStrom.md): myStrom WiFi switches with power metering
 - [Nuki](devices/Nuki.md): Nuki smart locks, Smart Doors and Openers through the local bridge HTTP API
+- [NUT](devices/Nut.md): UPS through a Network UPS Tools server: battery, runtime, power and status, read only
 - [Pushover](devices/Pushover.md): Push notifications to phones and desktops, one target per user or group key
 - [Philips Hue](devices/PhilipsHue.md): Hue Bridge: lights, rooms, motion and button sensors
 - [Shelly](devices/Shelly.md): Shelly Gen2+ devices via the RPC API
+- [Shelly BLU](devices/ShellyBlu.md): Shelly BLU buttons over Bluetooth LE, relayed by Shelly devices
 - [Sonos](devices/Sonos.md): Sonos households over the local UPnP API: rooms with their satellites, groups, playback, favorites and live events
 - [SunSpec](devices/SunSpec.md): SunSpec inverters, meters and batteries (SolarEdge and others) via Modbus TCP, read only
+- [Tesla](devices/Tesla.md): Tesla vehicles through the Owner API, read only and without waking the vehicle
+- [UniFi](devices/UniFi.md): UniFi OS consoles through the official Network API with an API key: devices, clients with presence, networks and Wi-Fi networks
 - [Wallbox](devices/Wallbox.md): Wallbox EV chargers via the cloud API
+- [Z-Wave](devices/ZWave.md): Z-Wave networks on a USB stick or a network bridge: switches, dimmers, shutters, meters, sensors, alarms and buttons
 
 ### Architecture
 

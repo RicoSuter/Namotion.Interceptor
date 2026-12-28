@@ -1,0 +1,91 @@
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(ClaudeCliProvider))]
+@implements ISubjectEditComponent
+
+@if (Provider is not null)
+{
+    <MudForm>
+        <MudTextField T="string" Label="Name" @bind-Value="_name" @bind-Value:after="OnChanged" Immediate="true"
+                      HelperText="Shown as the provider's title. Empty: Claude CLI." />
+        <MudTextField T="string" Label="Claude CLI path" @bind-Value="_cliPath" @bind-Value:after="OnChanged" Immediate="true" Class="mt-4"
+                      HelperText="The claude executable of the user HomeBlaze runs as; it must be logged in."
+                      Required="true" RequiredError="The CLI path is required" />
+        <MudTextField T="string" Label="Fallback model" @bind-Value="_fallbackModel" @bind-Value:after="OnChanged" Immediate="true" Class="mt-4"
+                      HelperText="Used when the model is overloaded. Empty: none." />
+        <DefaultModelField @bind-Value="_model" @bind-Value:after="OnChanged"
+                           HelperText="Used by agents that set no model. Empty: CLI default. Aliases such as opus, sonnet or haiku work." />
+    </MudForm>
+}
+
+@code {
+    private string? _name;
+    private string _cliPath = string.Empty;
+    private string? _fallbackModel;
+    private string? _model;
+    private bool _isDirty;
+    private bool _wasValid = true;
+
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    public event Action<bool>? IsValidChanged;
+
+    public event Action<bool>? IsDirtyChanged;
+
+    public bool IsDirty => _isDirty;
+
+    public bool IsValid => !string.IsNullOrWhiteSpace(_cliPath);
+
+    private ClaudeCliProvider? Provider => Subject as ClaudeCliProvider;
+
+    protected override void OnInitialized()
+    {
+        if (Provider is not { } provider)
+        {
+            return;
+        }
+
+        _name = provider.Name;
+        _cliPath = provider.CliPath;
+        _fallbackModel = provider.FallbackModel;
+        _model = provider.Model;
+        _wasValid = IsValid;
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Provider is not { } provider || !IsValid)
+        {
+            return Task.CompletedTask;
+        }
+
+        provider.Name = NullIfBlank(_name);
+        provider.CliPath = _cliPath.Trim();
+        provider.FallbackModel = NullIfBlank(_fallbackModel);
+        provider.Model = NullIfBlank(_model);
+        _isDirty = false;
+        IsDirtyChanged?.Invoke(false);
+        return Task.CompletedTask;
+    }
+
+    private void OnChanged()
+    {
+        if (!_isDirty)
+        {
+            _isDirty = true;
+            IsDirtyChanged?.Invoke(true);
+        }
+
+        // Raised on transitions only, because the host re-renders its save button on each event.
+        var isValid = IsValid;
+        if (isValid != _wasValid)
+        {
+            _wasValid = isValid;
+            IsValidChanged?.Invoke(isValid);
+        }
+    }
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

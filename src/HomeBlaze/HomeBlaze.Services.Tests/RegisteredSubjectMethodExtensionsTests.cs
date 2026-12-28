@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
@@ -23,7 +24,7 @@ public class RegisteredSubjectMethodExtensionsTests
         var registered = subject.TryGetRegisteredSubject()!;
 
         // Act
-        var all = registered.GetAllMethods(ExclusionTarget.UserInterface);
+        var all = registered.GetAllMethods(browsableOnly: true);
 
         // Assert
         Assert.Equal(new[] { "Object", "Interface", "Subclass" }, all.Select(method => method.Title));
@@ -37,7 +38,7 @@ public class RegisteredSubjectMethodExtensionsTests
         AddOperation(registered, "Remove", OperationPurpose.None, position: 0);
 
         // Act
-        var deleteOperation = registered.GetDeleteOperation(ExclusionTarget.UserInterface);
+        var deleteOperation = registered.GetDeleteOperation(browsableOnly: true);
 
         // Assert
         Assert.Null(deleteOperation);
@@ -52,26 +53,26 @@ public class RegisteredSubjectMethodExtensionsTests
         AddOperation(registered, "First", OperationPurpose.Delete, position: 1);
 
         // Act
-        var deleteOperation = registered.GetDeleteOperation(ExclusionTarget.UserInterface);
+        var deleteOperation = registered.GetDeleteOperation(browsableOnly: true);
 
         // Assert
         Assert.Equal("First", deleteOperation?.Title);
     }
 
     [Fact]
-    public void WhenTheDeleteOperationIsExcludedFromTheTarget_ThenGetDeleteOperationReturnsNull()
+    public void WhenTheDeleteOperationIsNotBrowsable_ThenOnlyGetDeleteOperationForAllMethodsReturnsIt()
     {
         // Arrange
         var registered = new NoMethodsSubject(CreateContext()).TryGetRegisteredSubject()!;
-        AddOperation(registered, "Remove", OperationPurpose.Delete, position: 0, ExclusionTarget.UserInterface);
+        AddOperation(registered, "Remove", OperationPurpose.Delete, position: 0, isBrowsable: false);
 
         // Act
-        var forUserInterface = registered.GetDeleteOperation(ExclusionTarget.UserInterface);
-        var forAgents = registered.GetDeleteOperation(ExclusionTarget.Agents);
+        var browsable = registered.GetDeleteOperation(browsableOnly: true);
+        var any = registered.GetDeleteOperation(browsableOnly: false);
 
         // Assert
-        Assert.Null(forUserInterface);
-        Assert.Equal("Remove", forAgents?.Title);
+        Assert.Null(browsable);
+        Assert.Equal("Remove", any?.Title);
     }
 
     [Fact]
@@ -84,8 +85,8 @@ public class RegisteredSubjectMethodExtensionsTests
         AddOperation(registered, "First", OperationPurpose.None, position: 1);
 
         // Act
-        var all = registered.GetAllMethods(ExclusionTarget.UserInterface);
-        var withoutPurpose = registered.GetAllMethods(ExclusionTarget.UserInterface, excludeMethodsWithPurpose: true);
+        var all = registered.GetAllMethods(browsableOnly: true);
+        var withoutPurpose = registered.GetAllMethods(browsableOnly: true, excludeMethodsWithPurpose: true);
 
         // Assert
         Assert.Equal(new[] { "Remove", "First", "Second" }, all.Select(method => method.Title));
@@ -94,7 +95,7 @@ public class RegisteredSubjectMethodExtensionsTests
 
     private static void AddOperation(
         RegisteredSubject registered, string name, OperationPurpose purpose, int position,
-        ExclusionTarget excludedFrom = ExclusionTarget.None)
+        bool isBrowsable = true)
     {
         var operation = new MethodMetadata(_ => null)
         {
@@ -103,7 +104,7 @@ public class RegisteredSubjectMethodExtensionsTests
             PropertyName = name,
             Title = name,
             Position = position,
-            ExcludedFrom = excludedFrom,
+            IsBrowsable = isBrowsable,
         };
 
         registered.AddProperty(name, typeof(MethodMetadata), _ => operation, null);
@@ -129,7 +130,7 @@ public class RegisteredSubjectMethodExtensionsTests
         var registered = subject.TryGetRegisteredSubject()!;
 
         // Act
-        var methods = registered.GetAllMethods(ExclusionTarget.UserInterface);
+        var methods = registered.GetAllMethods(browsableOnly: true);
 
         // Assert
         Assert.Equal(3, methods.Count);
@@ -156,7 +157,7 @@ public class RegisteredSubjectMethodExtensionsTests
         registered.AddProperty("DynamicOp", typeof(MethodMetadata), _ => dynamicMetadata, null);
 
         // Act
-        var methods = registered.GetAllMethods(ExclusionTarget.UserInterface);
+        var methods = registered.GetAllMethods(browsableOnly: true);
 
         // Assert — dynamic method should appear first (Position = 0) alongside the 3 attribute-based methods
         Assert.Equal(4, methods.Count);
@@ -241,45 +242,30 @@ public class RegisteredSubjectMethodExtensionsTests
     }
 
     [Fact]
-    public void WhenMethodsAreListedForTheUserInterface_ThenTheMethodsExcludedFromItAreLeftOut()
+    public void WhenOnlyBrowsableMethodsAreListed_ThenTheMethodsThatAreNotBrowsableAreLeftOut()
     {
         // Arrange
-        var registered = new MethodExclusionTestSubject(CreateContext()).TryGetRegisteredSubject()!;
+        var registered = new BrowsableMethodTestSubject(CreateContext()).TryGetRegisteredSubject()!;
 
         // Act
-        var methods = registered.GetAllMethods(ExclusionTarget.UserInterface);
+        var browsable = registered.GetAllMethods(browsableOnly: true);
+        var all = registered.GetAllMethods(browsableOnly: false);
 
         // Assert
-        Assert.Equal(new[] { "Everywhere", "Not For Agents" }, methods.Select(method => method.Title));
-    }
-
-    [Fact]
-    public void WhenMethodsAreListedForAgents_ThenTheMethodsExcludedFromThemAreLeftOut()
-    {
-        // Arrange
-        var registered = new MethodExclusionTestSubject(CreateContext()).TryGetRegisteredSubject()!;
-
-        // Act
-        var methods = registered.GetAllMethods(ExclusionTarget.Agents);
-
-        // Assert
-        Assert.Equal(new[] { "Everywhere", "Not In User Interface" }, methods.Select(method => method.Title));
+        Assert.Equal(new[] { "Everywhere" }, browsable.Select(method => method.Title));
+        Assert.Equal(new[] { "Everywhere", "Not Browsable" }, all.Select(method => method.Title));
     }
 }
 
 [InterceptorSubject]
-public partial class MethodExclusionTestSubject
+public partial class BrowsableMethodTestSubject
 {
     [Operation(Title = "Everywhere", Position = 1)]
     public void Everywhere() { }
 
-    [Operation(Title = "Not In User Interface", Position = 2)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
-    public void NotInUserInterface() { }
-
-    [Query(Title = "Not For Agents", Position = 3)]
-    [ExcludeFrom(ExclusionTarget.Agents)]
-    public string NotForAgents() => "result";
+    [Operation(Title = "Not Browsable", Position = 2)]
+    [Browsable(false)]
+    public void NotBrowsable() { }
 }
 
 [InterceptorSubject]

@@ -46,6 +46,7 @@ namespace Namotion.Interceptor.Registry.Abstractions
         public bool HasPublicSetter { get; }
         public bool HasSetter { get; }
         public bool IsAttribute { get; }
+        public bool IsInlinePathsProperty { get; }
         public bool IsSubjectCollection { get; }
         public bool IsSubjectDictionary { get; }
         public bool IsSubjectReference { get; }
@@ -174,6 +175,7 @@ namespace Namotion.Interceptor.Registry.Paths
                 "Index"})]
         public static System.Collections.Generic.IEnumerable<System.ValueTuple<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty, object?>> GetPropertiesFromPaths(this Namotion.Interceptor.Registry.Paths.PathProviderBase pathProvider, Namotion.Interceptor.Registry.Abstractions.RegisteredSubject rootSubject, System.Collections.Generic.IEnumerable<string> paths) { }
         public static bool HasPath(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, Namotion.Interceptor.Registry.Paths.PathProviderBase pathProvider, Namotion.Interceptor.IInterceptorSubject rootSubject) { }
+        public static bool IsBareInlineKeySpelling(this Namotion.Interceptor.Registry.Paths.PathProviderBase pathProvider, string keyText, string ownSegment) { }
         [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
                 "segment",
                 "index"})]
@@ -207,5 +209,6 @@ namespace Namotion.Interceptor.Registry.Paths
     {
         public static bool IsPropertyEffectivelyIncluded(this Namotion.Interceptor.Registry.Paths.IPathProvider pathProvider, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static bool IsPropertyIncluded(this Namotion.Interceptor.Registry.Paths.IPathProvider pathProvider, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
+        public static bool TryGetEffectivelyIncludedSegment(this Namotion.Interceptor.Registry.Paths.PathProviderBase pathProvider, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? segment) { }
     }
 }

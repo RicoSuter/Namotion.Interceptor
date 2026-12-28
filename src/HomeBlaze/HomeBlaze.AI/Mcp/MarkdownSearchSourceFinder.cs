@@ -49,7 +49,7 @@ internal sealed class MarkdownSearchSourceFinder
             // Agents neither change nor find the metadata of agents, see AgentMetadataAccess; the parents are walked only
             // for notes, as most subjects have none.
             var notes = TryGetNotes(registered);
-            if (notes is not null && _forAgents && registered.Subject.TryGetFirstParentOrSelf<LlmAgentBase>() is not null)
+            if (notes is not null && _forAgents && registered.Subject.TryGetFirstParentOrSelf<LlmAgent>() is not null)
             {
                 notes = null;
             }

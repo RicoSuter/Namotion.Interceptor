@@ -26,7 +26,7 @@ internal sealed class PollingManager : IAsyncDisposable
     private readonly PollingMetrics _metrics;
     private readonly Action<Exception> _reportError;
 
-    private readonly ConcurrentDictionary<string, PollingItem> _pollingItems = new();
+    private readonly ConcurrentDictionary<(PropertyReference Property, NodeId NodeId), PollingItem> _pollingItems = new();
     private readonly Lock _pollingItemsMutationLock = new();
     private readonly PeriodicTimer _timer;
     private readonly CancellationTokenSource _cts = new();
@@ -121,12 +121,10 @@ internal sealed class PollingManager : IAsyncDisposable
     /// </summary>
     public void AddItem(MonitoredItem monitoredItem)
     {
-        var key = monitoredItem.StartNodeId.ToString();
-
         // Extract RegisteredSubjectProperty from handle
         if (monitoredItem.Handle is not RegisteredSubjectProperty property)
         {
-            _logger.LogWarning("Cannot add item {NodeId} to polling - invalid handle", key);
+            _logger.LogWarning("Cannot add item {NodeId} to polling - invalid handle", monitoredItem.StartNodeId);
             return;
         }
 
@@ -136,9 +134,9 @@ internal sealed class PollingManager : IAsyncDisposable
             LastValue: null
         );
 
-        if (TryAddPollingItem(key, pollingItem))
+        if (TryAddPollingItem(pollingItem))
         {
-            _logger.LogInformation("Added node {NodeId} to polling fallback (subscription not supported)", key);
+            _logger.LogInformation("Added node {NodeId} to polling fallback (subscription not supported)", monitoredItem.StartNodeId);
         }
     }
 
@@ -149,7 +147,7 @@ internal sealed class PollingManager : IAsyncDisposable
     {
         foreach (var kvp in _pollingItems)
         {
-            if (kvp.Value.Property.Reference.Subject == subject)
+            if (kvp.Key.Property.Subject == subject)
             {
                 TryRemovePollingItem(kvp.Key);
             }
@@ -306,8 +304,7 @@ internal sealed class PollingManager : IAsyncDisposable
         // Use TryUpdate to handle concurrent removal safely (matching pattern in ProcessValueChange)
         foreach (var item in _pollingItems.Values.ToArray())
         {
-            var key = item.NodeId.ToString();
-            _pollingItems.TryUpdate(key, item with { LastValue = null }, item);
+            _pollingItems.TryUpdate(item.Key, item with { LastValue = null }, item);
             // If TryUpdate fails, item was removed or modified concurrently - skip silently
         }
     }
@@ -396,10 +393,9 @@ internal sealed class PollingManager : IAsyncDisposable
         {
             // Update cached value atomically - only if item still exists and hasn't changed
             // This prevents resurrection of items removed between snapshot and processing
-            var key = pollingItem.NodeId.ToString();
             var updatedItem = pollingItem with { LastValue = newValue };
 
-            if (!_pollingItems.TryUpdate(key, updatedItem, pollingItem))
+            if (!_pollingItems.TryUpdate(pollingItem.Key, updatedItem, pollingItem))
             {
                 // Item was removed or modified concurrently - skip notification
                 _logger.LogTrace("Skipping update for concurrently modified/removed item {NodeId}", pollingItem.NodeId);
@@ -412,7 +408,8 @@ internal sealed class PollingManager : IAsyncDisposable
             {
                 try
                 {
-                    s.property.SetValueFromSource(s.source, s.timestamp, s.receivedTimestamp, s.value);
+                    var propertyValue = s.manager._configuration.ValueConverter.ConvertToPropertyValue(s.value, s.property);
+                    s.property.SetValueFromSource(s.source, s.timestamp, s.receivedTimestamp, propertyValue);
                 }
                 catch (Exception e)
                 {
@@ -439,11 +436,11 @@ internal sealed class PollingManager : IAsyncDisposable
         }
     }
 
-    private bool TryAddPollingItem(string key, PollingItem item)
+    private bool TryAddPollingItem(PollingItem item)
     {
         lock (_pollingItemsMutationLock)
         {
-            if (Volatile.Read(ref _disposed) == 1 || !_pollingItems.TryAdd(key, item))
+            if (Volatile.Read(ref _disposed) == 1 || !_pollingItems.TryAdd(item.Key, item))
             {
                 return false;
             }
@@ -453,7 +450,7 @@ internal sealed class PollingManager : IAsyncDisposable
         }
     }
 
-    private void TryRemovePollingItem(string key)
+    private void TryRemovePollingItem((PropertyReference Property, NodeId NodeId) key)
     {
         lock (_pollingItemsMutationLock)
         {
@@ -510,5 +507,9 @@ internal sealed class PollingManager : IAsyncDisposable
         NodeId NodeId,
         RegisteredSubjectProperty Property,
         object? LastValue
-    );
+    )
+    {
+        // Not the node or the property alone: properties can share a node, and a property can match several nodes.
+        public (PropertyReference Property, NodeId NodeId) Key => (Property.Reference, NodeId);
+    }
 }

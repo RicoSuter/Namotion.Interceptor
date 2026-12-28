@@ -11,35 +11,37 @@ namespace HomeBlaze.Services;
 public static class RegisteredSubjectMethodExtensions
 {
     /// <summary>
-    /// Gets the methods (operations and queries) of the subject that are offered to the target, so not excluded from
-    /// it, ordered by Position. With <paramref name="excludeMethodsWithPurpose"/>, the methods that have a purpose other
-    /// than <see cref="OperationPurpose.None"/> are left out.
+    /// Gets the methods (operations and queries) of the subject, ordered by Position. With
+    /// <paramref name="browsableOnly"/>, the methods that are not <see cref="MethodMetadata.IsBrowsable"/> are left out,
+    /// and with <paramref name="excludeMethodsWithPurpose"/>, the methods that have a purpose other than
+    /// <see cref="OperationPurpose.None"/>.
     /// </summary>
     public static IReadOnlyList<MethodMetadata> GetAllMethods(
-        this RegisteredSubject subject, ExclusionTarget target, bool excludeMethodsWithPurpose = false)
+        this RegisteredSubject subject, bool browsableOnly, bool excludeMethodsWithPurpose = false)
     {
         return subject.Properties
             .Where(CanContainMethodMetadata)
             .Select(property => property.GetValue())
             .OfType<MethodMetadata>()
-            .Where(method => !method.IsExcludedFrom(target) &&
+            .Where(method => (!browsableOnly || method.IsBrowsable) &&
                 (!excludeMethodsWithPurpose || method.Purpose == OperationPurpose.None))
             .OrderBy(method => method.Position)
             .ToList();
     }
 
     /// <summary>
-    /// Gets the delete operation of the subject that is offered to the target: the operation whose purpose is
-    /// <see cref="OperationPurpose.Delete"/>, the one with the lowest position when there are several (an arbitrary one of
-    /// those with equal positions), or null when it has none.
+    /// Gets the delete operation of the subject: the operation whose purpose is <see cref="OperationPurpose.Delete"/>, the
+    /// one with the lowest position when there are several (an arbitrary one of those with equal positions), or null when
+    /// it has none. With <paramref name="browsableOnly"/>, an operation that is not
+    /// <see cref="MethodMetadata.IsBrowsable"/> is not considered.
     /// </summary>
-    public static MethodMetadata? GetDeleteOperation(this RegisteredSubject subject, ExclusionTarget target)
+    public static MethodMetadata? GetDeleteOperation(this RegisteredSubject subject, bool browsableOnly)
     {
         MethodMetadata? deleteOperation = null;
         foreach (var property in subject.Properties)
         {
             if (property.TryGetMethodMetadata() is { Kind: MethodKind.Operation, Purpose: OperationPurpose.Delete } method &&
-                !method.IsExcludedFrom(target) &&
+                (!browsableOnly || method.IsBrowsable) &&
                 (deleteOperation is null || method.Position < deleteOperation.Position))
             {
                 deleteOperation = method;

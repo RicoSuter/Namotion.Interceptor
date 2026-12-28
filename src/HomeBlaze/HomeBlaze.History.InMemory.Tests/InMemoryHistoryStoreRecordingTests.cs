@@ -36,8 +36,8 @@ public class InMemoryHistoryStoreRecordingTests
         // The resolver reads the root lazily, so it can be built before the manager that owns it,
         // and RootManager registers it into the context.
         RootManager? rootManager = null;
-        var pathResolver = new SubjectPathResolver(() => rootManager!.Root);
-        rootManager = new RootManager(typeRegistry, serializer, context, pathResolver, null);
+        var pathResolver = new SubjectPathResolver(context, () => rootManager!.Root);
+        rootManager = new RootManager(typeRegistry, serializer, context, pathResolver, new HomeBlaze.Services.Messaging.EventBus(), null);
         context.WithService(() => rootManager);
 
         // PropertyAttributeInitializer turns the C# [State] attribute into the KnownAttributes.State
@@ -105,6 +105,87 @@ public class InMemoryHistoryStoreRecordingTests
         store.QueryAsync(
             new HistoryQuery(propertyPath, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddMinutes(1)),
             CancellationToken.None).GetAwaiter().GetResult();
+
+    [Fact]
+    public async Task WhenTheStoreCannotStart_ThenNobodyHasToWaitForItsRecording()
+    {
+        // Arrange: nothing resolves the paths.
+        var store = new InMemoryHistoryStoreSubject(NullLogger<InMemoryHistoryStoreSubject>.Instance);
+
+        // Act
+        await ((IHostedService)store).StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => !store.IsRecording);
+
+        // Assert
+        Assert.Equal("Error", store.Status);
+    }
+
+    [Theory]
+    [InlineData(true, "Running")]
+    [InlineData(false, "Disabled")]
+    public async Task WhenTheStoreIsSwitchedWhileItRuns_ThenItRecordsAsItWasStarted(bool isEnabled, string status)
+    {
+        // Arrange
+        var (context, _, _) = CreateGraph();
+        var store = CreateStore(context);
+        store.IsEnabled = isEnabled;
+        var hostedService = (IHostedService)store;
+        try
+        {
+            await hostedService.StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(() => store.Status == status && store.ExecuteTask!.IsCompleted == !isEnabled);
+
+            // Act
+            store.IsEnabled = !isEnabled;
+
+            // Assert: the setting is read at the start.
+            Assert.Equal(isEnabled, store.IsRecording);
+        }
+        finally
+        {
+            await hostedService.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheStoreStopsAndStartsAgain_ThenItRecordsOnlyBetweenStartAndStop()
+    {
+        // Arrange
+        var (context, _, _) = CreateGraph();
+        var store = CreateStore(context);
+        var hostedService = (IHostedService)store;
+        try
+        {
+            await hostedService.StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(() => store.Status == "Running");
+
+            // Act
+            await hostedService.StopAsync(CancellationToken.None);
+            var isRecordingAfterStop = store.IsRecording;
+            await hostedService.StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(() => store.Status == "Running");
+
+            // Assert
+            Assert.False(isRecordingAfterStop);
+            Assert.True(store.IsRecording);
+        }
+        finally
+        {
+            await hostedService.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenTheStoreHasNotStarted_ThenItRecordsOnlyWhenItIsEnabled(bool isEnabled)
+    {
+        // Arrange
+        var store = new InMemoryHistoryStoreSubject(NullLogger<InMemoryHistoryStoreSubject>.Instance) { IsEnabled = isEnabled };
+
+        // Act & Assert
+        Assert.Equal(isEnabled, ((IHistoryStore)store).IsRecording);
+    }
 
     [Fact]
     public void WhenConstructed_ThenTitleIsRenderedForInMemoryHistory()
