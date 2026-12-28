@@ -95,19 +95,21 @@ public class VirtualExpressionTests
         Assert.True(evaluations > evaluationsBefore);
     }
 
-    [Fact]
-    public void WhenAnExpressionIsEvaluated_ThenItComputesWithTheValuesOfItsPaths()
+    [Theory]
+    [InlineData("/Meter/Power * 2", 42)]
+    [InlineData("round(/Meter/Power / 2)", 11)]
+    public void WhenAnExpressionIsEvaluated_ThenItComputesWithTheValuesOfItsPaths(string text, int expected)
     {
         // Arrange
         var graph = new VirtualTestGraph();
         graph.Add("Meter", new TestMeter { Power = 21 });
-        Assert.True(VirtualExpression.TryParse("/Meter/Power * 2", out var expression, out _));
+        Assert.True(VirtualExpression.TryParse(text, out var expression, out _));
 
         // Act
         var value = VirtualExpression.Evaluate(expression, graph.Resolver, graph.Root);
 
         // Assert
-        Assert.Equal(42m, value.Value);
+        Assert.Equal((decimal)expected, value.Value);
     }
 
     [Theory]

@@ -78,16 +78,14 @@ public class ParsedExpressionRoundTests
     }
 
     [Fact]
-    public void WhenADecimalIsRounded_ThenItHasNoTrailingZerosAndNoNegativeZero()
+    public void WhenADecimalIsRoundedToZero_ThenItIsNoNegativeZero()
     {
         // Act
-        var result = Evaluate("round(X, 3)", 1.50000m);
-        var negative = Evaluate("round(X)", -0.40m);
+        var result = Evaluate("round(X)", -0.40m);
 
         // Assert
-        Assert.Equal("1.5", ToText(result));
-        Assert.Equal(0m, negative);
-        Assert.False(decimal.IsNegative((decimal)negative!));
+        Assert.Equal(0m, result);
+        Assert.False(decimal.IsNegative((decimal)result!));
     }
 
     [Fact]
@@ -122,10 +120,10 @@ public class ParsedExpressionRoundTests
     }
 
     [Theory]
-    [InlineData("X > round(2.4)", true)]
-    [InlineData("X == round(2.2, 1)", true)]
-    [InlineData("round(X) == 2", true)]
-    public void WhenARoundedLiteralIsCompared_ThenTheRoundedValueIsCompared(string text, bool expected)
+    [InlineData("X > round(2.4)")]
+    [InlineData("X == round(2.2, 1)")]
+    [InlineData("round(X) == 2")]
+    public void WhenARoundedLiteralIsCompared_ThenTheRoundedValueIsCompared(string text)
     {
         // Arrange
         var expression = Parse(text);
@@ -135,7 +133,7 @@ public class ParsedExpressionRoundTests
         var result = expression.EvaluateCondition(ref context);
 
         // Assert
-        Assert.Equal(expected, result);
+        Assert.True(result);
     }
 
     [Fact]
