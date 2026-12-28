@@ -262,7 +262,7 @@ person.LastName = "Doe";
 
 - When a derived property attaches, its getter is evaluated and every intercepted property it reads is recorded as a dependency
 - The attach does not publish its first value, unless a tracked dependency changed it while the subject attached. A reader can find the subject before its derived properties are attached, so the getter is also evaluated before the subject becomes resolvable. A change since then is published after the structural write that attached the subject, with that earlier value as the old value
-- Attaching changes the graph state of the subject, so a getter that reads its parents or its registration publishes on attach when its value changes. `RecalculateDerivedProperty()` called while the subject attaches counts as a change too. A value that differs for any other reason (a new object without value equality, a counter, a context service) publishes nothing on attach; the next recalculation publishes it, from the value before the attach
+- Attaching changes the graph state of the subject, so a getter that reads its parents or its registration publishes on attach when its value changes. `RecalculateDerivedProperty()` called after that earlier value was taken counts as a change too. A value that differs for any other reason (a new object without value equality, a counter, a context service) publishes nothing on attach; the next recalculation publishes it, from the value before the attach
 - When a dependency is written, the derived property is recalculated once the write completed, and its dependencies are recorded again
 - If the derived value changes, a change event is published through the derived property's own subject, with a local origin
 

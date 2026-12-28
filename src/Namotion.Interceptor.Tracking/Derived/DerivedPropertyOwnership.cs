@@ -879,7 +879,7 @@ internal static class DerivedPropertyOwnership
         var newValue = evaluation.Value;
         var hadValue = data.HasValue;
         var oldValue = hadValue ? data.LastKnownValue : GetDefault(property.Metadata.Type);
-        if (evaluation.DiffersFromBaseline)
+        if (evaluation.DiffersFromBaseline || (!hadValue && data.HasAttachBaseline))
         {
             oldValue = data.AttachBaseline;
         }
