@@ -181,8 +181,15 @@ public sealed class ModbusSubjectClientSource : SubjectSourceBase, IFaultInjecta
         }
 
         // Cancels the poll loop first, so a reconnect in flight stops before the ownership is released.
-        base.Dispose();
-        DisposeResources();
+        // In a finally because the base rethrows a monitor's unregister failure after it has completed.
+        try
+        {
+            base.Dispose();
+        }
+        finally
+        {
+            DisposeResources();
+        }
     }
 
     private async Task OpenSessionAsync(CancellationToken cancellationToken)
