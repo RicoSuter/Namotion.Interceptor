@@ -209,6 +209,7 @@ public sealed partial class MarkdownContentParser
     /// </summary>
     private async Task<BlockError?> ApplyContentAsync(
         IInterceptorSubject subject,
+        MarkdownBlock owner,
         SlotMap slots,
         BlockContent content,
         ParseState state,
@@ -247,7 +248,7 @@ public sealed partial class MarkdownContentParser
         if (content.DefaultContent.Count > 0)
         {
             var existing = slots.Default!.GetValue(subject) as IInterceptorSubject;
-            var fragment = await CreateFragmentAsync(existing, content.DefaultContent, state, cancellationToken);
+            var fragment = await CreateFragmentAsync(existing, owner, content.DefaultContent, state, cancellationToken);
             SetSlotValues(subject, slots.Default, [fragment]);
             filled.Add(slots.Default);
         }
@@ -273,7 +274,7 @@ public sealed partial class MarkdownContentParser
     {
         if (slot.IsOpen)
         {
-            return (await CreateFragmentAsync(existing, segment.Content, state, cancellationToken), null);
+            return (await CreateFragmentAsync(existing, segment.Block, segment.Content, state, cancellationToken), null);
         }
 
         var result = await CreateBlockSubjectAsync(
@@ -292,9 +293,11 @@ public sealed partial class MarkdownContentParser
         return result;
     }
 
-    // The fragment of a slot is kept across parses, so that the subjects in it are found again by their key.
+    // The fragment of a slot is kept across parses, so that the subjects in it are found again by their key. The block is
+    // the slot block that holds the content, or the owner for its loose content.
     private async Task<MarkdownFragment> CreateFragmentAsync(
         IInterceptorSubject? existing,
+        MarkdownBlock block,
         IReadOnlyList<MarkdownSegment> content,
         ParseState state,
         CancellationToken cancellationToken)
@@ -303,14 +306,23 @@ public sealed partial class MarkdownContentParser
         var children = await BuildChildrenAsync(content, fragment.Children, state, cancellationToken);
 
         // A fragment that is reused is on the page, so this attaches and detaches the subjects in it. Without
-        // the execution flow, see CreateOrUpdateAsync.
-        using (ExecutionContext.SuppressFlow())
+        // the execution flow, see CreateOrUpdateAsync. Equal children are not assigned, which would publish a change.
+        if (!HasSameChildren(fragment.Children, children))
         {
-            fragment.Children = children;
+            using (ExecutionContext.SuppressFlow())
+            {
+                fragment.Children = children;
+            }
         }
 
+        state.Fragments[block.Index] = fragment;
         return fragment;
     }
+
+    private static bool HasSameChildren(
+        IDictionary<string, IInterceptorSubject> first, IDictionary<string, IInterceptorSubject> second) =>
+        first.Count == second.Count &&
+        first.Zip(second, static (a, b) => a.Key == b.Key && ReferenceEquals(a.Value, b.Value)).All(static isSame => isSame);
 
     // A block with a name takes the value that the block of that name created before, wherever it is in the slot
     // now. A block without a name takes the next value that no name created, so those are reused by position

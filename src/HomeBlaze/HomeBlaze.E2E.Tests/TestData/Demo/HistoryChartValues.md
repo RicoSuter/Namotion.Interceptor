@@ -18,6 +18,10 @@ The subject `HistoryValues` next to this page is the file `HistoryValues.json`, 
 ::: Series Path=../HistoryValues/CrossingZero Label="Crossing zero"
 ::
 
+:: HomeBlaze.History.Blazor.HistoryChart#lowcrossing Range=1h Bucket=Raw Height=100
+::: Series Path=../HistoryValues/CrossingZero Label="Low chart"
+::
+
 :: HomeBlaze.History.Blazor.HistoryChart#negative Range=1h Bucket=Raw
 ::: Series Path=../HistoryValues/Negative Label="Negative"
 ::

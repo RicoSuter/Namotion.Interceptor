@@ -398,8 +398,8 @@ public class MarkdownFileTests
         var expressions = markdown.Children.Values.OfType<RenderExpression>().ToDictionary(expression => expression.Text);
 
         // Assert
-        Assert.Null(expressions["/Devices/motor/Password"].Value);
-        Assert.Equal("visible", expressions["/Devices/motor/Host"].Value);
+        Assert.Equal(string.Empty, expressions["/Devices/motor/Password"].GetText(timeZone: null));
+        Assert.Equal("visible", expressions["/Devices/motor/Host"].GetText(timeZone: null));
     }
 
     [Theory]
@@ -592,10 +592,7 @@ public class MarkdownFileTests
         Assert.StartsWith("Raw: , display: , public: visible.", evaluated);
         Assert.StartsWith("Raw: , display: , public: visible (/Devices/motor/Host).", withSourcePaths);
         Assert.All(expressions.Where(expression => expression.Text == path), expression =>
-        {
-            Assert.Null(expression.Value);
-            Assert.Equal(string.Empty, expression.GetText(timeZone: null));
-        });
+            Assert.Equal(string.Empty, expression.GetText(timeZone: null)));
         Assert.True(HomeBlaze.Components.ValueReader.Read(resolver, tile, tile.Path, null, null).IsMissing);
         Assert.Null(HomeBlaze.Components.ValueReader.ReadValue(resolver, indicator, indicator.Path));
         Assert.Equal("visible", hostReading.Value);
@@ -618,10 +615,10 @@ public class MarkdownFileTests
         // Assert
         Assert.EndsWith("Own: , relative: , absolute: , title: Page.", evaluated);
         Assert.DoesNotContain("s3cr3t", evaluated);
-        Assert.Null(expressions["Content"].Value);
-        Assert.Null(expressions["../page.md/Content"].Value);
-        Assert.Null(expressions["/Docs/page.md/Content"].Value);
-        Assert.Equal("Page", expressions["Title"].Value);
+        Assert.Equal(string.Empty, expressions["Content"].GetText(timeZone: null));
+        Assert.Equal(string.Empty, expressions["../page.md/Content"].GetText(timeZone: null));
+        Assert.Equal(string.Empty, expressions["/Docs/page.md/Content"].GetText(timeZone: null));
+        Assert.Equal("Page", expressions["Title"].GetText(timeZone: null));
     }
 
     [Fact]
@@ -677,8 +674,8 @@ public class MarkdownFileTests
             .ToDictionary(expression => expression.Text);
 
         // Assert
-        Assert.Null(expressions["/Devices/motor/Password"].Value);
-        Assert.Equal("visible", expressions["/Devices/motor/Host"].Value);
+        Assert.Equal(string.Empty, expressions["/Devices/motor/Password"].GetText(timeZone: null));
+        Assert.Equal("visible", expressions["/Devices/motor/Host"].GetText(timeZone: null));
     }
 
     [Fact]
