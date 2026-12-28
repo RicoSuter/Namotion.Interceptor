@@ -394,13 +394,7 @@ public sealed partial class MarkdownContentParser
             ReleaseCreatedSince(state, 0);
 
             // No snapshot lists what it applied to the subjects it updated in place, so the next parse applies it again.
-            foreach (var subject in state.AppliedSubjects)
-            {
-                ForgetAppliedConfiguration(subject);
-            }
-
-            // A block that is kept does not reach the subjects inside it, so the blocks around them must be applied again too.
-            ForgetRememberedBlocksAround(state.AppliedSubjects, state);
+            ForgetAppliedSubjects(state);
             throw;
         }
     }

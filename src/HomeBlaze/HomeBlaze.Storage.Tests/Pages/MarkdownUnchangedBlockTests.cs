@@ -375,6 +375,33 @@ public class MarkdownUnchangedBlockTests
         Assert.Contains("https://example.com", GetText(page.GetBlockSubject(2)));
     }
 
+    [Fact]
+    public async Task WhenAChangeIsMadeAfterACanceledReload_ThenTheNextReloadOfTheSameTextKeepsIt()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        const string content =
+            $":: {BoardType}#board\n::: Tile\n:::: {LeafType}#leaf Count={{0}}\n::::\n:::\n::\n\n" +
+            $":: {CallbackType}#after Label={{0}}\n::\n";
+        var page = await fixture.AddPageAsync("page.md", string.Format(content, 1));
+        var board = Assert.IsType<TestBoard>(page.Children["board"]);
+        var leaf = Assert.IsType<TestLeaf>(((IPathScope)page).TryGetNamedSubject("leaf"));
+        await CancelReloadAsync(fixture, page, string.Format(content, 2), Assert.IsType<TestCallback>(page.Children["after"]));
+        var added = new TestTile { Position = 9 };
+        board.Tiles = [.. board.Tiles, added];
+        leaf.Count = 50;
+
+        // Act
+        await fixture.UpdatePageAsync(page, string.Format(content, 2));
+
+        // Assert
+        Assert.Equal(50, leaf.Count);
+        Assert.Same(added, board.Tiles[^1]);
+        Assert.Equal(2, board.Tiles.Length);
+        Assert.True(await page.WriteConfigurationAsync(board, CancellationToken.None));
+        Assert.Contains("Position=9", await fixture.ReadAsync("page.md"));
+    }
+
     // Reads the text into the page until the callback applies its configuration.
     private static async Task CancelReloadAsync(MarkdownPageFixture fixture, MarkdownFile page, string content, TestCallback callback)
     {

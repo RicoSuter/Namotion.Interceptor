@@ -145,17 +145,23 @@ public sealed partial class MarkdownContentParser
     /// </summary>
     internal void ForgetAppliedBlock(IInterceptorSubject subject) => _appliedBlocks.Remove(subject);
 
-    // Only the blocks that this parse remembered: another one kept its subjects and can hold changes that are not saved.
-    private void ForgetRememberedBlocksAround(IReadOnlyList<IInterceptorSubject> subjects, ParseState state)
+    // Not the subjects inside a block that this parse completed and that is not applied again itself: the next parse keeps
+    // that block and does not reach them, so without their records a later update of its content would reset their values.
+    private void ForgetAppliedSubjects(ParseState state)
     {
-        var innerSubjects = subjects.ToHashSet();
-        foreach (var remembered in state.RememberedSubjects)
+        var forgotten = state.AppliedSubjects.ToHashSet();
+        var completed = state.RememberedSubjects.Where(subject => !forgotten.Contains(subject)).ToArray();
+        foreach (var subject in completed)
         {
-            if (_appliedBlocks.TryGetValue(remembered, out var applied) &&
-                Array.Exists(applied.InnerSubjects, inner => innerSubjects.Contains(inner.Subject)))
+            if (_appliedBlocks.TryGetValue(subject, out var applied))
             {
-                _appliedBlocks.Remove(remembered);
+                forgotten.ExceptWith(applied.InnerSubjects.Select(inner => inner.Subject));
             }
+        }
+
+        foreach (var subject in forgotten)
+        {
+            ForgetAppliedConfiguration(subject);
         }
     }
 
