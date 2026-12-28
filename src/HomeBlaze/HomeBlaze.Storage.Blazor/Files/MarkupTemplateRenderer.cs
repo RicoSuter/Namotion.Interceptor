@@ -26,6 +26,7 @@ internal static class MarkupTemplateRenderer
 
                 case MarkupTemplateFrameKind.OpenElement:
                     builder.OpenElement(2, frame.Name!);
+                    builder.SetKey(frame.Key);
                     break;
 
                 case MarkupTemplateFrameKind.Attribute:

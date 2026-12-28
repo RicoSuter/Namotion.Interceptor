@@ -357,7 +357,8 @@ namespace HomeBlaze.Storage.Internal.Templates
 {
     public readonly struct MarkupTemplateFrame : System.IEquatable<HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame>
     {
-        public MarkupTemplateFrame(HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrameKind Kind, string? Name = null, System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts = default) { }
+        public MarkupTemplateFrame(HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrameKind Kind, string? Name = null, System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts = default, object? Key = null) { }
+        public object? Key { get; init; }
         public HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrameKind Kind { get; init; }
         public string? Name { get; init; }
         public System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts { get; init; }

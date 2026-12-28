@@ -27,6 +27,10 @@ internal sealed partial class MarkupTemplateReader
     private int _writtenLength;
     private int _readExpressions;
 
+    // The same markup can occur several times at the top, where each element needs a key of its own.
+    private readonly Dictionary<string, int> _topElementCounts = [];
+    private int _topElementFrame;
+
     private MarkupTemplateReader(string markup, ImmutableArray<RenderExpression> expressions)
     {
         _markup = markup;
@@ -146,6 +150,12 @@ internal sealed partial class MarkupTemplateReader
             WriteMarkup(start, end);
             _frames.Add(new MarkupTemplateFrame(MarkupTemplateFrameKind.CloseElement));
             _writtenElements--;
+            if (_writtenElements == 0)
+            {
+                var markup = _markup[_openElements[0].Tag.Index..end];
+                var count = _topElementCounts[markup] = _topElementCounts.GetValueOrDefault(markup) + 1;
+                _frames[_topElementFrame] = _frames[_topElementFrame] with { Key = (markup, count) };
+            }
         }
 
         _openElements.RemoveAt(_openElements.Count - 1);
@@ -162,6 +172,11 @@ internal sealed partial class MarkupTemplateReader
             }
 
             WriteMarkup(tag.Index, tag.Index + tag.Length);
+            if (_writtenElements == 0)
+            {
+                _topElementFrame = _frames.Count;
+            }
+
             _frames.Add(new MarkupTemplateFrame(MarkupTemplateFrameKind.OpenElement, name));
 
             // Each attribute has one content, which is empty when it has no value.

@@ -263,6 +263,28 @@ public class InPlaceMarkupTests
     }
 
     [Fact]
+    public async Task WhenAReloadInsertsABlockBeforeOpenDetails_ThenOnlyTheyStayOpen()
+    {
+        // Arrange
+        const string one = "<details id=\"one\"><summary>One</summary><p>{{ $P/Text }}</p></details>\n";
+        var (_, page) = await OpenPageAsync(one, live => live.Text = "Value");
+        var markdown = page.Locator(".markdown-content");
+        await markdown.Locator("#one summary").ClickAsync();
+        await Assertions.Expect(markdown.Locator("#one")).ToHaveAttributeAsync("open", string.Empty, new() { Timeout = Timeout });
+
+        // Act & Assert: a block after them leaves them alone.
+        await WritePageAsync(one + "\nBelow {{ $P/Text }}.\n");
+        await Assertions.Expect(markdown.GetByText("Below Value.")).ToBeVisibleAsync(new() { Timeout = Timeout });
+        await Assertions.Expect(markdown.Locator("#one")).ToHaveAttributeAsync("open", string.Empty, new() { Timeout = Timeout });
+
+        // Act & Assert: a block before them does not take over their state.
+        await WritePageAsync("<details id=\"new\"><summary>New</summary><p>{{ $P/Text }}</p></details>\n\n" + one);
+        await Assertions.Expect(markdown.Locator("#new")).ToHaveCountAsync(1, new() { Timeout = Timeout });
+        await Assertions.Expect(markdown.Locator("#new")).Not.ToHaveAttributeAsync("open", string.Empty, new() { Timeout = Timeout });
+        await Assertions.Expect(markdown.Locator("#one")).ToHaveAttributeAsync("open", string.Empty, new() { Timeout = Timeout });
+    }
+
+    [Fact]
     public async Task WhenTheTimeZoneOfTheViewerResolvesAfterTheFirstRender_ThenADateIsShownInIt()
     {
         // Arrange & Act: dates are shown as a placeholder until the browser has told its time zone. No server runs in this one,

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Internal.Templates;
@@ -56,6 +57,25 @@ public class MarkupTemplateReaderTests
         }
 
         return result.ToString();
+    }
+
+    [Fact]
+    public void WhenElementsAtTheTopHaveTheSameMarkup_ThenEachHasItsOwnKeyThatALaterReadRepeats()
+    {
+        // Arrange
+        ImmutableArray<RenderExpression> expressions = [.. Enumerable.Range(0, 3).Select(index => new RenderExpression($"{index}", null!, null!))];
+
+        // Act
+        var before = GetKeys("<p>\0</p><p>\0</p>");
+        var after = GetKeys("<div>\0</div><p>\0</p><p>\0</p>");
+
+        // Assert: the elements inside need no key, because a change inside replaces the element at the top.
+        Assert.Equal(2, before.Distinct().Count());
+        Assert.Equal(before, after[1..]);
+        Assert.Null(Assert.Single(GetKeys("<div><b>\0</b></div>")[1..]));
+
+        object?[] GetKeys(string markup) =>
+            [.. MarkupTemplateReader.Read(markup, expressions).Where(frame => frame.Kind == MarkupTemplateFrameKind.OpenElement).Select(frame => frame.Key)];
     }
 
     [Theory]

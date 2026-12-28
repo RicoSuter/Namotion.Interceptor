@@ -10,8 +10,12 @@ namespace HomeBlaze.Storage.Internal.Templates;
 /// <param name="Kind">What the frame renders.</param>
 /// <param name="Name">The markup, the name of the element or the name of the attribute, or null.</param>
 /// <param name="Parts">The parts of the value of an attribute, or the expression of a value.</param>
+/// <param name="Key">
+/// Identifies an element at the top of the block by its own markup, or null. After a reload, only an element with the same
+/// markup keeps what the browser holds for it, such as whether it is open.
+/// </param>
 public readonly record struct MarkupTemplateFrame(
-    MarkupTemplateFrameKind Kind, string? Name = null, ImmutableArray<MarkupTemplatePart> Parts = default)
+    MarkupTemplateFrameKind Kind, string? Name = null, ImmutableArray<MarkupTemplatePart> Parts = default, object? Key = null)
 {
     /// <summary>
     /// Gets the text of a <see cref="MarkupTemplateFrameKind.Value"/> or of a <see cref="MarkupTemplateFrameKind.Attribute"/>.
