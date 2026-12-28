@@ -54,6 +54,7 @@ The motors have an average temperature of {{ averagetemperature/Value }}. Is the
 ## Rules and Limits
 
 - **Paths**: A relative path and the name of a block start at the page, as in the text of the page. An `Expression` takes no pipes, and the names `value` and `subject` are not available in it.
+- **Type the path**: The path picker of the editors, the property list of the browser and the tools for agents do not offer the result. A path such as `solar/Value` that you type works.
 - **Result**: A number, `true` or `false`, a text, a date or a duration. Only a number is shown with the `Unit`.
 - **Missing value**: The value is missing while an operand is missing. Write `(path ?? 0)` for an operand that may be missing, see [Conditions](../pages.md#conditions). A path to a subject and a value with a secret in it give a missing value as well.
 - **A mistake**: An empty or wrong `Expression` shows its message in a small red alert where the block stands, such as `Expression: expected a value after '+' at position 9`, and the value is missing. See [Value Widget Errors](../page-errors.md#value-widget-errors).
