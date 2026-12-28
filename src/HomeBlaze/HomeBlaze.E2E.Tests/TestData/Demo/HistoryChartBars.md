@@ -81,3 +81,7 @@ The bar chart of the other tab is hidden while the page loads.
 ::::: Series Path=barmotor/CurrentSpeed Label="Without minimum"
 ::::
 ::
+
+:: HomeBlaze.History.Blazor.HistoryChart Range=24h Bucket=1h Aggregation=Delta Kind=StackedBar Height=200
+::: Series Path=barmotor/Energy Label="Hourly energy"
+::

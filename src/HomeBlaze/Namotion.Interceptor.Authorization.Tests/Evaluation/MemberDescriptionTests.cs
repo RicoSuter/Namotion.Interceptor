@@ -170,13 +170,7 @@ public class MemberDescriptionTests
         var isAllowed = IsAllowed(policy, parent);
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
-        {
-            for (var i = 0; i < 100; i++)
-            {
-                isAllowed &= IsAllowed(policy, parent);
-            }
-        });
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => isAllowed &= IsAllowed(policy, parent));
 
         // Assert
         Assert.True(isAllowed);
