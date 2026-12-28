@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using Namotion.Interceptor.OpcUa.Client.Resilience;
 using Opc.Ua;
 using Opc.Ua.Client;
@@ -48,7 +49,6 @@ public class SubscriptionHealthMonitorTests
     }
 
     [Theory]
-    [InlineData(StatusCodes.BadNodeIdUnknown)]
     [InlineData(StatusCodes.BadNodeIdInvalid)]
     [InlineData(StatusCodes.BadAttributeIdInvalid)]
     [InlineData(StatusCodes.BadIndexRangeInvalid)]
@@ -69,6 +69,7 @@ public class SubscriptionHealthMonitorTests
     }
 
     [Theory]
+    [InlineData(StatusCodes.BadNodeIdUnknown)]
     [InlineData(StatusCodes.BadTooManyMonitoredItems)]
     [InlineData(StatusCodes.BadOutOfService)]
     [InlineData(StatusCodes.BadTimeout)]
@@ -178,6 +179,183 @@ public class SubscriptionHealthMonitorTests
 
         // Assert
         Assert.Empty(recovered);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenOnlyUnknownNodesFail_ThenTheGapBetweenRetriesDoublesUpToSixtyChecks(bool throws)
+    {
+        // Arrange
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false));
+        var check = 0;
+        var retriedChecks = new List<int>();
+        var monitor = new SubscriptionHealthMonitor(NullLogger.Instance, static _ => { }, (_, _) =>
+        {
+            retriedChecks.Add(check);
+            return throws ? Task.FromException(new InvalidOperationException()) : Task.CompletedTask;
+        });
+
+        // Act
+        for (check = 1; check <= 184; check++)
+        {
+            await monitor.CheckAndHealSubscriptionsAsync([subscription], onItemsRecovered: null, CancellationToken.None);
+        }
+
+        // Assert
+        Assert.Equal([1, 2, 4, 8, 16, 32, 64, 124, 184], retriedChecks);
+    }
+
+    [Fact]
+    public async Task WhenAnUnknownNodeAppears_ThenTheBackoffForTheRemainingOnesStartsOver()
+    {
+        // Arrange - two unknown nodes, of which one appears at the retry at check 8.
+        var item = CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false);
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(item);
+        subscription.AddItem(CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false));
+        var check = 0;
+        var retriedChecks = new List<int>();
+        var monitor = new SubscriptionHealthMonitor(NullLogger.Instance, static _ => { }, (_, _) =>
+        {
+            retriedChecks.Add(check);
+            if (check == 8)
+            {
+                item.ServerId = 1;
+                item.SetError(ServiceResult.Good);
+            }
+
+            return Task.CompletedTask;
+        });
+
+        // Act
+        for (check = 1; check <= 14; check++)
+        {
+            await monitor.CheckAndHealSubscriptionsAsync([subscription], onItemsRecovered: null, CancellationToken.None);
+        }
+
+        // Assert
+        Assert.Equal([1, 2, 4, 8, 9, 10, 12], retriedChecks);
+    }
+
+    [Fact]
+    public async Task WhenTheServerCreatesAnItemAndReportsItsNodeAsUnknownAfterwards_ThenTheRetriesBackOff()
+    {
+        // Arrange
+        var item = CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false);
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(item);
+        var check = 0;
+        var retriedChecks = new List<int>();
+        var monitor = new SubscriptionHealthMonitor(NullLogger.Instance, static _ => { }, (_, _) =>
+        {
+            retriedChecks.Add(check);
+            item.ServerId = 1;
+            item.SetError(ServiceResult.Good);
+            return Task.CompletedTask;
+        });
+
+        // Act
+        for (check = 1; check <= 16; check++)
+        {
+            await monitor.CheckAndHealSubscriptionsAsync([subscription], onItemsRecovered: null, CancellationToken.None);
+            item.SetError(new ServiceResult(StatusCodes.BadNodeIdUnknown));
+        }
+
+        // Assert
+        Assert.Equal([1, 2, 4, 8, 16], retriedChecks);
+    }
+
+    [Fact]
+    public async Task WhenAnotherNodeBecomesUnknown_ThenTheBackoffStartsOver()
+    {
+        // Arrange - the second node becomes unknown after check 8.
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false));
+        var check = 0;
+        var retriedChecks = new List<int>();
+        var monitor = new SubscriptionHealthMonitor(NullLogger.Instance, static _ => { }, (_, _) =>
+        {
+            retriedChecks.Add(check);
+            return Task.CompletedTask;
+        });
+
+        // Act
+        for (check = 1; check <= 10; check++)
+        {
+            if (check == 9)
+            {
+                subscription.AddItem(CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false));
+            }
+
+            await monitor.CheckAndHealSubscriptionsAsync([subscription], onItemsRecovered: null, CancellationToken.None);
+        }
+
+        // Assert
+        Assert.Equal([1, 2, 4, 8, 9, 10], retriedChecks);
+    }
+
+    [Fact]
+    public async Task WhenAnotherItemFailsNextToAnUnknownNode_ThenTheSubscriptionIsRetriedAtEveryCheck()
+    {
+        // Arrange
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false));
+        subscription.AddItem(CreateMonitoredItem(StatusCodes.BadOutOfService, created: false));
+        var retryCount = 0;
+        var monitor = new SubscriptionHealthMonitor(NullLogger.Instance, static _ => { }, (_, _) =>
+        {
+            retryCount++;
+            return Task.CompletedTask;
+        });
+
+        // Act
+        for (var check = 0; check < 20; check++)
+        {
+            await monitor.CheckAndHealSubscriptionsAsync([subscription], onItemsRecovered: null, CancellationToken.None);
+        }
+
+        // Assert
+        Assert.Equal(20, retryCount);
+    }
+
+    [Fact]
+    public async Task WhenTheNodeOfACreatedItemIsUnknown_ThenOnlyThatItemIsDeletedAndCreatedAgain()
+    {
+        // Arrange
+        var unknownItem = CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: true);
+        unknownItem.ServerId = 7;
+        var healthyItem = CreateMonitoredItem(StatusCodes.Good, created: true);
+        var deletedIds = new List<uint>();
+        var session = new Mock<ISession>();
+        session
+            .Setup(value => value.DeleteMonitoredItemsAsync(
+                It.IsAny<RequestHeader>(), It.IsAny<uint>(), It.IsAny<UInt32Collection>(), It.IsAny<CancellationToken>()))
+            .Callback((RequestHeader _, uint _, UInt32Collection ids, CancellationToken _) => deletedIds.AddRange(ids))
+            .ReturnsAsync(new DeleteMonitoredItemsResponse());
+        var subscription = new SubscriptionWithSession(session.Object);
+        subscription.AddItem(unknownItem);
+        subscription.AddItem(healthyItem);
+        var itemsToCreate = new List<MonitoredItem>();
+        var monitor = new SubscriptionHealthMonitor(NullLogger.Instance, static _ => { }, (_, _) =>
+        {
+            itemsToCreate.AddRange(subscription.MonitoredItems.Where(item => !item.Created));
+            return Task.CompletedTask;
+        });
+
+        // Act
+        await monitor.CheckAndHealSubscriptionsAsync([subscription], onItemsRecovered: null, CancellationToken.None);
+
+        // Assert
+        Assert.Equal([7u], deletedIds);
+        Assert.Same(unknownItem, Assert.Single(itemsToCreate));
+    }
+
+    private sealed class SubscriptionWithSession : Subscription
+    {
+        public SubscriptionWithSession(ISession session)
+            : base(NullTelemetryContext.Instance, new SubscriptionOptions()) => Session = session;
     }
 
     private static MonitoredItem CreateMonitoredItem(uint statusCode, bool created)

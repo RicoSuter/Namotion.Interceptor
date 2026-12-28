@@ -1,4 +1,5 @@
 using Namotion.Interceptor.Authorization.Tests.Models;
+using Namotion.Interceptor.Testing;
 using static Namotion.Interceptor.Authorization.Tests.Policies;
 
 namespace Namotion.Interceptor.Authorization.Tests.Evaluation;
@@ -154,19 +155,19 @@ public class MayAllowTests
     {
         // Arrange
         var policy = CompilePolicy(Role("Reader", allow: [Rule(Read), Rule([Execute], tags: ["operation"])]));
-        var answers = policy.MayAllow(Execute, "operation") ? 1 : 0;
+        var mayAllow = policy.MayAllow(Execute, "operation");
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++)
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
         {
-            answers += (policy.MayAllow(PermissionAction.Read, "query") ? 1 : 0) + (policy.MayAllow(Execute, "OPERATION") ? 1 : 0);
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (var i = 0; i < 100; i++)
+            {
+                mayAllow &= policy.MayAllow(PermissionAction.Read, "query") && policy.MayAllow(Execute, "OPERATION");
+            }
+        });
 
         // Assert
-        Assert.Equal(201, answers);
+        Assert.True(mayAllow);
         Assert.Equal(0, allocated);
     }
 
