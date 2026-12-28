@@ -11,6 +11,7 @@ using Namotion.Interceptor.Mcp;
 using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Testing;
 using Xunit;
 using HomeBlaze.Authorization.Tests;
 
@@ -128,13 +129,13 @@ public class MetadataAuthorizationTests
         var canWrite = policy.CanWriteMetadata(subject, null);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++)
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
         {
-            canWrite &= policy.CanWriteMetadata(subject, null);
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (var i = 0; i < 100; i++)
+            {
+                canWrite &= policy.CanWriteMetadata(subject, null);
+            }
+        });
 
         // Assert
         Assert.True(canWrite);
