@@ -145,6 +145,20 @@ public sealed partial class MarkdownContentParser
     /// </summary>
     internal void ForgetAppliedBlock(IInterceptorSubject subject) => _appliedBlocks.Remove(subject);
 
+    // Only the blocks that this parse remembered: another one kept its subjects and can hold changes that are not saved.
+    private void ForgetRememberedBlocksAround(IReadOnlyList<IInterceptorSubject> subjects, ParseState state)
+    {
+        var innerSubjects = subjects.ToHashSet();
+        foreach (var remembered in state.RememberedSubjects)
+        {
+            if (_appliedBlocks.TryGetValue(remembered, out var applied) &&
+                Array.Exists(applied.InnerSubjects, inner => innerSubjects.Contains(inner.Subject)))
+            {
+                _appliedBlocks.Remove(remembered);
+            }
+        }
+    }
+
     /// <summary>
     /// Keeps the subject of a block whose text did not change since it was last applied in full, with its values,
     /// its slot values and the subjects of the blocks inside it, and registers them and the HTML segments that start its
@@ -221,6 +235,7 @@ public sealed partial class MarkdownContentParser
 
         var registrationCount = state.RegistrationCount;
         var createdCount = state.CreatedCount;
+        var errorBoxCount = state.ErrorBoxCount;
         var isUpdated = content.DefaultContent.Count == 0 || await TryUpdateFragmentAsync(block, content.DefaultContent);
         foreach (var (slot, blocks) in content.SlotGroups)
         {
@@ -232,7 +247,7 @@ public sealed partial class MarkdownContentParser
             }
         }
 
-        if (!isUpdated)
+        if (!isUpdated || state.ErrorBoxCount != errorBoxCount)
         {
             state.RemoveRegistrationsSince(registrationCount);
             ReleaseCreatedSince(state, createdCount);
@@ -246,7 +261,6 @@ public sealed partial class MarkdownContentParser
         // Both take what the block had when it was applied, which can be elsewhere or gone in memory by now.
         async Task<bool> TryUpdateFragmentAsync(MarkdownBlock owner, IReadOnlyList<MarkdownSegment> fragmentContent)
         {
-            var errorBoxCount = state.ErrorBoxCount;
             var fragment = Array.Find(applied.Fragments, item => item.Offset == owner.Index - block.Index).Fragment;
             if (fragment is null)
             {
@@ -254,7 +268,7 @@ public sealed partial class MarkdownContentParser
             }
 
             await CreateFragmentAsync(fragment, owner, fragmentContent, state, cancellationToken);
-            return state.ErrorBoxCount == errorBoxCount;
+            return true;
         }
 
         async Task<bool> TryUpdateValueAsync(SlotDefinition slot, BlockMarkdownSegment slotBlock)
@@ -366,6 +380,7 @@ public sealed partial class MarkdownContentParser
             }
         }
 
+        state.RememberedSubjects.Add(subject);
         _appliedBlocks.AddOrUpdate(
             subject,
             new AppliedBlock(

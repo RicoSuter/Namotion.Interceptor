@@ -4,6 +4,7 @@ using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Tracking.Lifecycle;
 using static HomeBlaze.Storage.Tests.Pages.TestTypeNames;
 
 namespace HomeBlaze.Storage.Tests.Pages;
@@ -316,6 +317,67 @@ public class MarkdownUnchangedBlockTests
             $"::: Item\n:::: {CallbackType}#callback Label={{0}}\n::::\n:::\n::\n\n[n]: https://example.{{1}}\n";
         var page = await fixture.AddPageAsync("page.md", string.Format(content, 1, "com"));
         var callback = Assert.IsType<TestCallback>(((IPathScope)page).TryGetNamedSubject("callback"));
+
+        // Act
+        await CancelReloadAsync(fixture, page, string.Format(content, 2, "org"), callback);
+        await fixture.UpdatePageAsync(page, string.Format(content, 1, "com"));
+
+        // Assert
+        var text = GetText(page);
+        Assert.Contains("https://example.com", text);
+        Assert.DoesNotContain("https://example.org", text);
+    }
+
+    [Fact]
+    public async Task WhenAReloadWasCanceledAfterItAppliedABlock_ThenALaterChangeOutsideKeepsTheUnsavedValuesInIt()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        const string content =
+            $":: {BoardType}#board\n::: Tile\nA [n]\n:::: {LeafType}#leaf Count={{0}}\n::::\n:::\n::\n\n" +
+            $":: {CallbackType}#after Label={{0}}\n::\n";
+        var page = await fixture.AddPageAsync("page.md", string.Format(content, 1));
+        var leaf = Assert.IsType<TestLeaf>(((IPathScope)page).TryGetNamedSubject("leaf"));
+        await CancelReloadAsync(fixture, page, string.Format(content, 2), Assert.IsType<TestCallback>(page.Children["after"]));
+
+        // Act
+        await fixture.UpdatePageAsync(page, string.Format(content, 2));
+        var countAfterReload = leaf.Count;
+        leaf.Count = 50;
+        await fixture.UpdatePageAsync(page, string.Format(content, 2) + "\n[n]: https://example.com\n");
+
+        // Assert
+        Assert.Equal(2, countAfterReload);
+        Assert.Equal(50, leaf.Count);
+        Assert.Contains("https://example.com", GetText(Assert.IsType<TestBoard>(page.Children["board"]).Tiles[0].Child));
+    }
+
+    [Fact]
+    public async Task WhenTheUpdateOfABlockInsideAnUnchangedBlockFails_ThenALaterReloadRemovesItsErrorBox()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var block = $":: {BoardType}#board\n::: Tile\n:::: {Namespace}.TestRow#inner\nB [n]\n::::\n:::\n::\n";
+        var page = await fixture.AddPageAsync("page.md", block);
+        var handler = new FailingHandler();
+        fixture.Services.GetRequiredService<IInterceptorSubjectContext>().AddService<ILifecycleHandler>(handler);
+        handler.FailsFor = "https://example.com";
+        await fixture.UpdatePageAsync(page, block + "\n[n]: https://example.com\n");
+        Assert.Single(PageErrorBoxes.FindMessages(page));
+
+        // Act
+        handler.FailsFor = null;
+        await fixture.UpdatePageAsync(page, block + "\n[n]: https://example.com\n\nBelow.\n");
+
+        // Assert
+        Assert.Empty(PageErrorBoxes.FindMessages(page));
+        Assert.NotNull(page.GetBlockSubject(2));
+        Assert.Contains("https://example.com", GetText(page.GetBlockSubject(2)));
+    }
+
+    // Reads the text into the page until the callback applies its configuration.
+    private static async Task CancelReloadAsync(MarkdownPageFixture fixture, MarkdownFile page, string content, TestCallback callback)
+    {
         using var cancellation = new CancellationTokenSource();
         callback.OnApply = () =>
         {
@@ -323,17 +385,10 @@ public class MarkdownUnchangedBlockTests
             return Task.FromCanceled(cancellation.Token);
         };
 
-        // Act
         var parser = fixture.Services.GetRequiredService<MarkdownContentParser>();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => parser.ParseAsync(string.Format(content, 2, "org"), page, page.Children, cancellation.Token));
+            () => parser.ParseAsync(content, page, page.Children, cancellation.Token));
         callback.OnApply = null;
-        await fixture.UpdatePageAsync(page, string.Format(content, 1, "com"));
-
-        // Assert
-        var text = GetText(page);
-        Assert.Contains("https://example.com", text);
-        Assert.DoesNotContain("https://example.org", text);
     }
 
     // What the subject shows, in the order of the page, with the lines of each text that can be edited or shown in the source.
@@ -352,5 +407,18 @@ public class MarkdownUnchangedBlockTests
             TestRow row => GetText(row.Content, page),
             _ => subject.GetType().Name
         };
+    }
+
+    private sealed class FailingHandler : ILifecycleHandler
+    {
+        public string? FailsFor { get; set; }
+
+        public void HandleLifecycleChange(SubjectLifecycleChange change)
+        {
+            if (change.IsContextAttach && FailsFor is { } text && change.Subject is HtmlSegment html && html.Html.Contains(text))
+            {
+                throw new InvalidOperationException("Fails.");
+            }
+        }
     }
 }
