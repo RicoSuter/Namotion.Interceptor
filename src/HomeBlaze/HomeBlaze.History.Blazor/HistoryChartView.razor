@@ -22,7 +22,7 @@
     <div data-testid="history-chart-view" data-plot="@plot" style="@_rootStyle" aria-busy="@(data is null ? "true" : null)">
         @if (hasLines)
         {
-            @* MudChart fills the box only when it has a height or is a flex box with a max-height: otherwise it draws
+            @* MudChart fills the box only when it has a height or is a flex box or a grid with a max-height: otherwise it draws
                in a box of its own 350 px high, which is clipped or letterboxed. It decides this once, when it first
                renders, and a box that is not displayed, like one in a hidden tab, has no height yet. So the chart
                renders only once the box was measured with a size. *@
@@ -563,12 +563,14 @@
         var plotEnd = !hasLines || !ShowAxes || isBars ? 0 : PlotEndSpace;
         _rootStyle = $"width:100%; display:flex; flex-direction:column; align-items:center; gap:8px; --history-chart-plot-end:{plotEnd}px; {Style}";
 
+        // A grid, because WebKit draws the plot in a flex box at the height of the aspect ratio instead of the height that
+        // the limits leave.
         var size = MaxHeight is { } maxHeight
-            ? $"max-height:{maxHeight}px; min-height:{(MinHeight is > 0 and var minHeight ? minHeight : 0)}px; aspect-ratio:2 / 1;"
-            : "height:100%; min-height:0;";
+            ? $"display:grid; grid-template:minmax(0, 1fr) / minmax(0, 1fr); max-height:{maxHeight}px; min-height:{(MinHeight is > 0 and var minHeight ? minHeight : 0)}px; aspect-ratio:2 / 1;"
+            : "display:flex; height:100%; min-height:0;";
         var frame = !ShowAxes ? " position:relative; overflow:clip;" : isBars ? " position:relative; overflow-x:clip;" : string.Empty;
         var cursor = isClickable ? " cursor:pointer;" : string.Empty;
-        _linesStyle = $"display:flex; width:100%; {size}{frame}{cursor}";
+        _linesStyle = $"width:100%; {size}{frame}{cursor}";
     }
 
     protected override bool ShouldRender() => _shouldRender;
@@ -1016,8 +1018,9 @@
             // The labels fall on round times rather than on the start of the range.
             TimeLabelSpacingRounding = true,
             YAxisTicks = valueAxis.Step,
-            // The chart doubles the step while it has more labels, which only a range beyond the largest step needs.
-            MaxNumYAxisTicks = _valueLabelCount,
+            // The chart doubles the step while it has more labels, which only a range beyond the largest step needs. With a
+            // lower limit it would double without end on an axis across zero.
+            MaxNumYAxisTicks = Math.Max(_valueLabelCount, HistoryChartAxis.ZeroCrossingLabelCount),
             YAxisRequireZeroPoint = valueAxis.IncludesZero,
             YAxisSuggestedMax = valueAxis.SuggestedMaximum
         };
@@ -1076,7 +1079,7 @@
             ShowToolTips = ShowAxes,
             BarWidthRatio = BarWidthRatio,
             YAxisTicks = valueAxis.Step,
-            MaxNumYAxisTicks = _valueLabelCount,
+            MaxNumYAxisTicks = Math.Max(_valueLabelCount, HistoryChartAxis.ZeroCrossingLabelCount),
             YAxisSuggestedMax = suggestedMaximum,
             ShowValues = showValues
         };

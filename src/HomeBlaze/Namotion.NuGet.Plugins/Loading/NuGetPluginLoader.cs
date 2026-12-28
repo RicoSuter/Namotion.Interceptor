@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NuGet.Versioning;
 using Namotion.NuGet.Plugins.Configuration;
-using Namotion.NuGet.Plugins.Repository;
 using Namotion.NuGet.Plugins.Resolution;
 
 namespace Namotion.NuGet.Plugins.Loading;
@@ -19,7 +18,6 @@ public class NuGetPluginLoader : IDisposable
     private readonly ILogger<NuGetPluginLoader> _logger;
     private readonly List<NuGetPlugin> _loadedPlugins = [];
     private readonly PackageExtractor _extractor;
-    private readonly INuGetPackageRepository _repository;
     private readonly SharedHostAssemblyRegistry _hostAssemblyRegistry;
     private readonly string? _ownedCacheDirectory;
     private readonly Lock _lock = new();
@@ -40,11 +38,6 @@ public class NuGetPluginLoader : IDisposable
             ?? Path.Combine(Path.GetTempPath(), "Namotion.NuGet.Plugins", Guid.NewGuid().ToString("N"));
         _ownedCacheDirectory = options.CacheDirectory == null ? cacheDirectory : null;
         _extractor = new PackageExtractor(cacheDirectory);
-
-        var repositories = options.Feeds
-            .Select(feed => (INuGetPackageRepository)new NuGetPackageRepository(feed, options.IncludePrerelease, _logger))
-            .ToList();
-        _repository = new CompositeNuGetPackageRepository(repositories);
         _hostAssemblyRegistry = new SharedHostAssemblyRegistry();
     }
 
@@ -96,18 +89,17 @@ public class NuGetPluginLoader : IDisposable
             _options.IsHostPackage,
             pluginList.Select(plugin => plugin.PackageName));
 
-        var graphResolver = new DependencyGraphResolver(
-            _options.Feeds, hostResolver, _options.IncludePrerelease, _logger);
+        using var graphResolver = new DependencyGraphResolver(
+            _options.Feeds, hostResolver, TrustedPlatformAssemblies.Current, _options.IncludePrerelease, _logger, cancellationToken);
 
-        var pluginGraphs = await ResolvePluginGraphsAsync(
-            pluginList, classifier, graphResolver, failures, cancellationToken);
+        var pluginGraphs = await ResolvePluginGraphsAsync(pluginList, classifier, graphResolver, failures);
 
         var hostFailures = ValidateHostCompatibility(pluginGraphs, hostResolver);
         failures.AddRange(hostFailures);
         RemoveFailedPlugins(pluginGraphs, hostFailures);
 
         var failureCountBeforeDownload = failures.Count;
-        await DownloadPackagesAsync(pluginGraphs, failures, cancellationToken);
+        await DownloadPackagesAsync(pluginGraphs, graphResolver, failures, cancellationToken);
         RemoveFailedPlugins(pluginGraphs, failures.Skip(failureCountBeforeDownload));
 
         var pluginManifests = DiscoverHostSharedPackages(
@@ -137,7 +129,7 @@ public class NuGetPluginLoader : IDisposable
             failures.AddRange(sharedPackageFailures);
             RemoveFailedPlugins(pluginGraphs, sharedPackageFailures);
 
-            await LoadHostPackagesAsync(pluginGraphs, hostResolver, failures, cancellationToken);
+            await LoadHostPackagesAsync(pluginGraphs, hostResolver, graphResolver, failures);
 
             loadedPlugins = LoadPluginAssemblies(pluginGraphs, failures, pluginManifests);
         }
@@ -184,8 +176,7 @@ public class NuGetPluginLoader : IDisposable
         List<NuGetPluginReference> pluginList,
         NuGetDependencyClassifier classifier,
         DependencyGraphResolver graphResolver,
-        List<NuGetPluginFailure> failures,
-        CancellationToken cancellationToken)
+        List<NuGetPluginFailure> failures)
     {
         var pluginGraphs = new List<ResolvedPluginGraph>();
 
@@ -193,13 +184,12 @@ public class NuGetPluginLoader : IDisposable
         {
             try
             {
-                var graph = await graphResolver.ResolveAsync(
-                    request.PackageName, request.Version, cancellationToken);
+                var packages = await graphResolver.ResolveAsync(request.PackageName, request.Version);
 
-                var flatDependencies = graphResolver.FlattenDependencies(graph);
+                var flatDependencies = DependencyGraphResolver.FlattenDependencies(packages);
                 var classifications = classifier.ClassifyAll(flatDependencies);
                 pluginGraphs.Add(new ResolvedPluginGraph(
-                    request, graph, flatDependencies, graphResolver.FlattenRequirements(graph, flatDependencies), classifications));
+                    request, packages, flatDependencies, DependencyGraphResolver.FlattenRequirements(packages), classifications));
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -268,34 +258,24 @@ public class NuGetPluginLoader : IDisposable
         foreach (var entry in pluginGraphs)
         {
             var problems = new List<string>();
-            CollectProblems(entry.Root);
+            foreach (var package in entry.Packages.Where(package => IsExternalHostPackage(package.PackageName, entry.Classifications, hostResolver)))
+            {
+                // Resolution skips host-provided packages, so a dependency without classification is in the host.
+                foreach (var (dependencyId, _) in package.Requirements)
+                {
+                    if (entry.Classifications.TryGetValue(dependencyId, out var classification) &&
+                        classification != NuGetDependencyClassification.Host)
+                    {
+                        problems.Add(
+                            $"The host-shared package '{package.PackageName}' depends on '{dependencyId}', which the host does not provide " +
+                            $"and which is not host-shared; declare '{dependencyId}' host-shared too.");
+                    }
+                }
+            }
+
             if (problems.Count > 0)
             {
                 failures.Add(new NuGetPluginFailure(entry.Request.PackageName, string.Join(" ", problems.Distinct(StringComparer.Ordinal))));
-            }
-
-            void CollectProblems(DependencyNode node)
-            {
-                // Resolution skips host-provided packages, so a dependency without classification is in the host.
-                if (entry.FlatDependencies[node.PackageName] == node.Version &&
-                    IsExternalHostPackage(node.PackageName, entry.Classifications, hostResolver))
-                {
-                    foreach (var (dependencyId, _) in node.Requirements)
-                    {
-                        if (entry.Classifications.TryGetValue(dependencyId, out var classification) &&
-                            classification != NuGetDependencyClassification.Host)
-                        {
-                            problems.Add(
-                                $"The host-shared package '{node.PackageName}' depends on '{dependencyId}', which the host does not provide " +
-                                $"and which is not host-shared; declare '{dependencyId}' host-shared too.");
-                        }
-                    }
-                }
-
-                foreach (var dependency in node.Dependencies)
-                {
-                    CollectProblems(dependency);
-                }
             }
         }
 
@@ -397,6 +377,7 @@ public class NuGetPluginLoader : IDisposable
     /// </summary>
     private async Task DownloadPackagesAsync(
         List<ResolvedPluginGraph> pluginGraphs,
+        DependencyGraphResolver graphResolver,
         List<NuGetPluginFailure> failures,
         CancellationToken cancellationToken)
     {
@@ -407,7 +388,7 @@ public class NuGetPluginLoader : IDisposable
                 foreach (var (packageName, version) in entry.FlatDependencies)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    await GetAssemblyPathsAsync(packageName, version, cancellationToken);
+                    await GetAssemblyPathsAsync(graphResolver, packageName, version);
                 }
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -503,8 +484,8 @@ public class NuGetPluginLoader : IDisposable
     private async Task LoadHostPackagesAsync(
         List<ResolvedPluginGraph> pluginGraphs,
         HostDependencyResolver hostResolver,
-        List<NuGetPluginFailure> failures,
-        CancellationToken cancellationToken)
+        DependencyGraphResolver graphResolver,
+        List<NuGetPluginFailure> failures)
     {
         Dictionary<string, NuGetVersion> selectedVersions;
         var assemblyPaths = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
@@ -518,7 +499,7 @@ public class NuGetPluginLoader : IDisposable
             {
                 try
                 {
-                    assemblyPaths[packageName] = await GetAssemblyPathsAsync(packageName, version, cancellationToken);
+                    assemblyPaths[packageName] = await GetAssemblyPathsAsync(graphResolver, packageName, version);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
@@ -613,7 +594,7 @@ public class NuGetPluginLoader : IDisposable
     /// Downloads and extracts a package unless it is cached, and returns its assembly paths.
     /// </summary>
     private async Task<IReadOnlyList<string>> GetAssemblyPathsAsync(
-        string packageName, NuGetVersion version, CancellationToken cancellationToken)
+        DependencyGraphResolver graphResolver, string packageName, NuGetVersion version)
     {
         var versionString = version.ToNormalizedString();
         var cachedPath = _extractor.GetCachedPackagePath(packageName, versionString);
@@ -622,8 +603,8 @@ public class NuGetPluginLoader : IDisposable
             return _extractor.GetAssemblyPaths(cachedPath);
         }
 
-        await using var download = await _repository.DownloadPackageAsync(packageName, versionString, cancellationToken);
-        return _extractor.ExtractAndGetAssemblyPaths(packageName, versionString, download.Stream);
+        await using var packageStream = await graphResolver.DownloadPackageAsync(packageName, version);
+        return _extractor.ExtractAndGetAssemblyPaths(packageName, versionString, packageStream);
     }
 
     /// <summary>
@@ -887,7 +868,7 @@ public class NuGetPluginLoader : IDisposable
     /// </summary>
     private record ResolvedPluginGraph(
         NuGetPluginReference Request,
-        DependencyNode Root,
+        List<DependencyNode> Packages,
         Dictionary<string, NuGetVersion> FlatDependencies,
         Dictionary<string, List<VersionRange>> Requirements,
         Dictionary<string, NuGetDependencyClassification> Classifications);
