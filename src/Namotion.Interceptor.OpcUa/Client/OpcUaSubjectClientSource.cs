@@ -9,6 +9,7 @@ using Namotion.Interceptor.OpcUa.Client.Resilience;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking.Change;
+using Namotion.Interceptor.Tracking.Lifecycle;
 using Opc.Ua;
 using Opc.Ua.Client;
 
@@ -19,6 +20,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
     private readonly IInterceptorSubject _subject;
     private readonly ILogger _logger;
     private readonly SourceOwnershipManager _ownership;
+    private readonly LifecycleInterceptor _lifecycle;
 
     private readonly OpcUaClientConfiguration _configuration;
     private readonly OpcUaSubjectLoader _subjectLoader;
@@ -28,7 +30,6 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
     private volatile SubjectPropertyWriter? _propertyWriter;
     private OutboundWriter? _writer;
 
-    private readonly SemaphoreSlim _structureLock = new(1, 1);
     private volatile CancellationTokenSource? _reconnectCts; // Cancelled by KillAsync to abort in-flight reconnection
     private int _disposed; // 0 = false, 1 = true (thread-safe via Interlocked)
 
@@ -142,6 +143,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             },
             onSubjectDetaching: OnSubjectDetaching);
 
+        _lifecycle = subject.Context.TryGetLifecycleInterceptor()!; // Required by the ownership manager.
         _subjectLoader = new OpcUaSubjectLoader(subject, configuration, _ownership, this, logger);
         _subscriptionHealthMonitor = new SubscriptionHealthMonitor(logger, ReportBackgroundError);
 
@@ -192,24 +194,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             ReconnectionMetrics.RecordInitialConnection();
             _logger.LogInformation("Connected to OPC UA server successfully.");
 
-            await _structureLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                var rootNode = await _subjectLoader.GetRootNodeAsync(session, cancellationToken).ConfigureAwait(false);
-                var monitoredItems = await _subjectLoader.LoadSubjectAsync(_subject, rootNode, session, cancellationToken).ConfigureAwait(false);
-                if (monitoredItems.Count > 0)
-                {
-                    await _sessionManager.CreateSubscriptionsAsync(monitoredItems, session, cancellationToken).ConfigureAwait(false);
-                }
-                else
-                {
-                    _logger.LogWarning("No OPC UA monitored items found.");
-                }
-            }
-            finally
-            {
-                _structureLock.Release();
-            }
+            await LoadSubjectAndSubscribeAsync(sessionManager, session, cancellationToken).ConfigureAwait(false);
 
             _isStarted = true;
 
@@ -237,6 +222,20 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             // the same exception, so reporting it here as well would only duplicate it.
             await CleanupSessionManagerAsync().ConfigureAwait(false);
             throw;
+        }
+    }
+
+    internal async Task LoadSubjectAndSubscribeAsync(SessionManager sessionManager, Session session, CancellationToken cancellationToken)
+    {
+        var rootNode = await _subjectLoader.GetRootNodeAsync(session, cancellationToken).ConfigureAwait(false);
+        var monitoredItems = await _subjectLoader.LoadSubjectAsync(_subject, rootNode, session, cancellationToken).ConfigureAwait(false);
+        if (monitoredItems.Count > 0)
+        {
+            await sessionManager.CreateSubscriptionsAsync(monitoredItems, session, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            _logger.LogWarning("No OPC UA monitored items found.");
         }
     }
 
@@ -334,7 +333,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
         {
             if (property.TryGetPropertyData(OpcUaNodeIdKey, out var nodeIdObj) && 
                 nodeIdObj is NodeId nodeId &&
-                property.GetRegisteredProperty() is { } registeredProperty)
+                property.TryGetRegisteredProperty() is { } registeredProperty)
             {
                 result.Add((registeredProperty, nodeId));
             }
@@ -543,23 +542,15 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
                 session.SessionId,
                 session.Connected);
 
-            await _structureLock.WaitAsync(token).ConfigureAwait(false);
-            try
+            // Recreate MonitoredItems from owned properties (avoids memory leak from holding SDK objects)
+            var monitoredItems = CreateMonitoredItemsForReconnection();
+            if (monitoredItems.Count > 0)
             {
-                // Recreate MonitoredItems from owned properties (avoids memory leak from holding SDK objects)
-                var monitoredItems = CreateMonitoredItemsForReconnection();
-                if (monitoredItems.Count > 0)
-                {
-                    await sessionManager.CreateSubscriptionsAsync(monitoredItems, session, token).ConfigureAwait(false);
+                await sessionManager.CreateSubscriptionsAsync(monitoredItems, session, token).ConfigureAwait(false);
 
-                    _logger.LogInformation(
-                        "Subscriptions recreated for {Count} requested monitored items.",
-                        monitoredItems.Count);
-                }
-            }
-            finally
-            {
-                _structureLock.Release();
+                _logger.LogInformation(
+                    "Subscriptions recreated for {Count} requested monitored items.",
+                    monitoredItems.Count);
             }
 
             await propertyWriter.LoadInitialStateAndResumeAsync(token).ConfigureAwait(false);
@@ -730,17 +721,22 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
 
     private void RemoveItemsForSubject(IInterceptorSubject subject)
     {
-        _structureLock.Wait();
-        try
-        {
-            _sessionManager?.SubscriptionManager.RemoveItemsForSubject(subject);
-            _sessionManager?.PollingManager?.RemoveItemsForSubject(subject);
-        }
-        finally
-        {
-            _structureLock.Release();
-        }
+        // Runs under the lifecycle lock, which a running load needs for its writes, so it must not wait for one.
+        _sessionManager?.SubscriptionManager.RemoveItemsForSubject(subject);
+        _sessionManager?.PollingManager?.RemoveItemsForSubject(subject);
     }
+
+    /// <summary>
+    /// Runs the action while a detach cannot release the claim of the property. Does nothing for an unclaimed one.
+    /// </summary>
+    internal void RunWhileClaimed(PropertyReference property, Action action) =>
+        _lifecycle.TryRunWhileAttached(property.Subject, () =>
+        {
+            if (property.TryGetSource(out var source) && source == this)
+            {
+                action();
+            }
+        });
 
     public async ValueTask DisposeAsync()
     {

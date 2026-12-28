@@ -171,7 +171,8 @@ internal class SubscriptionManager : IAsyncDisposable
                 var item = monitoredItems[j];
                 subscription.AddItem(item);
 
-                TrackMonitoredItem(item);
+                // Under the lifecycle lock, so that a detach either released the claim before or untracks the item after.
+                _source.RunWhileClaimed(((RegisteredSubjectProperty)item.Handle!).Reference, () => TrackMonitoredItem(item));
             }
 
             await ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, cancellationToken).ConfigureAwait(false);
@@ -654,26 +655,30 @@ internal class SubscriptionManager : IAsyncDisposable
             return;
         }
 
-        var applyLock = GetApplyLock(subscription);
-        foreach (var item in subscription.MonitoredItems)
+        // Under the tracking lock, so that a detach, which untracks first, unregisters what is registered here.
+        lock (_trackingMutationLock)
         {
-            // A released property's SDK item stays in the subscription; only the tracked ones are registered.
-            if (item.Handle is not RegisteredSubjectProperty property || !_monitoredItems.ContainsKey(item.ClientHandle))
+            var applyLock = GetApplyLock(subscription);
+            foreach (var item in subscription.MonitoredItems)
             {
-                continue;
-            }
+                // A released property's SDK item stays in the subscription; only the tracked ones are registered.
+                if (item.Handle is not RegisteredSubjectProperty property || !_monitoredItems.ContainsKey(item.ClientHandle))
+                {
+                    continue;
+                }
 
-            if (item.Status?.Created == true)
-            {
-                var requestedInterval = GetRequestedSamplingInterval(property);
-                var revisedInterval = TimeSpan.FromMilliseconds(item.Status.SamplingInterval);
-                _readAfterWriteManager.RegisterProperty(item.StartNodeId, property, requestedInterval, revisedInterval, applyLock);
-            }
-            else
-            {
-                // Not created yet: an earlier registration moves to the lock this item's notifications will use
-                // rather than being dropped. The health monitor registers it again once it heals the item.
-                _readAfterWriteManager.UpdateApplyLock(item.StartNodeId, applyLock);
+                if (item.Status?.Created == true)
+                {
+                    var requestedInterval = GetRequestedSamplingInterval(property);
+                    var revisedInterval = TimeSpan.FromMilliseconds(item.Status.SamplingInterval);
+                    _readAfterWriteManager.RegisterProperty(item.StartNodeId, property, requestedInterval, revisedInterval, applyLock);
+                }
+                else
+                {
+                    // Not created yet: an earlier registration moves to the lock this item's notifications will use
+                    // rather than being dropped. The health monitor registers it again once it heals the item.
+                    _readAfterWriteManager.UpdateApplyLock(item.StartNodeId, applyLock);
+                }
             }
         }
     }
