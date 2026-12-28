@@ -8,6 +8,7 @@ using HomeBlaze.Storage.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Tracking.Recorder;
 
 namespace HomeBlaze.Storage.Tests.Pages;
 
@@ -47,6 +48,14 @@ public class MarkdownPageScopeTests
         var propertyNames = new List<string>();
         ((INotifyPropertyChanged)subject).PropertyChanged += (_, arguments) => propertyNames.Add(arguments.PropertyName!);
         return propertyNames;
+    }
+
+    // What a render of the expression reads, with the values. The render runs again when one of them changes.
+    private static Dictionary<PropertyReference, object?> GetReads(RenderExpression expression)
+    {
+        var scope = ReadPropertyRecorder.Start();
+        expression.GetText(timeZone: null, FixedPermissions.Unrestricted);
+        return scope.GetPropertiesAndDispose().ToDictionary(property => property, property => property.Metadata.GetValue!(property.Subject));
     }
 
     private static Task<MarkdownFile> AddPageAsync(MarkdownPageFixture fixture, string content, bool parseBeforeAttach) =>
@@ -92,7 +101,7 @@ public class MarkdownPageScopeTests
             """);
 
         // Assert
-        Assert.Equal("42", FindExpression(page.Children.Values, "leaf/Count").GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal("42", FindExpression(page.Children.Values, "leaf/Count").GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -112,8 +121,8 @@ public class MarkdownPageScopeTests
             """);
 
         // Assert
-        Assert.Equal("Top", FindExpression(page.Children.Values, "leaf/Name").GetText(null, FixedPermissions.Unrestricted));
-        Assert.Equal("Page", FindExpression(page.Children.Values, "Title").GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal("Top", FindExpression(page.Children.Values, "leaf/Name").GetText(timeZone: null, FixedPermissions.Unrestricted));
+        Assert.Equal("Page", FindExpression(page.Children.Values, "Title").GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -404,7 +413,7 @@ public class MarkdownPageScopeTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task WhenNamedSubjectIsReplacedOnReload_ThenValuesOnThePageThatResolvedItsNameAreRecalculated(bool parseBeforeAttach)
+    public async Task WhenNamedSubjectIsReplacedOnReload_ThenValuesOnThePageThatResolvedItsNameFollowTheNewSubject(bool parseBeforeAttach)
     {
         // Arrange
         var fixture = await MarkdownPageFixture.CreateAsync();
@@ -424,11 +433,13 @@ public class MarkdownPageScopeTests
         var expression = FindExpression(page.Children.Values, "leaf/Count");
         var firstLeaf = Flatten(page.Children.Values).OfType<TestLeaf>().Single();
         var referenceChanges = RecordChangedProperties(reference);
+        var readsBefore = GetReads(expression);
 
         // Act
         // Removing an argument makes the reload create the subject again.
         await fixture.UpdatePageAsync(page, content.Replace("Count=1", "Name=New"));
         var secondLeaf = Flatten(page.Children.Values).OfType<TestLeaf>().Single();
+        var readsAfter = GetReads(expression);
         secondLeaf.Count = 99;
 
         // Assert
@@ -436,11 +447,13 @@ public class MarkdownPageScopeTests
         Assert.Same(expression, FindExpression(page.Children.Values, "leaf/Count"));
         Assert.Same(secondLeaf, reference.Resolved);
         Assert.Contains(nameof(TestReference.Resolved), referenceChanges);
-        Assert.Equal("99", expression.GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal("99", expression.GetText(timeZone: null, FixedPermissions.Unrestricted));
+        Assert.Contains(readsBefore, read => !Equals(read.Value, read.Key.Metadata.GetValue!(read.Key.Subject)));
+        Assert.Contains(new PropertyReference(secondLeaf, nameof(TestLeaf.Count)), readsAfter);
     }
 
     [Fact]
-    public async Task WhenNamedSubjectIsReplacedOnReload_ThenExpressionInASlotThatResolvedItsNameShowsTheNewSubject()
+    public async Task WhenNamedSubjectIsReplacedOnReload_ThenExpressionInASlotThatResolvedItsNameFollowsTheNewSubject()
     {
         // Arrange
         var fixture = await MarkdownPageFixture.CreateAsync();
@@ -455,16 +468,46 @@ public class MarkdownPageScopeTests
 
         var page = await fixture.AddPageAsync("page.md", content);
         var expression = FindExpression(page.Children.Values, "leaf/Count");
+        var readsBefore = GetReads(expression);
 
         // Act
         // Removing an argument makes the reload create the subject again.
         await fixture.UpdatePageAsync(page, content.Replace("Count=1", "Name=New"));
         var secondLeaf = Flatten(page.Children.Values).OfType<TestLeaf>().Single();
+        var readsAfter = GetReads(expression);
         secondLeaf.Count = 99;
 
         // Assert
         Assert.Same(expression, FindExpression(page.Children.Values, "leaf/Count"));
-        Assert.Equal("99", expression.GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal("99", expression.GetText(timeZone: null, FixedPermissions.Unrestricted));
+        Assert.Contains(readsBefore, read => !Equals(read.Value, read.Key.Metadata.GetValue!(read.Key.Subject)));
+        Assert.Contains(new PropertyReference(secondLeaf, nameof(TestLeaf.Count)), readsAfter);
+    }
+
+    [Fact]
+    public async Task WhenNamedSubjectIsReplacedOnReload_ThenItsNameGivesTheNewSubjectAsSoonAsTheChildrenChange()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        const string content = $":: {Namespace}.TestLeaf#leaf {{0}}\n::\n\nTop {{{{{{{{ leaf/Name }}}}}}}}\n";
+        var page = await fixture.AddPageAsync("page.md", string.Format(content, "Count=1 Name=Old"));
+        var expression = FindExpression(page.Children.Values, "leaf/Name");
+        var texts = new List<string>();
+        ((INotifyPropertyChanged)page).PropertyChanged += (_, arguments) =>
+        {
+            // This change renders the page, and nothing would render it again after it.
+            if (arguments.PropertyName == nameof(MarkdownFile.Children))
+            {
+                texts.Add(expression.GetText(timeZone: null, FixedPermissions.Unrestricted));
+            }
+        };
+
+        // Act
+        // Removing an argument makes the reload create the subject again.
+        await fixture.UpdatePageAsync(page, string.Format(content, "Name=New"));
+
+        // Assert
+        Assert.Equal("New", Assert.Single(texts));
     }
 
     [Fact]
@@ -478,7 +521,7 @@ public class MarkdownPageScopeTests
         var page = await fixture.AddPageAsync("page.md", "Title: {{ ../a%7Bb%7D.md/Title }}");
 
         // Assert
-        Assert.Equal("Braces", FindExpression(page.Children.Values, "../a%7Bb%7D.md/Title").GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal("Braces", FindExpression(page.Children.Values, "../a%7Bb%7D.md/Title").GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -492,7 +535,7 @@ public class MarkdownPageScopeTests
         var page = await fixture.AddPageAsync("page.md", "Title: {{ ../a b.md/Title }}");
 
         // Assert
-        Assert.Equal("Space", FindExpression(page.Children.Values, "../a b.md/Title").GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal("Space", FindExpression(page.Children.Values, "../a b.md/Title").GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 
     [Theory]
@@ -529,7 +572,7 @@ public class MarkdownPageScopeTests
         // Assert
         Assert.Same(later, FindReference(page, "byPath").Resolved);
         Assert.Same(leaf, FindReference(page, "byName").Resolved);
-        Assert.Equal("5", FindExpression(page.Children.Values, "leaf/Count").GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal("5", FindExpression(page.Children.Values, "leaf/Count").GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -546,7 +589,7 @@ public class MarkdownPageScopeTests
         // Act
         await fixture.AddPageAsync("later.md", "---\ntitle: Later\n---\n\ntext");
 
-        // Assert: the version of the paths changes, so a render that read the text reads it again.
+        // Assert: a render reads the version of the paths and then the text, so it renders again.
         Assert.NotEqual(pathsVersionBefore, pathResolver.PathsVersion);
         Assert.Equal("Later", expression.GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
