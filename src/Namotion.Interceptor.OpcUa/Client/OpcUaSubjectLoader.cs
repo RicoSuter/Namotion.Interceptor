@@ -32,6 +32,32 @@ internal class OpcUaSubjectLoader
         _logger = logger;
     }
 
+    /// <summary>
+    /// Finds the node at the configured root path below the Objects folder, or the Objects folder without a path.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The server did not return a node of the path.</exception>
+    public async Task<ReferenceDescription> GetRootNodeAsync(ISession session, CancellationToken cancellationToken)
+    {
+        var node = new ReferenceDescription
+        {
+            NodeId = new ExpandedNodeId(ObjectIds.ObjectsFolder),
+            BrowseName = new QualifiedName("Objects", 0)
+        };
+
+        foreach (var name in _configuration.RootPath ?? [])
+        {
+            var nodeId = ExpandedNodeId.ToNodeId(node.NodeId, session.NamespaceUris);
+            var references = await BrowseNodeAsync(nodeId, session, cancellationToken).ConfigureAwait(false);
+
+            // Fails the connect, which is retried with a full load: a reconnect only restores what the first load found.
+            node = references.FirstOrDefault(reference => reference.BrowseName.Name == name) ??
+                throw new InvalidOperationException(
+                    $"The OPC UA server returned no node '{name}' of the root path '{string.Join('/', _configuration.RootPath!)}'.");
+        }
+
+        return node;
+    }
+
     public async Task<IReadOnlyList<MonitoredItem>> LoadSubjectAsync(
         IInterceptorSubject subject,
         ReferenceDescription node,

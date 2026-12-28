@@ -33,6 +33,12 @@ internal static class HistoryChartAxis
     /// <summary>The value a line in percent reaches at full scale.</summary>
     public const double FullPercent = 100;
 
+    /// <summary>
+    /// The least labels of a value axis that reaches below and above zero, however low the lines are: one below zero, one at
+    /// zero and one above it.
+    /// </summary>
+    public const int ZeroCrossingLabelCount = 3;
+
     private const int LargestStep = 1_000_000_000;
 
     /// <summary>The round steps between two time labels, from the shortest to the longest.</summary>
@@ -58,7 +64,8 @@ internal static class HistoryChartAxis
     /// Gets the value axis of lines whose values reach from <paramref name="minimum"/> to <paramref name="maximum"/>, grown
     /// to the requested range of <paramref name="axisMinimum"/> and <paramref name="axisMaximum"/> where it reaches further:
     /// the smallest step of 1, 2, 2.5 or 5 times a power of ten that needs no more labels than the height holds. A constant
-    /// value gets an axis that reaches to zero, so its line is not drawn on the edge of a one-label axis. An end of the
+    /// value gets an axis that reaches to zero, so its line is not drawn on the edge of a one-label axis, and an axis that
+    /// reaches below and above zero may have <see cref="ZeroCrossingLabelCount"/> labels at any height. An end of the
     /// requested range beyond the values is <see cref="HistoryChartValueAxis.SuggestedMinimum"/> or
     /// <see cref="HistoryChartValueAxis.SuggestedMaximum"/>; a requested end that is not finite counts as none.
     /// </summary>
@@ -99,6 +106,11 @@ internal static class HistoryChartAxis
         }
 
         var labelCount = GetValueLabelCount(height);
+        if (minimum < 0 && maximum > 0)
+        {
+            labelCount = Math.Max(labelCount, ZeroCrossingLabelCount);
+        }
+
         for (var magnitude = 1L; magnitude <= LargestStep; magnitude *= 10)
         {
             // 2.5 times the magnitude only from 25 on, because the chart takes a whole number as its step.

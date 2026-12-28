@@ -31,11 +31,11 @@ public sealed partial class MarkdownContentParser
     // The top-level keys of the configuration last applied to a subject. See CanUpdateInPlace.
     private readonly ConditionalWeakTable<IInterceptorSubject, string[]> _appliedConfigurationKeys = new();
 
-    // The configuration text last applied to a subject. See CreateOrUpdateAsync.
-    private readonly ConditionalWeakTable<IInterceptorSubject, string> _appliedConfigurationJson = new();
+    // The configuration text last applied to a subject, and whether it was applied completely. See CreateOrUpdateAsync.
+    private readonly ConditionalWeakTable<IInterceptorSubject, AppliedConfiguration> _appliedConfigurations = new();
 
     // The text of the block last applied to a subject in full, with the subjects of the blocks inside it. See
-    // TryKeepUnchangedBlock.
+    // TryKeepUnchangedBlockAsync.
     private readonly ConditionalWeakTable<IInterceptorSubject, AppliedBlock> _appliedBlocks = new();
 
     /// <summary>
@@ -60,10 +60,13 @@ public sealed partial class MarkdownContentParser
         {
             // A block whose configuration did not change keeps the values of its subject. They can hold a change
             // that is about to be saved, which the reload inside the save of another block must not reset.
-            if (_appliedConfigurationJson.TryGetValue(existing, out var appliedJson) && appliedJson == configuration.Json)
+            if (_appliedConfigurations.TryGetValue(existing, out var applied) && applied.IsComplete && applied.Json == configuration.Json)
             {
                 return (existing, null);
             }
+
+            // Complete only once it is applied: when this parse is canceled before, the subject can have a part of it.
+            RememberAppliedConfiguration(existing, configuration, isComplete: false);
 
             // Without the execution flow, as for the creation below: it can attach nested subjects.
             using (ExecutionContext.SuppressFlow())
@@ -100,12 +103,17 @@ public sealed partial class MarkdownContentParser
 
         if (subject is not null)
         {
-            _appliedConfigurationKeys.AddOrUpdate(subject, configuration.Keys);
-            _appliedConfigurationJson.AddOrUpdate(subject, configuration.Json);
+            RememberAppliedConfiguration(subject, configuration, isComplete: true);
             state.AddAppliedSubject(subject);
         }
 
         return (subject, null);
+    }
+
+    private void RememberAppliedConfiguration(IInterceptorSubject subject, BlockConfiguration configuration, bool isComplete)
+    {
+        _appliedConfigurationKeys.AddOrUpdate(subject, configuration.Keys);
+        _appliedConfigurations.AddOrUpdate(subject, new AppliedConfiguration(configuration.Json, isComplete));
     }
 
     /// <summary>
@@ -135,7 +143,12 @@ public sealed partial class MarkdownContentParser
     /// </summary>
     internal void ForgetAppliedConfiguration(IInterceptorSubject subject)
     {
-        _appliedConfigurationJson.Remove(subject);
+        // The text is kept, because CanUpdateInPlace compares the values with it that recreate a subject when they change.
+        if (_appliedConfigurations.TryGetValue(subject, out var applied))
+        {
+            _appliedConfigurations.AddOrUpdate(subject, applied with { IsComplete = false });
+        }
+
         _appliedBlocks.Remove(subject);
     }
 
@@ -145,104 +158,93 @@ public sealed partial class MarkdownContentParser
     /// </summary>
     internal void ForgetAppliedBlock(IInterceptorSubject subject) => _appliedBlocks.Remove(subject);
 
+    // Not the subjects inside a block that this parse completed and that is not applied again itself: the next parse keeps
+    // that block, but it would apply a block inside it in full without its record, and reset its values.
+    private void ForgetAppliedSubjects(ParseState state)
+    {
+        var forgotten = state.AppliedSubjects.ToHashSet();
+        var completed = state.RememberedSubjects.Where(subject => !forgotten.Contains(subject)).ToArray();
+        foreach (var subject in completed)
+        {
+            if (_appliedBlocks.TryGetValue(subject, out var applied))
+            {
+                forgotten.ExceptWith(applied.InnerSubjects.Select(inner => inner.Subject));
+            }
+        }
+
+        foreach (var subject in forgotten)
+        {
+            ForgetAppliedConfiguration(subject);
+        }
+    }
+
     /// <summary>
     /// Keeps the subject of a block whose text did not change since it was last applied in full, with its values,
-    /// its slot values and the subjects of the blocks inside it, and registers them and the HTML segments that start its
-    /// text blocks for the blocks and text blocks of this parse.
+    /// its slot values and the subjects of the blocks inside it, and registers them for the blocks of this parse. Only the
+    /// HTML in its content is built again, because something elsewhere on the page can change how it renders.
     /// </summary>
     /// <remarks>
     /// The values in memory can hold a change that is about to be saved, such as a value added to a slot, which
     /// the reload inside the save of another block must not reset. A slot value without a block stays one, so
     /// the save of its owner inserts its block.
     /// </remarks>
-    private bool TryKeepUnchangedBlock(IInterceptorSubject existing, BlockMarkdownSegment segment, ParseState state)
+    /// <returns>False when the block must be applied in full.</returns>
+    private async Task<bool> TryKeepUnchangedBlockAsync(
+        IInterceptorSubject existing, BlockMarkdownSegment segment, ParseState state, CancellationToken cancellationToken)
     {
         var block = segment.Block;
+        var slots = SlotMap.For(existing.GetType());
         if (!_appliedBlocks.TryGetValue(existing, out var applied) ||
             !state.TryGetBlockSpan(block, out var start, out var length) ||
-            !state.Source.AsSpan(start, length).SequenceEqual(applied.Text))
+            !state.Source.AsSpan(start, length).SequenceEqual(applied.Text) ||
+            !TryArrangeContent(existing.GetType(), slots, segment, state.OwnsName, out var content, out _))
         {
             return false;
         }
 
-        // The text inside the block is the same, so its blocks follow it at the same distance. Their names can
-        // have been taken by a block before them since then, which makes them error boxes.
-        foreach (var (offset, _) in applied.InnerSubjects)
+        var registrationCount = state.RegistrationCount;
+        var createdCount = state.CreatedCount;
+        var errorBoxCount = state.ErrorBoxCount;
+        var isUpdated = content.DefaultContent.Count == 0 || await TryUpdateFragmentAsync(block, content.DefaultContent);
+        foreach (var (slot, blocks) in content.SlotGroups)
         {
-            var index = block.Index + offset;
-            if (index >= state.Blocks.Count || !state.OwnsName(state.Blocks[index]))
+            foreach (var slotBlock in blocks)
             {
-                return false;
+                isUpdated = isUpdated && (slot.IsOpen
+                    ? await TryUpdateFragmentAsync(slotBlock.Block, slotBlock.Content)
+                    : await TryUpdateValueAsync(slot, slotBlock));
             }
         }
 
-        foreach (var (offset, subject) in applied.InnerSubjects)
+        if (!isUpdated || state.ErrorBoxCount != errorBoxCount)
         {
-            var innerBlock = state.Blocks[block.Index + offset];
-            state.Register(innerBlock, innerBlock.Head!.Id, subject);
+            state.RemoveRegistrationsSince(registrationCount);
+            ReleaseCreatedSince(state, createdCount);
+            return false;
         }
 
         state.Register(block, block.Head!.Id, existing);
-
-        var ordinal = 0;
-        var next = 0;
-        RegisterTextSegments(segment.Content, applied.TextSegments, state, ref ordinal, ref next);
         return true;
-    }
 
-    // The same text inside a block gives the same text blocks in the same order, so a text block is found again by its
-    // ordinal in a walk of the content in document order, also when lines before the block moved its lines.
-    private static void RegisterTextSegments(
-        IReadOnlyList<MarkdownSegment> content,
-        (int Ordinal, HtmlSegment Segment)[] textSegments,
-        ParseState state,
-        ref int ordinal,
-        ref int next)
-    {
-        foreach (var item in content)
+        // Both take what the block had when it was applied, which can be elsewhere or gone in memory by now.
+        async Task<bool> TryUpdateFragmentAsync(MarkdownBlock owner, IReadOnlyList<MarkdownSegment> fragmentContent)
         {
-            if (next == textSegments.Length)
+            var fragment = Array.Find(applied.Fragments, item => item.Offset == owner.Index - block.Index).Fragment;
+            if (fragment is null)
             {
-                return;
+                return false;
             }
 
-            if (item is HtmlMarkdownSegment { TextBlock: { } textBlock })
-            {
-                if (textSegments[next].Ordinal == ordinal)
-                {
-                    state.AddTextBlock(textSegments[next++].Segment, textBlock);
-                }
-
-                ordinal++;
-            }
-            else if (item is BlockMarkdownSegment inner)
-            {
-                RegisterTextSegments(inner.Content, textSegments, state, ref ordinal, ref next);
-            }
+            await CreateFragmentAsync(fragment, owner, fragmentContent, state, cancellationToken);
+            return true;
         }
-    }
 
-    private static void FindTextSegments(
-        IReadOnlyList<MarkdownSegment> content,
-        ParseState state,
-        ref int ordinal,
-        List<(int Ordinal, HtmlSegment Segment)> result)
-    {
-        foreach (var item in content)
+        async Task<bool> TryUpdateValueAsync(SlotDefinition slot, BlockMarkdownSegment slotBlock)
         {
-            if (item is HtmlMarkdownSegment { TextBlock: { } textBlock })
-            {
-                if (state.SegmentsByTextBlock.TryGetValue(textBlock, out var htmlSegment))
-                {
-                    result.Add((ordinal, htmlSegment));
-                }
-
-                ordinal++;
-            }
-            else if (item is BlockMarkdownSegment inner)
-            {
-                FindTextSegments(inner.Content, state, ref ordinal, result);
-            }
+            var offset = slotBlock.Block.Index - block.Index;
+            var value = Array.Find(applied.InnerSubjects, item => item.Offset == offset).Subject;
+            var (updated, _) = await CreateSlotValueAsync(slot, slotBlock, value, state, cancellationToken);
+            return updated is not null && ReferenceEquals(updated, value);
         }
     }
 
@@ -266,12 +268,24 @@ public sealed partial class MarkdownContentParser
             }
         }
 
-        var textSegments = new List<(int Ordinal, HtmlSegment Segment)>();
-        var ordinal = 0;
-        FindTextSegments(segment.Content, state, ref ordinal, textSegments);
+        var fragments = new List<(int Offset, MarkdownFragment Fragment)>();
+        foreach (var holder in block.Children.Where(child => child.Kind == MarkdownBlockKind.Slot).Prepend(block))
+        {
+            if (state.Fragments.TryGetValue(holder.Index, out var fragment))
+            {
+                fragments.Add((holder.Index - block.Index, fragment));
+            }
+        }
 
+        state.RememberedSubjects.Add(subject);
         _appliedBlocks.AddOrUpdate(
-            subject, new AppliedBlock(state.Source, start, length, innerSubjects.ToArray(), textSegments.ToArray()));
+            subject,
+            new AppliedBlock(
+                state.Source,
+                start,
+                length,
+                innerSubjects.ToArray(),
+                fragments.ToArray()));
     }
 
     private bool CanUpdateInPlace([NotNullWhen(true)] IInterceptorSubject? existing, Type type, BlockConfiguration configuration)
@@ -281,7 +295,7 @@ public sealed partial class MarkdownContentParser
             return false;
         }
 
-        var appliedJson = _appliedConfigurationJson.TryGetValue(existing, out var json) ? json : null;
+        var appliedJson = _appliedConfigurations.TryGetValue(existing, out var applied) ? applied.Json : null;
         var appliedKeys = _appliedConfigurationKeys.TryGetValue(existing, out var keys) ? keys : null;
         return ConfigurationUpdatePolicy.CanUpdateInPlace(
             type, configuration.Json, appliedJson, appliedKeys, ConfigurationNaming.CSharpProperty);
@@ -520,17 +534,18 @@ public sealed partial class MarkdownContentParser
     /// Where the text of a block is in the text of the page it was parsed from, which all blocks of that parse share
     /// instead of a copy each, and the subjects of the blocks inside it by their distance from the block.
     /// </summary>
-    // TextSegments are the HTML segments that start the text blocks inside the block, by the ordinal of their text block in
-    // a walk of the content of the block in document order, ascending.
+    // Fragments are the contents of the block and of its slot blocks by the distance of the slot block, 0 for the block.
     private sealed record AppliedBlock(
         string Source,
         int Start,
         int Length,
         (int Offset, IInterceptorSubject Subject)[] InnerSubjects,
-        (int Ordinal, HtmlSegment Segment)[] TextSegments)
+        (int Offset, MarkdownFragment Fragment)[] Fragments)
     {
         public ReadOnlySpan<char> Text => Source.AsSpan(Start, Length);
     }
+
+    private sealed record AppliedConfiguration(string Json, bool IsComplete);
 
     /// <summary>The merged configuration of one block and its top-level keys without the type discriminator.</summary>
     private readonly record struct BlockConfiguration(string Json, string[] Keys);
