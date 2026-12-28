@@ -9,6 +9,7 @@
 @implements IDisposable
 
 @{
+    _pathValues.Clear();
     var showsInsertLines = ShowsInsertLines();
     var contentName = showsInsertLines ? GetContentName() : null;
     var segments = GetRenderSegments(groupsText: IsGroupingText());
@@ -59,16 +60,16 @@ else
                               Subject="@text"
                               Type="SubjectComponentType.Widget"
                               IsSelectionEnabled="@_isAtSelection"
-                              AdditionalParameters="@GetTextParameters(text, segment.GetMarkup(TimeZone)!)" />
+                              AdditionalParameters="@GetTextParameters(text, segment.GetMarkup(TimeZone, _pathValues)!)" />
         }
         else if (!segment.Frames.IsDefault)
         {
             @* Runs as part of this render, so that the render records the values. *@
-            @(builder => MarkupTemplateRenderer.Render(builder, segment.Frames, TimeZone))
+            @(builder => MarkupTemplateRenderer.Render(builder, segment.Frames, TimeZone, _pathValues))
         }
         else
         {
-            @((MarkupString)segment.GetMarkup(TimeZone)!)
+            @((MarkupString)segment.GetMarkup(TimeZone, _pathValues)!)
         }
     }
 
@@ -123,6 +124,9 @@ else
     private ImmutableArray<MarkdownRenderSegment> _segments = [];
     private IDictionary<string, IInterceptorSubject>? _segmentedChildren;
     private bool _areSegmentsGrouped;
+
+    // Cleared at the start of each render: a value kept from an earlier one would be outdated, and its read not recorded.
+    private readonly MarkdownPathValues _pathValues = new();
 
     private ImmutableArray<MarkdownRenderSegment> GetRenderSegments(bool groupsText)
     {
