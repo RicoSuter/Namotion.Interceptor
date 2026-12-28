@@ -74,7 +74,7 @@ This gives `Solar/Pv/Power`, `Solar/Pv/Share` and the attribute `Solar/Pv/Power@
 
 ## Paths
 
-Expressions use the syntax of [page expressions](pages.md#live-expressions) without pipes and variables, with arithmetic, `??` for a fallback and `min` and `max`, as in `max(0, Power) + (./Battery ?? 0)`. See also [Conditions](pages.md#conditions) and the [expression reference](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/docs/expressions.md).
+Expressions use the syntax of [page expressions](pages.md#live-expressions) without pipes and variables, with arithmetic, `??` for a fallback and the functions `min`, `max` and `round`, as in `max(0, Power) + (./Battery ?? 0)` or `round(Power / 1000, 1)`. See also [Conditions](pages.md#conditions) and the [expression reference](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/docs/expressions.md).
 
 | Path | Means |
 |---|---|
