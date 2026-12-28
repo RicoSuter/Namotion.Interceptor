@@ -6,6 +6,7 @@ using HomeBlaze.Services.Display;
 using HomeBlaze.Storage.Files;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Recorder;
 using Xunit;
 
@@ -143,9 +144,8 @@ public class WidgetTextTests
         label.Render("Wallbox", resolver, page, "wallbox/IsCharging", null, FixedPermissions.Unrestricted, out _);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        label.Render("Wallbox", resolver, page, "wallbox/IsCharging", null, FixedPermissions.Unrestricted, out _);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(
+            () => label.Render("Wallbox", resolver, page, "wallbox/IsCharging", null, FixedPermissions.Unrestricted, out _));
 
         // Assert
         Assert.Equal(0, allocated);

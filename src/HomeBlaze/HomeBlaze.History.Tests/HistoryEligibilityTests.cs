@@ -6,6 +6,7 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
@@ -70,7 +71,7 @@ public class HistoryEligibilityTests
         Check(property);
 
         // Act
-        var allocated = MeasureCheckAllocations(property);
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => Check(property));
 
         // Assert
         Assert.Equal(0, allocated);
@@ -83,25 +84,6 @@ public class HistoryEligibilityTests
         HistoryEligibility.IsRecordedAsJson(property.Type);
         HistoryColumns.GetValueColumnFor(property.Type);
         HistoryColumns.IsUlongProperty(property.Type);
-    }
-
-    // A GC from a parallel test can make the runtime rebuild a cache it trims or holds weakly, which allocates once in
-    // whichever measurement it falls into; only an allocation in every round comes from the check.
-    private static long MeasureCheckAllocations(RegisteredSubjectProperty property)
-    {
-        var allocated = long.MaxValue;
-        for (var round = 0; round < 3 && allocated > 0; round++)
-        {
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var iteration = 0; iteration < 100; iteration++)
-            {
-                Check(property);
-            }
-
-            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        }
-
-        return allocated;
     }
 
     private static RegisteredSubjectProperty GetRegisteredProperty(string propertyName)

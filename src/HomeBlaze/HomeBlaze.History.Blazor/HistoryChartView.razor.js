@@ -5,6 +5,10 @@ const readyAttribute = 'data-plot-ready';
 // The least space between two labels of the time axis of bars, in pixels.
 const barLabelGap = 8;
 
+// The least space before the newest label when it is moved back inside the box, in pixels. It is smaller, so a move of a
+// few pixels does not hide labels that still stand apart.
+const movedBarLabelGap = 4;
+
 // How long a plot is left drawn at another size than its box before it is given the size of its box, in milliseconds. It
 // is longer than MudChart takes to follow a resize, which reports the size at most every 200 ms and builds at most every
 // 200 ms, so a plot that is still following its box is left to MudChart.
@@ -179,23 +183,25 @@ function thinBarLabels(lines) {
         widest = Math.max(widest, label.getComputedTextLength());
     }
 
-    const step = spacing > 0 ? Math.max(1, Math.ceil((widest + barLabelGap) / spacing)) : labels.length;
-    labels.forEach((label, index) => {
-        const visibility = (labels.length - 1 - index) % step === 0 ? '' : 'hidden';
-        if (label.style.visibility !== visibility) {
-            label.style.visibility = visibility;
-        }
-    });
-
     // The bars end where the lines do, which clip what reaches past them, so the newest label is moved back inside. It is
     // measured without its earlier move, in the layout pixels of the lines, which a scaled canvas draws larger or smaller.
     const newest = labels[labels.length - 1];
     newest.style.transform = '';
     const box = lines.getBoundingClientRect();
     const overflow = (newest.getBoundingClientRect().right - box.right) * (lines.offsetWidth / box.width);
-    if (overflow > 0) {
-        newest.style.transform = `translateX(${-Math.ceil(overflow)}px)`;
+    const move = Math.max(0, Math.ceil(overflow));
+    if (move > 0) {
+        newest.style.transform = `translateX(${-move}px)`;
     }
+
+    // The move brings the newest label closer to the one shown before it, so the step leaves room for it.
+    const step = spacing > 0 ? Math.max(1, Math.ceil((widest + Math.max(barLabelGap, movedBarLabelGap + move)) / spacing)) : labels.length;
+    labels.forEach((label, index) => {
+        const visibility = (labels.length - 1 - index) % step === 0 ? '' : 'hidden';
+        if (label.style.visibility !== visibility) {
+            label.style.visibility = visibility;
+        }
+    });
 }
 
 // Sets only a changed value, because setting one changes the style attribute that is observed.

@@ -359,14 +359,18 @@ public class AuthorizationPolicyTests
 
         // Act
         var canRead = false;
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(
-            () => canRead = policy.CanRead(member),
-            prepare: () =>
-            {
-                throws = true;
-                Assert.Throws<InvalidOperationException>(() => explain ? policy.Explain(member, PermissionAction.Read).IsAllowed : policy.CanRead(member));
-                throws = false;
-            });
+        // Rounds as in AllocationTestHelpers, but each one needs the exception again, as only the evaluation after it is measured.
+        var allocated = long.MaxValue;
+        for (var round = 0; round < 3 && allocated > 0; round++)
+        {
+            throws = true;
+            Assert.Throws<InvalidOperationException>(() => explain ? policy.Explain(member, PermissionAction.Read).IsAllowed : policy.CanRead(member));
+            throws = false;
+
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            canRead = policy.CanRead(member);
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
 
         // Assert
         Assert.True(canRead);
