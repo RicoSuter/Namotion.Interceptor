@@ -26,6 +26,10 @@ public partial class StartingValueTestSubject
     [State]
     public double Broken => Temperature > 0 ? throw new InvalidOperationException("broken") : 1;
 
+    [Derived]
+    [State]
+    public bool IsHot => Temperature > 30;
+
     [State]
     public int Untracked => 5;
 

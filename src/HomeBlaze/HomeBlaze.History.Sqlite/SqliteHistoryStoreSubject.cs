@@ -29,6 +29,9 @@ namespace HomeBlaze.History.Sqlite;
 public partial class SqliteHistoryStoreSubject :
     BackgroundService, IConfigurable, ITitleProvider, IHistoryStore, ILifecycleHandler
 {
+    // Far below the number of samples that the engine keeps for a flush, so that changes still find room.
+    private const int MaxStartingValuesPerFlush = 10_000;
+
     private readonly ILogger<SqliteHistoryStoreSubject> _logger;
 
     // Null while the store is not running, so a stopped store keeps neither the disposed engine nor its unflushed
@@ -385,7 +388,12 @@ public partial class SqliteHistoryStoreSubject :
             {
                 try
                 {
-                    startingValues.RecordPending();
+                    // In parts, because the engine drops samples when too many of them wait for a flush.
+                    while (startingValues.RecordPending(MaxStartingValuesPerFlush))
+                    {
+                        await engine.FlushAsync(stoppingToken).ConfigureAwait(false);
+                    }
+
                     await engine.FlushAsync(stoppingToken).ConfigureAwait(false);
                     engine.Sweep();
                 }

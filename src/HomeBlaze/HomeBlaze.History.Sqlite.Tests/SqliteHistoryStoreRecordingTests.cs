@@ -290,7 +290,8 @@ public class SqliteHistoryStoreRecordingTests
             // Act
             await hostedService.StopAsync(CancellationToken.None);
             await hostedService.StartAsync(CancellationToken.None);
-            await AsyncTestHelpers.WaitUntilAsync(() => QuerySeries(store, "/Temperature").Points.Length == 2);
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => store.CoverageRanges.Length == 2 && QuerySeries(store, "/Temperature").Points.Length == 2);
 
             // Assert
             var held = await store.GetSampleAtOrBeforeAsync("/Temperature", store.CoverageRanges[^1].To.AddTicks(-1), CancellationToken.None);

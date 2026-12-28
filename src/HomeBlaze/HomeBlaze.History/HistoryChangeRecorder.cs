@@ -32,10 +32,13 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
     // Weak keys: a detached subject's entry disappears when it becomes unreachable. Lifecycle detach is
     // dispatched through the detaching subject's own context, which never reaches a sibling store, so
     // this cannot rely on being told when a subject goes away.
-    private readonly ConditionalWeakTable<IInterceptorSubject, Dictionary<string, (string SubjectPath, string FullPath)>> _lastSubjectPath = new();
-    private readonly Lock _pathCacheLock = new();
+    private readonly ConditionalWeakTable<IInterceptorSubject, RecordedSubject> _subjects = new();
 
-    // Paths whose values could not be serialized, so the warning is logged once per path. Guarded by _pathCacheLock.
+    // Changes and starting values are recorded on different threads. Held from resolving a path to recording under it, so that neither
+    // records a move from a path that the other one has already replaced. Forget must not take it: it runs inside the lock of the graph.
+    private readonly Lock _recordLock = new();
+
+    // Paths whose values could not be serialized, so the warning is logged once per path. Guarded by _recordLock.
     private readonly HashSet<string> _unserializablePaths = new(StringComparer.Ordinal);
 
     private readonly ThroughputCounter _incomingThroughput = new();
@@ -85,6 +88,25 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
     /// </summary>
     internal void Record(RegisteredSubjectProperty property, DateTimeOffset timestamp, object? value)
     {
+        lock (_recordLock)
+        {
+            RecordCore(property, timestamp, value);
+        }
+    }
+
+    /// <summary>
+    /// Sets the time from which on the values of the subject are recorded.
+    /// </summary>
+    internal void SetStart(IInterceptorSubject subject, DateTimeOffset start)
+    {
+        lock (_recordLock)
+        {
+            _subjects.GetOrCreateValue(subject).Start = start;
+        }
+    }
+
+    private void RecordCore(RegisteredSubjectProperty property, DateTimeOffset timestamp, object? value)
+    {
         _incomingThroughput.Add(1);
 
         var subject = property.Subject;
@@ -96,28 +118,22 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
         }
 
         var propertyName = property.Name;
+        var recorded = _subjects.GetOrCreateValue(subject);
         string fullPath;
-
-        lock (_pathCacheLock)
+        var seen = recorded.Paths.TryGetValue(propertyName, out var previous);
+        if (seen && string.Equals(previous.SubjectPath, subjectPath, StringComparison.Ordinal))
         {
-            var pathsByProperty = _lastSubjectPath.GetValue(
-                subject, _ => new Dictionary<string, (string SubjectPath, string FullPath)>(StringComparer.Ordinal));
-
-            var seen = pathsByProperty.TryGetValue(propertyName, out var previous);
-            if (seen && string.Equals(previous.SubjectPath, subjectPath, StringComparison.Ordinal))
+            fullPath = previous.FullPath;
+        }
+        else
+        {
+            fullPath = HistoryPaths.Join(subjectPath, propertyName);
+            if (seen)
             {
-                fullPath = previous.FullPath;
+                engine.RecordMove(timestamp, previous.FullPath, fullPath);
             }
-            else
-            {
-                fullPath = HistoryPaths.Join(subjectPath, propertyName);
-                if (seen)
-                {
-                    engine.RecordMove(timestamp, previous.FullPath, fullPath);
-                }
 
-                pathsByProperty[propertyName] = (subjectPath, fullPath);
-            }
+            recorded.Paths[propertyName] = (subjectPath, fullPath);
         }
 
         // A null keeps typeof(JsonElement) so the engine routes it into the same JSON column as the property's
@@ -137,6 +153,13 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
         {
             _recordedThroughput.Add(1);
         }
+
+        // A source can report a value that it measured before the start. The value is known from the start on, and replaces the
+        // starting value, which would otherwise count as the newer one.
+        if (timestamp < recorded.Start)
+        {
+            engine.TryRecord(fullPath, recorded.Start, value, valueType);
+        }
     }
 
     private object? SerializeOrNull(string path, object value, Type declaredType)
@@ -147,13 +170,7 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            bool isFirstFailure;
-            lock (_pathCacheLock)
-            {
-                isFirstFailure = _unserializablePaths.Add(path);
-            }
-
-            if (isFirstFailure)
+            if (_unserializablePaths.Add(path))
             {
                 logger.LogWarning(exception,
                     "History records null for a value of '{Path}' ({Type}) because it cannot be serialized to JSON; further failures of this path are not logged.",
@@ -168,11 +185,13 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
     /// Drops a detached subject's cached paths. The weak table would release them anyway once the
     /// subject became unreachable; this just does not wait for that.
     /// </summary>
-    public void Forget(IInterceptorSubject subject)
+    public void Forget(IInterceptorSubject subject) => _subjects.Remove(subject);
+
+    // Guarded by _recordLock.
+    private sealed class RecordedSubject
     {
-        lock (_pathCacheLock)
-        {
-            _lastSubjectPath.Remove(subject);
-        }
+        public Dictionary<string, (string SubjectPath, string FullPath)> Paths { get; } = new(StringComparer.Ordinal);
+
+        public DateTimeOffset Start { get; set; } = DateTimeOffset.MinValue;
     }
 }

@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Runtime.CompilerServices;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -16,10 +15,12 @@ public sealed class HistoryStartingValueRecorder : IDisposable
     private readonly HistoryChangeRecorder _recorder;
     private readonly Func<DateTimeOffset> _getUtcNow;
     private readonly LifecycleInterceptor _lifecycle;
-    private readonly ConcurrentQueue<(IInterceptorSubject Subject, DateTimeOffset KnownSince)> _pending = new();
+
+    // The time from which on the current values of a subject are known.
+    private readonly ConcurrentDictionary<IInterceptorSubject, DateTimeOffset> _pending = new();
 
     /// <summary>
-    /// Queues all attached subjects and every subject that is attached from now on.
+    /// Takes note of all attached subjects and of every subject that is attached from now on.
     /// </summary>
     /// <param name="context">The context of the graph, with lifecycle tracking and a registry.</param>
     /// <param name="recorder">The recorder of the store, whose coverage and change subscription have already started.</param>
@@ -30,85 +31,105 @@ public sealed class HistoryStartingValueRecorder : IDisposable
         _getUtcNow = getUtcNow;
         _lifecycle = context.GetService<LifecycleInterceptor>();
 
-        // Subscribed first: a subject that is attached in between is queued twice instead of never.
+        // Subscribed first, so that no subject is missed that is attached in between.
         _lifecycle.SubjectAttached += OnSubjectAttached;
 
         var now = getUtcNow();
         foreach (var subject in context.GetService<ISubjectRegistry>().KnownSubjects.Keys)
         {
-            _pending.Enqueue((subject, now));
+            _pending.TryAdd(subject, now);
         }
     }
 
     /// <summary>
-    /// Records the values of the queued subjects. A subject without a path stays queued until it has one or is detached.
+    /// Records the values of the subjects that are new since the last call. A subject without a path waits until it has one.
     /// </summary>
-    public void RecordPending()
+    /// <param name="maximumCount">The number of values after which the call stops with the current subject.</param>
+    /// <returns>True when it stopped before the last subject, so that the caller can persist the values and call again.</returns>
+    public bool RecordPending(int maximumCount = int.MaxValue)
     {
-        for (var remaining = _pending.Count; remaining > 0 && _pending.TryDequeue(out var pending); remaining--)
+        var count = 0;
+        foreach (var pending in _pending)
         {
-            // Takes the lock of the graph, so a subject whose attach is still in progress is complete afterwards.
-            if (!_lifecycle.TryRunWhileAttached(pending.Subject, static () => { }) ||
-                pending.Subject.TryGetRegisteredSubject() is not { } subject)
+            if (count >= maximumCount)
             {
-                continue;
+                return true;
             }
 
-            if (!_recorder.HasPath(pending.Subject))
+            // Takes the lock of the graph, so a subject whose attach is still in progress is complete afterwards.
+            var isAttached = _lifecycle.TryRunWhileAttached(pending.Key, static () => { });
+            if (isAttached && !_recorder.HasPath(pending.Key))
             {
                 // A subject can be created with the context of the graph and get its place in the tree later, which is no attach.
-                _pending.Enqueue(pending);
-                continue;
+                // Until then its path may belong to another subject, so its values count from here on.
+                _pending.TryUpdate(pending.Key, _getUtcNow(), pending.Value);
             }
-
-            foreach (var property in subject.Properties)
+            else if (_pending.TryRemove(pending) && isAttached && pending.Key.TryGetRegisteredSubject() is { } subject)
             {
-                RecordProperty(property, pending.KnownSince);
+                count += RecordSubject(subject, pending.Value);
             }
         }
+
+        return false;
     }
 
     /// <inheritdoc />
     public void Dispose() => _lifecycle.SubjectAttached -= OnSubjectAttached;
 
-    // Runs inside the lock of the graph, so it only queues.
-    private void OnSubjectAttached(SubjectLifecycleChange change) => _pending.Enqueue((change.Subject, _getUtcNow()));
+    // Runs inside the lock of the graph, so it only takes note.
+    private void OnSubjectAttached(SubjectLifecycleChange change) => _pending[change.Subject] = _getUtcNow();
 
-    private void RecordProperty(RegisteredSubjectProperty property, DateTimeOffset knownSince)
+    private int RecordSubject(RegisteredSubject subject, DateTimeOffset knownSince)
+    {
+        _recorder.SetStart(subject.Subject, knownSince);
+
+        var count = 0;
+        foreach (var property in subject.Properties)
+        {
+            try
+            {
+                count += TryRecordProperty(property, knownSince) ? 1 : 0;
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // A derived getter can throw while its inputs are incomplete. The value is recorded when it changes.
+            }
+        }
+
+        return count;
+    }
+
+    private bool TryRecordProperty(RegisteredSubjectProperty property, DateTimeOffset knownSince)
     {
         // No change is ever reported for any other property, so its starting value would look constant.
         var metadata = property.Reference.Metadata;
         if (metadata is { IsIntercepted: false, IsDerived: false } || !property.HasHistory())
         {
-            return;
+            return false;
         }
 
-        // Before the value: read after it, the timestamp could belong to a newer value and replace that one in the history.
-        var writtenAt = property.Reference.TryGetWriteTimestamp();
-        if (TryGetValue(property) is not { } value || (writtenAt is null && !IsKnownWithoutTimestamp(property.Type, value)))
+        // Read again after a write in between, so that the timestamp belongs to the value.
+        DateTimeOffset? writtenAt;
+        object? value;
+        do
         {
-            return;
+            writtenAt = property.Reference.TryGetWriteTimestamp();
+            value = property.GetValue();
+        }
+        while (writtenAt != property.Reference.TryGetWriteTimestamp());
+
+        // A derived property has a timestamp since its attach, and a write before the subject has a context leaves none. Only a value
+        // that differs from the default was then set for sure; the default can also mean that no device has reported a value yet.
+        var isWritten = writtenAt is not null && !metadata.IsDerived;
+        if (value is null || (!isWritten && !DiffersFromDefault(property.Type, value)))
+        {
+            return false;
         }
 
         _recorder.Record(property, writtenAt > knownSince ? writtenAt.Value : knownSince, value);
+        return true;
     }
 
-    // A write before the subject has a context leaves no timestamp. Only a value that differs from the default of its property was
-    // written for sure; the default can also mean that no device has reported a value yet.
-    private static bool IsKnownWithoutTimestamp(Type propertyType, object value) =>
-        !propertyType.IsValueType || Nullable.GetUnderlyingType(propertyType) is not null ||
-        !value.Equals(RuntimeHelpers.GetUninitializedObject(propertyType));
-
-    private static object? TryGetValue(RegisteredSubjectProperty property)
-    {
-        try
-        {
-            return property.GetValue();
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            // A derived getter can throw while its inputs are incomplete; the value is recorded when it changes.
-            return null;
-        }
-    }
+    private static bool DiffersFromDefault(Type propertyType, object value) =>
+        !value.Equals(propertyType.IsValueType ? Activator.CreateInstance(propertyType) : null);
 }
