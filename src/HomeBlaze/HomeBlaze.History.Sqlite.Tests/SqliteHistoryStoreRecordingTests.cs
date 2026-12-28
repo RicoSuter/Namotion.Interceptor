@@ -308,7 +308,7 @@ public class SqliteHistoryStoreRecordingTests
     {
         // Arrange
         var (context, root, _) = CreateGraph();
-        var child = new TestChild(context) { Pressure = 3.3 };
+        var child = new TestChild { Pressure = 3.3 };
         var (store, databasePath) = CreateStore(context);
         var hostedService = (IHostedService)store;
         try

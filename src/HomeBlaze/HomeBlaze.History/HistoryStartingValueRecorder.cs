@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -84,7 +85,7 @@ public sealed class HistoryStartingValueRecorder : IDisposable
 
         // Before the value: read after it, the timestamp could belong to a newer value and replace that one in the history.
         var writtenAt = property.Reference.TryGetWriteTimestamp();
-        if (writtenAt is null || !TryGetValue(property, out var value))
+        if (TryGetValue(property) is not { } value || (writtenAt is null && !IsKnownWithoutTimestamp(property.Type, value)))
         {
             return;
         }
@@ -92,18 +93,22 @@ public sealed class HistoryStartingValueRecorder : IDisposable
         _recorder.Record(property, writtenAt > knownSince ? writtenAt.Value : knownSince, value);
     }
 
-    private static bool TryGetValue(RegisteredSubjectProperty property, out object? value)
+    // A write before the subject has a context leaves no timestamp. Only a value that differs from the default of its property was
+    // written for sure; the default can also mean that no device has reported a value yet.
+    private static bool IsKnownWithoutTimestamp(Type propertyType, object value) =>
+        !propertyType.IsValueType || Nullable.GetUnderlyingType(propertyType) is not null ||
+        !value.Equals(RuntimeHelpers.GetUninitializedObject(propertyType));
+
+    private static object? TryGetValue(RegisteredSubjectProperty property)
     {
         try
         {
-            value = property.GetValue();
+            return property.GetValue();
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             // A derived getter can throw while its inputs are incomplete; the value is recorded when it changes.
-            value = null;
+            return null;
         }
-
-        return value is not null;
     }
 }

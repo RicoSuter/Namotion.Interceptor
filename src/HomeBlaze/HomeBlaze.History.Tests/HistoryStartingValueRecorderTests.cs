@@ -123,7 +123,7 @@ public class HistoryStartingValueRecorderTests
         using var recorder = CreateRecorder();
         recorder.RecordPending();
         _engine.Samples.Clear();
-        var child = CreateChildWithTemperature();
+        var child = new StartingValueTestSubject { Temperature = 21 };
         _now = Start.AddMinutes(5);
 
         // Act
@@ -133,6 +133,23 @@ public class HistoryStartingValueRecorderTests
         // Assert
         Assert.Equal((21.0, Start.AddMinutes(5)), GetSample("/Child/Temperature"));
         Assert.All(_engine.Samples, sample => Assert.StartsWith("/Child/", sample.Path));
+    }
+
+    [Fact]
+    public void WhenASubjectWasFilledBeforeItsAttach_ThenOnlyTheValuesThatWereSetForSureAreRecorded()
+    {
+        // Arrange: these writes leave no timestamp, so a value that is still the default of its type may never have been set.
+        using var recorder = CreateRecorder();
+        var child = new StartingValueTestSubject { Temperature = 21, IsPluggedIn = false, IsConnected = false };
+
+        // Act
+        _root.Child = child;
+        recorder.RecordPending();
+
+        // Assert
+        Assert.Equal((21.0, Start), GetSample("/Child/Temperature"));
+        Assert.Equal((false, Start), GetSample("/Child/IsPluggedIn"));
+        Assert.DoesNotContain(_engine.Samples, sample => sample.Path == "/Child/IsConnected");
     }
 
     [Fact]
@@ -162,7 +179,7 @@ public class HistoryStartingValueRecorderTests
         using var recorder = CreateRecorder();
         recorder.RecordPending();
         _engine.Samples.Clear();
-        _root.Child = CreateChildWithTemperature();
+        _root.Child = new StartingValueTestSubject { Temperature = 21 };
         _root.Child = null;
 
         // Act
@@ -182,7 +199,7 @@ public class HistoryStartingValueRecorderTests
 
         // Act
         recorder.Dispose();
-        _root.Child = CreateChildWithTemperature();
+        _root.Child = new StartingValueTestSubject { Temperature = 21 };
         recorder.RecordPending();
 
         // Assert
@@ -195,15 +212,6 @@ public class HistoryStartingValueRecorderTests
         {
             write();
         }
-    }
-
-    // Written with a context of its own, so that the value has a timestamp.
-    private static StartingValueTestSubject CreateChildWithTemperature()
-    {
-        var child = new StartingValueTestSubject();
-        _ = ((IInterceptorSubject)child).Context;
-        SetAt(Start.AddHours(-1), () => child.Temperature = 21);
-        return child;
     }
 
     private HistoryStartingValueRecorder CreateRecorder()
