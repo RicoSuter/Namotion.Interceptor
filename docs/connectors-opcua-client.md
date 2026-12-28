@@ -497,7 +497,10 @@ builder.Services.AddOpcUaSubjectClientSource(
 - If an item keeps failing past that bound and `EnablePollingFallback` is enabled (the default), it escalates to polling rather than retrying the subscription forever.
 - With polling disabled there is nothing better to escalate to, so the item keeps being retried and recovers on its own once the node returns; it is never dropped.
 - Nodes that do not support subscriptions (`BadNotSupported`, `BadMonitoredItemFilterUnsupported`) fall back to polling immediately when enabled.
-- Skips permanent design-time errors (`BadNodeIdUnknown`, `BadAttributeIdInvalid`, `BadIndexRangeInvalid`).
+- An item that cannot be created because the server does not know its node (`BadNodeIdUnknown`) is not escalated, because polling cannot read it either. It stays subscribed and is retried until the server has the node.
+- While unknown nodes are the only failures of a subscription, it is retried at doubling gaps of up to 60 health checks (five minutes at the default interval), until one of them recovers.
+- Skips permanent design-time errors (`BadAttributeIdInvalid`, `BadIndexRangeInvalid`).
+- A request to create monitored items that fails as a whole, for example with a timeout, fails the connect instead. It is retried with a new session until it succeeds, because without the items the client would stay connected and receive nothing.
 - Reconnect re-attempts a real subscription for every item, so escalation to polling is not permanent.
 - Health checks run at configurable intervals (minimum: 1 second, default: 5 seconds).
 
@@ -707,7 +710,7 @@ Round-trip identity is preserved for the common cross-parent DAG: if the server-
 
 ## Write Error Handling
 
-When a batch write to the OPC UA server partially fails, the client throws an `OpcUaWriteException`. The exception distinguishes between transient failures (connectivity issues, timeouts that may succeed on retry) and permanent failures (invalid nodes, access denied; should not be retried). The write retry queue (see [Resilience](#write-retry-queue-during-disconnection)) handles transient failures automatically during disconnection, but writes that fail while connected surface this exception.
+When a batch write to the OPC UA server partially fails, the client throws an `OpcUaWriteException`. The exception distinguishes between transient failures (connectivity issues, timeouts and unknown nodes that may succeed on retry) and permanent failures (invalid node ids, type mismatches; should not be retried). The write retry queue (see [Resilience](#write-retry-queue-during-disconnection)) handles transient failures automatically during disconnection, but writes that fail while connected surface this exception.
 
 ## Diagnostics
 

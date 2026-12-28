@@ -371,20 +371,17 @@ internal class SubscriptionManager : IAsyncDisposable
             transferredSubscriptions.Count, removedCount);
     }
 
+    /// <summary>
+    /// Creates the items of a new subscription and sorts out the ones the server rejected one by one.
+    /// </summary>
+    /// <exception cref="ServiceResultException">The request itself failed.</exception>
     internal async Task ApplyChangesAndFilterFailedMonitoredItemsAsync(
         Subscription subscription,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            await _applyChangesAsync(subscription, cancellationToken).ConfigureAwait(false);
-        }
-        catch (ServiceResultException error)
-        {
-            ReportErrorIfRunning(error, cancellationToken);
-            _logger.LogWarning(error, "ApplyChanges failed for a batch; attempting to keep valid OPC UA monitored items by removing failed ones.");
-        }
-
+        // A failure of the request fails the connect, which is retried with a new session. The server may have created
+        // items before the response was lost, and repeating the request in this session would create them twice.
+        await _applyChangesAsync(subscription, cancellationToken).ConfigureAwait(false);
         await FilterOutFailedMonitoredItemsAsync(subscription, cancellationToken).ConfigureAwait(false);
     }
 
@@ -418,7 +415,6 @@ internal class SubscriptionManager : IAsyncDisposable
                 case FailedMonitoredItemDisposition.FallbackToPolling:
                     removedItems ??= [];
                     removedItems.Add(monitoredItem);
-                    TryRemoveMonitoredItem(monitoredItem.ClientHandle);
                     polledItems ??= [];
                     polledItems.Add(monitoredItem);
                     _logger.LogWarning("Monitored item {DisplayName} does not support subscriptions ({Status}), falling back to polling",
@@ -522,7 +518,16 @@ internal class SubscriptionManager : IAsyncDisposable
         {
             foreach (var monitoredItem in toPoll)
             {
-                _pollingManager.AddItem(monitoredItem);
+                // Polled before it is untracked, and only if a detach has not untracked it meanwhile. A detach clears
+                // the tracked items first and the polled items second, so it finds the item in at least one of them.
+                lock (_trackingMutationLock)
+                {
+                    if (_monitoredItems.ContainsKey(monitoredItem.ClientHandle))
+                    {
+                        _pollingManager.AddItem(monitoredItem);
+                        TryRemoveMonitoredItem(monitoredItem.ClientHandle);
+                    }
+                }
             }
         }
     }
@@ -554,10 +559,12 @@ internal class SubscriptionManager : IAsyncDisposable
                     continue;
                 }
 
-                if (!SubscriptionHealthMonitor.IsRetryable(monitoredItem))
+                // An unknown node cannot be polled either, so it stays subscribed until the server has it.
+                if (!SubscriptionHealthMonitor.IsRetryable(monitoredItem) ||
+                    SubscriptionHealthMonitor.IsNodeUnknown(monitoredItem))
                 {
                     // A runtime transition to permanent-bad is left in the subscription until reconnect,
-                    // but drop any heal counter so the map only tracks currently-retryable failing items.
+                    // but drop any heal counter so the map only tracks items that can be escalated.
                     if (!_healAttempts.IsEmpty)
                     {
                         _healAttempts.TryRemove(monitoredItem.ClientHandle, out _);
@@ -580,7 +587,6 @@ internal class SubscriptionManager : IAsyncDisposable
 
             foreach (var monitoredItem in toEscalate)
             {
-                TryRemoveMonitoredItem(monitoredItem.ClientHandle);
                 _healAttempts.TryRemove(monitoredItem.ClientHandle, out _);
             }
 
@@ -675,7 +681,7 @@ internal class SubscriptionManager : IAsyncDisposable
         return _configuration.DefaultSamplingInterval;
     }
 
-    private bool TryAddSubscription(Subscription subscription)
+    internal bool TryAddSubscription(Subscription subscription)
     {
         lock (_trackingMutationLock)
         {
