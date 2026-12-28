@@ -216,11 +216,7 @@ public class JsonPathSelectTests
         using var document = JsonDocument.Parse(Answer);
         var path = Parse("$.channels[0].snr");
         var root = document.RootElement;
-        var count = 0;
-        for (var i = 0; i < 100; i++)
-        {
-            count = path.Select(root).Count;
-        }
+        var count = path.Select(root).Count;
 
         // Act
         var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => count = path.Select(root).Count);

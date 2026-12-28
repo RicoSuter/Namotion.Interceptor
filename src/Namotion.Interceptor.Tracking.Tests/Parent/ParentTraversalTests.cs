@@ -7,9 +7,6 @@ namespace Namotion.Interceptor.Tracking.Tests.Parent;
 
 public class ParentTraversalTests
 {
-    private const int WarmUpSearches = 1000;
-    private const int MeasuredSearches = 1000;
-
     [Fact]
     public void WhenParentIsValueEqualToChild_ThenFindsDistinctParent()
     {
@@ -323,10 +320,10 @@ public class ParentTraversalTests
         ParentTraversalGraph.Link(second, match);
 
         // Act
-        var (allocated, matches) = MeasureSearch(subject);
+        var (allocated, isFound) = MeasureSearch(subject);
 
         // Assert
-        Assert.Equal(MeasuredSearches, matches);
+        Assert.True(isFound);
         Assert.Equal(0L, allocated);
     }
 
@@ -338,36 +335,23 @@ public class ParentTraversalTests
         ParentTraversalGraph.LinkChain(subject, 15);
 
         // Act
-        var (allocated, matches) = MeasureSearch(subject);
+        var (allocated, isFound) = MeasureSearch(subject);
 
         // Assert
-        Assert.Equal(0, matches);
+        Assert.False(isFound);
         Assert.Equal(0L, allocated);
     }
 
-    private static (long Allocated, int Matches) MeasureSearch(IInterceptorSubject subject)
+    private static (long Allocated, bool IsFound) MeasureSearch(IInterceptorSubject subject)
     {
-        // Warm up so JIT compilation and the first read of each parent list do not land inside the
-        // measurement.
-        for (var i = 0; i < WarmUpSearches; i++)
-        {
-            subject.TryGetFirstParent<ITraversalMarker>();
-        }
+        // The first search reads each parent list, which allocates once.
+        subject.TryGetFirstParent<ITraversalMarker>();
 
-        var matches = 0;
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
-        {
-            matches = 0;
-            for (var i = 0; i < MeasuredSearches; i++)
-            {
-                if (subject.TryGetFirstParent<ITraversalMarker>() is not null)
-                {
-                    matches++;
-                }
-            }
-        }, iterations: 1);
+        var isFound = false;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(
+            () => isFound = subject.TryGetFirstParent<ITraversalMarker>() is not null);
 
-        return (allocated, matches);
+        return (allocated, isFound);
     }
 }
 

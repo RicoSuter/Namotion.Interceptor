@@ -585,15 +585,15 @@ public class ChangeMergerTests
     {
         for (var warmup = 0; warmup < AllocationWarmupRounds; warmup++)
         {
-            merger.Merge(changes, deliveryRule);
             merger.Reset();
+            merger.Merge(changes, deliveryRule);
         }
 
         var survivorCount = 0;
         var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
         {
-            survivorCount = merger.Merge(changes, deliveryRule).Length;
             merger.Reset();
+            survivorCount = merger.Merge(changes, deliveryRule).Length;
         }, iterations: 1);
 
         return (allocated, survivorCount);

@@ -666,11 +666,8 @@ public class MqttMappingCacheTests
         await using var server = CreateServer(subject, CreateMapper());
         var comment = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(MqttCacheTestRoot.Comment))!.Reference;
 
-        // Warm up: the JIT and the provider's per-type caches are one-time costs.
-        for (var warmup = 0; warmup < 100; warmup++)
-        {
-            server.IsPropertyIncluded(comment);
-        }
+        // The first call fills the provider's per-type caches.
+        server.IsPropertyIncluded(comment);
 
         // Act
         var included = true;
@@ -689,11 +686,8 @@ public class MqttMappingCacheTests
         await using var server = CreateServer(subject, CreateMapper());
         var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(MqttCacheTestRoot.Name))!;
 
-        // Warm up: the JIT and the provider's per-type caches are one-time costs.
-        for (var warmup = 0; warmup < 100; warmup++)
-        {
-            server.TryGetTopicForProperty(property.Reference);
-        }
+        // The first call fills the provider's per-type caches.
+        server.TryGetTopicForProperty(property.Reference);
 
         // Act
         string? topic = null;
@@ -1089,11 +1083,8 @@ public class MqttMappingCacheTests
         await using var client = CreateClient(subject, CreateMapper());
         var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(MqttCacheTestRoot.Name))!;
 
-        // Warm up: the JIT and the provider's per-type caches are one-time costs.
-        for (var warmup = 0; warmup < 100; warmup++)
-        {
-            client.TryGetTopicForProperty(property.Reference);
-        }
+        // The first call fills the provider's per-type caches.
+        client.TryGetTopicForProperty(property.Reference);
 
         // Act
         string? topic = null;

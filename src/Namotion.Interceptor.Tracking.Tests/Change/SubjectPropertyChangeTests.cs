@@ -552,27 +552,24 @@ public class SubjectPropertyChangeTests
         DateTimeOffset? newTimestamp = DateTimeOffset.UnixEpoch;
         Guid? newGuid = Guid.Empty;
         var accumulator = 0m;
-        void Run(int iterations)
+        void Run()
         {
-            for (var i = 0; i < iterations; i++)
-            {
-                var decimalChange = SubjectPropertyChange.Create(
-                    _property, ChangeOrigin.Local, _changedTimestamp, null, oldDecimal, newDecimal);
-                var timestampChange = SubjectPropertyChange.Create<DateTimeOffset?>(
-                    _property, ChangeOrigin.Local, _changedTimestamp, null, null, newTimestamp);
-                var guidChange = SubjectPropertyChange.Create<Guid?>(
-                    _property, ChangeOrigin.Local, _changedTimestamp, null, null, newGuid);
-                accumulator += decimalChange.GetOldValue<decimal?>()!.Value
-                    + (decimalChange.GetNewValue<decimal?>() ?? 1m)
-                    + timestampChange.GetNewValue<DateTimeOffset?>()!.Value.Offset.Hours
-                    + (guidChange.GetOldValue<Guid?>() is null ? 1 : 0);
-            }
+            var decimalChange = SubjectPropertyChange.Create(
+                _property, ChangeOrigin.Local, _changedTimestamp, null, oldDecimal, newDecimal);
+            var timestampChange = SubjectPropertyChange.Create<DateTimeOffset?>(
+                _property, ChangeOrigin.Local, _changedTimestamp, null, null, newTimestamp);
+            var guidChange = SubjectPropertyChange.Create<Guid?>(
+                _property, ChangeOrigin.Local, _changedTimestamp, null, null, newGuid);
+            accumulator += decimalChange.GetOldValue<decimal?>()!.Value
+                + (decimalChange.GetNewValue<decimal?>() ?? 1m)
+                + timestampChange.GetNewValue<DateTimeOffset?>()!.Value.Offset.Hours
+                + (guidChange.GetOldValue<Guid?>() is null ? 1 : 0);
         }
 
-        Run(100);
+        Run();
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => Run(1000), iterations: 1);
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(Run);
 
         // Assert
         Assert.NotEqual(0m, accumulator);
@@ -1272,22 +1269,16 @@ public class SubjectPropertyChangeTests
     }
 
     /// <summary>
-    /// Converts <paramref name="change"/> in a tight loop and returns the bytes allocated. The read is
+    /// Converts <paramref name="change"/> repeatedly and returns the bytes allocated. The read is
     /// passed in as a non-capturing lambda, so its delegate is cached before the measured window and the
     /// result is consumed, which keeps the conversion from being optimized away.
     /// </summary>
     private static long MeasureRollbackAllocations(
         SubjectPropertyChange change, Func<SubjectPropertyChange, int> read)
     {
-        // Warm up so JIT compilation does not land inside the measured window.
-        var accumulator = 0L;
-        for (var i = 0; i < 100; i++)
-        {
-            accumulator += read(change.ToRollbackChange());
-        }
-
+        long accumulator = read(change.ToRollbackChange());
         var allocated = AllocationTestHelpers.MeasureAllocatedBytes(
-            () => accumulator += read(change.ToRollbackChange()), iterations: 1000);
+            () => accumulator += read(change.ToRollbackChange()));
 
         Assert.NotEqual(0L, accumulator);
         return allocated;

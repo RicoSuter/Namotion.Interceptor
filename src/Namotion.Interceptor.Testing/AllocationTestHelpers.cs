@@ -15,8 +15,8 @@ public static class AllocationTestHelpers
     /// <remarks>
     /// Call the measured code once before, so that its caches are filled. Every round has to do the same
     /// work, because an allocation that does not happen in every round is not reported. Lower
-    /// <paramref name="iterations"/> only when the body repeats the measured code itself or must run
-    /// exactly once per round: with one call per round, an allocation of every second call is missed.
+    /// <paramref name="iterations"/> only when the body must run once per round, because an allocation of
+    /// every second call is then missed.
     /// </remarks>
     /// <param name="body">The code to measure. Runs up to three times <paramref name="iterations"/> times.</param>
     /// <param name="iterations">How often a round calls <paramref name="body"/>.</param>

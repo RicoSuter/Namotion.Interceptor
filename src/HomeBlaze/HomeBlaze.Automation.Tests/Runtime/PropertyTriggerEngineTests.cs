@@ -109,17 +109,17 @@ public class PropertyTriggerEngineTests
         engine.Activate([rule], [rule]);
         IReadOnlyList<CompiledRule> rules = [rule];
         IReadOnlySet<PropertyReference> unread = new HashSet<PropertyReference> { new(weather, nameof(TestSensor.Rain)) };
-        engine.OnTick(rules);
-        engine.ObserveReaders(rules, unread);
-        engine.GetNextDueAt(rules, Now);
-
-        // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
+        void Tick()
         {
             engine.OnTick(rules);
             engine.ObserveReaders(rules, unread);
             engine.GetNextDueAt(rules, Now);
-        }, iterations: 1000);
+        }
+
+        Tick();
+
+        // Act
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(Tick);
 
         // Assert
         Assert.Equal(0, allocated);
