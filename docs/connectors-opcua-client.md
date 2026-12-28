@@ -35,7 +35,7 @@ For multiple client sources, use `AddKeyedOpcUaSubjectClientSource` with a name 
 **Parameters:**
 - `serverUrl` - The OPC UA server endpoint (e.g., `"opc.tcp://localhost:4840"`)
 - `connectorName` - The connector name used to match `[Path]` attributes (e.g., `"opc"` matches `[Path("opc", "Temperature")]`)
-- `rootPath` - Optional path segments to the root node to start browsing from under the Objects folder (e.g., `["MyMachine"]`)
+- `rootPath` - Optional path segments to the root node to start browsing from under the Objects folder (e.g., `["MyMachine"]`). While the server does not return this node the connect fails and is retried.
 
 Two DI overloads are available: the simple generic shown above and a full configuration overload (shown below).
 
