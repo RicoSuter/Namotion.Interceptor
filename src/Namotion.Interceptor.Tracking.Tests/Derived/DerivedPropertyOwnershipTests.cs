@@ -383,6 +383,12 @@ public class DerivedPropertyOwnershipTests
         var isWrittenByOtherThread = false;
         machine.Worker.Evaluator = _ =>
         {
+            if (IsAttachBaseline)
+            {
+                // The value of the attach, so that it publishes no change.
+                return 1;
+            }
+
             var evaluation = Interlocked.Increment(ref evaluations);
             var summary = new EvaluatorConfiguration();
             var value = summary.Value;

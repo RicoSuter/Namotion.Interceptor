@@ -16,26 +16,15 @@ internal sealed class DerivedPropertyBaselineHandler : ILifecycleHandler
     /// <inheritdoc />
     public void HandleLifecycleChange(SubjectLifecycleChange change)
     {
-        if (change.IsContextAttach)
-        {
-            CaptureBaselines(change.Subject);
-        }
-    }
-
-    /// <summary>
-    /// Records the value of each derived property of <paramref name="subject"/> that is not attached and has none
-    /// recorded yet.
-    /// </summary>
-    internal static void CaptureBaselines(IInterceptorSubject subject)
-    {
-        // A getter that attaches a new subject on every evaluation, which reads the getter in turn, would multiply its
-        // nested evaluations with a second one per level.
-        if (DerivedPropertyRecorder.EvaluationDepth > 0)
+        // Not while a getter is evaluated: one that attaches a new subject on every evaluation, which reads the getter in
+        // turn, would multiply its nested evaluations with a second one per level.
+        if (!change.IsContextAttach || DerivedPropertyRecorder.EvaluationDepth > 0)
         {
             return;
         }
 
         // The dictionaries of generated and dynamic subjects are frozen, whose values enumerate without allocating.
+        var subject = change.Subject;
         var properties = subject.Properties;
         if (properties is FrozenDictionary<string, SubjectPropertyMetadata> frozen)
         {

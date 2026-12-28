@@ -242,18 +242,19 @@ public class DerivedPropertyAttachTests
     }
 
     [Fact]
-    public async Task WhenAnotherThreadWritesASourceWhileTheValueBeforeTheAttachIsEvaluated_ThenTheAttachPublishesTheChangeFromThatValue()
+    public async Task WhenAnotherThreadWritesTheSourcesWhileTheValueBeforeTheAttachIsEvaluated_ThenAValueMixedFromBothWritesIsNotPublished()
     {
-        // Arrange
+        // Arrange: the anchors are equal before and after the writes, and differ for an evaluation that reads one before them.
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithParents();
         var root = new EvaluatorRoot(context) { Anchor = 1 };
+        var otherRoot = new EvaluatorRoot(context) { Anchor = 1 };
         var machine = new EvaluatorMachine();
         var gate = new EvaluationGate();
         machine.Worker.Evaluator = _ =>
         {
             var anchor = root.Anchor;
             gate.PauseAttachBaselineIfArmed();
-            return anchor;
+            return otherRoot.Anchor - anchor;
         };
         var published = new List<(int OldValue, int NewValue)>();
         using var subscription = RecordResultChanges(machine, published);
@@ -263,14 +264,15 @@ public class DerivedPropertyAttachTests
         var attach = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => root.Machine = machine);
         var isPaused = gate.Paused.Wait(TestTimeouts.Default);
         root.Anchor = 2;
+        otherRoot.Anchor = 2;
         gate.Resume.Set();
         await attach.WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.True(isPaused);
         Assert.False(gate.HasTimedOut);
-        Assert.Equal([(1, 2)], published.ToArray());
-        Assert.Equal(2, machine.Worker.Result);
+        Assert.Empty(published);
+        Assert.Equal(0, machine.Worker.Result);
     }
 
     [Fact]
@@ -460,22 +462,40 @@ public class DerivedPropertyAttachTests
     }
 
     [Fact]
-    public void WhenARootThatHoldsAChildAttachesAndASourceOfTheRootIsWrittenWhileTheChildAttaches_ThenTheChangeOfTheRootIsPublished()
+    public void WhenAGetterCreatesAChildLazilyWhileARootWithAnotherChildAttaches_ThenTheCreatedChildAttaches()
     {
-        // Arrange: the children of a root attach before the root itself.
+        // Arrange
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking();
-        var child = new Person();
-        var root = new Person { Father = child };
-        var published = new List<string>();
-        using var subscription = new PropertyReference(root, nameof(Person.FullName)).SubscribeInline(
-            (in SubjectPropertyChange change) => published.Add(Describe(change)));
-        context.AddService<ILifecycleHandler>(new AttachingHook(child, () => root.FirstName = "Ann"));
+        var root = new Person { Father = new Person() };
+        var lazyChild = new Person();
+        ((IInterceptorSubject)root).AddProperties(new SubjectPropertyMetadata(
+            "Lazy", typeof(string), [new DerivedAttribute()], _ => (root.Mother ??= lazyChild).FirstName, null, isIntercepted: true, isDynamic: true));
 
         // Act
         ((IInterceptorSubject)root).Context.AddFallbackContext(context);
 
         // Assert
-        Assert.Equal(["FullName: NA -> Ann"], published);
+        Assert.Equal(1, lazyChild.GetReferenceCount());
+    }
+
+    [Fact]
+    public void WhenAComparisonOfTheValueAttachesASubject_ThenTheDerivedPropertyKeepsItsDependencies()
+    {
+        // Arrange: the attach compares its value with the one from before the attach.
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithParents();
+        var root = new EvaluatorRoot(context) { Anchor = 1 };
+        var otherRoot = new EvaluatorRoot(context);
+        var machine = new EvaluatorMachine();
+        machine.Worker.ObjectEvaluator = _ => new ComparedValue(root.Anchor, () => otherRoot.Machine ??= new EvaluatorMachine());
+
+        // Act
+        root.Machine = machine;
+
+        // Assert
+        Assert.NotNull(otherRoot.Machine);
+        Assert.Equal(
+            [new PropertyReference(root, nameof(EvaluatorRoot.Anchor))],
+            new PropertyReference(machine.Worker, nameof(EvaluatorWorker.ObjectResult)).GetRequiredProperties().ToArray());
     }
 
     [Fact]
@@ -566,6 +586,19 @@ public class DerivedPropertyAttachTests
 
     private static string Describe(SubjectPropertyChange change) =>
         $"{change.Property.Name}: {change.GetOldValue<object?>() ?? "null"} -> {change.GetNewValue<object?>() ?? "null"}";
+
+    private sealed class ComparedValue(int value, Action onCompare)
+    {
+        private readonly int _value = value;
+
+        public override bool Equals(object? obj)
+        {
+            onCompare();
+            return obj is ComparedValue other && other._value == _value;
+        }
+
+        public override int GetHashCode() => _value;
+    }
 
     /// <summary>
     /// Runs an action once when the subject attaches, after context inheritance published its writes and before its

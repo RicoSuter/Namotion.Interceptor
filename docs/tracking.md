@@ -279,6 +279,7 @@ Not followed:
 
 - A write to a plain property of a subject that attaches, after the registry registered the subject and before it inherits the context: the write publishes no change, although a reader may have found the subject through its parent's registered property already. A derived property that reads the property still publishes its own change on attach
 - A source written while the subject attaches, behind a getter that throws when it is evaluated before the attach (for example one that needs the subject's parent), or while the subject is attached by a getter: without that earlier value the attach publishes nothing, and the change stays unpublished until a dependency is written again
+- A source of a root written while the children it already holds attach, before the root itself attaches: the value from before the attach already contains the write
 - State outside the model, such as external services, static state, or plain fields and properties that are not intercepted
 - Context services read directly, such as `subject.Context.TryGetService<T>()`
 - Registry resolution changed by a fallback context added to a subject that is already attached, or replaced by application code

@@ -100,12 +100,6 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
                     using var suspension = SubjectLifecycleAttachments.SuspendDerivedRecording();
                     FindSubjectsInProperties(subject, collectedSubjects, null, LastProcessedValuesMode.Seed);
 
-                    // The children of a root attach before the root, and the registry makes the root resolvable with the first.
-                    if (isRoot && collectedSubjects.Count > 0 && !subject.Context.GetServices<DerivedPropertyBaselineHandler>().IsEmpty)
-                    {
-                        DerivedPropertyBaselineHandler.CaptureBaselines(subject);
-                    }
-
                     foreach (var child in collectedSubjects)
                     {
                         AttachToProperty(child.subject, subject.Context, child.property, child.index);

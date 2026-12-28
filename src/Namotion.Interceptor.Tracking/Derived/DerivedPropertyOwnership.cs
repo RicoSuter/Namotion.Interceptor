@@ -94,8 +94,20 @@ internal static class DerivedPropertyOwnership
             return;
         }
 
-        // Recorded like any evaluation, so that it reads landed values.
-        var evaluation = Evaluate(data, property);
+        for (var iteration = 0; iteration < MaxStabilizationIterations; iteration++)
+        {
+            // Recorded like any evaluation, so that it reads landed values.
+            if (TryCommitAttachBaseline(data, property, Evaluate(data, property)))
+            {
+                return;
+            }
+        }
+    }
+
+    // Returns false when the baseline has to be evaluated again: another thread wrote a source meanwhile, so the value may
+    // be mixed from before and after the write, and it must not be published as an old value that never existed.
+    private static bool TryCommitAttachBaseline(DerivedPropertyData data, in PropertyReference property, Evaluation evaluation)
+    {
         var recorder = DerivedPropertyRecorder.Current;
         try
         {
@@ -103,16 +115,22 @@ internal static class DerivedPropertyOwnership
             {
                 if (data.IsAttached || data.HasAttachBaseline || evaluation.HasThrown)
                 {
-                    return;
+                    return true;
+                }
+
+                var recorded = recorder.LastRecording;
+                if (HasVersionChanged(recorded))
+                {
+                    return false;
                 }
 
                 // Committed as the dependencies while the property is not attached: a write requests nothing yet, and
                 // the attach compares what its evaluation read with them.
-                var recorded = recorder.LastRecording;
                 data.UpdateDependencies(property, recorded);
                 data.AttachBaseline = evaluation.Value;
                 data.HasAttachBaseline = true;
                 data.AttachBaselineVersionSum = SumVersions(recorded);
+                return true;
             }
         }
         finally
@@ -457,9 +475,8 @@ internal static class DerivedPropertyOwnership
             // commits. Resolved before the evaluation, since a time source that writes can run another
             // evaluation on this thread, which would replace the recording this evaluation leaves until its commit.
             var timestamp = SubjectChangeContext.Current.ResolveChangedTimestamp();
-            var evaluation = Evaluate(data, property);
+            var evaluation = Evaluate(data, property, baseline);
             var isLastIteration = iteration == MaxStabilizationIterations - 1;
-            var differsFromBaseline = DiffersFromBaseline(baseline, evaluation);
             lock (data)
             {
                 if (data.AttachToken != attachToken)
@@ -483,8 +500,8 @@ internal static class DerivedPropertyOwnership
                 }
 
                 CommitAttachEvaluation(data, property, evaluation, attachToken, timestamp);
-                var hasTrackedDifference = differsFromBaseline && HasTrackedChange(baseline, comparison);
-                if (differsFromBaseline)
+                var hasTrackedDifference = evaluation.DiffersFromBaseline && HasTrackedChange(baseline, comparison);
+                if (evaluation.DiffersFromBaseline)
                 {
                     KeepAttachBaseline(data, baseline);
                 }
@@ -498,11 +515,6 @@ internal static class DerivedPropertyOwnership
 
         return requestAfterAttach;
     }
-
-    // Outside every lock, since the comparison is user code. An evaluation that threw has no value to compare; the
-    // baseline is what its first success is published from.
-    private static bool DiffersFromBaseline(Baseline baseline, Evaluation evaluation) =>
-        baseline.HasValue && (evaluation.HasThrown || !AreEqual(baseline.Value, evaluation.Value));
 
     // Whether a tracked change is known that can explain a difference from the baseline: the dependencies changed, one
     // the baseline read was written since (versions only increase, so an equal sum over the same dependencies means that
@@ -1010,29 +1022,42 @@ internal static class DerivedPropertyOwnership
         }
     }
 
-    private readonly record struct Evaluation(object? Value, bool HasThrown);
+    private readonly record struct Evaluation(object? Value, bool HasThrown, bool DiffersFromBaseline);
 
     /// <summary>
     /// Runs the getter outside every lock and records what it read; the recording stays on the
-    /// recorder until <see cref="CommitDependencies"/> or <see cref="DiscardRecording"/> clears it.
+    /// recorder until <see cref="CommitDependencies"/> or <see cref="DiscardRecording"/> clears it. An attach passes the
+    /// <paramref name="baseline"/> to compare the value with.
     /// </summary>
-    private static Evaluation Evaluate(DerivedPropertyData data, in PropertyReference property)
+    private static Evaluation Evaluate(DerivedPropertyData data, in PropertyReference property, Baseline baseline = default)
     {
         var recorder = DerivedPropertyRecorder.Current;
         recorder.StartRecording(property, data.RequiredData);
         try
         {
-            return new Evaluation(property.Metadata.GetValue?.Invoke(property.Subject), HasThrown: false);
+            var value = property.Metadata.GetValue?.Invoke(property.Subject);
+            return new Evaluation(value, HasThrown: false, DiffersFromBaseline: baseline.HasValue && DiffersFrom(baseline.Value, value));
         }
         catch (Exception)
         {
             // The reads before the throw are the ones that decided it; they are kept as dependencies.
-            return new Evaluation(null, HasThrown: true);
+            // Its first success is published from the baseline.
+            return new Evaluation(null, HasThrown: true, DiffersFromBaseline: baseline.HasValue);
         }
         finally
         {
             recorder.FinishRecording();
         }
+    }
+
+    // Inside the frame of the evaluation, with its recording suspended: the comparison is user code, whose reads are no
+    // dependencies, and an evaluation it causes must not replace the recording, which stays until the commit.
+    private static bool DiffersFrom(object? baseline, object? value)
+    {
+        DerivedPropertyRecorder.TrySuspend();
+        var differs = !AreEqual(baseline, value);
+        DerivedPropertyRecorder.Resume();
+        return differs;
     }
 
     /// <summary>
