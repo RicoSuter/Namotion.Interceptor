@@ -30,7 +30,7 @@ internal static class OpcUaStatusCodeClassifier
 {
     private static readonly HashSet<uint> PermanentCodes =
     [
-        StatusCodes.BadNodeIdUnknown,
+        // Not BadNodeIdUnknown: a server that is starting or was reconfigured can add the node within the session.
         StatusCodes.BadNodeIdInvalid,
         StatusCodes.BadAttributeIdInvalid,
         StatusCodes.BadIndexRangeInvalid,

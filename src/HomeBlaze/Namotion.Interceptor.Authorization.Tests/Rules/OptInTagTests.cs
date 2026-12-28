@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Namotion.Interceptor.Authorization.Tests.Models;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Testing;
 using static Namotion.Interceptor.Authorization.Tests.Policies;
 using static Namotion.Interceptor.Authorization.Tests.TestGraph;
 
@@ -301,19 +302,19 @@ public class OptInTagTests
         var vault = CreateVault();
         var policy = CompilePolicy(vault, Role("Reader", allow: [Rule(Read), Rule(Read, tags: ["unfiltered"])], deny: [Rule(Read, paths: ["Rooms/**"])]));
         var member = Member(vault, memberName);
-        var expectedAnswers = policy.CanRead(member) == expected ? 1 : 0;
+        var isExpected = policy.CanRead(member) == expected;
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++)
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
         {
-            expectedAnswers += policy.CanRead(member) == expected ? 1 : 0;
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (var i = 0; i < 100; i++)
+            {
+                isExpected &= policy.CanRead(member) == expected;
+            }
+        });
 
         // Assert
-        Assert.Equal(101, expectedAnswers);
+        Assert.True(isExpected);
         Assert.Equal(0, allocated);
     }
 
@@ -365,19 +366,19 @@ public class OptInTagTests
         var expectedReadable = Browse(policy, graph);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var matchingBrowses = 0;
-        for (var i = 0; i < 10; i++)
+        var isExpected = true;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
         {
-            matchingBrowses += Browse(policy, graph) == expectedReadable ? 1 : 0;
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (var i = 0; i < 10; i++)
+            {
+                isExpected &= Browse(policy, graph) == expectedReadable;
+            }
+        });
 
         // Assert
         Assert.True(policy.CanRead(Member(home.Rooms["Kitchen"].Lights["Ceiling"], nameof(Light.IsOn))));
         Assert.True(expectedReadable > graph.Length);
-        Assert.Equal(10, matchingBrowses);
+        Assert.True(isExpected);
         Assert.Equal(0, allocated);
     }
 
