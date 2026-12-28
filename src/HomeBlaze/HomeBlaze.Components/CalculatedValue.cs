@@ -54,7 +54,7 @@ public partial class CalculatedValue : IConfigurable, ITitleProvider, ICalculate
     /// <summary>The metadata of <see cref="Value"/>, which has the configured unit and turns the history off.</summary>
     [Derived]
     [PropertyAttribute(nameof(Value), KnownAttributes.State)]
-    public StateMetadata Value_State => new() { Unit = Unit, IsHistorized = false };
+    public StateMetadata Value_State => new() { Unit = Unit, IsHistorized = false, Position = int.MaxValue };
 
     public string? Title => null;
 

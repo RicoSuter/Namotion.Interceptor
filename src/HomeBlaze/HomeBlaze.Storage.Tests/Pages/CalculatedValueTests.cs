@@ -498,5 +498,6 @@ public class CalculatedValueTests
         var state = property.GetStateMetadata()!;
         Assert.Equal(StateUnit.Watt, state.Unit);
         Assert.False(state.IsHistorized);
+        Assert.Equal(Find<TestMeter>(page, "a").TryGetRegisteredProperty(nameof(TestMeter.Power))!.GetStateMetadata()!.Position, state.Position);
     }
 }
