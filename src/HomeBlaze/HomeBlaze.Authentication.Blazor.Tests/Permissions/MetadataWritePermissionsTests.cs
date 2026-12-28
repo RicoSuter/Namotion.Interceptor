@@ -11,6 +11,7 @@ using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace HomeBlaze.Authentication.Blazor.Tests.Permissions;
@@ -127,13 +128,13 @@ public class MetadataWritePermissionsTests
         var canWrite = graph.Permissions.CanReorder(device);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++)
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
         {
-            canWrite &= graph.Permissions.CanReorder(device);
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (var i = 0; i < 100; i++)
+            {
+                canWrite &= graph.Permissions.CanReorder(device);
+            }
+        });
 
         // Assert
         Assert.True(canWrite);
