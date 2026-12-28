@@ -413,7 +413,7 @@ var config = new OpcUaClientConfiguration
 - Multiple rapid writes are coalesced into a single read
 - Reads are batched for efficiency
 - A read value is skipped when the property already holds a value with the same or a newer source timestamp, checked and applied atomically with the notifications of the property's current subscription
-- Without a source timestamp, a newer local value that was not sent yet is replaced by the read one until it is sent
+- Without a source timestamp, a read can temporarily replace a newer local value that was not sent yet. The local value is still sent, and the property shows it again with the next read or notification
 - Circuit breaker prevents repeated failures from overwhelming the server
 - Logged when activated so you can verify which properties need this fallback
 
