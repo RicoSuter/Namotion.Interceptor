@@ -154,7 +154,7 @@ internal sealed partial class MarkupTemplateReader
             {
                 var markup = _markup[_openElements[0].Tag.Index..end];
                 var count = _topElementCounts[markup] = _topElementCounts.GetValueOrDefault(markup) + 1;
-                _frames[_topElementFrame] = _frames[_topElementFrame] with { Key = (markup, count) };
+                _frames[_topElementFrame] = _frames[_topElementFrame] with { Key = new MarkupElementKey(markup, count) };
             }
         }
 
