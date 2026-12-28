@@ -1,4 +1,3 @@
-using System.Reactive.Concurrency;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Components;
@@ -8,42 +7,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
-using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Recorder;
+using static HomeBlaze.Storage.Tests.Pages.CalculatedValuePages;
 
 namespace HomeBlaze.Storage.Tests.Pages;
 
 public class CalculatedValueTests
 {
-    private const string TypeName = "HomeBlaze.Components.CalculatedValue";
-
-    private static readonly string Namespace = typeof(TestMeter).Namespace!;
-
-    private static readonly string Meters = $"""
-        :: {Namespace}.TestMeter#a Power=1200
-        ::
-
-        :: {Namespace}.TestMeter#b Power=300 IsOn=true
-        ::
-
-        """;
-
-    private static string Calculate(string name, string expression, string arguments = "") =>
-        $"""
-        :: {TypeName}#{name} Expression="{expression}" {arguments}
-        ::
-
-        """;
-
-    private static Task<MarkdownPageFixture> CreateFixtureAsync() => MarkdownPageFixture.CreateWithWidgetsAndSamplesAsync();
-
-    private static async Task<MarkdownFile> AddPageAsync(params string[] parts) =>
-        await (await CreateFixtureAsync()).AddPageAsync("page.md", string.Join("\n", parts));
-
-    private static T Find<T>(MarkdownFile page, string name) => (T)((IPathScope)page).TryGetNamedSubject(name)!;
-
-    private static CalculatedValue FindValue(MarkdownFile page, string name) => Find<CalculatedValue>(page, name);
-
     private static string GetLastLine(MarkdownFile page) => page.ReadEvaluatedContent()!.TrimEnd().Split('\n')[^1];
 
     [Theory]
@@ -203,17 +173,6 @@ public class CalculatedValueTests
         Assert.Equal("Sum 6", added);
         Assert.Equal("Sum", removed.TrimEnd());
     }
-
-    private static IDisposable Subscribe(MarkdownPageFixture fixture, CalculatedValue value, List<object?> published) =>
-        fixture.Services.GetRequiredService<IInterceptorSubjectContext>()
-            .GetPropertyChangeObservable(ImmediateScheduler.Instance)
-            .Subscribe(change =>
-            {
-                if (ReferenceEquals(change.Property.Subject, value) && change.Property.Name == nameof(CalculatedValue.Value))
-                {
-                    published.Add(change.GetNewValue<object?>());
-                }
-            });
 
     [Fact]
     public async Task WhenAPageIsEdited_ThenTheExpressionTheUnitAndTheNameTakeEffect()
@@ -408,9 +367,9 @@ public class CalculatedValueTests
     [Fact]
     public async Task WhenMoreThan16ValuesUseEachOtherInARow_ThenTheValuesAboveAreMissingWithAnError()
     {
-        // Arrange: each value uses the one before it twice, so that a longer row would also take far too long
+        // Arrange
         const int count = 200;
-        var blocks = Enumerable.Range(2, count - 1).Select(index => Calculate($"v{index}", $"max(v{index - 1}/Value, v{index - 1}/Value) + 1"));
+        var blocks = Enumerable.Range(2, count - 1).Select(index => Calculate($"v{index}", $"max(v{index - 1}/Value, v{Math.Max(1, index - 2)}/Value, v{Math.Max(1, index - 3)}/Value) + 1"));
 
         // Act
         var page = await AddPageAsync([Calculate("v1", "1"), .. blocks]);
@@ -423,6 +382,49 @@ public class CalculatedValueTests
             Assert.Null(FindValue(page, name).Value);
             Assert.Equal("Expression: uses more than 16 calculated values in a row", FindValue(page, name).GetError());
         });
+    }
+
+    [Fact]
+    public async Task WhenALongRowIsNotNeededRightNow_ThenItIsStillAnError()
+    {
+        // Arrange: with its sources, each value needs only every second value below it
+        const int count = 40;
+        var blocks = Enumerable.Range(3, count - 2).Select(index => Calculate($"v{index}", $"v{index - 2}/Value ?? v{index - 1}/Value"));
+        var page = await AddPageAsync([Meters, Calculate("v1", "a/Temperature"), Calculate("v2", "v1/Value"), .. blocks]);
+        var meter = Find<TestMeter>(page, "a");
+
+        // Act
+        var missing = GetErrors();
+        meter.Temperature = 1;
+        var present = GetErrors();
+
+        // Assert
+        Assert.Equal(missing, present);
+        Assert.All(present[..16], Assert.Null);
+        Assert.All(present[16..], error => Assert.Equal("Expression: uses more than 16 calculated values in a row", error));
+        Assert.Equal(1m, FindValue(page, "v16").Value);
+        Assert.Null(FindValue(page, "v17").Value);
+
+        string?[] GetErrors() => [.. Enumerable.Range(1, count).Select(index => FindValue(page, $"v{index}").GetError())];
+    }
+
+    [Theory]
+    [InlineData("v16/Value + y/Value")]
+    [InlineData("y/Value + v16/Value")]
+    public async Task WhenAValueIsOnACircleAndUsesALongRow_ThenTheErrorIsTheCircleAndAValueOutsideHasNone(string expression)
+    {
+        // Arrange
+        var blocks = Enumerable.Range(2, 15).Select(index => Calculate($"v{index}", $"v{index - 1}/Value + 1"));
+
+        // Act
+        var page = await AddPageAsync(
+            [Calculate("v1", "1"), .. blocks, Calculate("x", expression), Calculate("y", "x/Value"), Calculate("outside", "x/Value ?? 42")]);
+
+        // Assert
+        Assert.Equal("Expression: circular: x -> y -> x", FindValue(page, "x").GetError());
+        Assert.Equal("Expression: circular: y -> x -> y", FindValue(page, "y").GetError());
+        Assert.Equal(42m, FindValue(page, "outside").Value);
+        Assert.Null(FindValue(page, "outside").GetError());
     }
 
     [Fact]

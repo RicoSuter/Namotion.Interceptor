@@ -10,7 +10,10 @@ namespace HomeBlaze.Components;
 /// stack for one evaluation.
 /// </summary>
 internal readonly struct CalculatedValueContext(
-    SubjectPathResolver resolver, CalculatedValue scope, CalculatedValueEvaluation evaluation) : IExpressionContext
+    SubjectPathResolver resolver,
+    CalculatedValue scope,
+    CalculatedValueGraph? graph,
+    CalculatedValueEvaluation evaluation) : IExpressionContext
 {
     public ExpressionValue ResolvePath(string path)
     {
@@ -22,8 +25,11 @@ internal readonly struct CalculatedValueContext(
 
         try
         {
+            var value = graph is not null && property is { Subject: CalculatedValue used, Name: nameof(CalculatedValue.Value) }
+                ? graph.GetResult(used)
+                : property.GetValue();
+
             // As on every path that shows a value: the text of a value that holds a secret member could show the secret.
-            var value = property.GetValue();
             return value is not null && SecretValueTypes.HoldsSecret(value) ? ExpressionValue.Missing : ExpressionValue.FromProperty(property, value);
         }
         catch

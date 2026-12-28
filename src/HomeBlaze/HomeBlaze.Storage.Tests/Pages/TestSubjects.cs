@@ -846,3 +846,28 @@ public sealed class TestLogin
     [Configuration(IsSecret = true)]
     public string Password { get; set; } = "hidden";
 }
+
+/// <summary>Counts how often the getter of a state runs.</summary>
+[InterceptorSubject]
+public partial class TestCounter : IConfigurable
+{
+    private int _readCount;
+
+    [Configuration]
+    public partial decimal Level { get; set; }
+
+    [Derived]
+    [State]
+    public decimal Reading
+    {
+        get
+        {
+            Interlocked.Increment(ref _readCount);
+            return Level;
+        }
+    }
+
+    public int GetReadCount() => Volatile.Read(ref _readCount);
+
+    public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+}

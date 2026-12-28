@@ -31,11 +31,12 @@ internal sealed class CalculatedValueEvaluation
     /// <summary>Evaluates an expression in the place of the value.</summary>
     /// <param name="value">The value, from whose page the paths resolve.</param>
     /// <param name="expression">The expression.</param>
+    /// <param name="graph">The graph of the calculated values that the expression uses, or null when it uses none.</param>
     /// <param name="resolver">The resolver of the paths.</param>
     /// <param name="error">The error when the evaluation reads the value again or too many calculated values in a row, otherwise null.
     /// The result is then missing.</param>
     public static ExpressionValue Evaluate(
-        CalculatedValue value, ParsedExpression expression, SubjectPathResolver resolver, out string? error)
+        CalculatedValue value, ParsedExpression expression, CalculatedValueGraph? graph, SubjectPathResolver resolver, out string? error)
     {
         var outer = _innermost;
         error = outer?.Enter(value);
@@ -48,7 +49,7 @@ internal sealed class CalculatedValueEvaluation
         _innermost = evaluation;
         try
         {
-            var context = new CalculatedValueContext(resolver, value, evaluation);
+            var context = new CalculatedValueContext(resolver, value, graph, evaluation);
             var result = expression.EvaluateWithoutPipes(ref context);
             error = evaluation._error;
             return error is null ? result : ExpressionValue.Missing;
@@ -69,12 +70,12 @@ internal sealed class CalculatedValueEvaluation
             first = first._outer;
         }
 
-        if (first is null && _depth < CalculatedValueCircle.MaximumDepth)
+        if (first is null && _depth < CalculatedValueGraph.MaximumDepth)
         {
             return null;
         }
 
-        var error = first is null ? CalculatedValueCircle.TooDeepError : $"circular: {GetWay(first)} uses this value";
+        var error = first is null ? CalculatedValueGraph.TooDeepError : $"circular: {GetWay(first)} uses this value";
         for (var evaluation = this; evaluation is not null; evaluation = evaluation._outer)
         {
             evaluation._error = error;
@@ -93,7 +94,7 @@ internal sealed class CalculatedValueEvaluation
         for (var evaluation = this; !ReferenceEquals(evaluation, first);)
         {
             evaluation = evaluation._outer!;
-            way = $"{CalculatedValueCircle.GetName(evaluation.CurrentPath!)} -> {way}";
+            way = $"{CalculatedValueGraph.GetName(evaluation.CurrentPath!)} -> {way}";
         }
 
         return way;
