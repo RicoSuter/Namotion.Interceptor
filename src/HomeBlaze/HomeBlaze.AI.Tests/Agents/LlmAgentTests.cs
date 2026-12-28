@@ -524,8 +524,7 @@ public class LlmAgentTests
             [AgentTimelineEntryKind.User, AgentTimelineEntryKind.Error],
             test.Agent.Timeline.Entries.Select(entry => entry.Kind));
         release.SetResult();
-        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.RunCount == 1 && !test.Agent.IsBusy);
-        Assert.Equal("Idle", test.Agent.StatusMessage);
+        await AsyncTestHelpers.WaitUntilAsync(() => test.Agent.RunCount == 1 && test.Agent.StatusMessage == "Idle");
         Assert.Single(test.Provider.Requests);
     }
 

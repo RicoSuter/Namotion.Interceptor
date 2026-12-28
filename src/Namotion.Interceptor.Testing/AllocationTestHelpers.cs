@@ -1,33 +1,44 @@
 namespace Namotion.Interceptor.Testing;
 
 /// <summary>
-/// Helper methods for tests which assert how much memory an operation allocates.
+/// Measures the allocations of a test on its own thread.
 /// </summary>
 public static class AllocationTestHelpers
 {
     private const int MaximumRounds = 3;
 
     /// <summary>
-    /// Runs the action in up to three rounds and returns the fewest bytes one of them allocated on the current thread.
-    /// Warm the action up first, as an allocation of the first round only is not reported.
+    /// Returns the bytes that a round of <paramref name="iterations"/> calls of <paramref name="body"/>
+    /// allocates on the calling thread, which is the least of up to three rounds. The first round that
+    /// allocates nothing is the last one.
     /// </summary>
-    /// <param name="action">The action to measure.</param>
-    /// <param name="prepare">Brings the action back into the state to measure before every round. It is not measured.</param>
-    public static long MeasureAllocatedBytes(Action action, Action? prepare = null)
+    /// <remarks>
+    /// Call the measured code once before, so that its caches are filled. Every round has to do the same
+    /// work, because an allocation that does not happen in every round is not reported. Lower
+    /// <paramref name="iterations"/> only when the body must run once per round, because an allocation of
+    /// every second call is then missed.
+    /// </remarks>
+    /// <param name="body">The code to measure. Runs up to three times <paramref name="iterations"/> times.</param>
+    /// <param name="iterations">How often a round calls <paramref name="body"/>.</param>
+    public static long MeasureAllocatedBytes(Action body, int iterations = 100)
     {
-        // A background GC, such as one that a parallel test causes, discards the rest of the allocation buffer of every
-        // thread, and the runtime counts that rest as allocated. A single round can therefore report up to 8 KB for an
-        // action that allocates nothing, while an allocation of the action itself is in every round.
-        var fewestBytes = long.MaxValue;
-        for (var round = 0; round < MaximumRounds && fewestBytes > 0; round++)
+        // A GC, which any test running in parallel can cause, adds bytes to a single measurement in two ways.
+        // A background GC discards the unused rest of every thread's allocation context (up to 8 KB) without
+        // taking it off the thread's counter, so the counter includes bytes nobody allocated. And any GC can
+        // clear a cache that the runtime holds weakly, such as the names of an enum, which the next call
+        // allocates again.
+        var allocated = long.MaxValue;
+        for (var round = 0; round < MaximumRounds && allocated > 0; round++)
         {
-            prepare?.Invoke();
-
             var before = GC.GetAllocatedBytesForCurrentThread();
-            action();
-            fewestBytes = Math.Min(fewestBytes, GC.GetAllocatedBytesForCurrentThread() - before);
+            for (var iteration = 0; iteration < iterations; iteration++)
+            {
+                body();
+            }
+
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
         }
 
-        return fewestBytes;
+        return allocated;
     }
 }
