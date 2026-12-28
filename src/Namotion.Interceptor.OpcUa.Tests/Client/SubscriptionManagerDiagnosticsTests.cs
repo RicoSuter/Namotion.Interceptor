@@ -139,10 +139,48 @@ public class SubscriptionManagerDiagnosticsTests
 
         // Act
         manager.OnFastDataChange(subscription, notification, []);
+        manager.MarkItemsOfUnknownNodes();
 
         // Assert
         Assert.Equal("value", root.Name);
         Assert.True(SubscriptionHealthMonitor.IsNodeUnknown(monitoredItem));
+    }
+
+    [Fact]
+    public async Task WhenTheServerReportsTheNodeAsUnknownBeforeItsCreateResponseArrives_ThenTheHealthCheckCreatesTheItemAgain()
+    {
+        // Arrange
+        var configuration = CreateConfiguration();
+        await using var source = CreateClientSource(configuration: configuration);
+        await using var sessionManager = new SessionManager(
+            source, new SubjectPropertyWriter(source, NullLogger.Instance), configuration,
+            source.PollingMetrics, source.ReadAfterWriteMetrics, NullLogger.Instance);
+        var monitoredItem = CreateNameItem((TestRoot)source.RootSubject);
+        source.Ownership.ClaimSource(((RegisteredSubjectProperty)monitoredItem.Handle!).Reference);
+        var notification = CreateNotification(monitoredItem.ClientHandle, null);
+        notification.MonitoredItems[0].Value.StatusCode = StatusCodes.BadNodeIdUnknown;
+        var createRequestCount = 0;
+        var channel = new FakeServerChannel(configuration.ResolvedTelemetryContext);
+        channel.BeforeResponseAsync = request =>
+        {
+            if (request is CreateMonitoredItemsRequest && ++createRequestCount == 1)
+            {
+                sessionManager.SubscriptionManager.OnFastDataChange(monitoredItem.Subscription!, notification, []);
+            }
+
+            return Task.CompletedTask;
+        };
+        var session = channel.CreateSession();
+        sessionManager.SetSession(session);
+        await sessionManager.CreateSubscriptionsAsync([monitoredItem], session, CancellationToken.None);
+
+        // Act
+        await source.HandleHealthySessionAsync(sessionManager, CancellationToken.None);
+        await source.HandleHealthySessionAsync(sessionManager, CancellationToken.None);
+
+        // Assert: created again by the first check and healthy for the second one.
+        Assert.Equal(2, createRequestCount);
+        Assert.False(SubscriptionHealthMonitor.IsUnhealthy(monitoredItem));
     }
 
     [Fact]

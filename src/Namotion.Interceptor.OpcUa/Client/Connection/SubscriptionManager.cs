@@ -44,6 +44,7 @@ internal class SubscriptionManager : IAsyncDisposable
     private readonly Func<Subscription, CancellationToken, Task> _applyChangesAsync;
 
     private readonly ConcurrentDictionary<uint, MonitoredItemState> _monitoredItems = new();
+    private readonly ConcurrentQueue<MonitoredItem> _itemsOfUnknownNodes = new();
     // Keyed by object, not by the server-assigned id: a subscription recreated after a failed transfer
     // is a new object numbering from 1 again, possibly under the same id, while a transferred one keeps
     // its object and its numbering.
@@ -219,8 +220,14 @@ internal class SubscriptionManager : IAsyncDisposable
                     if (item.Value.StatusCode.CodeBits == StatusCodes.BadNodeIdUnknown)
                     {
                         // Keeps the last value, like a failed read. The item may stay silent even after the node
-                        // returned, so it is marked as failed for the health monitor to create it again.
-                        subscription.FindItemByClientHandle(item.ClientHandle)?.SetError(new ServiceResult(StatusCodes.BadNodeIdUnknown));
+                        // returned, so it has to be created again.
+                        if (subscription.FindItemByClientHandle(item.ClientHandle) is { } unknownItem)
+                        {
+                            // Not marked here: this can run before the response that creates the item is processed,
+                            // which would reset the error.
+                            _itemsOfUnknownNodes.Enqueue(unknownItem);
+                        }
+
                         continue;
                     }
 
@@ -309,6 +316,21 @@ internal class SubscriptionManager : IAsyncDisposable
         else
         {
             ChangesPool.Return(changes);
+        }
+    }
+
+    /// <summary>
+    /// Marks the created items whose node the server reported as unknown as failed, for the health monitor to create them
+    /// again. Must not run while items are being created.
+    /// </summary>
+    internal void MarkItemsOfUnknownNodes()
+    {
+        while (_itemsOfUnknownNodes.TryDequeue(out var item))
+        {
+            if (item.Created)
+            {
+                item.SetError(new ServiceResult(StatusCodes.BadNodeIdUnknown));
+            }
         }
     }
 
