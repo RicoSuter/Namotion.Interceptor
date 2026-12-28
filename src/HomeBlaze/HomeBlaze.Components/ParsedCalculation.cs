@@ -27,10 +27,6 @@ internal sealed record ParsedCalculation(string? Text, ParsedExpression? Express
 
         return ExpressionDisplay.Check(expression, ExpressionUse.CalculatedValue) is { } checkError
             ? new ParsedCalculation(text, null, [], checkError)
-            : new ParsedCalculation(text, expression, [.. expression.Paths.Where(IsValuePath)], null);
+            : new ParsedCalculation(text, expression, [.. expression.Paths.Where(path => path.EndsWith(ValuePathEnd, StringComparison.Ordinal))], null);
     }
-
-    // The name alone leads to the value itself when no page holds it.
-    private static bool IsValuePath(string path) =>
-        path.EndsWith(ValuePathEnd, StringComparison.Ordinal) || path == nameof(CalculatedValue.Value);
 }
