@@ -6,11 +6,13 @@ namespace HomeBlaze.Virtual.Tests;
 
 public class VirtualExpressionTests
 {
-    [Fact]
-    public void WhenAnExpressionHasAPipe_ThenItIsRejected()
+    [Theory]
+    [InlineData("Power | raw")]
+    [InlineData("Power | unit:Watt")]
+    public void WhenAnExpressionHasAPipe_ThenItIsRejected(string text)
     {
         // Act
-        var isParsed = VirtualExpression.TryParse("Power | raw", out _, out var error);
+        var isParsed = VirtualExpression.TryParse(text, out _, out var error);
 
         // Assert
         Assert.False(isParsed);

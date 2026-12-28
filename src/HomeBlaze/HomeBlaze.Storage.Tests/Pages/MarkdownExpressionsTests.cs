@@ -69,6 +69,7 @@ public class MarkdownExpressionsTests
     [Theory]
     [InlineData("motor/Speed | rounded", "Unknown pipe 'rounded'")]
     [InlineData("motor/Speed | raw:2", "The pipe 'raw' takes no arguments")]
+    [InlineData("motor/Speed | unit:kW", "Unknown unit 'kW': write the name of a unit, such as Watt")]
     [InlineData("value", "'value' is not available in the text of a page")]
     [InlineData("subject/Power > 5", "'subject' is not available in the text of a page")]
     [InlineData("a = b", "use '==' for equality at position 2")]

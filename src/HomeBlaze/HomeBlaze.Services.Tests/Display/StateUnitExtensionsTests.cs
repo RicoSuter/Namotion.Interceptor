@@ -13,7 +13,7 @@ namespace HomeBlaze.Services.Tests.Display;
 
 public class StateUnitExtensionsTests
 {
-    private static IInterceptorSubjectContext CreateContext()
+    internal static IInterceptorSubjectContext CreateContext()
     {
         return InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()

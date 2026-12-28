@@ -159,6 +159,26 @@ public class MarkdownExpressionFormatTests
         Assert.Equal("meter/Power | raw", GetExpression(page).Text);
     }
 
+    [Theory]
+    [InlineData("{{ round(meter/Power / 5) }} W", "247 W")]
+    [InlineData("{{ round(meter/Power / 5) | unit:Watt }}", "247 W")]
+    [InlineData("{{ meter/Power / 5 | unit:Watt }}", "246.9 W")]
+    [InlineData("{{ meter/Power * 2 | unit:Watt | raw }}", "2.47 kW")]
+    [InlineData("{{ meter/Temperature | unit:DegreeCelsius }}", "")]
+    [InlineData("{{ meter/IsOn | unit:Watt }}", "The pipe 'unit' needs a number")]
+    [InlineData("{{ meter/Power | unit:Volt }}", "The value already has the unit Watt")]
+    public async Task WhenExpressionRoundsOrGivesAUnit_ThenTheTextShowsIt(string text, string expected)
+    {
+        // Arrange
+        var page = await AddPageAsync(text);
+
+        // Act
+        var evaluated = page.ReadEvaluatedContent();
+
+        // Assert
+        Assert.Equal(expected, evaluated!.Split("::")[^1].Trim());
+    }
+
     [Fact]
     public async Task WhenExpressionInATableEscapesTheSeparator_ThenTheFormatIsRead()
     {

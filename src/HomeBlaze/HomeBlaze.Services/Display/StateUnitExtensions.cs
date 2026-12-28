@@ -71,35 +71,44 @@ public static class StateUnitExtensions
         var stateMetadata = property.GetStateMetadata();
         if (stateMetadata != null && stateMetadata.Unit != StateUnit.Default)
         {
-            var unit = stateMetadata.Unit;
+            return FormatDisplayValue(value, stateMetadata.Unit, timeZone);
+        }
 
-            // Currency and HexColor use special formatting, not auto-scaling
-            if (unit == StateUnit.Currency)
+        return FormatDisplayValue(value, timeZone);
+    }
+
+    /// <summary>
+    /// Formats a value as <see cref="GetPropertyDisplayValue"/> does for a property with the unit, which is not
+    /// <see cref="StateUnit.Default"/>. A value that is no number a decimal can hold is formatted without the unit.
+    /// </summary>
+    internal static string FormatDisplayValue(object value, StateUnit unit, ITimeZoneDisplay? timeZone = null)
+    {
+        // Currency and HexColor use special formatting, not auto-scaling
+        if (unit == StateUnit.Currency)
+        {
+            return $"{value:C}";
+        }
+
+        if (unit == StateUnit.HexColor)
+        {
+            return value.ToString() ?? "";
+        }
+
+        // Try to convert to decimal for the percent form and for auto-scaling
+        try
+        {
+            var decimalValue = Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+            if (unit == StateUnit.Percent)
             {
-                return $"{value:C}";
+                return FormatPercent(decimalValue);
             }
 
-            if (unit == StateUnit.HexColor)
-            {
-                return value.ToString() ?? "";
-            }
-
-            // Try to convert to decimal for the percent form and for auto-scaling
-            try
-            {
-                var decimalValue = Convert.ToDecimal(value, CultureInfo.InvariantCulture);
-                if (unit == StateUnit.Percent)
-                {
-                    return FormatPercent(decimalValue);
-                }
-
-                return FormatWithUnit(decimalValue, unit);
-            }
-            catch
-            {
-                // Fall through to default formatting for a value that is no number a decimal can hold,
-                // such as a text, NaN or an infinity
-            }
+            return FormatWithUnit(decimalValue, unit);
+        }
+        catch
+        {
+            // Fall through to default formatting for a value that is no number a decimal can hold,
+            // such as a text, NaN or an infinity
         }
 
         return FormatDisplayValue(value, timeZone);

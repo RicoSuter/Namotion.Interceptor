@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Display;
 using Namotion.Interceptor.Expressions;
 
 namespace HomeBlaze.Automation.Expressions;
@@ -7,13 +8,11 @@ namespace HomeBlaze.Automation.Expressions;
 /// <summary>
 /// Parses the expressions and text templates of automations with <see cref="AutomationVariables"/> and checks what they
 /// use: the variables <c>now</c> and <c>time</c> everywhere, <c>event</c> and <c>subject</c> only where an event is
-/// captured, never <c>value</c>; pipes only in templates, <c>display</c> and <c>raw</c>.
+/// captured, never <c>value</c>; pipes only in templates, those of
+/// <see cref="ExpressionDisplay.CheckFormatPipe"/>.
 /// </summary>
 internal static class AutomationExpressionCheck
 {
-    private const string DisplayPipe = "display";
-    private const string RawPipe = "raw";
-
     /// <param name="text">The expression; null and white space are empty and fail.</param>
     /// <param name="allowsEvent">Whether an event is captured where the expression is evaluated.</param>
     /// <param name="expression">The expression, or null.</param>
@@ -88,17 +87,11 @@ internal static class AutomationExpressionCheck
 
     private static string? CheckPipes(ParsedExpression expression)
     {
-        foreach (var pipe in expression.Pipes)
+        for (var index = 0; index < expression.Pipes.Length; index++)
         {
-            if (!pipe.Name.Equals(DisplayPipe, StringComparison.OrdinalIgnoreCase) &&
-                !pipe.Name.Equals(RawPipe, StringComparison.OrdinalIgnoreCase))
+            if (ExpressionDisplay.CheckFormatPipe(expression.Pipes[index], index) is { } error)
             {
-                return $"Unknown pipe '{pipe.Name}'";
-            }
-
-            if (pipe.Arguments.Length > 0)
-            {
-                return $"The pipe '{pipe.Name}' takes no arguments";
+                return error;
             }
         }
 

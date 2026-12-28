@@ -1,5 +1,6 @@
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor.Expressions;
+using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Services.Tests.Display;
 
@@ -49,6 +50,22 @@ public class ExpressionDisplayTests
     [InlineData("subject/Power.Max > value", ExpressionUse.CaseCondition, null)]
     [InlineData("subject/Maximum < value", ExpressionUse.CaseCondition, null)]
     [InlineData("subject > 1 and value", ExpressionUse.CaseCondition, null)]
+    [InlineData("a/B + 1 | unit:Watt", ExpressionUse.PageText, null)]
+    [InlineData("a/B | UNIT:kilowattHour | raw | display", ExpressionUse.PageText, null)]
+    [InlineData("value | unit:Percent", ExpressionUse.CaseText, null)]
+    [InlineData("value | unit:Currency", ExpressionUse.WidgetText, null)]
+    [InlineData("a/B | unit:Watt", ExpressionUse.WidgetTextWithoutPath, null)]
+    [InlineData("value | unit:Watt", ExpressionUse.CaseCondition, "A condition takes no pipes")]
+    [InlineData("a/B | unit", ExpressionUse.PageText, "The pipe 'unit' takes the name of a unit, such as unit:Watt")]
+    [InlineData("a/B | unit:Watt:2", ExpressionUse.PageText, "The pipe 'unit' takes the name of a unit, such as unit:Watt")]
+    [InlineData("a/B | unit:kW", ExpressionUse.PageText, "Unknown unit 'kW': write the name of a unit, such as Watt")]
+    [InlineData("a/B | unit:3", ExpressionUse.PageText, "Unknown unit '3': write the name of a unit, such as Watt")]
+    [InlineData("a/B | unit:'Watt, Volt'", ExpressionUse.PageText, "Unknown unit 'Watt, Volt': write the name of a unit, such as Watt")]
+    [InlineData("a/B | unit:Default", ExpressionUse.PageText, "Unknown unit 'Default': write the name of a unit, such as Watt")]
+    [InlineData("a/B | unit:hexcolor", ExpressionUse.PageText, "'hexcolor' is not a unit of a number")]
+    [InlineData("a/B | raw | unit:Watt", ExpressionUse.PageText, "The pipe 'unit' must be the first pipe")]
+    [InlineData("a/B | map:x | unit:Watt", ExpressionUse.PageText, "The pipe 'unit' must be the first pipe")]
+    [InlineData("a/B | unit:Watt | map:x", ExpressionUse.PageText, "The pipe 'map' must be the first pipe")]
     public void WhenExpressionIsChecked_ThenItsPipesAndVariablesMustFitWhereItStands(string text, ExpressionUse use, string? expected)
     {
         // Act
@@ -83,6 +100,75 @@ public class ExpressionDisplayTests
         Assert.True(raw.IsText);
         Assert.Equal("1234.5", raw.Value);
         Assert.Equal("Yes", display.Value);
+    }
+
+    public static TheoryData<object?, string, string> UnitRows => new()
+    {
+        { 242.56, "Watt", "242.56 W" },
+        { 1023.6m, "watt", "1.02 kW" },
+        { 500, "WattHour", "500 Wh" },
+        { 0.51f, "Percent", "51%" },
+        { 21.5, "DegreeCelsius", "21.5°C" },
+        { double.NaN, "Watt", "NaN" },
+        { null, "Watt", "" },
+        { "5", "Watt", "The pipe 'unit' needs a number" },
+        { true, "Watt", "The pipe 'unit' needs a number" },
+        { DayOfWeek.Monday, "Watt", "The pipe 'unit' needs a number" },
+        { TimeSpan.FromHours(1), "Hour", "The pipe 'unit' needs a number" }
+    };
+
+    [Theory]
+    [MemberData(nameof(UnitRows))]
+    public void WhenAUnitIsApplied_ThenANumberIsShownInIt(object? value, string unit, string expected)
+    {
+        // Act
+        var result = ExpressionDisplay.ApplyUnit(unit, ExpressionValue.FromValue(value));
+
+        // Assert
+        Assert.True(result.IsText);
+        Assert.Equal(expected, result.Value);
+    }
+
+    [Fact]
+    public void WhenAUnitIsCurrency_ThenTheNumberIsShownAsAPropertyWithThatUnit()
+    {
+        // Act
+        var result = ExpressionDisplay.ApplyUnit("Currency", ExpressionValue.FromValue(12.5m));
+
+        // Assert
+        Assert.Equal($"{12.5m:C}", result.Value);
+    }
+
+    [Theory]
+    [InlineData(nameof(DisplayTestSubject.Ratio), "Percent", "50%")]
+    [InlineData(nameof(DisplayTestSubject.Ratio), "Watt", "The value already has the unit Percent")]
+    [InlineData(nameof(DisplayTestSubject.Rate), "Watt", "0.5 W")]
+    public void WhenAUnitIsAppliedToAProperty_ThenItMustNotHaveAnotherUnit(string propertyName, string unit, string expected)
+    {
+        // Arrange
+        var subject = new DisplayTestSubject(StateUnitExtensionsTests.CreateContext());
+        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(propertyName)!;
+
+        // Act
+        var result = ExpressionDisplay.ApplyUnit(unit, ExpressionValue.FromProperty(property, 0.5));
+
+        // Assert
+        Assert.Equal(expected, result.Value);
+    }
+
+    [Theory]
+    [InlineData("raw")]
+    [InlineData("display")]
+    public void WhenAFormatFollowsAUnit_ThenItChangesNothing(string format)
+    {
+        // Arrange
+        var withUnit = ExpressionDisplay.ApplyUnit("Watt", ExpressionValue.FromValue(1500));
+
+        // Act
+        var result = ExpressionDisplay.ApplyFormat(format, withUnit, null);
+
+        // Assert
+        Assert.Equal("1.5 kW", result.Value);
     }
 
     [Fact]
