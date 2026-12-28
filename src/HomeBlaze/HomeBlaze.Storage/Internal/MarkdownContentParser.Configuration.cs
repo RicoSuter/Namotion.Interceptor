@@ -35,7 +35,7 @@ public sealed partial class MarkdownContentParser
     private readonly ConditionalWeakTable<IInterceptorSubject, string> _appliedConfigurationJson = new();
 
     // The text of the block last applied to a subject in full, with the subjects of the blocks inside it. See
-    // TryKeepUnchangedBlock.
+    // TryKeepUnchangedBlockAsync.
     private readonly ConditionalWeakTable<IInterceptorSubject, AppliedBlock> _appliedBlocks = new();
 
     /// <summary>
@@ -148,14 +148,16 @@ public sealed partial class MarkdownContentParser
     /// <summary>
     /// Keeps the subject of a block whose text did not change since it was last applied in full, with its values,
     /// its slot values and the subjects of the blocks inside it, and registers them and the HTML segments that start its
-    /// text blocks for the blocks and text blocks of this parse.
+    /// text blocks for the blocks and text blocks of this parse. Only its content is updated, when something elsewhere on
+    /// the page changed how it renders.
     /// </summary>
     /// <remarks>
     /// The values in memory can hold a change that is about to be saved, such as a value added to a slot, which
     /// the reload inside the save of another block must not reset. A slot value without a block stays one, so
     /// the save of its owner inserts its block.
     /// </remarks>
-    private bool TryKeepUnchangedBlock(IInterceptorSubject existing, BlockMarkdownSegment segment, ParseState state)
+    private async Task<bool> TryKeepUnchangedBlockAsync(
+        IInterceptorSubject existing, BlockMarkdownSegment segment, ParseState state, CancellationToken cancellationToken)
     {
         var block = segment.Block;
         if (!_appliedBlocks.TryGetValue(existing, out var applied) ||
@@ -176,6 +178,11 @@ public sealed partial class MarkdownContentParser
             }
         }
 
+        if (!GetHtml(segment.Content).SequenceEqual(applied.Html))
+        {
+            return await TryUpdateContentAsync(existing, segment, applied, state, cancellationToken);
+        }
+
         foreach (var (offset, subject) in applied.InnerSubjects)
         {
             var innerBlock = state.Blocks[block.Index + offset];
@@ -189,6 +196,98 @@ public sealed partial class MarkdownContentParser
         RegisterTextSegments(segment.Content, applied.TextSegments, state, ref ordinal, ref next);
         return true;
     }
+
+    /// <summary>
+    /// Updates the content of a block whose text did not change, but the HTML of its content did, for example because a link
+    /// is defined elsewhere on the page. Everything that can hold a change which is not saved yet stays as it is.
+    /// </summary>
+    /// <returns>False when the block must be applied in full.</returns>
+    private async Task<bool> TryUpdateContentAsync(
+        IInterceptorSubject existing,
+        BlockMarkdownSegment segment,
+        AppliedBlock applied,
+        ParseState state,
+        CancellationToken cancellationToken)
+    {
+        var block = segment.Block;
+        var slots = SlotMap.For(existing.GetType());
+        if (!TryArrangeContent(existing.GetType(), slots, segment, state.OwnsName, out var content, out _))
+        {
+            return false;
+        }
+
+        var registrationCount = state.RegistrationCount;
+        var createdCount = state.CreatedCount;
+        var errorBoxCount = state.ErrorBoxCount;
+        foreach (var (slot, blocks) in content.SlotGroups)
+        {
+            var values = GetSlotValues(existing, slot);
+            for (var index = 0; index < blocks.Count; index++)
+            {
+                if (slot.IsOpen)
+                {
+                    await UpdateFragmentAsync(values.ElementAtOrDefault(index), blocks[index].Content);
+                    continue;
+                }
+
+                // The value that the block had, which can be at another position or gone in memory.
+                var offset = blocks[index].Block.Index - block.Index;
+                var value = Array.Find(applied.InnerSubjects, inner => inner.Offset == offset).Subject;
+                var (updated, _) = await CreateSlotValueAsync(slot, blocks[index], value, state, cancellationToken);
+                if (updated is null || !ReferenceEquals(updated, value))
+                {
+                    state.RemoveRegistrationsSince(registrationCount);
+                    ReleaseCreatedSince(state, createdCount);
+                    return false;
+                }
+            }
+        }
+
+        if (content.DefaultContent.Count > 0)
+        {
+            await UpdateFragmentAsync(slots.Default!.GetValue(existing), content.DefaultContent);
+        }
+
+        if (state.ErrorBoxCount != errorBoxCount)
+        {
+            ForgetAppliedBlock(existing);
+        }
+        else
+        {
+            // The subjects in content that was replaced in memory keep their blocks until that is saved.
+            foreach (var (offset, subject) in applied.InnerSubjects)
+            {
+                var innerBlock = state.Blocks[block.Index + offset];
+                if (!state.BlockSubjects.ContainsKey(innerBlock.Index))
+                {
+                    state.Register(innerBlock, innerBlock.Head!.Id, subject);
+                }
+            }
+
+            RememberAppliedBlock(existing, segment, state, registrationCount);
+        }
+
+        state.Register(block, block.Head!.Id, existing);
+        return true;
+
+        // Only a parse creates fragments, so another value was set in memory and is not saved yet.
+        async Task UpdateFragmentAsync(object? value, IReadOnlyList<MarkdownSegment> fragmentContent)
+        {
+            if (value is MarkdownFragment fragment)
+            {
+                await CreateFragmentAsync(fragment, fragmentContent, state, cancellationToken);
+            }
+        }
+    }
+
+    // The HTML in the content of a block and of the blocks inside it, in document order.
+    private static IEnumerable<string> GetHtml(IReadOnlyList<MarkdownSegment> content) =>
+        content.SelectMany(static segment => segment switch
+        {
+            HtmlMarkdownSegment html => [html.Html],
+            BlockMarkdownSegment block => GetHtml(block.Content),
+            _ => []
+        });
 
     // The same text inside a block gives the same text blocks in the same order, so a text block is found again by its
     // ordinal in a walk of the content in document order, also when lines before the block moved its lines.
@@ -271,7 +370,7 @@ public sealed partial class MarkdownContentParser
         FindTextSegments(segment.Content, state, ref ordinal, textSegments);
 
         _appliedBlocks.AddOrUpdate(
-            subject, new AppliedBlock(state.Source, start, length, innerSubjects.ToArray(), textSegments.ToArray()));
+            subject, new AppliedBlock(state.Source, start, length, innerSubjects.ToArray(), textSegments.ToArray(), GetHtml(segment.Content).ToArray()));
     }
 
     private bool CanUpdateInPlace([NotNullWhen(true)] IInterceptorSubject? existing, Type type, BlockConfiguration configuration)
@@ -521,13 +620,14 @@ public sealed partial class MarkdownContentParser
     /// instead of a copy each, and the subjects of the blocks inside it by their distance from the block.
     /// </summary>
     // TextSegments are the HTML segments that start the text blocks inside the block, by the ordinal of their text block in
-    // a walk of the content of the block in document order, ascending.
+    // a walk of the content of the block in document order, ascending. Html is what GetHtml returned for the content.
     private sealed record AppliedBlock(
         string Source,
         int Start,
         int Length,
         (int Offset, IInterceptorSubject Subject)[] InnerSubjects,
-        (int Ordinal, HtmlSegment Segment)[] TextSegments)
+        (int Ordinal, HtmlSegment Segment)[] TextSegments,
+        string[] Html)
     {
         public ReadOnlySpan<char> Text => Source.AsSpan(Start, Length);
     }

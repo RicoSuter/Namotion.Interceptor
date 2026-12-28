@@ -655,11 +655,6 @@ public sealed partial class MarkdownContentParser
         CancellationToken cancellationToken)
     {
         var block = segment.Block;
-        if (existing is not null && existing.GetType() == type && TryKeepUnchangedBlock(existing, segment, state))
-        {
-            return (existing, null);
-        }
-
         var registrationCount = state.RegistrationCount;
         var createdCount = state.CreatedCount;
         var errorBoxCount = state.ErrorBoxCount;
@@ -667,6 +662,12 @@ public sealed partial class MarkdownContentParser
         BlockError? error;
         try
         {
+            if (existing is not null && existing.GetType() == type &&
+                await TryKeepUnchangedBlockAsync(existing, segment, state, cancellationToken))
+            {
+                return (existing, null);
+            }
+
             // Everything that can be checked without an instance is checked before one is created or updated,
             // so that a block which can never be filled runs no constructor and changes no subject on the page.
             var slots = SlotMap.For(type);
