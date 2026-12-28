@@ -777,6 +777,7 @@ internal class SubscriptionManager : IAsyncDisposable
         {
             _subscriptions.Clear();
             _monitoredItems.Clear();
+            _itemsOfUnknownNodes.Clear(); // Its items keep their subscriptions alive.
             Volatile.Write(ref _subscriptionCount, 0);
             Volatile.Write(ref _monitoredItemCount, 0);
         }

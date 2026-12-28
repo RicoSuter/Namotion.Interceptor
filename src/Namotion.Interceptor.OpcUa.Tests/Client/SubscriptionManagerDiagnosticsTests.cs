@@ -184,6 +184,45 @@ public class SubscriptionManagerDiagnosticsTests
     }
 
     [Fact]
+    public async Task WhenAReportedItemWasNotCreated_ThenItKeepsTheErrorOfItsCreation()
+    {
+        // Arrange
+        var configuration = CreateConfiguration();
+        await using var source = CreateClientSource(configuration: configuration);
+        await using var manager = CreateManager(
+            source, new SubjectPropertyWriter(source, NullLogger.Instance), configuration, new ConcurrentQueue<Exception>());
+        var monitoredItem = CreateFailedNameItem(source, StatusCodes.BadTooManyMonitoredItems);
+        ReportNodeAsUnknown(manager, monitoredItem);
+
+        // Act
+        manager.MarkItemsOfUnknownNodes();
+
+        // Assert
+        Assert.Equal(StatusCodes.BadTooManyMonitoredItems, monitoredItem.Status.Error!.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhenTheSubscriptionsAreReplaced_ThenTheReportsOfTheOldOnesAreDropped()
+    {
+        // Arrange
+        var configuration = CreateConfiguration();
+        await using var source = CreateClientSource(configuration: configuration);
+        await using var manager = CreateManager(
+            source, new SubjectPropertyWriter(source, NullLogger.Instance), configuration, new ConcurrentQueue<Exception>());
+        var monitoredItem = CreateNameItem((TestRoot)source.RootSubject);
+        MarkCreated(monitoredItem, revisedSamplingInterval: 0);
+        ReportNodeAsUnknown(manager, monitoredItem);
+
+        // Act
+        await manager.CreateBatchedSubscriptionsAsync(
+            [], new FakeServerChannel(configuration.ResolvedTelemetryContext).CreateSession(), CancellationToken.None);
+        manager.MarkItemsOfUnknownNodes();
+
+        // Assert
+        Assert.False(SubscriptionHealthMonitor.IsNodeUnknown(monitoredItem));
+    }
+
+    [Fact]
     public async Task WhenARecreatedSubscriptionsItemIsNotCreatedYet_ThenItsReadAfterWriteMovesToThatSubscriptionsLock()
     {
         // Arrange - the item can receive notifications under the recreated subscription's lock before the
@@ -772,6 +811,16 @@ public class SubscriptionManagerDiagnosticsTests
         };
         monitoredItem.SetError(new ServiceResult(statusCode));
         return monitoredItem;
+    }
+
+    private static void ReportNodeAsUnknown(SubscriptionManager manager, MonitoredItem monitoredItem)
+    {
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(monitoredItem);
+        manager.TrackMonitoredItem(monitoredItem);
+        var notification = CreateNotification(monitoredItem.ClientHandle, null);
+        notification.MonitoredItems[0].Value.StatusCode = StatusCodes.BadNodeIdUnknown;
+        manager.OnFastDataChange(subscription, notification, []);
     }
 
     private static uint TrackNameProperty(SubscriptionManager manager, OpcUaSubjectClientSource source)
