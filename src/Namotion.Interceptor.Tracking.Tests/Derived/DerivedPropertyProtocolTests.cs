@@ -751,7 +751,7 @@ public class DerivedPropertyProtocolTests
         Assert.True(hasTimeSourceThrown);
         Assert.True(isRecalculationDoneUnderLock);
         Assert.Equal([nameof(EvaluatorRoot.Machine), nameof(EvaluatorWorker.Result), nameof(EvaluatorWorker.Result)], order);
-        Assert.Equal([(0, 101), (101, 102)], published);
+        Assert.Equal([(1, 101), (101, 102)], published);
     }
 
     [Fact]

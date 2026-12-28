@@ -261,7 +261,8 @@ person.LastName = "Doe";
 **How it works:**
 
 - When a derived property attaches, its getter is evaluated and every intercepted property it reads is recorded as a dependency
-- The attach does not publish its first value, unless a tracked dependency changed it while the subject attached. The getter is evaluated once more among the first lifecycle handlers of the subject (`[RunsFirst]`), so before the registry makes it resolvable and before context inheritance publishes its writes. When a source written since changed the value, the change from that earlier value is published after the structural write that attached the subject, so a reader that read the value then learns the new one. A source written and set back (A, B, A) publishes nothing. A getter that reads graph state, such as its parents or its registration, publishes on attach, because attaching changes the subject's graph state. A value that differs only because the getter builds a new object without value equality, counts, or reads a context service or other state that is not followed publishes nothing on attach; the next recalculation then publishes with the value from before the attach as the old value. `RecalculateDerivedProperty()` called while the subject attaches counts as such a change
+- The attach does not publish its first value, unless a tracked dependency changed it while the subject attached. A reader can find the subject before its derived properties are attached, so the getter is also evaluated before the subject becomes resolvable. A change since then is published after the structural write that attached the subject, with that earlier value as the old value
+- Attaching changes the graph state of the subject, so a getter that reads its parents or its registration publishes on attach when its value changes. `RecalculateDerivedProperty()` called while the subject attaches counts as a change too. A value that differs for any other reason (a new object without value equality, a counter, a context service) publishes nothing on attach; the next recalculation publishes it, from the value before the attach
 - When a dependency is written, the derived property is recalculated once the write completed, and its dependencies are recorded again
 - If the derived value changes, a change event is published through the derived property's own subject, with a local origin
 
@@ -277,8 +278,8 @@ A derived property also follows the graph state (lifecycle and registry state) o
 
 Not followed:
 
-- A write to a plain property of a subject that attaches, after the registry registered the subject and before it inherits the context: the write publishes no change, although a reader may have found the subject through its parent's registered property already. A derived property that reads the property still publishes its own change on attach
-- A source written while the subject attaches, behind a getter that throws when it is evaluated before the attach (for example one that needs the subject's parent), or while the subject is attached by a getter: without that earlier value the attach publishes nothing, and the change stays unpublished until a dependency is written again
+- A write to a plain property of an attaching subject, after the registry registered the subject and before it inherits the context: it publishes no change. A derived property that reads the property still publishes on attach
+- A source written while the subject attaches, when the getter threw before the attach (for example because it needs the subject's parent) or another getter attached the subject: the change stays unpublished until a dependency is written again
 - A source of a root written while the children it already holds attach, before the root itself attaches: the value from before the attach already contains the write
 - State outside the model, such as external services, static state, or plain fields and properties that are not intercepted
 - Context services read directly, such as `subject.Context.TryGetService<T>()`

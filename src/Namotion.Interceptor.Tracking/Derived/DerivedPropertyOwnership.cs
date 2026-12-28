@@ -45,7 +45,6 @@ internal static class DerivedPropertyOwnership
         var data = property.GetDerivedPropertyData();
         long attachToken;
         bool ownsData;
-        Baseline baseline;
         lock (data)
         {
             // Attached through another graph already: it has its value and its dependencies.
@@ -54,9 +53,7 @@ internal static class DerivedPropertyOwnership
                 return;
             }
 
-            baseline = TakeAttachBaseline(data);
-
-            // The dependencies of a baseline stay: the attach evaluation compares its own with them.
+            // The baseline and its dependencies stay: the attach compares its evaluation with them.
             data.IsAttached = true;
             Volatile.Write(ref data.IsDerived, true);
             data.HasValue = false;
@@ -75,13 +72,13 @@ internal static class DerivedPropertyOwnership
             }
         }
 
-        EvaluateAtAttach(data, property, attachToken, ownsData, baseline);
+        EvaluateAtAttach(data, property, attachToken, ownsData);
     }
 
     /// <summary>
     /// Records the value of a derived property before its subject's attach makes the subject observable, with what the
     /// getter read and the versions it read, which the attach compares its first evaluation with, see
-    /// <see cref="DerivedPropertyBaselineHandler"/>. Does nothing for a property that is attached already, or that has a
+    /// <see cref="DerivedPropertyBaseline"/>. Does nothing for a property that is attached already, or that has a
     /// baseline of an attach in progress. A getter that throws leaves no baseline.
     /// </summary>
     internal static void CaptureAttachBaseline(PropertyReference property)
@@ -140,55 +137,22 @@ internal static class DerivedPropertyOwnership
     }
 
     // Called under lock(data).
-    private static Baseline TakeAttachBaseline(DerivedPropertyData data)
+    private static void ClearAttachBaseline(DerivedPropertyData data)
     {
-        var baseline = new Baseline(data.AttachBaseline, data.HasAttachBaseline, data.AttachBaselineVersionSum);
         data.AttachBaseline = null;
         data.HasAttachBaseline = false;
-        return baseline;
     }
 
-    // Wraps on overflow, which leaves a moved version visible in practice.
     private static long SumVersions(ReadOnlySpan<RecordedDependency> recorded)
     {
         var sum = 0L;
         foreach (ref readonly var dependency in recorded)
         {
-            sum = unchecked(sum + dependency.Version);
+            sum += dependency.Version;
         }
 
         return sum;
     }
-
-    // The comparison of the equality check (EqualityComparer<object>.Default on the published values). User code: called
-    // outside every lock. A comparison that throws counts as different, so the publication reports it.
-    private static bool AreEqual(object? first, object? second)
-    {
-        try
-        {
-            return EqualityComparer<object?>.Default.Equals(first, second);
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>The value a derived property had before its subject's attach, if one was recorded.</summary>
-    private readonly record struct Baseline(object? Value, bool HasValue, long VersionSum);
-
-    /// <summary>
-    /// What the attach evaluations read compared with the baseline's: whether a commit changed the dependencies (the
-    /// first one against the baseline's) or a request arrived, and the version sum of the last commit.
-    /// </summary>
-    private struct BaselineComparison
-    {
-        public bool HasChanged;
-        public long VersionSum;
-    }
-
-    /// <summary>An attach in progress: its token, whether it owns the property, and the baseline it took.</summary>
-    private readonly record struct AttachOperation(long Token, bool OwnsData, Baseline Baseline);
 
     /// <summary>
     /// Detaches a derived property: removes its dependencies, clears its value and makes an evaluation in flight
@@ -215,7 +179,7 @@ internal static class DerivedPropertyOwnership
 
             // Also for a property that is not attached: a baseline whose attach never followed must not keep its
             // dependencies.
-            TakeAttachBaseline(data);
+            ClearAttachBaseline(data);
             data.RemoveDependencies(property);
             if (!data.IsAttached)
             {
@@ -245,28 +209,18 @@ internal static class DerivedPropertyOwnership
     /// <param name="rawTimestamp">The raw changed timestamp of the trigger.</param>
     internal static void RequestRecalculation(PropertyReference property, long rawTimestamp)
     {
-        MarkBaselineAsChanged(property);
+        if (property.TryGetDerivedPropertyData() is { } data)
+        {
+            // Not attached yet, the request is dropped, but the attach has to know that state which is not followed changed.
+            lock (data)
+            {
+                data.AttachBaselineVersionSum = DerivedPropertyData.ChangedVersionSum;
+            }
+        }
+
         if (!PostLockQueue.TryEnqueueRequest(property, rawTimestamp, AnyAttachCount))
         {
             Request(property, rawTimestamp, AnyAttachCount);
-        }
-    }
-
-    // The request is dropped while the property is not attached yet, but it says that state which is not followed changed
-    // since the baseline: versions only increase, so a lower sum differs from every sum the attach can read.
-    private static void MarkBaselineAsChanged(PropertyReference property)
-    {
-        if (property.TryGetDerivedPropertyData() is not { } data)
-        {
-            return;
-        }
-
-        lock (data)
-        {
-            if (!data.IsAttached && data.HasAttachBaseline)
-            {
-                data.AttachBaselineVersionSum--;
-            }
         }
     }
 
@@ -391,7 +345,7 @@ internal static class DerivedPropertyOwnership
     /// The attach token decides whether the commit counts: a newer attach or a detach supersedes it. Never throws:
     /// an exception is traced, so the remaining properties and lifecycle handlers of the subject still attach.
     /// </summary>
-    private static void EvaluateAtAttach(DerivedPropertyData data, PropertyReference property, long attachToken, bool ownsData, Baseline baseline)
+    private static void EvaluateAtAttach(DerivedPropertyData data, PropertyReference property, long attachToken, bool ownsData)
     {
         bool requestAfterAttach;
         long pendingTimestamp;
@@ -400,7 +354,7 @@ internal static class DerivedPropertyOwnership
         try
         {
             requestAfterAttach = RunAttachEvaluations(
-                data, property, new AttachOperation(attachToken, ownsData, baseline), out pendingTimestamp, out attachCount, out isExhausted);
+                data, property, attachToken, ownsData, out pendingTimestamp, out attachCount, out isExhausted);
         }
         catch (Exception exception)
         {
@@ -455,15 +409,11 @@ internal static class DerivedPropertyOwnership
     // an attach that increments it later evaluates after every cause of the request. isExhausted: the iteration limit
     // was reached and the last, unstable evaluation was committed.
     private static bool RunAttachEvaluations(
-        DerivedPropertyData data, PropertyReference property, in AttachOperation attach, out long pendingTimestamp,
+        DerivedPropertyData data, PropertyReference property, long attachToken, bool ownsData, out long pendingTimestamp,
         out long attachCount, out bool isExhausted)
     {
-        var attachToken = attach.Token;
-        var ownsData = attach.OwnsData;
-        var baseline = attach.Baseline;
         var requestAfterAttach = false;
         var hasEvaluatedAfterOwnWrite = false;
-        var comparison = default(BaselineComparison);
         pendingTimestamp = 0;
         attachCount = 0;
         isExhausted = false;
@@ -475,7 +425,7 @@ internal static class DerivedPropertyOwnership
             // commits. Resolved before the evaluation, since a time source that writes can run another
             // evaluation on this thread, which would replace the recording this evaluation leaves until its commit.
             var timestamp = SubjectChangeContext.Current.ResolveChangedTimestamp();
-            var evaluation = Evaluate(data, property, baseline);
+            var evaluation = Evaluate(data, property);
             var isLastIteration = iteration == MaxStabilizationIterations - 1;
             lock (data)
             {
@@ -493,21 +443,15 @@ internal static class DerivedPropertyOwnership
                     break;
                 }
 
-                var isStable = CommitAttachDependencies(data, property, ownsData, ref hasEvaluatedAfterOwnWrite, ref comparison);
+                var isStable = CommitAttachDependencies(data, property, ownsData, ref hasEvaluatedAfterOwnWrite);
                 if (!isStable && !isLastIteration)
                 {
                     continue;
                 }
 
                 CommitAttachEvaluation(data, property, evaluation, attachToken, timestamp);
-                var hasTrackedDifference = evaluation.DiffersFromBaseline && HasTrackedChange(baseline, comparison);
-                if (evaluation.DiffersFromBaseline)
-                {
-                    KeepAttachBaseline(data, baseline);
-                }
-
                 isExhausted = !isStable;
-                requestAfterAttach = DecideRequestAfterAttach(data, isAnswered: isStable && !hasTrackedDifference, ownsData, timestamp, out pendingTimestamp);
+                requestAfterAttach = DecideRequestAfterAttach(data, isStable, ownsData, timestamp, out pendingTimestamp);
                 attachCount = data.AttachCount;
                 break;
             }
@@ -516,31 +460,16 @@ internal static class DerivedPropertyOwnership
         return requestAfterAttach;
     }
 
-    // Whether a tracked change is known that can explain a difference from the baseline: the dependencies changed, one
-    // the baseline read was written since (versions only increase, so an equal sum over the same dependencies means that
-    // no write moved one), or a recalculation was requested. A value that differs because it is built anew or read from
-    // state that is not followed costs nothing more. So does one of a write that landed and has not moved the version
-    // yet: that write requests the recalculation itself.
-    private static bool HasTrackedChange(Baseline baseline, in BaselineComparison comparison) =>
-        comparison.HasChanged || comparison.VersionSum != baseline.VersionSum;
-
-    // Called under lock(data) after the attach committed a value that differs from its baseline: the first commit after the
-    // attach publishes from it, see RunOwnerIteration.
-    private static void KeepAttachBaseline(DerivedPropertyData data, Baseline baseline)
-    {
-        data.AttachBaseline = baseline.Value;
-        data.HasAttachBaseline = true;
-    }
-
     // Called under lock(data) after the attach committed. An unstable evaluation is evaluated again after the attach. So is
     // one whose difference from the baseline a tracked change explains, which the recalculation publishes, and one that
     // found a recalculation from before the detach in flight, which this request hands over to, with the attach's
     // timestamp unless a request that arrived since carries its own. Under the lifecycle lock the request is queued, so it
     // does not run before the structural change is announced.
     private static bool DecideRequestAfterAttach(
-        DerivedPropertyData data, bool isAnswered, bool ownsData, long timestamp, out long pendingTimestamp)
+        DerivedPropertyData data, bool isStable, bool ownsData, long timestamp, out long pendingTimestamp)
     {
-        var requestAfterAttach = TakePendingRequestIfUnowned(data, out pendingTimestamp) || !isAnswered || !ownsData;
+        var hasTrackedDifference = data.HasAttachBaseline && data.AttachBaselineVersionSum == DerivedPropertyData.ChangedVersionSum;
+        var requestAfterAttach = TakePendingRequestIfUnowned(data, out pendingTimestamp) || !isStable || !ownsData || hasTrackedDifference;
         if (!ownsData && pendingTimestamp == 0)
         {
             pendingTimestamp = timestamp;
@@ -553,14 +482,17 @@ internal static class DerivedPropertyOwnership
     // the property, it takes a request that arrived during the evaluation and answers it by evaluating again;
     // otherwise the flag belongs to the owner in flight.
     private static bool CommitAttachDependencies(
-        DerivedPropertyData data, in PropertyReference property, bool ownsData, ref bool hasEvaluatedAfterOwnWrite,
-        ref BaselineComparison comparison)
+        DerivedPropertyData data, in PropertyReference property, bool ownsData, ref bool hasEvaluatedAfterOwnWrite)
     {
-        var isStable = IsStable(CommitComparedDependencies(data, property, ref comparison), ref hasEvaluatedAfterOwnWrite);
+        if (SumVersions(DerivedPropertyRecorder.Current.LastRecording) != data.AttachBaselineVersionSum)
+        {
+            data.AttachBaselineVersionSum = DerivedPropertyData.ChangedVersionSum;
+        }
+
+        var isStable = IsStable(CommitDependencies(data, property), ref hasEvaluatedAfterOwnWrite);
         if (ownsData && data.RecalculationNeeded)
         {
             TakePendingRequest(data, out _);
-            comparison.HasChanged = true;
             isStable = false;
         }
 
@@ -569,11 +501,17 @@ internal static class DerivedPropertyOwnership
 
     // Called under lock(data) with a current attach token, after the last evaluation of the attach. An unstable
     // evaluation (the getter keeps changing what it reads, for example it writes a property it reads) is committed
-    // as well, and the attach requests a recalculation after it.
+    // as well, and the attach requests a recalculation after it. A baseline that differs from the value stays, for the first
+    // commit after the attach to publish from.
     private static void CommitAttachEvaluation(
         DerivedPropertyData data, in PropertyReference property, Evaluation evaluation, long attachToken, long timestamp)
     {
         CommitFirstValue(data, property, evaluation, timestamp);
+        if (!evaluation.DiffersFromBaseline)
+        {
+            ClearAttachBaseline(data);
+        }
+
         data.AttachToken = 0;
         if (data.OwnerToken == attachToken)
         {
@@ -773,12 +711,7 @@ internal static class DerivedPropertyOwnership
 
         if (commit.ShouldPublish)
         {
-            // The first change after an attach starts from the value before the attach, which a reader may have read, unless
-            // the value returned to it. Compared here, outside lock(data), since the comparison is user code.
-            var oldValue = commit.HasBaseline && !AreEqual(commit.Baseline, commit.NewValue)
-                ? commit.Baseline
-                : commit.OldValue;
-            NotifyDerivedPropertyChanged(property, data, commit.Sequence, commit.NewValue, oldValue, rawTimestamp);
+            NotifyDerivedPropertyChanged(property, data, commit.Sequence, commit.NewValue, commit.OldValue, rawTimestamp);
         }
 
         lock (data)
@@ -868,8 +801,7 @@ internal static class DerivedPropertyOwnership
     }
 
     private readonly record struct Commit(
-        CommitOutcome Outcome, bool ShouldPublish = false, object? OldValue = null, object? NewValue = null, long Sequence = 0,
-        bool HasBaseline = false, object? Baseline = null);
+        CommitOutcome Outcome, bool ShouldPublish = false, object? OldValue = null, object? NewValue = null, long Sequence = 0);
 
     /// <summary>Evaluates outside lock(data) and commits under it.</summary>
     private static Commit EvaluateAndCommit(DerivedPropertyData data, PropertyReference property, long token, ref OwnerLoopState state)
@@ -935,16 +867,24 @@ internal static class DerivedPropertyOwnership
                 return new Commit(CommitOutcome.Released);
             }
 
-            return CommitValue(data, property, evaluation.Value, state.RawTimestamp);
+            return CommitValue(data, property, evaluation, state.RawTimestamp);
         }
     }
 
     // Called under lock(data) by the owner. The old value is the last committed one, or the type's default
-    // when there is none (the attach evaluation threw); only the attach's first value is not published.
-    private static Commit CommitValue(DerivedPropertyData data, in PropertyReference property, object? newValue, long rawTimestamp)
+    // when there is none (the attach evaluation threw); only the attach's first value is not published. The first change
+    // after an attach starts from the value before the attach, which a reader may have read, unless the value returned to it.
+    private static Commit CommitValue(DerivedPropertyData data, in PropertyReference property, Evaluation evaluation, long rawTimestamp)
     {
+        var newValue = evaluation.Value;
         var hadValue = data.HasValue;
         var oldValue = hadValue ? data.LastKnownValue : GetDefault(property.Metadata.Type);
+        if (evaluation.DiffersFromBaseline)
+        {
+            oldValue = data.AttachBaseline;
+        }
+
+        ClearAttachBaseline(data);
         var shouldPublish = hadValue || data.IsFaulted;
         data.LastKnownValue = newValue;
         data.HasValue = true;
@@ -956,9 +896,7 @@ internal static class DerivedPropertyOwnership
             property.SetWriteTimestamp(rawTimestamp > 0 ? rawTimestamp : 0L);
         }
 
-        var baseline = data.HasAttachBaseline ? TakeAttachBaseline(data) : default;
-        return new Commit(CommitOutcome.Committed, ShouldPublish: shouldPublish, OldValue: oldValue, NewValue: newValue, Sequence: sequence,
-            HasBaseline: baseline.HasValue, Baseline: baseline.Value);
+        return new Commit(CommitOutcome.Committed, ShouldPublish: shouldPublish, OldValue: oldValue, NewValue: newValue, Sequence: sequence);
     }
 
     // The boxed default of a nullable value type is null.
@@ -1026,23 +964,24 @@ internal static class DerivedPropertyOwnership
 
     /// <summary>
     /// Runs the getter outside every lock and records what it read; the recording stays on the
-    /// recorder until <see cref="CommitDependencies"/> or <see cref="DiscardRecording"/> clears it. An attach passes the
-    /// <paramref name="baseline"/> to compare the value with.
+    /// recorder until <see cref="CommitDependencies"/> or <see cref="DiscardRecording"/> clears it. The value is
+    /// compared with the attach baseline, if there is one. It is read without the lock: a commit discards an evaluation
+    /// from before a detach, and only a detach or a commit clears the baseline of an attached property.
     /// </summary>
-    private static Evaluation Evaluate(DerivedPropertyData data, in PropertyReference property, Baseline baseline = default)
+    private static Evaluation Evaluate(DerivedPropertyData data, in PropertyReference property)
     {
         var recorder = DerivedPropertyRecorder.Current;
         recorder.StartRecording(property, data.RequiredData);
         try
         {
             var value = property.Metadata.GetValue?.Invoke(property.Subject);
-            return new Evaluation(value, HasThrown: false, DiffersFromBaseline: baseline.HasValue && DiffersFrom(baseline.Value, value));
+            return new Evaluation(value, HasThrown: false, DiffersFromBaseline: data.HasAttachBaseline && DiffersFrom(data.AttachBaseline, value));
         }
         catch (Exception)
         {
-            // The reads before the throw are the ones that decided it; they are kept as dependencies.
-            // Its first success is published from the baseline.
-            return new Evaluation(null, HasThrown: true, DiffersFromBaseline: baseline.HasValue);
+            // The reads before the throw are the ones that decided it; they are kept as dependencies. A baseline is kept as
+            // well: the first success is published from it.
+            return new Evaluation(null, HasThrown: true, DiffersFromBaseline: data.HasAttachBaseline);
         }
         finally
         {
@@ -1050,14 +989,24 @@ internal static class DerivedPropertyOwnership
         }
     }
 
-    // Inside the frame of the evaluation, with its recording suspended: the comparison is user code, whose reads are no
-    // dependencies, and an evaluation it causes must not replace the recording, which stays until the commit.
+    // The comparison of the equality check; one that throws counts as different, so the publication reports it. Inside the
+    // frame of the evaluation, with its recording suspended: the comparison is user code, whose reads are no dependencies,
+    // and an evaluation it causes must not replace the recording, which stays until the commit.
     private static bool DiffersFrom(object? baseline, object? value)
     {
         DerivedPropertyRecorder.TrySuspend();
-        var differs = !AreEqual(baseline, value);
-        DerivedPropertyRecorder.Resume();
-        return differs;
+        try
+        {
+            return !EqualityComparer<object?>.Default.Equals(baseline, value);
+        }
+        catch (Exception)
+        {
+            return true;
+        }
+        finally
+        {
+            DerivedPropertyRecorder.Resume();
+        }
     }
 
     /// <summary>
@@ -1071,41 +1020,17 @@ internal static class DerivedPropertyOwnership
         {
             var recorded = recorder.LastRecording;
             data.UpdateDependencies(property, recorded);
-            return CheckRecording(recorder, recorded);
+            if (HasVersionChanged(recorded))
+            {
+                return RecordingCheck.SourceMoved;
+            }
+
+            return recorder.LastRecordingHasOwnWriteAfterRead ? RecordingCheck.OwnWriteAfterRead : RecordingCheck.Current;
         }
         finally
         {
             recorder.ClearLastRecording();
         }
-    }
-
-    // CommitDependencies of an attach, which also records in comparison whether the dependencies changed and the sum
-    // of the versions read.
-    private static RecordingCheck CommitComparedDependencies(DerivedPropertyData data, in PropertyReference property, ref BaselineComparison comparison)
-    {
-        var recorder = DerivedPropertyRecorder.Current;
-        try
-        {
-            var recorded = recorder.LastRecording;
-            comparison.HasChanged |= data.UpdateDependencies(property, recorded);
-            comparison.VersionSum = SumVersions(recorded);
-            return CheckRecording(recorder, recorded);
-        }
-        finally
-        {
-            recorder.ClearLastRecording();
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static RecordingCheck CheckRecording(DerivedPropertyRecorder recorder, ReadOnlySpan<RecordedDependency> recorded)
-    {
-        if (HasVersionChanged(recorded))
-        {
-            return RecordingCheck.SourceMoved;
-        }
-
-        return recorder.LastRecordingHasOwnWriteAfterRead ? RecordingCheck.OwnWriteAfterRead : RecordingCheck.Current;
     }
 
     private static void DiscardRecording() => DerivedPropertyRecorder.Current.ClearLastRecording();

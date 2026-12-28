@@ -45,8 +45,8 @@ internal sealed class DerivedPropertyData
 
     /// <summary>
     /// The value of the getter before its subject's attach made the subject observable, valid while
-    /// <see cref="HasAttachBaseline"/> is set. The attach takes both, and keeps them until the first commit after it when
-    /// its own value differs. Read and written under lock(this).
+    /// <see cref="HasAttachBaseline"/> is set. An attach whose value equals it clears it, otherwise the first commit after
+    /// the attach does. Written under lock(this).
     /// </summary>
     internal object? AttachBaseline;
 
@@ -57,10 +57,14 @@ internal sealed class DerivedPropertyData
     internal bool HasAttachBaseline;
 
     /// <summary>
-    /// The sum of the versions the baseline evaluation read. Versions only increase, so with the same dependencies an
-    /// equal sum means that none of them was written since. Read and written under lock(this).
+    /// The sum of the versions the baseline evaluation read, or <see cref="ChangedVersionSum"/> once a tracked change since
+    /// is known: versions only increase, so another sum, or other dependencies, mean that one moved. Read and written
+    /// under lock(this).
     /// </summary>
     internal long AttachBaselineVersionSum;
+
+    /// <summary>The <see cref="AttachBaselineVersionSum"/> of a baseline with a tracked change since; equals no sum.</summary>
+    internal const long ChangedVersionSum = -1;
 
     /// <summary>
     /// Incremented by every landed write of this property (source role), after the value landed and a full fence;
@@ -224,14 +228,14 @@ internal sealed class DerivedPropertyData
 
     /// <summary>
     /// Updates dependencies (RequiredProperties) and used-by properties (UsedByProperties) to the recorded set.
-    /// Returns whether they differ from the previous ones, in order. Called under lock(this).
+    /// Called under lock(this).
     /// </summary>
-    internal bool UpdateDependencies(in PropertyReference derivedProperty, ReadOnlySpan<RecordedDependency> recorded)
+    internal void UpdateDependencies(in PropertyReference derivedProperty, ReadOnlySpan<RecordedDependency> recorded)
     {
         var previous = RequiredPropertiesSpan;
         if (previous.Length == recorded.Length && IsSameOrder(previous, recorded))
         {
-            return false;
+            return;
         }
 
         foreach (ref readonly var old in previous)
@@ -251,7 +255,7 @@ internal sealed class DerivedPropertyData
         }
 
         SetRequiredProperties(recorded);
-        return true;
+        AttachBaselineVersionSum = ChangedVersionSum;
     }
 
     private static bool IsSameOrder(ReadOnlySpan<PropertyReference> previous, ReadOnlySpan<RecordedDependency> recorded)
