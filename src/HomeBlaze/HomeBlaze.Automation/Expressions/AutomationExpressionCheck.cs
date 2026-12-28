@@ -85,18 +85,8 @@ internal static class AutomationExpressionCheck
     public static IEnumerable<string> GetPropertyPaths(ParsedExpression expression) =>
         expression.Paths.Where(path => !expression.TryGetVariable(path, out _, out _));
 
-    private static string? CheckPipes(ParsedExpression expression)
-    {
-        for (var index = 0; index < expression.Pipes.Length; index++)
-        {
-            if (ExpressionDisplay.CheckFormatPipe(expression.Pipes[index], index) is { } error)
-            {
-                return error;
-            }
-        }
-
-        return null;
-    }
+    private static string? CheckPipes(ParsedExpression expression) =>
+        expression.Pipes.Select(ExpressionDisplay.CheckFormatPipe).FirstOrDefault(error => error is not null);
 
     private static string? CheckVariables(ParsedExpression expression, bool allowsEvent)
     {

@@ -68,13 +68,9 @@ public static class StateUnitExtensions
         }
 
         // Apply unit formatting if specified
-        var stateMetadata = property.GetStateMetadata();
-        if (stateMetadata != null && stateMetadata.Unit != StateUnit.Default)
-        {
-            return FormatDisplayValue(value, stateMetadata.Unit, timeZone);
-        }
-
-        return FormatDisplayValue(value, timeZone);
+        return property.GetStateMetadata()?.Unit is { } unit and not StateUnit.Default
+            ? FormatDisplayValue(value, unit, timeZone)
+            : FormatDisplayValue(value, timeZone);
     }
 
     /// <summary>

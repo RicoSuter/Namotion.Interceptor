@@ -126,8 +126,7 @@ public static class ExpressionDisplay
         }
 
         TryGetUnit(unitName, out var unit);
-        var propertyUnit = input.Property?.GetStateMetadata()?.Unit ?? StateUnit.Default;
-        if (propertyUnit != StateUnit.Default && propertyUnit != unit)
+        if (input.Property?.GetStateMetadata()?.Unit is { } propertyUnit and not StateUnit.Default && propertyUnit != unit)
         {
             return ExpressionValue.FromText($"The value already has the unit {propertyUnit}");
         }
@@ -308,10 +307,24 @@ public static class ExpressionDisplay
         var name = pipe.Arguments[0];
         if (!TryGetUnit(name, out var unit) || unit == StateUnit.Default)
         {
-            return $"Unknown unit '{name}': write the name of a unit, such as Watt";
+            return $"Unknown unit '{name}': write {FindUnitWithSymbol(name)?.ToString() ?? "the name of a unit, such as Watt"}";
         }
 
         return unit == StateUnit.HexColor ? $"'{name}' is not a unit of a number" : null;
+    }
+
+    // Compares the symbol exactly, since case tells units apart, as in "mW" and "MW".
+    private static StateUnit? FindUnitWithSymbol(string symbol)
+    {
+        foreach (var unit in Enum.GetValues<StateUnit>())
+        {
+            if (unit != StateUnit.HexColor && StateUnitExtensions.GetUnitSuffix(unit) == symbol)
+            {
+                return unit;
+            }
+        }
+
+        return null;
     }
 
     // Enum.TryParse also reads a number and a list of names, such as "3" and "Watt, Volt".

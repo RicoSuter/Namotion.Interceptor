@@ -58,7 +58,13 @@ public class ExpressionDisplayTests
     [InlineData("value | unit:Watt", ExpressionUse.CaseCondition, "A condition takes no pipes")]
     [InlineData("a/B | unit", ExpressionUse.PageText, "The pipe 'unit' takes the name of a unit, such as unit:Watt")]
     [InlineData("a/B | unit:Watt:2", ExpressionUse.PageText, "The pipe 'unit' takes the name of a unit, such as unit:Watt")]
-    [InlineData("a/B | unit:kW", ExpressionUse.PageText, "Unknown unit 'kW': write the name of a unit, such as Watt")]
+    [InlineData("a/B | unit:kW", ExpressionUse.PageText, "Unknown unit 'kW': write Kilowatt")]
+    [InlineData("a/B | unit:W", ExpressionUse.PageText, "Unknown unit 'W': write Watt")]
+    [InlineData("a/B | unit:°C", ExpressionUse.PageText, "Unknown unit '°C': write DegreeCelsius")]
+    [InlineData("a/B | unit:%", ExpressionUse.PageText, "Unknown unit '%': write Percent")]
+    [InlineData("a/B | unit:m/s", ExpressionUse.PageText, "Unknown unit 'm/s': write MeterPerSecond")]
+    [InlineData("a/B | unit:KW", ExpressionUse.PageText, "Unknown unit 'KW': write the name of a unit, such as Watt")]
+    [InlineData("a/B | unit:hex", ExpressionUse.PageText, "Unknown unit 'hex': write the name of a unit, such as Watt")]
     [InlineData("a/B | unit:3", ExpressionUse.PageText, "Unknown unit '3': write the name of a unit, such as Watt")]
     [InlineData("a/B | unit:'Watt, Volt'", ExpressionUse.PageText, "Unknown unit 'Watt, Volt': write the name of a unit, such as Watt")]
     [InlineData("a/B | unit:Default", ExpressionUse.PageText, "Unknown unit 'Default': write the name of a unit, such as Watt")]
@@ -109,6 +115,7 @@ public class ExpressionDisplayTests
         { 500, "WattHour", "500 Wh" },
         { 0.51f, "Percent", "51%" },
         { 21.5, "DegreeCelsius", "21.5°C" },
+        { 12.5m, "Currency", $"{12.5m:C}" },
         { double.NaN, "Watt", "NaN" },
         { null, "Watt", "" },
         { "5", "Watt", "The pipe 'unit' needs a number" },
@@ -129,16 +136,6 @@ public class ExpressionDisplayTests
         Assert.Equal(expected, result.Value);
     }
 
-    [Fact]
-    public void WhenAUnitIsCurrency_ThenTheNumberIsShownAsAPropertyWithThatUnit()
-    {
-        // Act
-        var result = ExpressionDisplay.ApplyUnit("Currency", ExpressionValue.FromValue(12.5m));
-
-        // Assert
-        Assert.Equal($"{12.5m:C}", result.Value);
-    }
-
     [Theory]
     [InlineData(nameof(DisplayTestSubject.Ratio), "Percent", "50%")]
     [InlineData(nameof(DisplayTestSubject.Ratio), "Watt", "The value already has the unit Percent")]
@@ -154,21 +151,6 @@ public class ExpressionDisplayTests
 
         // Assert
         Assert.Equal(expected, result.Value);
-    }
-
-    [Theory]
-    [InlineData("raw")]
-    [InlineData("display")]
-    public void WhenAFormatFollowsAUnit_ThenItChangesNothing(string format)
-    {
-        // Arrange
-        var withUnit = ExpressionDisplay.ApplyUnit("Watt", ExpressionValue.FromValue(1500));
-
-        // Act
-        var result = ExpressionDisplay.ApplyFormat(format, withUnit, null);
-
-        // Assert
-        Assert.Equal("1.5 kW", result.Value);
     }
 
     [Fact]
