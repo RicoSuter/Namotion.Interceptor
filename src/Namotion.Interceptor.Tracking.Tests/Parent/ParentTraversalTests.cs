@@ -1,5 +1,5 @@
-using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Parent;
 using Namotion.Interceptor.Tracking.Tests.Models;
 
@@ -7,10 +7,6 @@ namespace Namotion.Interceptor.Tracking.Tests.Parent;
 
 public class ParentTraversalTests
 {
-    private const int WarmUpSearches = 1000;
-    private const int MeasuredSearches = 1000;
-    private const int MeasuredWindows = 5;
-
     [Fact]
     public void WhenParentIsValueEqualToChild_ThenFindsDistinctParent()
     {
@@ -324,10 +320,10 @@ public class ParentTraversalTests
         ParentTraversalGraph.Link(second, match);
 
         // Act
-        var (allocated, matches) = MeasureSearch(subject);
+        var (allocated, isFound) = MeasureSearch(subject);
 
         // Assert
-        Assert.Equal(MeasuredSearches, matches);
+        Assert.True(isFound);
         Assert.Equal(0L, allocated);
     }
 
@@ -339,44 +335,23 @@ public class ParentTraversalTests
         ParentTraversalGraph.LinkChain(subject, 15);
 
         // Act
-        var (allocated, matches) = MeasureSearch(subject);
+        var (allocated, isFound) = MeasureSearch(subject);
 
         // Assert
-        Assert.Equal(0, matches);
+        Assert.False(isFound);
         Assert.Equal(0L, allocated);
     }
 
-    // Optimized from the start, so the measuring loop is never replaced by on-stack replacement while it runs.
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static (long Allocated, int Matches) MeasureSearch(IInterceptorSubject subject)
+    private static (long Allocated, bool IsFound) MeasureSearch(IInterceptorSubject subject)
     {
-        // Warm up so JIT compilation and the first read of each parent list do not land inside the
-        // measured windows.
-        for (var i = 0; i < WarmUpSearches; i++)
-        {
-            subject.TryGetFirstParent<ITraversalMarker>();
-        }
+        // The first search reads each parent list, which allocates once.
+        subject.TryGetFirstParent<ITraversalMarker>();
 
-        // A tiered recompilation of the search path can still allocate on this thread inside one window,
-        // while an allocation of the search itself shows in every window, so the least allocating window counts.
-        var minimumAllocated = long.MaxValue;
-        var matches = 0;
-        for (var window = 0; window < MeasuredWindows; window++)
-        {
-            matches = 0;
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < MeasuredSearches; i++)
-            {
-                if (subject.TryGetFirstParent<ITraversalMarker>() is not null)
-                {
-                    matches++;
-                }
-            }
+        var isFound = false;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(
+            () => isFound = subject.TryGetFirstParent<ITraversalMarker>() is not null);
 
-            minimumAllocated = Math.Min(minimumAllocated, GC.GetAllocatedBytesForCurrentThread() - before);
-        }
-
-        return (minimumAllocated, matches);
+        return (allocated, isFound);
     }
 }
 

@@ -129,13 +129,7 @@ public class MetadataAuthorizationTests
         var canWrite = policy.CanWriteMetadata(subject, null);
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
-        {
-            for (var i = 0; i < 100; i++)
-            {
-                canWrite &= policy.CanWriteMetadata(subject, null);
-            }
-        });
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => canWrite &= policy.CanWriteMetadata(subject, null));
 
         // Assert
         Assert.True(canWrite);
