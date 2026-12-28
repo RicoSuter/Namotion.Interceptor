@@ -1,4 +1,5 @@
 using System.Globalization;
+using Namotion.Interceptor.Testing;
 
 namespace Namotion.Interceptor.Expressions.Tests;
 
@@ -178,22 +179,15 @@ public class ParsedExpressionRoundTests
         var expression = Parse("round(X, 1)");
         var context = new TestExpressionContext(new() { ["X"] = 242.56 });
         expression.Evaluate(ref context);
-        var beforeBox = GC.GetAllocatedBytesForCurrentThread();
-        object box = 242.6m;
-        var boxSize = GC.GetAllocatedBytesForCurrentThread() - beforeBox;
+        object? box = null;
+        var allocatedByBoxes = AllocationTestHelpers.MeasureAllocatedBytes(() => box = 242.6m);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
         object? result = null;
-        for (var iteration = 0; iteration < 100; iteration++)
-        {
-            result = expression.Evaluate(ref context).Value;
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => result = expression.Evaluate(ref context).Value);
 
         // Assert
         Assert.Equal(box, result);
-        Assert.Equal(100 * boxSize, allocated);
+        Assert.Equal(allocatedByBoxes, allocated);
     }
 }
