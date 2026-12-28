@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Namotion.NuGet.Plugins.Configuration;
 using Namotion.NuGet.Plugins.Loading;
+using Namotion.NuGet.Plugins.Resolution;
 using NuGet.Versioning;
 using Xunit;
 
@@ -220,7 +221,7 @@ public class SharedAssemblyLoadingTests : IClassFixture<ReferenceVerificationFix
 
         // Stands in for another loader that registered its build from its own cache and has not loaded it yet.
         using var otherRegistry = new SharedHostAssemblyRegistry();
-        otherRegistry.AddPackage(contractsName, new NuGetVersion(1, 0, 0), [registeredBuildPath]);
+        otherRegistry.AddPackage(new DependencyNode(contractsName, new NuGetVersion(1, 0, 0), []), [registeredBuildPath]);
         using var loader = new NuGetPluginLoader(CreateOptions(contractsName));
 
         // Act
@@ -229,6 +230,35 @@ public class SharedAssemblyLoadingTests : IClassFixture<ReferenceVerificationFix
         // Assert
         Assert.Empty(result.LoadedPlugins);
         Assert.Contains("Added", Assert.Single(result.Failures).Reason);
+    }
+
+    [Fact]
+    public async Task WhenADependencyInAnotherCasingIsLoadedByALoaderWithAnotherCache_ThenItIsSharedWithItsPackageDirectory()
+    {
+        // Arrange -- the second plugin resolves version 1.0.0, so only the load itself downloads the loaded version 1.1.0
+        const string contractsName = "SharedAssembliesCasingContracts";
+        var contractsPath = WriteContractsPackage(contractsName, "1.0.0");
+        WritePluginImplementingContract(FirstPluginName, contractsName, WriteContractsPackage(contractsName, "1.1.0"), "[1.1.0]");
+        TestPackageWriter.Write(_feedDirectory, SecondPluginName, "1.0.0",
+            CompilePluginImplementingContract(SecondPluginName, contractsName, contractsPath),
+            (contractsName.ToLowerInvariant(), "1.0.0"));
+
+        var otherOptions = CreateOptions(contractsName);
+        otherOptions.CacheDirectory = _fixture.CreateDirectory();
+        using var otherLoader = new NuGetPluginLoader(otherOptions);
+        (await otherLoader.LoadAsync(FirstPluginName)).AssertSuccess();
+        using var loader = new NuGetPluginLoader(CreateOptions(contractsName));
+
+        // Act
+        var result = await loader.LoadAsync(SecondPluginName);
+
+        // Assert
+        result.AssertSuccess();
+        var plugin = Assert.Single(result.LoadedPlugins);
+        Assert.Equal([contractsName], plugin.SharedAssemblies.Select(assembly => assembly.GetName().Name));
+        var dependency = Assert.Single(plugin.Dependencies, dependency => dependency.Classification == NuGetDependencyClassification.Host);
+        Assert.Equal("1.1.0", dependency.Version);
+        Assert.NotNull(dependency.PackageDirectory);
     }
 
     [Fact]

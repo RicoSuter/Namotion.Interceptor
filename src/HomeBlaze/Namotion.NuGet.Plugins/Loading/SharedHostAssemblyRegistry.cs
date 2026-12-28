@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.Loader;
 using NuGet.Versioning;
+using Namotion.NuGet.Plugins.Resolution;
 
 namespace Namotion.NuGet.Plugins.Loading;
 
@@ -8,8 +9,8 @@ namespace Namotion.NuGet.Plugins.Loading;
 /// Manages the external host packages shared in the default context across all NuGetPluginLoader instances,
 /// one version per package. Each instance registers its own assembly paths of a package; the Resolving handler
 /// tries the registered paths for a given assembly name until one succeeds. A package's version stays registered
-/// while an instance registers it, and for the rest of the process once the handler resolved one of its assemblies,
-/// because the default context cannot unload it.
+/// while an instance registers it, and for the rest of the process once the handler resolved an assembly of it or of a
+/// registered package that depends on it, because the default context cannot unload the assembly.
 /// When using multiple loader instances, sharing a single CacheDirectory is
 /// recommended to avoid redundant downloads.
 /// </summary>
@@ -38,11 +39,16 @@ internal class SharedHostAssemblyRegistry : IDisposable
     /// <summary>
     /// Gets the registered version of a package, or null when none is.
     /// </summary>
-    public NuGetVersion? GetVersion(string packageName)
+    public NuGetVersion? GetVersion(string packageName) => GetPackage(packageName)?.Version;
+
+    /// <summary>
+    /// Gets the registered version of a package with the dependencies it declares, or null when none is.
+    /// </summary>
+    public DependencyNode? GetPackage(string packageName)
     {
         lock (StaticLock)
         {
-            return SharedPackages.TryGetValue(packageName, out var package) ? package.Version : null;
+            return SharedPackages.TryGetValue(packageName, out var package) ? package.Node : null;
         }
     }
 
@@ -51,21 +57,21 @@ internal class SharedHostAssemblyRegistry : IDisposable
     /// </summary>
     /// <exception cref="ObjectDisposedException">The instance is disposed.</exception>
     /// <exception cref="InvalidOperationException">Another version of the package is registered.</exception>
-    public void AddPackage(string packageName, NuGetVersion version, IReadOnlyList<string> assemblyPaths)
+    public void AddPackage(DependencyNode node, IReadOnlyList<string> assemblyPaths)
     {
         lock (StaticLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            if (!SharedPackages.TryGetValue(packageName, out var package))
+            if (!SharedPackages.TryGetValue(node.PackageName, out var package))
             {
-                package = new SharedPackage(version);
-                SharedPackages[packageName] = package;
+                package = new SharedPackage(node);
+                SharedPackages[node.PackageName] = package;
             }
-            else if (package.Version != version)
+            else if (package.Node.Version != node.Version)
             {
                 throw new InvalidOperationException(
-                    $"The host-shared package '{packageName}' is registered in version {package.Version}, not {version}.");
+                    $"The host-shared package '{node.PackageName}' is registered in version {package.Node.Version}, not {node.Version}.");
             }
 
             if (!package.OwnerPaths.TryGetValue(this, out var paths))
@@ -125,10 +131,33 @@ internal class SharedHostAssemblyRegistry : IDisposable
 
             // Means "may have loaded": set before loading, so a release during the load keeps the version, also
             // when the load then fails.
-            package.IsResolved |= markResolved && paths.Length > 0;
+            if (markResolved && paths.Length > 0)
+            {
+                MarkResolved(package);
+            }
         }
 
         return paths.FirstOrDefault(File.Exists);
+    }
+
+    /// <summary>
+    /// Keeps the package and the registered packages it depends on for the rest of the process; must hold StaticLock.
+    /// </summary>
+    private static void MarkResolved(SharedPackage package)
+    {
+        if (package.IsResolved)
+        {
+            return;
+        }
+
+        package.IsResolved = true;
+        foreach (var (packageId, _) in package.Node.Requirements)
+        {
+            if (SharedPackages.TryGetValue(packageId, out var dependency))
+            {
+                MarkResolved(dependency);
+            }
+        }
     }
 
     public void Dispose()
@@ -172,9 +201,9 @@ internal class SharedHostAssemblyRegistry : IDisposable
         }
     }
 
-    private sealed class SharedPackage(NuGetVersion version)
+    private sealed class SharedPackage(DependencyNode node)
     {
-        public NuGetVersion Version { get; } = version;
+        public DependencyNode Node { get; } = node;
 
         public Dictionary<SharedHostAssemblyRegistry, HashSet<string>> OwnerPaths { get; } = [];
 
