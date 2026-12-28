@@ -419,8 +419,8 @@ public class MarkdownFileTests
         var expressions = markdown.Children.Values.OfType<RenderExpression>().ToDictionary(expression => expression.Text);
 
         // Assert
-        Assert.Empty(expressions["/Devices/motor/Password"].GetText(null, FixedPermissions.Unrestricted));
-        Assert.Equal("visible", expressions["/Devices/motor/Host"].GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal(string.Empty, expressions["/Devices/motor/Password"].GetText(timeZone: null, FixedPermissions.Unrestricted));
+        Assert.Equal("visible", expressions["/Devices/motor/Host"].GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 
     [Theory]
@@ -613,7 +613,7 @@ public class MarkdownFileTests
         Assert.StartsWith("Raw: , display: , public: visible.", evaluated);
         Assert.StartsWith("Raw: , display: , public: visible (/Devices/motor/Host).", withSourcePaths);
         Assert.All(expressions.Where(expression => expression.Text == path), expression =>
-            Assert.Empty(expression.GetText(timeZone: null, FixedPermissions.Unrestricted)));
+            Assert.Equal(string.Empty, expression.GetText(timeZone: null, FixedPermissions.Unrestricted)));
         Assert.True(HomeBlaze.Components.ValueReader.Read(resolver, tile, tile.Path, null, null, FixedPermissions.Unrestricted).IsMissing);
         Assert.Null(HomeBlaze.Components.ValueReader.ReadValue(resolver, indicator, indicator.Path, FixedPermissions.Unrestricted));
         Assert.Equal("visible", hostReading.Value);
@@ -636,10 +636,10 @@ public class MarkdownFileTests
         // Assert
         Assert.EndsWith("Own: , relative: , absolute: , title: Page.", evaluated);
         Assert.DoesNotContain("s3cr3t", evaluated);
-        Assert.Empty(expressions["Content"].GetText(null, FixedPermissions.Unrestricted));
-        Assert.Empty(expressions["../page.md/Content"].GetText(null, FixedPermissions.Unrestricted));
-        Assert.Empty(expressions["/Docs/page.md/Content"].GetText(null, FixedPermissions.Unrestricted));
-        Assert.Equal("Page", expressions["Title"].GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal(string.Empty, expressions["Content"].GetText(timeZone: null, FixedPermissions.Unrestricted));
+        Assert.Equal(string.Empty, expressions["../page.md/Content"].GetText(timeZone: null, FixedPermissions.Unrestricted));
+        Assert.Equal(string.Empty, expressions["/Docs/page.md/Content"].GetText(timeZone: null, FixedPermissions.Unrestricted));
+        Assert.Equal("Page", expressions["Title"].GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -695,8 +695,8 @@ public class MarkdownFileTests
             .ToDictionary(expression => expression.Text);
 
         // Assert
-        Assert.Empty(expressions["/Devices/motor/Password"].GetText(null, FixedPermissions.Unrestricted));
-        Assert.Equal("visible", expressions["/Devices/motor/Host"].GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal(string.Empty, expressions["/Devices/motor/Password"].GetText(timeZone: null, FixedPermissions.Unrestricted));
+        Assert.Equal("visible", expressions["/Devices/motor/Host"].GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]

@@ -83,7 +83,7 @@ The action each tool needs and the text it refuses with are in [Actions](../../a
 - **Values**: the permissions give the value of a readable property after the value transformations of the configuration (`IUserPermissions.GetValue`), as `get_property` returns it, so a folder's `order` and `ChildOrder` name only the children the tools list.
 - **Value maps**: the `map` pipe and the `Map` of a widget resolve the map with `ExpressionDisplay.ResolveReadableMap` and apply it only when its path reads through readable members and the permissions allow to read the map and one of its members, so a map held by a member that is not readable, below a hidden branch, not readable itself, or whose members the policy all hides, reads as a missing one.
 - **Writes for operations only**: the permissions of a query write nothing; those of an operation read only what the tools list and forward `CanWriteMetadata` and `CanInvoke` to the permissions of the principal, for a subject the tools list, so that an operation such as `SetMetadata` or `ReplaceContent` checks what it changes. The read of the `Content` of the page whose operation runs is forwarded too: the listing filters what the tools show and is not the principal's authorization, and the page operations ask whether the principal's roles allow reading the text they change. They never write a member or administer.
-- Without a registered `IUserPermissions`, or without a service provider, a page read denies every property. The derived `Value` of a page expression is computed without a check, as it is shared by every viewer.
+- Without a registered `IUserPermissions`, or without a service provider, a page read denies every property.
 
 **Known limits.**
 
