@@ -130,7 +130,7 @@ An event trigger fires on every event of one type that a subject publishes, also
 | Field | Meaning |
 |---|---|
 | **From** | The subject that publishes the events, or **This automation**, whose events are its own state changes. |
-| **Event** | The event type, such as `ButtonEvent` of a Hue button or `SwitchEvent` of a Shelly switch. The dropdown shows the name with its words split, such as "Button", and the configuration stores the type name `ButtonEvent`. A subject publishes the event types `T` of the `IObservable<T>` interfaces it implements. |
+| **Event** | The event type, such as `ButtonEvent` of a Hue button or `SwitchEvent` of a Shelly switch. The dropdown shows the name with its words split, such as "Button", and the configuration stores the type name `ButtonEvent`. A subject publishes the event types `T` of the `IObservable<T>` interfaces it implements. To check that a device publishes events at all, look at its events in [Recent events](monitoring.md#recent-events). |
 | **Only events where** | A filter over the event, such as `event/ButtonState == Release`. The rows of the filter offer the fields of the event. |
 
 The filter is checked just before the rule runs, after the earlier rules of the same event ran, as Only if is, so it sees what an earlier rule changed. `event` is the event and `subject` its publisher, as in `event/ButtonState` or `subject/Name`. The arguments of the actions of a rule with an event trigger can read both; they hold the event that started the run. A state change of an automation has the fields `event/PreviousState`, `event/NewState` and `event/Timestamp`, and restoring the state after a restart raises no event.
@@ -201,7 +201,7 @@ The actions under **Then, in this order** run one after the other:
 
 | Action | What it does |
 |---|---|
-| **Call operation** | Calls an operation of a subject, such as `/Living/Blinds/Close`, and waits until it completes, at most one minute. Operations that require confirmation by a person are refused, queries are no operations, and a disabled operation fails. |
+| **Call operation** | Calls an operation of a subject, such as `/Living/Blinds/Close`, and waits until it completes, at most one minute. Operations that require confirmation by a person or [a user interface](../development/building-subjects.md#operations) are refused, queries are no operations, and a disabled operation fails. |
 | **Set property** | Writes a property that is writable and is no configuration. |
 | **Change state** | Changes the state of this automation. A change to the current state does nothing. |
 
@@ -214,7 +214,7 @@ The arguments of an operation:
 
 **Set property** takes one value in the same way and writes the raw value of the property.
 
-Authorization has a seam but no rules yet: every operation the automation can see and every writable property is allowed, except operations that require confirmation. The automation asks an authorizer before each call and write, so rules can restrict it later, see [Missing Features](#missing-features).
+Authorization has a seam but no rules yet: every operation the automation can see and every writable property is allowed, except operations that require confirmation or a user interface. The automation asks an authorizer before each call and write, so rules can restrict it later, see [Missing Features](#missing-features).
 
 **On error** decides what a failed action does to the rest of the run: **Continue**, the default, runs the remaining actions; **Stop rule** skips them. Neither undoes actions that succeeded, including a state change, and nothing is retried. A failure is logged and recorded in the run of the rule.
 
@@ -401,9 +401,11 @@ A gust held for 20 seconds or rain for a minute retracts the blinds, at most onc
 }
 ```
 
-### Hue button
+### Button
 
-Every short press of the button starts the music, also two in a row: a short press ends with the button state `Release`, while a press held long ends with `LongRelease`, which the filter does not match.
+A short press ends with the button state `Release` and `PressCount` 1, while a press held long ends with `LongRelease`, which neither filter matches. Every `LongRelease` also carries its press count (1 for a press held long), so a filter on `PressCount` alone, without `event/ButtonState == Release`, also matches a press held long.
+
+How a double press arrives depends on the device. A Hue button, as in this example, reports it as two events: the first press as a `Release` with `PressCount` 1 and then a `Release` with `PressCount` 2. So the first rule starts the music on every short press and still matches the first press of a double press, and the second rule skips to the next track only on a double press. A Shelly BLU or Z-Wave button reports a double press as one `Release` with `PressCount` 2, so there only the second rule runs. Without the `PressCount` filter, the first rule would run on every press, also on a double press.
 
 ```json
 {
@@ -418,11 +420,26 @@ Every short press of the button starts the music, also two in a row: a short pre
           "$type": "SubjectEventTrigger",
           "subjectPath": "/Kitchen/Hue/Buttons[dimmer-1]",
           "eventType": "ButtonEvent",
-          "filter": "event/ButtonState == Release"
+          "filter": "event/ButtonState == Release and event/PressCount == 1"
         }
       ],
       "actions": [
         { "$type": "InvokeOperation", "id": "call-1", "operationPath": "/Kitchen/Sonos/Play" }
+      ]
+    },
+    "next": {
+      "name": "Next track",
+      "mode": "On",
+      "triggers": [
+        {
+          "$type": "SubjectEventTrigger",
+          "subjectPath": "/Kitchen/Hue/Buttons[dimmer-1]",
+          "eventType": "ButtonEvent",
+          "filter": "event/ButtonState == Release and event/PressCount == 2"
+        }
+      ],
+      "actions": [
+        { "$type": "InvokeOperation", "id": "call-2", "operationPath": "/Kitchen/Sonos/Next" }
       ]
     }
   }

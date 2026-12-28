@@ -21,7 +21,7 @@ public class MyStromSwitchDiscoveryTests
         new(macAddress, hostAddress, "WS2");
 
     private static MyStromSwitch CreateSwitch(string? hostAddress = null, string? macAddress = null) =>
-        new(new TestHttpClientFactory(), NullLogger<MyStromSwitch>.Instance)
+        new(NullLogger<MyStromSwitch>.Instance)
         {
             HostAddress = hostAddress,
             Information = macAddress is null ? null : new MyStromSwitchInformation { Mac = macAddress }
@@ -163,11 +163,6 @@ public class MyStromSwitchDiscoveryTests
 
         // Act & Assert
         await Assert.ThrowsAsync<SocketException>(async () => await discovery.DiscoverAsync(CancellationToken.None).ToListAsync());
-    }
-
-    private sealed class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
     }
 
     /// <summary>

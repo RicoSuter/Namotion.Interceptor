@@ -45,7 +45,7 @@ public class SubjectSetupDialogTests
 
     internal static ILocator Dialog(IPage page) => page.Locator("[data-testid='create-subject-dialog']");
 
-    private static ILocator DialogTitle(IPage page) => page.Locator("[data-testid='create-dialog-title']");
+    internal static ILocator DialogTitle(IPage page) => page.Locator("[data-testid='create-dialog-title']");
 
     private static ILocator SearchInput(IPage page) => page.GetByPlaceholder("Search types");
 
@@ -64,9 +64,11 @@ public class SubjectSetupDialogTests
         return Dialog(page).Locator(".mud-input-helper-text").Filter(new() { HasText = text });
     }
 
-    private async Task OpenSubjectBrowserAsync(IPage page)
+    private Task OpenSubjectBrowserAsync(IPage page) => OpenSubjectBrowserAsync(_fixture, page);
+
+    private static async Task OpenSubjectBrowserAsync(PlaywrightFixture fixture, IPage page)
     {
-        await page.GotoAsync($"{_fixture.ServerAddress}");
+        await page.GotoAsync($"{fixture.ServerAddress}");
         await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
 
         // Prerendered links are already clickable, but navigating then can race the old page's hydration.
@@ -75,16 +77,21 @@ public class SubjectSetupDialogTests
         var browserLink = page.GetByRole(AriaRole.Link, new() { Name = "Browser" });
         await Assertions.Expect(browserLink).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
         await browserLink.ClickAsync();
-        await _fixture.WaitForUrlAsync(page, url => url.Contains("/browser"), PageLoadTimeout);
+        await fixture.WaitForUrlAsync(page, url => url.Contains("/browser"), PageLoadTimeout);
 
         // The URL changes before the browser has built its panes, and the pane's Create operation is
         // what the dialog is opened from, so that button is the condition the next step depends on.
         await Assertions.Expect(PaneCreateButton(page)).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
     }
 
-    private async Task OpenDialogAsync(IPage page)
+    private Task OpenDialogAsync(IPage page) => OpenDialogAsync(_fixture, page);
+
+    /// <summary>
+    /// Opens the create dialog from the subject browser and waits until it lists the types.
+    /// </summary>
+    internal static async Task OpenDialogAsync(PlaywrightFixture fixture, IPage page)
     {
-        await OpenSubjectBrowserAsync(page);
+        await OpenSubjectBrowserAsync(fixture, page);
         await PaneCreateButton(page).ClickAsync();
 
         // The dialog frame appears before its content, so the first type row is the condition to hold for.
@@ -95,6 +102,27 @@ public class SubjectSetupDialogTests
     {
         await TypeRow(page, typeName).ClickAsync();
         await ExpectConfigurePageAsync(page);
+    }
+
+    /// <summary>
+    /// Opens the create dialog, picks the subject type with entries, such as a virtual or an HTTP subject, enters the
+    /// name and waits until the editor of its entries is shown; returns the dialog.
+    /// </summary>
+    internal static async Task<ILocator> OpenEditorAsync(PlaywrightFixture fixture, IPage page, string typeName, string name)
+    {
+        await OpenDialogAsync(fixture, page);
+        await PickTypeAsync(page, typeName);
+        await page.GetByTestId("create-name-input").FillAsync(name);
+        await Assertions.Expect(Dialog(page).GetByTestId("virtual-editor")).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+        return Dialog(page);
+    }
+
+    /// <summary>Selects Create once it is enabled and waits until the dialog has closed.</summary>
+    internal static async Task CreateAsync(IPage page)
+    {
+        await Assertions.Expect(CreateButton(page)).ToBeEnabledAsync(new() { Timeout = ElementVisibilityTimeout });
+        await CreateButton(page).ClickAsync();
+        await Assertions.Expect(Dialog(page)).Not.ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
     }
 
     /// <summary>
@@ -175,6 +203,57 @@ public class SubjectSetupDialogTests
         // Assert - an unknown name silently shows the fallback icon instead of failing.
         Assert.NotEmpty(descriptors);
         Assert.Empty(unresolvedIcons);
+    }
+
+    [Fact]
+    public async Task WhenTheCreateDialogOpensOnAPhone_ThenItFillsTheScreen()
+    {
+        // Arrange - a phone hides the menu with the Browser link, so the Browser is opened by its address.
+        var page = await _fixture.CreatePageAsync();
+        await page.SetViewportSizeAsync(375, 812);
+        await page.GotoAsync($"{_fixture.ServerAddress}browser");
+        await page.WaitUntilInteractiveAsync(PageLoadTimeout);
+        await Assertions.Expect(PaneCreateButton(page)).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
+
+        // Act
+        await PaneCreateButton(page).ClickAsync();
+        await Assertions.Expect(TypeRows(page).First).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+
+        // Assert - the test id marks the content of the dialog, so the frame is found by its class.
+        var frame = page.Locator(".mud-dialog.subject-setup-dialog");
+        await Assertions.Expect(frame).ToHaveCSSAsync("width", "375px");
+        await Assertions.Expect(frame).ToHaveCSSAsync("height", "812px");
+    }
+
+    [Fact]
+    public async Task WhenTheCreateDialogOpensOnADesktop_ThenItKeepsItsMargin()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+        await page.SetViewportSizeAsync(1280, 720);
+
+        // Act
+        await OpenDialogAsync(page);
+
+        // Assert
+        var width = await page.Locator(".mud-dialog.subject-setup-dialog").EvaluateAsync<double>("element => element.getBoundingClientRect().width");
+        Assert.True(width < 1280, $"The create dialog is {width} px wide on a desktop of 1280 px.");
+    }
+
+    [Fact]
+    public async Task WhenTheEditDialogOpensOnAPhone_ThenItFillsTheScreen()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+        await page.SetViewportSizeAsync(375, 812);
+
+        // Act
+        await OpenEditDialogAsync(page, "Demo/Motor");
+
+        // Assert
+        var dialog = page.Locator(".mud-dialog");
+        await Assertions.Expect(dialog).ToHaveCSSAsync("width", "375px");
+        await Assertions.Expect(dialog).ToHaveCSSAsync("height", "812px");
     }
 
     [Fact]

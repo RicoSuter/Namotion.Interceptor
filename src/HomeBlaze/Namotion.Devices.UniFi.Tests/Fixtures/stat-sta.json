@@ -1,0 +1,40 @@
+{
+  "meta": {
+    "rc": "ok"
+  },
+  "data": [
+    {
+      "mac": "00:00:5e:00:53:01",
+      "hostname": "client-01",
+      "is_wired": false,
+      "ap_mac": "00:00:5e:00:53:35",
+      "essid": "Wifi 01",
+      "rssi": 49,
+      "signal": -47
+    },
+    {
+      "mac": "00:00:5e:00:53:02",
+      "hostname": "client-02",
+      "is_wired": false,
+      "ap_mac": "00:00:5e:00:53:35",
+      "essid": "Wifi 03",
+      "rssi": 16,
+      "signal": -80
+    },
+    {
+      "mac": "02:00:5e:00:53:31",
+      "is_wired": false,
+      "ap_mac": "00:00:5e:00:53:35",
+      "rssi": 30,
+      "signal": -66
+    },
+    {
+      "mac": "00:00:5e:00:53:08",
+      "hostname": "client-08",
+      "is_wired": true,
+      "sw_mac": "00:00:5e:00:53:36",
+      "essid": null,
+      "signal": null
+    }
+  ]
+}

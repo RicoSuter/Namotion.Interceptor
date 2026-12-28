@@ -19,18 +19,3 @@ internal class ShellySysStatus
     [JsonPropertyName("available_updates")]
     public ShellyAvailableUpdates? AvailableUpdates { get; set; }
 }
-
-internal class ShellyAvailableUpdates
-{
-    [JsonPropertyName("stable")]
-    public ShellyUpdateVersion? Stable { get; set; }
-
-    [JsonPropertyName("beta")]
-    public ShellyUpdateVersion? Beta { get; set; }
-}
-
-internal class ShellyUpdateVersion
-{
-    [JsonPropertyName("version")]
-    public string? Version { get; set; }
-}

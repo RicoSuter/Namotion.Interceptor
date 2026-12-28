@@ -41,6 +41,24 @@ public sealed class SqliteHistoryStoreCoreOversizeAndMetricsTests : IDisposable
     }
 
     [Fact]
+    public async Task WhenJsonObjectExceedsMaxJsonSize_ThenPlaceholderStoredAndCounted()
+    {
+        // Arrange
+        using var core = NewCore(maxJsonSize: 16);
+        var big = JsonSerializer.SerializeToElement(new { note = new string('x', 100) });
+        core.Record("/a/Location", Base.AddSeconds(1), big, typeof(JsonElement));
+        await core.FlushAsync(CancellationToken.None);
+
+        // Act
+        var point = core.Query(new HistoryQuery("/a/Location", Base, Base.AddSeconds(10))).Points.Single();
+
+        // Assert
+        Assert.True(point.Json!.Value.GetProperty("$oversize").GetBoolean());
+        Assert.Equal(big.GetRawText().Length, point.Json!.Value.GetProperty("size").GetInt32());
+        Assert.Equal(1, core.OversizeCount);
+    }
+
+    [Fact]
     public async Task WhenStringWithinCap_ThenStoredVerbatimAndNotCounted()
     {
         // Arrange

@@ -1,0 +1,127 @@
+@using Namotion.Interceptor
+
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(NutServer))]
+@implements ISubjectEditComponent
+
+<MudForm>
+    <MudTextField @bind-Value="_name"
+                  Label="Name"
+                  Immediate="true"
+                  OnKeyUp="OnFieldChanged" />
+
+    <MudTextField @bind-Value="_hostAddress"
+                  Label="Host Address"
+                  Required="true"
+                  RequiredError="Host Address is required"
+                  Immediate="true"
+                  OnKeyUp="OnFieldChanged"
+                  Class="mt-4" />
+
+    <MudNumericField @bind-Value="_port"
+                     @bind-Value:after="OnFieldChanged"
+                     Label="Port"
+                     Min="1"
+                     Max="65535"
+                     Class="mt-4" />
+
+    <MudNumericField @bind-Value="_pollingIntervalSeconds"
+                     @bind-Value:after="OnFieldChanged"
+                     Label="Polling Interval (seconds)"
+                     Min="NutServer.MinimumIntervalSeconds"
+                     Max="NutServer.MaximumIntervalSeconds"
+                     Class="mt-4" />
+
+    <MudNumericField @bind-Value="_retryIntervalSeconds"
+                     @bind-Value:after="OnFieldChanged"
+                     Label="Retry Interval (seconds)"
+                     Min="NutServer.MinimumIntervalSeconds"
+                     Max="NutServer.MaximumIntervalSeconds"
+                     Class="mt-4" />
+</MudForm>
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    private NutServer? ServerSubject => Subject as NutServer;
+
+    private string _name = string.Empty;
+    private string? _hostAddress;
+    private int _port = NutServer.DefaultPort;
+    private int _pollingIntervalSeconds = NutServer.DefaultPollingIntervalSeconds;
+    private int _retryIntervalSeconds = NutServer.DefaultRetryIntervalSeconds;
+
+    private string _originalName = string.Empty;
+    private string? _originalHostAddress;
+    private int _originalPort = NutServer.DefaultPort;
+    private int _originalPollingIntervalSeconds = NutServer.DefaultPollingIntervalSeconds;
+    private int _originalRetryIntervalSeconds = NutServer.DefaultRetryIntervalSeconds;
+
+    public bool IsValid => !string.IsNullOrWhiteSpace(_hostAddress) &&
+                           _port is >= 1 and <= 65535 &&
+                           _pollingIntervalSeconds is >= NutServer.MinimumIntervalSeconds and <= NutServer.MaximumIntervalSeconds &&
+                           _retryIntervalSeconds is >= NutServer.MinimumIntervalSeconds and <= NutServer.MaximumIntervalSeconds;
+
+    public bool IsDirty => _name != _originalName ||
+                           _hostAddress != _originalHostAddress ||
+                           _port != _originalPort ||
+                           _pollingIntervalSeconds != _originalPollingIntervalSeconds ||
+                           _retryIntervalSeconds != _originalRetryIntervalSeconds;
+
+    public event Action<bool>? IsValidChanged;
+    public event Action<bool>? IsDirtyChanged;
+
+    protected override void OnInitialized()
+    {
+        if (ServerSubject != null)
+        {
+            _name = ServerSubject.Name;
+            _hostAddress = ServerSubject.HostAddress;
+            _port = ServerSubject.Port;
+            _pollingIntervalSeconds = (int)ServerSubject.PollingInterval.TotalSeconds;
+            _retryIntervalSeconds = (int)ServerSubject.RetryInterval.TotalSeconds;
+
+            _originalName = _name;
+            _originalHostAddress = _hostAddress;
+            _originalPort = _port;
+            _originalPollingIntervalSeconds = _pollingIntervalSeconds;
+            _originalRetryIntervalSeconds = _retryIntervalSeconds;
+        }
+    }
+
+    private void OnFieldChanged()
+    {
+        IsValidChanged?.Invoke(IsValid);
+        IsDirtyChanged?.Invoke(IsDirty);
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (ServerSubject != null && IsValid)
+        {
+            _hostAddress = _hostAddress?.Trim();
+
+            ServerSubject.Name = _name;
+
+            ServerSubject.HostAddress = _hostAddress;
+            ServerSubject.Port = _port;
+
+            ServerSubject.PollingInterval = TimeSpan.FromSeconds(_pollingIntervalSeconds);
+            ServerSubject.RetryInterval = TimeSpan.FromSeconds(_retryIntervalSeconds);
+
+            _originalName = _name;
+            _originalHostAddress = _hostAddress;
+            _originalPort = _port;
+            _originalPollingIntervalSeconds = _pollingIntervalSeconds;
+            _originalRetryIntervalSeconds = _retryIntervalSeconds;
+
+            IsDirtyChanged?.Invoke(false);
+            IsValidChanged?.Invoke(IsValid);
+        }
+
+        return Task.CompletedTask;
+    }
+}

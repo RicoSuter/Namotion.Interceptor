@@ -91,7 +91,7 @@ WLANs are keyed by the band their radio reports: `2.4GHz`, `5GHz` or `6GHz`. Whe
 | Subject | Interfaces |
 |---|---|
 | `FritzBox` | `IConfigurable`, `IMonitoredService`, `IConnectionState`, `INetworkHost`, `IHubDevice`, `IDeviceInfo`, `ISoftwareState`, `IUptimeState`, `ITitleProvider`, `IIconProvider`, `ILastUpdatedProvider` |
-| `FritzBoxClient` | `IPresenceSensor`, `INetworkAdapter`, `ITitleProvider`, `IIconProvider` |
+| `FritzBoxClient` | `IPresenceSensor`, `INetworkClient`, `ITitleProvider`, `IIconProvider` |
 | `FritzBoxAccessPoint` | `IDeviceInfo`, `ISoftwareState`, `INetworkAdapter`, `IConnectionState`, `ITitleProvider`, `IIconProvider` |
 | `FritzBoxWlan` | `ISwitchState`, `ITitleProvider` |
 | `FritzBoxGuestWlan` | `ISwitchState`, `ISwitchController`, `ITitleProvider` |
@@ -164,7 +164,7 @@ A client the router stops listing stays for one more poll as absent, with its la
 
 ### Linked Devices
 
-After each poll, a client's `DevicePath` points to the subject of the same device: by MAC address (`INetworkAdapter`), otherwise by IP address or host name (`INetworkHost`) while that subject is connected. A client that several subjects match is not linked.
+After each poll, a client's `DevicePath` points to the subject of the same device: a subject that reports the client's MAC address (`INetworkAdapter`), else a connected subject (`INetworkHost` with `IConnectionState`) whose IP address, or the first label of whose host name, matches the client's IP address or `HostName`. A client that several subjects match is not linked. No FRITZ!Box router or access point subject is ever matched, including those of another FRITZ!Box subject, such as a second FRITZ!Box in repeater mode behind this one. Client entries of other router integrations (`INetworkClient`) are never matched either, so a FRITZ!Box and another router integration can run side by side.
 
 ### Certificate Trust
 

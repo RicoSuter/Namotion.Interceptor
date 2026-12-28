@@ -99,7 +99,6 @@ public class PropertyTriggerEngineTests
     public void WhenNothingIsDueOrReadByATrigger_ThenATickAReadersCheckAndTheNextDueTimeAllocateNothing()
     {
         // Arrange
-        const int repetitions = 1000;
         var graph = new TestGraph();
         var weather = new TestSensor();
         graph.Add("Weather", weather);
@@ -114,15 +113,22 @@ public class PropertyTriggerEngineTests
         engine.GetNextDueAt(rules, Now);
 
         // Act
-        // A background GC, such as one that a parallel test causes, discards the rest of the allocation buffer of every
-        // thread, and the runtime counts that rest as allocated. Without an allocation the buffer stays empty after that, so
-        // only one round can count it, and nothing may allocate between the rounds. An allocation of the engine that repeats
-        // is in both.
+        var allocated = MeasureTickAllocations(engine, rules, unread);
+
+        // Assert
+        Assert.Equal(0, allocated);
+    }
+
+    // On a loaded runner, a one-time allocation of the runtime on the thread of the test can fall into a measurement. It
+    // falls into one round, while an allocation of the engine falls into every round, so the rounds end with the first one
+    // without any.
+    private static long MeasureTickAllocations(PropertyTriggerEngine engine, IReadOnlyList<CompiledRule> rules, IReadOnlySet<PropertyReference> unread)
+    {
         var allocated = long.MaxValue;
-        for (var round = 0; round < 2 && allocated > 0; round++)
+        for (var round = 0; round < 3 && allocated > 0; round++)
         {
             var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var index = 0; index < repetitions; index++)
+            for (var index = 0; index < 1000; index++)
             {
                 engine.OnTick(rules);
                 engine.ObserveReaders(rules, unread);
@@ -132,8 +138,7 @@ public class PropertyTriggerEngineTests
             allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
-        // Assert
-        Assert.Equal(0, allocated);
+        return allocated;
     }
 
     [Fact]

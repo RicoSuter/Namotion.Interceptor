@@ -250,7 +250,7 @@ public sealed class AgentTimelineTests : IDisposable
         await timeline.AppendAsync(Entry(AgentTimelineEntryKind.BackgroundRun, 0, "ok") with { Trigger = "poll" }, CancellationToken.None);
         await timeline.AppendAsync(Entry(AgentTimelineEntryKind.Error, 1, "broke") with { Trigger = "change" }, CancellationToken.None);
         await timeline.AppendAsync(Entry(AgentTimelineEntryKind.User, 2, "hello"), CancellationToken.None);
-        await timeline.AppendAsync(Entry(AgentTimelineEntryKind.Error, 3, LlmAgentBase.CancelledText), CancellationToken.None);
+        await timeline.AppendAsync(Entry(AgentTimelineEntryKind.Error, 3, LlmAgent.CancelledText), CancellationToken.None);
 
         // Act
         var runs = timeline.Entries.Where(AgentTimeline.IsBackgroundRun).ToList();

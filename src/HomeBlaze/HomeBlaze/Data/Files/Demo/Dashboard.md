@@ -217,7 +217,7 @@ A wider screen shows the load of each motor as a gauge, which its slider sets. P
 The front door is a simulated lock, which its [DoorLock](../Docs/administration/widgets/door-lock.md) tile locks or unlocks with one click.
 ::: Tab#history Title="History" Icon=Timeline
 :::: HomeBlaze.Components.Card Title="Speeds, Last Hour" Icon=Timeline
-::::: HomeBlaze.History.Blazor.HistoryChart#trends Range=1h Height=320
+::::: HomeBlaze.History.Blazor.HistoryChart#trends Range=1h Height=320 ShowLegendValues=true
 :::::: Series Path=/Demo/Compressor/CurrentSpeed Label="Compressor"
 :::::: Series Path=/Demo/WaterPump/CurrentSpeed Label="Water Pump"
 :::::: Series Path=/Demo/Conveyor/CurrentSpeed Label="Conveyor"
@@ -229,7 +229,7 @@ The front door is a simulated lock, which its [DoorLock](../Docs/administration/
 The speeds of the last hour as lines, and the status of the compressor as a band below them. The CPU and memory usage of the machine that runs HomeBlaze in the last hour, in percent:
 
 :::: HomeBlaze.Components.Card Title="Host CPU and Memory, Last Hour" Icon=Computer
-::::: HomeBlaze.History.Blazor.HistoryChart#hosttrends Range=1h Height=200
+::::: HomeBlaze.History.Blazor.HistoryChart#hosttrends Range=1h Height=200 ShowLegendValues=true
 :::::: Series Path=/Services/HostSystem/CpuUsage Label="CPU"
 :::::: Series Path=/Services/HostSystem/MemoryUsage Label="Memory"
 ::::

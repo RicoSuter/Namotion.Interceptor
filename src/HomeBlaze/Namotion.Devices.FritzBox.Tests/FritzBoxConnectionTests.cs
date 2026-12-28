@@ -2,6 +2,8 @@ using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.FritzBox.Client;
 using Namotion.Devices.FritzBox.Tests.Testing;
+using Namotion.Devices.Networking;
+using Namotion.Devices.Networking.Tests.Testing;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
@@ -45,7 +47,7 @@ public class FritzBoxConnectionTests
     {
         // Arrange
         await using var fake = await FakeFritzBox.StartAsync();
-        using var other = FakeFritzBox.CreateCertificate();
+        using var other = TestCertificates.Create();
         var otherPin = CertificateInfo.Create(other).Pin;
         using var connection = await FritzBoxConnection.OpenAsync(Options(fake, pin: otherPin), NullLogger.Instance, CancellationToken.None);
 
@@ -214,7 +216,7 @@ public class FritzBoxConnectionTests
     {
         // Arrange
         await using var fake = await FakeFritzBox.StartAsync();
-        var trusted = FakeFritzBox.CreateCertificate();
+        var trusted = TestCertificates.Create();
         using var connection = await FritzBoxConnection.OpenAsync(
             Options(fake, pin: CertificateInfo.Create(trusted).Pin), NullLogger.Instance, CancellationToken.None);
         await Assert.ThrowsAsync<FritzBoxCertificateException>(() => connection.CheckLoginAsync(CancellationToken.None));

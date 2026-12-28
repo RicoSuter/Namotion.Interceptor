@@ -31,11 +31,17 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
         (">", ComparisonOperator.Greater)
     ];
 
-    private static readonly SearchValues<char> DelimiterSymbols = SearchValues.Create("()\"'|&=!<>");
+    private static readonly SearchValues<char> NameCharacters =
+        SearchValues.Create("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_");
+
+    private static readonly SearchValues<char> DelimiterSymbols = SearchValues.Create("()\"'|&=!<>?");
 
     private readonly List<string> _paths = [];
     private int _position;
     private int _nestingDepth;
+
+    // Inside the arguments of a function a comma ends a token and divides the arguments.
+    private int _argumentDepth;
 
     public ParsedExpression Parse()
     {
@@ -45,7 +51,7 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
             throw CreateError($"expression is longer than {MaximumExpressionLength} characters");
         }
 
-        var body = ParseOr();
+        var body = ParseOr(out _);
         var pipes = ImmutableArray<ExpressionPipe>.Empty;
         while (TryConsumePipeSeparator())
         {
@@ -61,8 +67,11 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
         return new ParsedExpression(text, pathSeparator, variables, body, pipes, [.. _paths]);
     }
 
+    private FormatException CreateUnexpectedCharacterError() =>
+        TryCreateSpacingError() ?? CreateError($"unexpected '{text[_position]}'");
+
     // An operator glued to the value after it, as in "a -5", or to the token before it, as in "a- b", is the likely mistake.
-    private FormatException CreateUnexpectedCharacterError()
+    private FormatException? TryCreateSpacingError()
     {
         var character = text[_position];
         if (IsArithmeticSymbol(character) && !StandsAlone(_position))
@@ -82,56 +91,97 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
             return CreateError($"put a space before '{text[previous]}'");
         }
 
-        return CreateError($"unexpected '{character}'");
+        return null;
     }
 
-    private ExpressionNode ParseOr()
+    // Languages disagree whether '??' binds tighter than comparisons, 'and', 'or' and 'not', so a '??' outside parentheses
+    // next to one of them is an error. Each level reports the position of the first '??' of an operand that stands alone,
+    // or -1, so that the level which combines it with an operator rejects it.
+    private ExpressionNode ParseOr(out int coalescePosition)
     {
-        var node = ParseAnd();
+        var node = ParseAnd(out coalescePosition);
         while (TryConsumeSymbol("||") || TryConsumeKeyword("or"))
         {
-            node = new OrNode(node, ParseAnd());
+            ThrowIfCoalesce(coalescePosition);
+            node = new OrNode(node, ParseAnd(out coalescePosition));
+            ThrowIfCoalesce(coalescePosition);
         }
 
         return node;
     }
 
-    private ExpressionNode ParseAnd()
+    private ExpressionNode ParseAnd(out int coalescePosition)
     {
-        var node = ParseNot();
+        var node = ParseNot(out coalescePosition);
         while (TryConsumeSymbol("&&") || TryConsumeKeyword("and"))
         {
-            node = new AndNode(node, ParseNot());
+            ThrowIfCoalesce(coalescePosition);
+            node = new AndNode(node, ParseNot(out coalescePosition));
+            ThrowIfCoalesce(coalescePosition);
         }
 
         return node;
     }
 
-    private ExpressionNode ParseNot()
+    private ExpressionNode ParseNot(out int coalescePosition)
     {
         SkipWhitespace();
         var notPosition = _position;
         if (!TryConsumeKeyword("not") && !TryConsumeBang())
         {
-            return ParseComparison();
+            return ParseComparison(out coalescePosition);
         }
 
         // A chain of '!' recurses once per character, so it counts against the nesting limit like a parenthesis.
         EnterNesting(notPosition);
-        var operand = ParseNot();
+        var operand = ParseNot(out coalescePosition);
+        ThrowIfCoalesce(coalescePosition);
         _nestingDepth--;
         return new NotNode(operand);
     }
 
-    private ExpressionNode ParseComparison()
+    private ExpressionNode ParseComparison(out int coalescePosition)
     {
-        var left = ParseSum(operatorText: null, bareWordIsText: false);
+        var left = ParseCoalesce(operatorText: null, out coalescePosition);
         if (ReadOperator() is not { } comparison)
         {
             return left;
         }
 
-        return new ComparisonNode(left, comparison.Operator, ParseSum(comparison.Text, bareWordIsText: true));
+        ThrowIfCoalesce(coalescePosition);
+        var right = ParseSum(comparison.Text, bareWordIsText: true);
+        ThrowIfCoalesce(TryConsumeCoalesce() ? _position - 2 : -1);
+        return new ComparisonNode(left, comparison.Operator, right);
+    }
+
+    // '??' binds looser than '+' and '-'. The position is the one of the first '??', or -1 when there is none.
+    private ExpressionNode ParseCoalesce(string? operatorText, out int coalescePosition)
+    {
+        var node = ParseSum(operatorText, bareWordIsText: false);
+        SkipWhitespace();
+        coalescePosition = _position;
+        if (!TryConsumeCoalesce())
+        {
+            coalescePosition = -1;
+            return node;
+        }
+
+        do
+        {
+            node = new CoalesceNode(node, ParseSum("??", bareWordIsText: false));
+        }
+        while (TryConsumeCoalesce());
+
+        return node;
+    }
+
+    private void ThrowIfCoalesce(int coalescePosition)
+    {
+        if (coalescePosition >= 0)
+        {
+            _position = coalescePosition;
+            throw CreateError("put parentheses around the '??' fallback");
+        }
     }
 
     // '+' and '-' bind tighter than comparisons and looser than '*' and '/'.
@@ -204,7 +254,7 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
     {
         EnterNesting(start);
         _position++;
-        var node = ParseOr();
+        var node = ParseOr(out _);
         if (!TryConsumeSymbol(")"))
         {
             throw CreateError("expected ')'");
@@ -240,8 +290,66 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
             throw CreateError(ExpectedValue(operatorText));
         }
 
+        // A function call is a name directly followed by '(', so "max" alone or "max (" stays a path.
+        if (_position < text.Length && text[_position] == '(' && IsName(token))
+        {
+            return ParseFunction(token, start);
+        }
+
         return CreateWordNode(token, bareWordIsText);
     }
+
+    private FunctionNode ParseFunction(string name, int start)
+    {
+        if (TryGetFunction(name) is not { } function)
+        {
+            _position = start;
+            throw CreateError($"unknown function '{name}'");
+        }
+
+        EnterNesting(start);
+        _position++;
+        _argumentDepth++;
+        var arguments = ImmutableArray.CreateBuilder<ExpressionNode>();
+        SkipWhitespace();
+        if (_position >= text.Length || text[_position] != ')')
+        {
+            do
+            {
+                arguments.Add(ParseCoalesce(arguments.Count == 0 ? "(" : ",", out _));
+            }
+            while (TryConsumeSymbol(","));
+        }
+
+        if (!TryConsumeSymbol(")"))
+        {
+            throw (_position < text.Length ? TryCreateSpacingError() : null) ?? CreateError("expected ',' or ')'");
+        }
+
+        _argumentDepth--;
+        _nestingDepth--;
+        if (arguments.Count < 2)
+        {
+            _position = start;
+            throw CreateError($"'{name}' takes two or more arguments");
+        }
+
+        return new FunctionNode(function, arguments.ToImmutable());
+    }
+
+    // Function names are read without regard to case, like keywords.
+    private static ExpressionFunction? TryGetFunction(string name)
+    {
+        if (name.Equals("min", StringComparison.OrdinalIgnoreCase))
+        {
+            return ExpressionFunction.Minimum;
+        }
+
+        return name.Equals("max", StringComparison.OrdinalIgnoreCase) ? ExpressionFunction.Maximum : null;
+    }
+
+    private static bool IsName(string token) =>
+        char.IsAsciiLetter(token[0]) && token.AsSpan(1).IndexOfAnyExcept(NameCharacters) < 0;
 
     private ExpressionNode CreateWordNode(string token, bool bareWordIsText)
     {
@@ -477,6 +585,22 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
             _ => null
         };
 
+    // A single '?' is no operator.
+    private bool TryConsumeCoalesce()
+    {
+        if (TryConsumeSymbol("??"))
+        {
+            return true;
+        }
+
+        if (_position < text.Length && text[_position] == '?')
+        {
+            throw CreateError("use '??' for a fallback value");
+        }
+
+        return false;
+    }
+
     private ExpressionPipe ParsePipe()
     {
         SkipWhitespace();
@@ -540,7 +664,7 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
             {
                 depth--;
             }
-            else if (depth == 0 && IsDelimiter(character))
+            else if (depth == 0 && (IsDelimiter(character) || IsArgumentSeparator(character)))
             {
                 break;
             }
@@ -621,9 +745,12 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
     private bool EndsWord(int end) =>
         end >= text.Length || char.IsWhiteSpace(text[end]) || text[end] == '(';
 
-    // White space, a parenthesis, a pipe or the end follows the operator, so "a -)" reports the missing value after it.
+    // White space, a parenthesis, a pipe, a comma between arguments or the end follows the operator, so "a -)" reports
+    // the missing value after it.
     private bool StandsAlone(int operatorPosition) =>
-        EndsWord(operatorPosition + 1) || text[operatorPosition + 1] is ')' or '|';
+        EndsWord(operatorPosition + 1) || text[operatorPosition + 1] is ')' or '|' || IsArgumentSeparator(text[operatorPosition + 1]);
+
+    private bool IsArgumentSeparator(char character) => character == ',' && _argumentDepth > 0;
 
     private static bool IsArithmeticSymbol(char character) => character is '+' or '-' or '*' or '/';
 

@@ -39,7 +39,11 @@ internal sealed class TestHistoryStore : IHistoryStore
         }
     }
 
-    public TestHistoryStore Add(string propertyPath, DateTimeOffset timestamp, double? number)
+    public TestHistoryStore Add(string propertyPath, DateTimeOffset timestamp, double? number) =>
+        Add(propertyPath, new HistoryPoint(timestamp, number, null));
+
+    /// <summary>Adds a point as it is, such as a <see cref="HistoryIntegralPoint"/> a bucketed query returns.</summary>
+    public TestHistoryStore Add(string propertyPath, HistoryPoint point)
     {
         if (!_samples.TryGetValue(propertyPath, out var samples))
         {
@@ -47,7 +51,7 @@ internal sealed class TestHistoryStore : IHistoryStore
             _samples[propertyPath] = samples;
         }
 
-        samples.Add(new HistoryPoint(timestamp, number, null));
+        samples.Add(point);
         samples.Sort((left, right) => left.Timestamp.CompareTo(right.Timestamp));
         return this;
     }

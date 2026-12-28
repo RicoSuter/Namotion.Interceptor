@@ -556,7 +556,23 @@ public partial class FluentStorageContainer :
                 if (fileSubject is not IConfigurable || fileSubject is IStorageFile || entry is null)
                     return;
 
-                await WriteAndRecordAsync(connection, entry, Encoding.UTF8.GetBytes(_serializer.Serialize(fileSubject)), token);
+                var json = _serializer.Serialize(fileSubject);
+                var bytes = Encoding.UTF8.GetBytes(json);
+                // No applied keys: the instance holds what is written, and the serializer drops null and unknown keys.
+                // The policy compares the file subject only, so a nested subject that can need recreating is applied
+                // from the file again, which creates the nested subjects anew as a hand edit does.
+                var isNestedRecreatable = subject != fileSubject && ConfigurationUpdatePolicy.HasRecreateOnChangeProperties(subject.GetType());
+                if (!isNestedRecreatable &&
+                    ConfigurationUpdatePolicy.CanUpdateInPlace(
+                        fileSubject.GetType(), json, entry.AppliedConfiguration, null, ConfigurationNaming.JsonProperty))
+                {
+                    await WriteAndRecordAsync(connection, entry, bytes, token);
+                }
+                else
+                {
+                    await WriteForRecreationAsync(connection, entry, bytes, token);
+                }
+
                 isWritten = true;
 
                 _logger?.LogDebug("Saved subject to storage: {Path}", entry.Path);
@@ -636,6 +652,11 @@ public partial class FluentStorageContainer :
         await WriteAsync(connection, entry.Path, content, cancellationToken);
 
         entry.Hash = StorageHash.Compute(content);
+        if (entry.Subject is IConfigurable && StoragePath.IsJson(entry.Path))
+        {
+            entry.AppliedConfiguration = Encoding.UTF8.GetString(content);
+        }
+
         try
         {
             entry.Version = await connection.Reconciler.GetVersionAsync(entry.Path, cancellationToken);
@@ -646,6 +667,37 @@ public partial class FluentStorageContainer :
             // compares the file by its hash and finds what was written.
             entry.Version = default;
             _logger?.LogDebug(exception, "Failed to read the version of the written file: {Path}", entry.Path);
+        }
+    }
+
+    // Writes the file as anyone else would and applies it as a hand edit: the reload creates the subject again, or a
+    // nested subject anew inside the file subject that takes the configuration in place. Called on the worker.
+    private async Task WriteForRecreationAsync(
+        StorageConnection connection, StorageEntry entry, byte[] content, CancellationToken cancellationToken)
+    {
+        // Recorded again only once the subject was replaced: whatever fails or is given up in between, the next
+        // pass then loads the file again, as for WriteBlobCoreAsync.
+        entry.Version = default;
+        entry.Hash = null;
+
+        await WriteAsync(connection, entry.Path, content, cancellationToken);
+
+        var leavesWorkForPass = true;
+        try
+        {
+            leavesWorkForPass = await connection.Reconciler.RefreshWrittenAsync(entry, content, cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The configuration is written, so the caller gets no failure.
+            _logger?.LogWarning(exception, "Failed to recreate the subject after writing: {Path}", entry.Path);
+        }
+        finally
+        {
+            if (leavesWorkForPass)
+            {
+                connection.NotifyChanged(entry.Path);
+            }
         }
     }
 
@@ -875,7 +927,7 @@ public partial class FluentStorageContainer :
     /// The path is null or leads to no subject, the values are no JSON object, or the write is refused; the message says why.
     /// </exception>
     [Operation(Title = "Set Metadata", Description = StorageMetadataMethods.SetMetadataDescription, Position = 3)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public Task SetMetadataAsync(string path, string? property, JsonElement values, CancellationToken cancellationToken)
         => StorageMetadataMethods.RunAsync(() => MetadataStore.SetMetadataAsync(path, property, values, cancellationToken));
 
@@ -888,7 +940,7 @@ public partial class FluentStorageContainer :
     /// takes it; none when <paramref name="path"/> is given and <see cref="MetadataSearch.ResolvePath"/> resolves it to no subject.
     /// </returns>
     [Query(Title = "Search Metadata", Description = StorageMetadataMethods.SearchMetadataDescription, Position = 6)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public MetadataSearchMatch[] SearchMetadata(string? tag, string? key, string? value, string? path)
     {
         var start = path is null ? this : MetadataSearch.ResolvePath(this, path);
@@ -897,7 +949,7 @@ public partial class FluentStorageContainer :
 
     /// <summary>Gets the names of the children of this storage in the order in which they are shown, for agents.</summary>
     [Query(Title = "Get Order", Description = StorageMetadataMethods.GetOrderDescription, Position = 4)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public string[] GetOrder() => ChildOrdering.GetShownNames(this);
 
     /// <summary>
@@ -906,14 +958,14 @@ public partial class FluentStorageContainer :
     /// </summary>
     /// <exception cref="ArgumentException">A name is refused, or the write is refused; the message says why.</exception>
     [Operation(Title = "Set Order", Description = StorageMetadataMethods.SetOrderDescription, Position = 5)]
-    [ExcludeFrom(ExclusionTarget.UserInterface)]
+    [Browsable(false)]
     public Task SetOrderAsync(string[] names, CancellationToken cancellationToken)
         => StorageMetadataMethods.RunAsync(() => MetadataStoreExtensions.SetOrderAsync(this, names, cancellationToken));
 
     /// <summary>
     /// Opens the create subject dialog to add new subjects to this storage.
     /// </summary>
-    [Operation(Title = "Create", Icon = "Add", Position = 1)]
+    [Operation(Title = "Create", Icon = "Add", Position = 1, RequiresUserInterface = true)]
     public Task CreateAsync([FromServices] ISubjectSetupService subjectSetupService, CancellationToken cancellationToken)
         => subjectSetupService.CreateSubjectsAndAddToStorageAsync(this, cancellationToken);
 
@@ -1127,7 +1179,7 @@ public partial class FluentStorageContainer :
             registered.TryGetProperty(DeleteOperationName) is not null ||
             !MetadataStore.Applier.TryFindStoredSubject(registered, out var stored) ||
             !ReferenceEquals(stored, registered) ||
-            registered.GetDeleteOperation(ExclusionTarget.None) is not null)
+            registered.GetDeleteOperation(browsableOnly: false) is not null)
         {
             return;
         }

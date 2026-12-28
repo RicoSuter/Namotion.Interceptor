@@ -177,10 +177,11 @@ public partial class HostProcess : ITitleProvider, IIconProvider, IUptimeState
     [State(Unit = StateUnit.Byte, Position = 431)]
     public partial long? Gen2FragmentedSize { get; internal set; }
 
-    internal HostProcess(Action collectGarbage, Action collected)
+    internal HostProcess(Action collectGarbage, Action collected, TimeProvider timeProvider)
     {
         _collectGarbage = collectGarbage;
         _collected = collected;
+        _rateWindow = new RateWindow(timeProvider);
 
         RuntimeVersion = RuntimeInformation.FrameworkDescription;
         CpuUsage = null;

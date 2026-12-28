@@ -37,7 +37,7 @@ public class MarkdownFieldTests
         });
 
         // Assert
-        Assert.Matches("data-testid=\"markdown-field-preview\"[^>]*><p>Some <strong>bold</strong> text</p>", html);
+        Assert.Matches("data-testid=\"markdown-field-preview\"[^>]*><div [^>]*><p>Some <strong>bold</strong> text</p>", html);
     }
 
     private static async Task<string> RenderAsync(Dictionary<string, object?> parameters)

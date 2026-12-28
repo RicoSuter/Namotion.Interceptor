@@ -162,7 +162,7 @@ namespace Namotion.Devices.FritzBox
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class FritzBoxClient : HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.INetworkAdapter, HomeBlaze.Abstractions.Sensors.IPresenceSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class FritzBoxClient : HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.INetworkClient, HomeBlaze.Abstractions.Sensors.IPresenceSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public FritzBoxClient(Namotion.Devices.FritzBox.FritzBox router, string macAddress) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=404)]
@@ -187,7 +187,6 @@ namespace Namotion.Devices.FritzBox
         [HomeBlaze.Abstractions.Attributes.SubjectPath(typeof(Namotion.Interceptor.IInterceptorSubject))]
         [System.ComponentModel.Category("Network")]
         public string? DevicePath { get; }
-        public string? Gateway { get; }
         [HomeBlaze.Abstractions.Attributes.State(Position=410)]
         [System.ComponentModel.Category("Internet")]
         public bool? HasInternetAccess { get; }
@@ -220,8 +219,6 @@ namespace Namotion.Devices.FritzBox
         [HomeBlaze.Abstractions.Attributes.State(Position=406)]
         [System.ComponentModel.Category("Network")]
         public int? Port { get; }
-        public int? SignalStrength { get; }
-        public string? SubnetMask { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }

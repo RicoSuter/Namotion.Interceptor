@@ -48,13 +48,25 @@ public partial class LuxtronikHeatPump :
     /// </summary>
     public const int MaximumPollingIntervalSeconds = 3600;
 
+    /// <summary>
+    /// The minimum <see cref="ConnectRequestDelay"/> in milliseconds; 0 turns the pause off.
+    /// </summary>
+    public const int MinimumConnectRequestDelayMilliseconds = 0;
+
+    /// <summary>
+    /// The maximum <see cref="ConnectRequestDelay"/> in milliseconds; longer delays are lowered to it.
+    /// </summary>
+    public const int MaximumConnectRequestDelayMilliseconds = 1000;
+
     private const int UnknownFunctionMask = -1;
 
-    // Decoupled from the polling interval so a (re)connect or a lost connection shows within a second.
-    private static readonly TimeSpan StatusRefreshInterval = TimeSpan.FromSeconds(1);
-
     private readonly ILogger<LuxtronikHeatPump> _logger;
+
+    // Both signals are never disposed, because a late signal may still arrive during or after the disposal.
     private readonly SemaphoreSlim _configurationChanged = new(0, 1);
+
+    // Wakes the status loop of the current source: its diagnostics changed, a poll completed or the configuration changed.
+    private readonly SemaphoreSlim _statusCheckRequested = new(0, 1);
 
     // Written by the discovery on the source's thread, read by the status loop.
     private int _discoveredFunctionMask = UnknownFunctionMask;
@@ -82,6 +94,14 @@ public partial class LuxtronikHeatPump :
     /// </summary>
     [Configuration]
     public partial TimeSpan PollingInterval { get; set; }
+
+    /// <summary>
+    /// Gets or sets the pause between requests while connecting (discovery and the initial load), limited to
+    /// <see cref="MinimumConnectRequestDelayMilliseconds"/> and <see cref="MaximumConnectRequestDelayMilliseconds"/>
+    /// milliseconds; polls are never paced.
+    /// </summary>
+    [Configuration]
+    public partial TimeSpan ConnectRequestDelay { get; set; }
 
     [State(IsDiscrete = true)]
     public partial bool IsConnected { get; internal set; }
@@ -231,6 +251,7 @@ public partial class LuxtronikHeatPump :
         HostAddress = null;
         Port = 502;
         PollingInterval = TimeSpan.FromSeconds(30);
+        ConnectRequestDelay = TimeSpan.FromMilliseconds(100);
 
         IsConnected = false;
         Status = ServiceStatus.Stopped;
@@ -271,19 +292,9 @@ public partial class LuxtronikHeatPump :
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            _configurationChanged.Release();
-        }
-        catch (SemaphoreFullException)
-        {
-            // A change is already signaled and not yet consumed, which covers this one.
-        }
-        catch (ObjectDisposedException)
-        {
-            // The device is disposed, so there is no source left to restart.
-        }
-
+        // In this order, so the status loop it wakes finds the change.
+        Signal(_configurationChanged);
+        RequestStatusCheck();
         return Task.CompletedTask;
     }
 
@@ -343,16 +354,27 @@ public partial class LuxtronikHeatPump :
         return TimeSpan.FromTicks(Math.Clamp(PollingInterval.Ticks, MinimumPollingInterval.Ticks, maximum.Ticks));
     }
 
+    /// <summary>
+    /// Gets the configured <see cref="ConnectRequestDelay"/>, limited to its minimum and maximum.
+    /// </summary>
+    internal TimeSpan GetEffectiveConnectRequestDelay()
+    {
+        var minimum = TimeSpan.FromMilliseconds(MinimumConnectRequestDelayMilliseconds);
+        var maximum = TimeSpan.FromMilliseconds(MaximumConnectRequestDelayMilliseconds);
+        return TimeSpan.FromTicks(Math.Clamp(ConnectRequestDelay.Ticks, minimum.Ticks, maximum.Ticks));
+    }
+
     private async Task RunSourceAsync(string hostAddress, CancellationToken stoppingToken)
     {
         // Captured once, so a configuration edit applies only through the restart it signals.
         var pollingInterval = GetEffectivePollingInterval();
+        var connectRequestDelay = GetEffectiveConnectRequestDelay();
 
         ModbusSubjectClientSource source;
         try
         {
             source = this.CreateModbusClientSource(
-                new ModbusClientConfiguration { Host = hostAddress, Port = Port, PollingInterval = pollingInterval },
+                new ModbusClientConfiguration { Host = hostAddress, Port = Port, PollingInterval = pollingInterval, ConnectRequestDelay = connectRequestDelay },
                 _logger);
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
@@ -373,6 +395,8 @@ public partial class LuxtronikHeatPump :
             Status = ServiceStatus.Starting;
             StatusMessage = "Connecting...";
 
+            source.Diagnostics.Changed += RequestStatusCheck;
+            source.PollCompleted += RequestStatusCheck;
             await this.AttachHostedServiceAsync(source, stoppingToken).ConfigureAwait(false);
 
             // Source diagnostics are not tracked properties, so they are mirrored into this device's state.
@@ -380,10 +404,12 @@ public partial class LuxtronikHeatPump :
             {
                 UpdateStatus(source.Diagnostics);
                 if (HaveFunctionsChanged(hostAddress) ||
-                    await WaitForConfigurationChangeAsync(StatusRefreshInterval, stoppingToken).ConfigureAwait(false))
+                    await WaitForConfigurationChangeAsync(TimeSpan.Zero, stoppingToken).ConfigureAwait(false))
                 {
                     break;
                 }
+
+                await _statusCheckRequested.WaitAsync(stoppingToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -399,6 +425,8 @@ public partial class LuxtronikHeatPump :
         }
         finally
         {
+            source.Diagnostics.Changed -= RequestStatusCheck;
+            source.PollCompleted -= RequestStatusCheck;
             await ReleaseSourceAsync(source, hostAddress, stoppingToken).ConfigureAwait(false);
         }
 
@@ -462,6 +490,20 @@ public partial class LuxtronikHeatPump :
         IsConnected = false;
     }
 
+    private void RequestStatusCheck() => Signal(_statusCheckRequested);
+
+    private static void Signal(SemaphoreSlim signal)
+    {
+        try
+        {
+            signal.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // Already signaled and not yet consumed, which covers this one.
+        }
+    }
+
     private async Task<bool> WaitForConfigurationChangeAsync(TimeSpan timeout, CancellationToken cancellationToken)
     {
         try
@@ -472,15 +514,5 @@ public partial class LuxtronikHeatPump :
         {
             return false;
         }
-        catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested)
-        {
-            return false;
-        }
-    }
-
-    public override void Dispose()
-    {
-        base.Dispose();
-        _configurationChanged.Dispose();
     }
 }

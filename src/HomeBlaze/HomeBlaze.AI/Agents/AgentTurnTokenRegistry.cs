@@ -16,7 +16,7 @@ public sealed class AgentTurnTokenRegistry
     /// <summary>
     /// Registers the tools of a turn. Dispose the registration when the turn ends.
     /// </summary>
-    internal AgentTurnRegistration Register(AgentToolSet toolSet)
+    public AgentTurnRegistration Register(AgentToolSet toolSet)
     {
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var key = Hash(token);
@@ -36,7 +36,7 @@ public sealed class AgentTurnTokenRegistry
 /// <summary>
 /// The token of a running turn. Disposing revokes it.
 /// </summary>
-internal sealed class AgentTurnRegistration : IDisposable
+public sealed class AgentTurnRegistration : IDisposable
 {
     private Action? _revoke;
 
@@ -49,5 +49,6 @@ internal sealed class AgentTurnRegistration : IDisposable
     /// <summary>The bearer token.</summary>
     public string Token { get; }
 
+    /// <summary>Revokes the token. Calling it again has no effect.</summary>
     public void Dispose() => Interlocked.Exchange(ref _revoke, null)?.Invoke();
 }

@@ -34,6 +34,7 @@ public class RootManagerWriteConfigurationTests : IDisposable
             new ConfigurableSubjectSerializer(typeProvider, _serviceProvider),
             _context,
             new SubjectPathResolver(_context, () => rootManager!.Root),
+            new HomeBlaze.Services.Messaging.EventBus(),
             configuration.Object);
     }
 

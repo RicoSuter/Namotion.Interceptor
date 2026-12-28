@@ -25,7 +25,7 @@ public partial class TestHost
             context.WithService<IDataDirectoryProvider>(() => new TestDataDirectory(dataDirectory));
         }
 
-        var device = new SunSpecDevice(NullLogger<SunSpecDevice>.Instance);
+        var device = new SunSpecDevice(NullLogger<SunSpecDevice>.Instance) { ConnectRequestDelay = TimeSpan.Zero };
         _ = new TestHost(context) { Device = device };
         return device;
     }

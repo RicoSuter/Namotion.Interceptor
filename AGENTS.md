@@ -18,7 +18,7 @@ When tradeoffs conflict, prefer in this order:
 
 Support what real consumers need, not every combination of features. Before adding code for an edge case, check whether an application in this repository (HomeBlaze, the connectors) or a known consumer needs it; ask the maintainer when unsure.
 
-- When it is not needed, disallow it: throw a clear exception at the earliest point and document the rule.
+- Consider every edge case a change adds, including ones nothing in this repository hits yet. When one is not needed, disallow it: throw a clear exception at the earliest point and document the rule. Never leave it silently wrong.
 - Fail deterministically: the same code always throws, independent of timing, thread interleaving or queued work. A rule that only sometimes throws is not fail fast.
 - Open a disallowed pattern up later, in its own change, when a real consumer needs it.
 
@@ -153,6 +153,9 @@ The library has specialized support for:
 - **Inline comments: the why a reader cannot derive.** Length is earned by preventing a plausible wrong edit, such as a lock discipline, a pooled buffer that must not be read after release, or an ordering constraint. It is not earned by defending a decision against alternatives, which belongs in the pull request's How section or `docs/design/`. Never restate the line below.
 - **XML docs state the contract**, not the reasoning. `<remarks>` is for a caveat a caller must act on.
 - **One canonical location per concept**, cross-referenced. Three copies drift.
+- **One class per file, no `partial` to split a class.** A class too big for one file has more than one responsibility, so extract classes instead. `partial` stays where a source generator requires it (`[InterceptorSubject]`, `[GeneratedRegex]`, `[LoggerMessage]` and the like).
+- **About 5 to 10 files per folder.** Huge folders are hard to read and hold in mind, so group more files into subfolders by feature.
+- **Namespaces match the folder path.**
 - **No application references in the library.** Code, comments, tests and docs outside `src/HomeBlaze` never mention HomeBlaze; describe the scenario generically instead.
 
 ## Git Rules
@@ -164,6 +167,14 @@ The library has specialized support for:
 - Fill in [the pull request template](.github/pull_request_template.md). `gh pr create --body-file` bypasses it, so open the file rather than waiting to be shown it.
 - Prefix the title with `fix:`, `feat:`, `perf:`, `docs:`, `refactor:`, `test:` or `chore:`.
 - Apply an `area:` and a `type:` label at creation with `gh pr create --label`, choosing from `gh label list`.
+
+### Stacked Pull Requests
+
+Propose a stack of sequential pull requests, with the title, content and size of each, before building a change that mixes several concerns that can be reviewed separately or, as a rule of thumb, has more than about 500 lines of production code. Tests and docs do not count toward that size. In a stack:
+
+- Every pull request builds, passes all tests, can be merged on its own and never reverts what a parent added. Prefer pull requests that bring value on their own; a cut that only makes review easier is fine.
+- A pull request that leaves something half-wired starts its description with "**Merge together with #NNN.**" and says why.
+- After changing or merging a lower pull request, rebase the ones above, resolve conflicts by content, and check that the top one's tree is the intended end state.
 
 ## Test Conventions
 

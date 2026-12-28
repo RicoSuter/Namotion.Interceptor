@@ -4,6 +4,12 @@
     overflow: visible;
 }
 
+/* MudChart draws the area of a line over the lines and points before it, so the area would take their tooltips and
+   clicks. A click on an area reaches the lines around it. Only areas have a fill opacity, lines and dots have none. */
+[data-testid="history-chart-lines"] ::deep path.mud-chart-line[fill-opacity] {
+    pointer-events: none;
+}
+
 /* The chart and its bands appear only once the script of the view has seen MudChart place its value labels, so they
    appear where they stay, see HistoryChartView.razor.js. Without the script they appear after a few seconds. */
 [data-plot="pending"] [data-testid="history-chart-band-group"] {

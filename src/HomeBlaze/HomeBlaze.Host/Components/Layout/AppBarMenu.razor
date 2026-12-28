@@ -6,7 +6,7 @@
 @inject DeveloperModeService DeveloperMode
 @inject NavigationManager NavigationManager
 @inject ITimeZoneDisplay TimeZone
-@inject CurrentClientConnection CurrentConnection
+@inject CurrentClientCircuit CurrentCircuit
 @inject IDialogService DialogService
 
 @implements IDisposable
@@ -33,7 +33,7 @@
         @ToggleContent("Developer mode", DeveloperMode.IsEnabled)
     </MudMenuItem>
     <TimeZoneSelector/>
-    @if (CurrentConnection.Connection is not null)
+    @if (CurrentCircuit.Circuit is not null)
     {
         <MudMenuItem Icon="@Icons.Material.Filled.Devices" OnClick="@NameBrowserAsync" data-testid="app-bar-menu-name-browser">
             Name this browser
@@ -85,9 +85,9 @@
 
     private async Task NameBrowserAsync()
     {
-        if (CurrentConnection.Connection is { } connection)
+        if (CurrentCircuit.Circuit is { } circuit)
         {
-            await ClientNameDialog.ShowAsync(DialogService, connection);
+            await ClientNameDialog.ShowAsync(DialogService, circuit);
         }
     }
 

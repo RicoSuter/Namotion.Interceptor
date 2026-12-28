@@ -1,0 +1,15 @@
+{
+  "uptimeSec": 31277,
+  "lastHeartbeatAt": "2026-12-10T02:04:07Z",
+  "nextHeartbeatAt": "2026-12-10T02:04:27Z",
+  "loadAverage1Min": 0.37,
+  "loadAverage5Min": 0.36,
+  "loadAverage15Min": 0.46,
+  "cpuUtilizationPct": 5.3,
+  "memoryUtilizationPct": 53.2,
+  "uplink": {
+    "txRateBps": 34360,
+    "rxRateBps": 69704
+  },
+  "interfaces": {}
+}

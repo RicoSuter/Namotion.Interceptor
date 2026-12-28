@@ -1,0 +1,78 @@
+{
+  "id": "fc843cbf-54be-4d02-96fe-8aeb945a2499",
+  "macAddress": "00:00:5E:00:53:36",
+  "ipAddress": "203.0.113.1",
+  "name": "Gateway 01",
+  "model": "UCG Fiber",
+  "supported": true,
+  "state": "ONLINE",
+  "firmwareVersion": "6.0.19",
+  "firmwareUpdatable": false,
+  "adoptedAt": "2026-08-28T07:57:10Z",
+  "provisionedAt": "2026-12-09T20:16:08Z",
+  "configurationId": "0000000000000005",
+  "features": {
+    "switching": {
+      "lags": []
+    }
+  },
+  "interfaces": {
+    "ports": [
+      {
+        "idx": 1,
+        "state": "DOWN",
+        "connector": "RJ45",
+        "maxSpeedMbps": 2500,
+        "speedMbps": 10
+      },
+      {
+        "idx": 2,
+        "state": "UP",
+        "connector": "RJ45",
+        "maxSpeedMbps": 2500,
+        "speedMbps": 1000
+      },
+      {
+        "idx": 3,
+        "state": "UP",
+        "connector": "RJ45",
+        "maxSpeedMbps": 2500,
+        "speedMbps": 100
+      },
+      {
+        "idx": 4,
+        "state": "DOWN",
+        "connector": "RJ45",
+        "maxSpeedMbps": 2500,
+        "speedMbps": 10,
+        "poe": {
+          "standard": "802.3at",
+          "type": 2,
+          "enabled": true,
+          "state": "DOWN"
+        }
+      },
+      {
+        "idx": 5,
+        "state": "UP",
+        "connector": "RJ45",
+        "maxSpeedMbps": 10000,
+        "speedMbps": 2500
+      },
+      {
+        "idx": 6,
+        "state": "UP",
+        "connector": "SFPPLUS",
+        "maxSpeedMbps": 10000,
+        "speedMbps": 10000
+      },
+      {
+        "idx": 7,
+        "state": "DOWN",
+        "connector": "SFPPLUS",
+        "maxSpeedMbps": 10000,
+        "speedMbps": 10
+      }
+    ]
+  }
+}

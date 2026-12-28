@@ -9,6 +9,9 @@ internal abstract class ExpressionNode;
 internal sealed class LiteralNode(object? value) : ExpressionNode
 {
     public object? Value { get; } = value;
+
+    /// <summary>The conversions of the value for a comparison, done once.</summary>
+    public ConvertedLiteral Converted { get; } = ConvertedLiteral.Create(value);
 }
 
 internal sealed class PathNode : ExpressionNode
@@ -76,15 +79,9 @@ internal sealed class ComparisonNode(ExpressionNode left, ComparisonOperator com
     public ExpressionNode Right { get; } = right;
 
     public bool IsEquality => Operator is ComparisonOperator.Equal or ComparisonOperator.NotEqual;
-
-    /// <summary>The conversions of a literal on the left, done once.</summary>
-    public ConvertedLiteral LeftLiteral { get; } = ConvertedLiteral.Create(left);
-
-    /// <summary>The conversions of a literal on the right, done once.</summary>
-    public ConvertedLiteral RightLiteral { get; } = ConvertedLiteral.Create(right);
 }
 
-/// <summary>The conversions of a literal operand of a comparison that would otherwise repeat at every evaluation.</summary>
+/// <summary>The conversions of a literal compared with a value that would otherwise repeat at every evaluation.</summary>
 internal readonly struct ConvertedLiteral
 {
     /// <summary>The instant of a text literal that is a date, for the comparison with a date; otherwise null.</summary>
@@ -93,11 +90,11 @@ internal readonly struct ConvertedLiteral
     /// <summary>The double of a number literal, for the comparison with a double or a float; otherwise null.</summary>
     public double? Number { get; private init; }
 
-    public static ConvertedLiteral Create(ExpressionNode node) => node switch
+    public static ConvertedLiteral Create(object? value) => value switch
     {
-        LiteralNode { Value: string text } => new ConvertedLiteral { Instant = TryParseInstant(text) },
-        LiteralNode { Value: decimal number } => new ConvertedLiteral { Number = (double)number },
-        LiteralNode { Value: double number } => new ConvertedLiteral { Number = number },
+        string text => new ConvertedLiteral { Instant = TryParseInstant(text) },
+        decimal number => new ConvertedLiteral { Number = (double)number },
+        double number => new ConvertedLiteral { Number = number },
         _ => default
     };
 
@@ -123,4 +120,26 @@ internal sealed class ArithmeticNode(ExpressionNode left, ArithmeticOperator ari
     public ArithmeticOperator Operator { get; } = arithmeticOperator;
 
     public ExpressionNode Right { get; } = right;
+}
+
+/// <summary>The value of <see cref="Left"/> unless it is missing, then the value of <see cref="Right"/>.</summary>
+internal sealed class CoalesceNode(ExpressionNode left, ExpressionNode right) : ExpressionNode
+{
+    public ExpressionNode Left { get; } = left;
+
+    public ExpressionNode Right { get; } = right;
+}
+
+internal enum ExpressionFunction
+{
+    Minimum,
+    Maximum
+}
+
+/// <summary>A call of a built-in function with two or more arguments.</summary>
+internal sealed class FunctionNode(ExpressionFunction function, ImmutableArray<ExpressionNode> arguments) : ExpressionNode
+{
+    public ExpressionFunction Function { get; } = function;
+
+    public ImmutableArray<ExpressionNode> Arguments { get; } = arguments;
 }

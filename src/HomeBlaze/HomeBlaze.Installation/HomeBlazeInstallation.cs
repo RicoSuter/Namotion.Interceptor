@@ -4,9 +4,11 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Clients;
+using HomeBlaze.Services.Diagnostics;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Registry.Attributes;
 using NuGet.Versioning;
 
 namespace HomeBlaze.Installation;
@@ -19,6 +21,7 @@ namespace HomeBlaze.Installation;
 [DisplayName("Installation")]
 [SubjectIcon("Info")]
 [SingleInstance]
+[System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "The installation aggregates the build, environment, client, update and shutdown concerns of one running application; splitting it would only spread the same dependencies across files.")]
 [InterceptorSubject]
 public partial class HomeBlazeInstallation : BackgroundService,
     IConfigurable,
@@ -28,7 +31,7 @@ public partial class HomeBlazeInstallation : BackgroundService,
     ILastUpdatedProvider
 {
     private readonly DeveloperModeService _developerModeService;
-    private readonly ClientConnectionService _clientConnectionService;
+    private readonly ClientCircuitService _clientCircuitService;
     private readonly GitHubRepositoryClient? _gitHubClient;
     private readonly string? _updateCheckUnavailableReason;
 
@@ -37,6 +40,8 @@ public partial class HomeBlazeInstallation : BackgroundService,
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
     private readonly Lock _developerModeLock = new();
+    // Null outside a container, where no restart policy starts HomeBlaze again.
+    private readonly Action? _stopApplication;
 
     [Configuration]
     public partial string Name { get; set; }
@@ -235,33 +240,38 @@ public partial class HomeBlazeInstallation : BackgroundService,
         IHostEnvironment hostEnvironment,
         IHttpClientFactory httpClientFactory,
         DeveloperModeService developerModeService,
-        ClientConnectionService clientConnectionService,
-        ILogger<HomeBlazeInstallation> logger)
+        ClientCircuitService clientCircuitService,
+        ILogger<HomeBlazeInstallation> logger,
+        IHostApplicationLifetime applicationLifetime)
         : this(
             // Never packed on its own: it is built with the application and carries the same version and metadata.
             BuildInformation.FromAssembly(typeof(HomeBlazeInstallation).Assembly),
             hostEnvironment.EnvironmentName,
             () => httpClientFactory.CreateClient(),
             developerModeService,
-            clientConnectionService,
+            clientCircuitService,
             TimeProvider.System,
-            logger)
+            logger,
+            requestTimeout: null,
+            ContainerDetection.IsContainer() ? applicationLifetime.StopApplication : null)
     {
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S107", Justification = "The internal constructor takes the dependencies of the public one plus the clock and HTTP seams the tests replace.")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S107", Justification = "The internal constructor takes the dependencies of the public one plus the clock, HTTP and stop action seams the tests replace.")]
     internal HomeBlazeInstallation(
         BuildInformation build,
         string environmentName,
         Func<HttpClient> createHttpClient,
         DeveloperModeService developerModeService,
-        ClientConnectionService clientConnectionService,
+        ClientCircuitService clientCircuitService,
         TimeProvider timeProvider,
         ILogger logger,
-        TimeSpan? requestTimeout = null)
+        TimeSpan? requestTimeout = null,
+        Action? stopApplication = null)
     {
+        _stopApplication = stopApplication;
         _developerModeService = developerModeService;
-        _clientConnectionService = clientConnectionService;
+        _clientCircuitService = clientCircuitService;
         _timeProvider = timeProvider;
         _logger = logger;
         _gitHubClient = GitHubRepositoryClient.TryCreate(build.RepositoryUrl, createHttpClient, $"HomeBlaze/{build.Version}", timeProvider, requestTimeout);
@@ -271,6 +281,7 @@ public partial class HomeBlazeInstallation : BackgroundService,
         UpdateCheckEnabled = true;
         UpdateCheckInterval = UpdateSchedule.MinimumInterval;
         Clients = new Dictionary<string, HomeBlazeClient>();
+        Circuits = [];
 
         Version = build.Version;
         _runningVersion = NuGetVersion.TryParse(build.Version, out var runningVersion) ? runningVersion : null;
@@ -324,6 +335,28 @@ public partial class HomeBlazeInstallation : BackgroundService,
         LastUpdated = null;
     }
 
+    /// <summary>
+    /// Whether Shut down can run: only in a container, where the restart policy starts HomeBlaze again.
+    /// </summary>
+    [Derived]
+    [PropertyAttribute(nameof(ShutDown), KnownAttributes.IsEnabled)]
+    public bool ShutDown_IsEnabled => _stopApplication != null;
+
+    /// <summary>
+    /// Stops HomeBlaze gracefully, which exits with code 0.
+    /// </summary>
+    [Operation(Title = "Shut down", Icon = "PowerSettingsNew", RequiresConfirmation = true,
+        Description = "Stops HomeBlaze gracefully. A container with restart: always or unless-stopped starts it again.")]
+    public void ShutDown()
+    {
+        if (_stopApplication == null)
+        {
+            throw new InvalidOperationException("HomeBlaze can only be shut down from the UI in a container, where the restart policy starts it again.");
+        }
+
+        _stopApplication();
+    }
+
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
         ReconcileClients();
@@ -338,8 +371,9 @@ public partial class HomeBlazeInstallation : BackgroundService,
         try
         {
             _developerModeService.OnChange += RefreshDeveloperMode;
-            _clientConnectionService.Changed += OnClientConnectionsChanged;
-            renameRegistration = _clientConnectionService.SetRenameHandler(RenameConnectionAsync);
+            _clientCircuitService.Changed += OnClientCircuitsChanged;
+            renameRegistration = _clientCircuitService.SetRenameHandler(
+                (openCircuit, name, cancellationToken) => NameCircuitAsync(openCircuit.CircuitId, name, cancellationToken));
 
             // Read after subscribing, so a change in between is not missed.
             RefreshDeveloperMode();
@@ -352,7 +386,7 @@ public partial class HomeBlazeInstallation : BackgroundService,
         finally
         {
             _developerModeService.OnChange -= RefreshDeveloperMode;
-            _clientConnectionService.Changed -= OnClientConnectionsChanged;
+            _clientCircuitService.Changed -= OnClientCircuitsChanged;
             renameRegistration?.Dispose();
             Status = ServiceStatus.Stopped;
         }
