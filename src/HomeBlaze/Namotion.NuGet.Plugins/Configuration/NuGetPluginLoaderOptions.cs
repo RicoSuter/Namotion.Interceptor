@@ -29,7 +29,9 @@ public class NuGetPluginLoaderOptions
     public string? CacheDirectory { get; set; }
 
     /// <summary>
-    /// Gets or sets whether pre-release package versions should be considered. Defaults to false.
+    /// Gets or sets whether a plugin package without a version loads in its latest version also when that is a pre-release.
+    /// A dependency resolves to a pre-release only when its range has a pre-release bound, as with NuGet, regardless of this option.
+    /// Defaults to false.
     /// </summary>
     public bool IncludePrerelease { get; set; }
 

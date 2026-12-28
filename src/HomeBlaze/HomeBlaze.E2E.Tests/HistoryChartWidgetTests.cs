@@ -1440,8 +1440,8 @@ public class HistoryChartWidgetTests
 
     private static readonly string[] LineChartLabels =
         [
-            "Constant", "Single", "Crossing zero", "Negative", "Large", "Huge", "Small", "Decimal", "Gapped", "Fraction", "Percent",
-            "Low percent", "Requested range", "Requested minimum", "Two scales", "Bucketed"
+            "Constant", "Single", "Crossing zero", "Low chart", "Negative", "Large", "Huge", "Small", "Decimal", "Gapped", "Fraction",
+            "Percent", "Low percent", "Requested range", "Requested minimum", "Two scales", "Bucketed"
         ];
 
     // Values below one need a step of one, the smallest the chart takes; its default of 20 pinned them to the floor.
