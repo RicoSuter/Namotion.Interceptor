@@ -75,13 +75,18 @@ internal class PackageExtractor
     /// </summary>
     public string? GetCachedPackagePath(string packageName, string packageVersion)
     {
-        var packagePath = Path.Combine(_cacheDirectory, packageName, packageVersion);
+        var packagePath = GetPackagePath(packageName, packageVersion);
         return Directory.Exists(packagePath) ? packagePath : null;
     }
 
+    // Lower case like NuGet's global packages folder, because a package is named in the casing of the request, of a
+    // dependency declaration or of its nuspec, and file systems can be case-sensitive.
+    private string GetPackagePath(string packageName, string packageVersion)
+        => Path.Combine(_cacheDirectory, packageName.ToLowerInvariant(), packageVersion.ToLowerInvariant());
+
     private string ExtractToCache(string packageName, string packageVersion, Stream stream)
     {
-        var packagePath = Path.Combine(_cacheDirectory, packageName, packageVersion);
+        var packagePath = GetPackagePath(packageName, packageVersion);
         if (Directory.Exists(packagePath))
         {
             return packagePath;
