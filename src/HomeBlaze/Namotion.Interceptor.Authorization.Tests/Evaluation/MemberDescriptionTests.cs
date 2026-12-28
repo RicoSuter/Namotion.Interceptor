@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Namotion.Interceptor.Authorization.Tests.Models;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Testing;
 using static Namotion.Interceptor.Authorization.Tests.Policies;
 using static Namotion.Interceptor.Authorization.Tests.TestGraph;
 
@@ -169,13 +170,13 @@ public class MemberDescriptionTests
         var isAllowed = IsAllowed(policy, parent);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++)
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
         {
-            isAllowed &= IsAllowed(policy, parent);
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (var i = 0; i < 100; i++)
+            {
+                isAllowed &= IsAllowed(policy, parent);
+            }
+        });
 
         // Assert
         Assert.True(isAllowed);
