@@ -131,10 +131,10 @@ public enum StateUnit
     Kilometer,              // 12.3 km
     Millimeter,             // 10 mm
     MillimeterPerHour,      // 5 mm/h
-    Kilobyte,               // 1024 KB
-    KilobytePerSecond,      // 100 KB/s
+    Kilobyte,               // 1024 kB
+    KilobytePerSecond,      // 100 kB/s
     MegabitPerSecond,       // 100 Mbit/s
-    LiterPerHour,           // 50 L/h
+    LiterPerHour,           // 50 l/h
     KilowattHour,           // 500 kWh
     Milliampere,            // 100 mA
     Currency,               // $10.00

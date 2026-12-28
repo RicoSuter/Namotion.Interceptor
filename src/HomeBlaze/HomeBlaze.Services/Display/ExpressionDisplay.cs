@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Components.Abstractions.Expressions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Authorization.Abstractions;
@@ -12,12 +14,12 @@ namespace HomeBlaze.Services.Display;
 /// <summary>Where an expression stands, which decides the pipes and variables it may use.</summary>
 public enum ExpressionUse
 {
-    /// <summary>The text of a page: the pipes <c>display</c>, <c>raw</c> and <c>map</c>, and no variable.</summary>
+    /// <summary>The text of a page: the pipes <c>display</c>, <c>raw</c>, <c>unit</c> and <c>map</c>, and no variable.</summary>
     PageText,
 
     /// <summary>
-    /// The text of a case of a value map: the pipes <c>display</c> and <c>raw</c>, and the variables. It may not use
-    /// <c>map</c>, so that a map cannot reach itself through the text of its cases.
+    /// The text of a case of a value map: the pipes <c>display</c>, <c>raw</c> and <c>unit</c>, and the variables. It may
+    /// not use <c>map</c>, so that a map cannot reach itself through the text of its cases.
     /// </summary>
     CaseText,
 
@@ -26,13 +28,13 @@ public enum ExpressionUse
 
     /// <summary>
     /// A text argument of a widget that binds <c>value</c> and <c>subject</c> from its <c>Path</c>, such as the label of a
-    /// value tile: the pipes <c>display</c>, <c>raw</c> and <c>map</c>, and the variables.
+    /// value tile: the pipes <c>display</c>, <c>raw</c>, <c>unit</c> and <c>map</c>, and the variables.
     /// </summary>
     WidgetText,
 
     /// <summary>
     /// A text argument of a widget without a <c>Path</c>, such as the title of a card: the pipes <c>display</c>,
-    /// <c>raw</c> and <c>map</c>, and no variable.
+    /// <c>raw</c>, <c>unit</c> and <c>map</c>, and no variable.
     /// </summary>
     WidgetTextWithoutPath
 }
@@ -53,6 +55,9 @@ public static class ExpressionDisplay
 
     /// <summary>The pipe that applies a value map to the value, <c>map:name</c>.</summary>
     public const string MapPipe = "map";
+
+    /// <summary>The pipe that shows a number as a property with a unit is shown, <c>unit:name</c>.</summary>
+    internal const string UnitPipe = "unit";
 
     /// <summary>
     /// Gets the text that shows a result: the text of a pipe as it is, otherwise the value formatted for display with the
@@ -109,11 +114,36 @@ public static class ExpressionDisplay
             : ToText(input, timeZone));
 
     /// <summary>
-    /// Applies a pipe that <see cref="Check"/> accepted: <c>map</c> with the map that <paramref name="scope"/> names,
-    /// otherwise <c>display</c> or <c>raw</c>.
+    /// Shows a number as a property with the unit is shown, and a missing value as an empty text. The unit says what the
+    /// number is and converts nothing, so a value of a property that has another unit gives a message, and so does a value
+    /// that is no number.
+    /// </summary>
+    /// <param name="unitName">The name of the unit, which <see cref="Check"/> accepted.</param>
+    /// <param name="input">The value.</param>
+    internal static ExpressionValue ApplyUnit(string unitName, ExpressionValue input)
+    {
+        if (input.Value is not { } value)
+        {
+            return ExpressionValue.FromText(string.Empty);
+        }
+
+        TryGetUnit(unitName, out var unit);
+        if (input.Property?.GetStateMetadata()?.Unit is { } propertyUnit and not StateUnit.Default && propertyUnit != unit)
+        {
+            return ExpressionValue.FromText($"The value already has the unit {propertyUnit}");
+        }
+
+        return ExpressionValue.FromText(ParameterConverter.IsNumber(value.GetType())
+            ? StateUnitExtensions.FormatDisplayValue(value, unit)
+            : "The pipe 'unit' needs a number");
+    }
+
+    /// <summary>
+    /// Applies a pipe that <see cref="Check"/> or <see cref="CheckFormatPipe"/> accepted: <c>map</c> with the map that
+    /// <paramref name="scope"/> names, <c>unit</c>, <c>display</c> or <c>raw</c>.
     /// </summary>
     /// <param name="name">The name of the pipe.</param>
-    /// <param name="arguments">The arguments of the pipe; <c>map</c> has the name of the map as its one argument.</param>
+    /// <param name="arguments">The arguments of the pipe; <c>map</c> has the name of the map as its one argument, and <c>unit</c> that of the unit.</param>
     /// <param name="input">The value the pipe applies to.</param>
     /// <param name="resolver">The resolver of the name of a map.</param>
     /// <param name="scope">The subject the name of a map resolves from, such as the page or the widget.</param>
@@ -126,10 +156,17 @@ public static class ExpressionDisplay
         SubjectPathResolver resolver,
         IInterceptorSubject scope,
         ITimeZoneDisplay? timeZone,
-        IUserPermissions permissions) =>
-        name.Equals(MapPipe, StringComparison.OrdinalIgnoreCase)
-            ? ApplyMap(resolver, scope, arguments[0], input, timeZone, permissions)
+        IUserPermissions permissions)
+    {
+        if (name.Equals(MapPipe, StringComparison.OrdinalIgnoreCase))
+        {
+            return ApplyMap(resolver, scope, arguments[0], input, timeZone, permissions);
+        }
+
+        return name.Equals(UnitPipe, StringComparison.OrdinalIgnoreCase)
+            ? ApplyUnit(arguments[0], input)
             : ApplyFormat(name, input, timeZone);
+    }
 
     /// <summary>
     /// Applies a value map to a value: the text of the first case that matches, otherwise the text of the value. A name
@@ -243,15 +280,9 @@ public static class ExpressionDisplay
                 continue;
             }
 
-            if (!pipe.Name.Equals(DisplayPipe, StringComparison.OrdinalIgnoreCase) &&
-                !pipe.Name.Equals(RawPipe, StringComparison.OrdinalIgnoreCase))
+            if (CheckFormatPipe(pipe, index) is { } pipeError)
             {
-                return $"Unknown pipe '{pipe.Name}'";
-            }
-
-            if (pipe.Arguments.Length > 0)
-            {
-                return $"The pipe '{pipe.Name}' takes no arguments";
+                return pipeError;
             }
         }
 
@@ -282,6 +313,68 @@ public static class ExpressionDisplay
 
         return null;
     }
+
+    /// <summary>
+    /// Gets what is wrong with a pipe where only the pipes that format a value are available, which are <c>display</c>,
+    /// <c>raw</c> and <c>unit</c>, or null.
+    /// </summary>
+    /// <param name="pipe">The pipe.</param>
+    /// <param name="index">The index of the pipe in <see cref="ParsedExpression.Pipes"/>.</param>
+    public static string? CheckFormatPipe(ExpressionPipe pipe, int index)
+    {
+        if (pipe.Name.Equals(UnitPipe, StringComparison.OrdinalIgnoreCase))
+        {
+            return CheckUnitPipe(pipe, index);
+        }
+
+        if (!pipe.Name.Equals(DisplayPipe, StringComparison.OrdinalIgnoreCase) &&
+            !pipe.Name.Equals(RawPipe, StringComparison.OrdinalIgnoreCase))
+        {
+            return $"Unknown pipe '{pipe.Name}'";
+        }
+
+        return pipe.Arguments.Length > 0 ? $"The pipe '{pipe.Name}' takes no arguments" : null;
+    }
+
+    private static string? CheckUnitPipe(ExpressionPipe pipe, int index)
+    {
+        if (index > 0)
+        {
+            return "The pipe 'unit' must be the first pipe";
+        }
+
+        if (pipe.Arguments.Length != 1)
+        {
+            return "The pipe 'unit' takes the name of a unit, such as unit:Watt";
+        }
+
+        var name = pipe.Arguments[0];
+        if (!TryGetUnit(name, out var unit) || unit == StateUnit.Default)
+        {
+            return $"Unknown unit '{name}': write {FindUnitWithSymbol(name)?.ToString() ?? "the name of a unit, such as Watt"}";
+        }
+
+        return unit == StateUnit.HexColor ? $"'{name}' is not a unit of a number" : null;
+    }
+
+    // Compares the symbol exactly, since case tells units apart, as in "mA" and "MA".
+    private static StateUnit? FindUnitWithSymbol(string symbol)
+    {
+        foreach (var unit in Enum.GetValues<StateUnit>())
+        {
+            if (unit != StateUnit.HexColor && StateUnitExtensions.GetUnitSuffix(unit) == symbol)
+            {
+                return unit;
+            }
+        }
+
+        return null;
+    }
+
+    // Enum.TryParse also reads a number and a list of names, such as "3" and "Watt, Volt".
+    private static bool TryGetUnit(string name, out StateUnit unit) =>
+        Enum.TryParse(name, ignoreCase: true, out unit) &&
+        name.Equals(Enum.GetName(unit), StringComparison.OrdinalIgnoreCase);
 
     private static string? GetVariablePathError(string variable, string? memberPath)
     {
