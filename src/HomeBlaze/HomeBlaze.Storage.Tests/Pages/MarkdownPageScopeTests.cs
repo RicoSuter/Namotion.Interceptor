@@ -464,7 +464,6 @@ public class MarkdownPageScopeTests
             ::
             """;
 
-        // The page is in the graph while it is parsed, so the expression is evaluated while the page has a context.
         var page = await fixture.AddPageAsync("page.md", content);
         var expression = FindExpression(page.Children.Values, "leaf/Count");
         var readsBefore = GetReads(expression);
@@ -481,6 +480,32 @@ public class MarkdownPageScopeTests
         Assert.Equal("99", expression.GetText(timeZone: null));
         Assert.Contains(readsBefore, read => !Equals(read.Value, read.Key.Metadata.GetValue!(read.Key.Subject)));
         Assert.Contains(new PropertyReference(secondLeaf, nameof(TestLeaf.Count)), readsAfter);
+    }
+
+    [Fact]
+    public async Task WhenNamedSubjectIsReplacedOnReload_ThenItsNameGivesTheNewSubjectAsSoonAsTheChildrenChange()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        const string content = $":: {Namespace}.TestLeaf#leaf {{0}}\n::\n\nTop {{{{{{{{ leaf/Name }}}}}}}}\n";
+        var page = await fixture.AddPageAsync("page.md", string.Format(content, "Count=1 Name=Old"));
+        var expression = FindExpression(page.Children.Values, "leaf/Name");
+        var texts = new List<string>();
+        ((INotifyPropertyChanged)page).PropertyChanged += (_, arguments) =>
+        {
+            // This change renders the page, and nothing would render it again after it.
+            if (arguments.PropertyName == nameof(MarkdownFile.Children))
+            {
+                texts.Add(expression.GetText(timeZone: null));
+            }
+        };
+
+        // Act
+        // Removing an argument makes the reload create the subject again.
+        await fixture.UpdatePageAsync(page, string.Format(content, "Name=New"));
+
+        // Assert
+        Assert.Equal("New", Assert.Single(texts));
     }
 
     [Fact]

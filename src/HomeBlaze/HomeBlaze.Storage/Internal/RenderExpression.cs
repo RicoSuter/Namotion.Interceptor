@@ -40,8 +40,8 @@ public partial class RenderExpression : ITitleProvider
     }
 
     /// <summary>
-    /// Gets the value as the page shows it. A missing value gives an empty text. Call it during a render, which records what
-    /// it reads and so renders again when a value changes or the target of a path appears.
+    /// Gets the value as the page shows it. A missing value gives an empty text. Call it during a render, so that
+    /// what it reads is recorded and a change of it renders again.
     /// </summary>
     /// <param name="timeZone">The time zone of the viewer for dates, or null for the time zone of the server.</param>
     public string GetText(ITimeZoneDisplay? timeZone)
