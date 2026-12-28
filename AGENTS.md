@@ -168,6 +168,14 @@ The library has specialized support for:
 - Prefix the title with `fix:`, `feat:`, `perf:`, `docs:`, `refactor:`, `test:` or `chore:`.
 - Apply an `area:` and a `type:` label at creation with `gh pr create --label`, choosing from `gh label list`.
 
+### Stacked Pull Requests
+
+Propose a stack of sequential pull requests, with the title, content and size of each, before building a change that mixes several concerns that can be reviewed separately or, as a rule of thumb, has more than about 500 lines of production code. Tests and docs do not count toward that size. In a stack:
+
+- Every pull request builds, passes all tests, can be merged on its own and never reverts what a parent added. Prefer pull requests that bring value on their own; a cut that only makes review easier is fine.
+- A pull request that leaves something half-wired starts its description with "**Merge together with #NNN.**" and says why.
+- After changing or merging a lower pull request, rebase the ones above, resolve conflicts by content, and check that the top one's tree is the intended end state.
+
 ## Test Conventions
 
 - **Naming**: `When<Condition>_Then<ExpectedBehavior>` (e.g., `WhenDepthIsZero_ThenReturnsNoChildren`)
