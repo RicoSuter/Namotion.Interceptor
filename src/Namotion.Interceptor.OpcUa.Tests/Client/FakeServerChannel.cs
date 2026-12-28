@@ -11,6 +11,8 @@ internal sealed class FakeServerChannel(ITelemetryContext telemetry) : ITranspor
 {
     public Func<NodeId, ReferenceDescriptionCollection> Browse { get; set; } = _ => [];
 
+    public Func<NodeId, DataValue> Read { get; set; } = _ => new DataValue(StatusCodes.BadNodeIdUnknown);
+
     public StatusCode MonitoredItemStatus { get; set; } = StatusCodes.Good;
 
     public Func<IServiceRequest, Task>? BeforeResponseAsync { get; set; }
@@ -62,6 +64,10 @@ internal sealed class FakeServerChannel(ITelemetryContext telemetry) : ITranspor
         BrowseRequest browse => new BrowseResponse
         {
             Results = [.. browse.NodesToBrowse.Select(node => new BrowseResult { References = Browse(node.NodeId) })]
+        },
+        ReadRequest read => new ReadResponse
+        {
+            Results = [.. read.NodesToRead.Select(node => Read(node.NodeId))]
         },
         CreateSubscriptionRequest createSubscription => new CreateSubscriptionResponse
         {

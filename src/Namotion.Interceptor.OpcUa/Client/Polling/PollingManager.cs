@@ -403,7 +403,7 @@ internal sealed class PollingManager : IAsyncDisposable
             }
 
             var state = (source: _source, manager: this, property: pollingItem.Property, value: newValue,
-                timestamp: (DateTimeOffset)dataValue.SourceTimestamp, receivedTimestamp, logger: _logger);
+                timestamp: dataValue.GetSourceTimestampOrDefault(receivedTimestamp), receivedTimestamp, logger: _logger);
             _propertyWriter.Write(state, static s =>
             {
                 try

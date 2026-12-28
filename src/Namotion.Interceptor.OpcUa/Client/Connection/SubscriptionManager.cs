@@ -227,7 +227,7 @@ internal class SubscriptionManager : IAsyncDisposable
                     changes.Add(new NotificationUpdate(
                         monitoredItem,
                         _configuration.ValueConverter.ConvertToPropertyValue(item.Value.Value, monitoredItem.Property),
-                        item.Value.SourceTimestamp));
+                        item.Value.GetSourceTimestampOrDefault(receivedTimestamp)));
                 }
             }
         }

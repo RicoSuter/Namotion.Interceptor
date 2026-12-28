@@ -355,6 +355,7 @@ internal sealed class ReadAfterWriteManager : IAsyncDisposable
                         });
                     }
 
+                    var requestedTimestamp = DateTimeOffset.UtcNow;
                     DataValueCollection results;
                     try
                     {
@@ -383,7 +384,9 @@ internal sealed class ReadAfterWriteManager : IAsyncDisposable
                         }
 
                         var (_, property, applyLock) = _dueReadsList[offset + i];
-                        var sourceTimestamp = (DateTimeOffset)result.SourceTimestamp;
+
+                        // Not when it was received: a value written while the read was running may be newer.
+                        var sourceTimestamp = result.GetSourceTimestampOrDefault(requestedTimestamp);
 
                         // Skips a result that is already stale without converting it; the check under the lock decides.
                         if (IsStale(property, sourceTimestamp))

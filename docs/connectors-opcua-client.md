@@ -411,6 +411,7 @@ var config = new OpcUaClientConfiguration
 - Multiple rapid writes are coalesced into a single read
 - Reads are batched for efficiency
 - A read value is skipped when the property already holds a value with the same or a newer source timestamp, checked and applied atomically with the notifications of the property's current subscription
+- If the server sends no source timestamp, the time at which the read was requested is used instead
 - Circuit breaker prevents repeated failures from overwhelming the server
 - Logged when activated so you can verify which properties need this fallback
 

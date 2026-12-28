@@ -576,6 +576,56 @@ public class ReadAfterWriteManagerTests : IAsyncDisposable
         Assert.Equal("applied", subject.LastName);
     }
 
+    [Theory]
+    [InlineData(false, "read")]
+    [InlineData(true, "newer")]
+    public async Task WhenAResultHasNoSourceTimestamp_ThenItIsAppliedUnlessThePropertyWasWrittenSinceTheRequest(
+        bool isWrittenDuringRead, string expectedValue)
+    {
+        // Arrange
+        var subject = new TestPerson(InterceptorSubjectContext.Create().WithFullPropertyTracking());
+        subject.FirstName = "written";
+        var session = new Mock<ISession>();
+        session.SetupGet(value => value.Connected).Returns(true);
+        session
+            .Setup(value => value.ReadAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<double>(),
+                It.IsAny<TimestampsToReturn>(),
+                It.IsAny<ReadValueIdCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                if (isWrittenDuringRead)
+                {
+                    subject.FirstName = "newer";
+                }
+
+                return new ReadResponse
+                {
+                    ResponseHeader = new ResponseHeader(),
+                    Results = [new DataValue { Value = "read", StatusCode = StatusCodes.Good }],
+                    DiagnosticInfos = []
+                };
+            });
+        var metrics = new ReadAfterWriteMetrics();
+        await using var manager = new ReadAfterWriteManager(
+            () => (session.Object, CancellationToken.None),
+            new Mock<Connectors.ISubjectSource>().Object,
+            CreateConfiguration(TimeSpan.FromMilliseconds(250)),
+            metrics,
+            reportError: static _ => { },
+            NullLogger.Instance);
+        RegisterAndSchedule(manager, new NodeId("FirstName", 2), CreateTestProperty(subject));
+
+        // Act
+        await manager.ProcessDueReadsAsync(DateTime.MaxValue);
+
+        // Assert
+        Assert.Equal(expectedValue, subject.FirstName);
+        Assert.Equal(0, metrics.Failed);
+    }
+
     [Fact]
     public async Task WhenAStaleResultWouldFailConversion_ThenItIsSkippedWithoutConverting()
     {

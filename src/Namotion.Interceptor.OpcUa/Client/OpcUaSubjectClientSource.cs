@@ -296,13 +296,14 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             }
         }
 
+        var receivedTimestamp = DateTimeOffset.UtcNow;
         _logger.LogInformation("Successfully read {Count} OPC UA nodes from server.", itemCount);
         return () =>
         {
             foreach (var (property, dataValue) in result)
             {
                 var value = _configuration.ValueConverter.ConvertToPropertyValue(dataValue.Value, property);
-                property.SetValueFromSource(this, dataValue.SourceTimestamp, null, value);
+                property.SetValueFromSource(this, dataValue.GetSourceTimestampOrDefault(receivedTimestamp), null, value);
             }
 
             _logger.LogInformation("Updated {Count} properties with OPC UA node values.", itemCount);
