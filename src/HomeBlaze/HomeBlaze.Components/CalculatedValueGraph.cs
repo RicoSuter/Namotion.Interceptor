@@ -46,12 +46,12 @@ internal sealed class CalculatedValueGraph
     }
 
     /// <summary>Gets the result of a value that an evaluation of this graph uses, or null when it is missing.</summary>
-    public object? GetResult(CalculatedValue value)
+    public object? GetResult(CalculatedValue value, CalculatedValueEvaluation reader)
     {
         var node = GetNode(value);
         if (node.HasResult)
         {
-            return node.Result;
+            return reader.Enter(value, node.RowLength) is null ? node.Result : null;
         }
 
         if (node.Calculation.Expression is not { } expression || FindCircle(node) is not null)
@@ -60,10 +60,10 @@ internal sealed class CalculatedValueGraph
         }
 
         // Not kept with an error: each value that reads it must evaluate it again to find that it is on the same circle.
-        var result = value.Evaluate(expression, this, out var error);
+        var result = value.Evaluate(expression, this, out var rowLength, out var error);
         if (error is null)
         {
-            node.SetResult(result);
+            node.SetResult(result, rowLength);
         }
 
         return result;

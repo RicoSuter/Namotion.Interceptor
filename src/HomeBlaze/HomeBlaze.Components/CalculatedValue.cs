@@ -105,13 +105,13 @@ public partial class CalculatedValue : IConfigurable, ITitleProvider, ICalculate
 
         var graph = calculation.ValuePaths.IsEmpty ? null : new CalculatedValueGraph(this, calculation);
         error = graph?.GetError();
-        return error is null ? Evaluate(expression, graph, out error) : null;
+        return error is null ? Evaluate(expression, graph, out _, out error) : null;
     }
 
     /// <summary>Evaluates an expression as a part of the evaluation that has the graph, null for one that uses no calculated value.</summary>
-    internal object? Evaluate(ParsedExpression expression, CalculatedValueGraph? graph, out string? error)
+    internal object? Evaluate(ParsedExpression expression, CalculatedValueGraph? graph, out int rowLength, out string? error)
     {
-        var result = CalculatedValueEvaluation.Evaluate(this, expression, graph, _pathResolver, out error);
+        var result = CalculatedValueEvaluation.Evaluate(this, expression, graph, _pathResolver, out rowLength, out error);
         return result.Value is IInterceptorSubject ? null : result.Value;
     }
 

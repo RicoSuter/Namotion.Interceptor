@@ -20,9 +20,13 @@ internal sealed class CalculatedValueNode(CalculatedValue value, ParsedCalculati
 
     public object? Result { get; private set; }
 
-    public void SetResult(object? result)
+    /// <summary>The number of values in the longest row that the evaluation of the result took.</summary>
+    public int RowLength { get; private set; }
+
+    public void SetResult(object? result, int rowLength)
     {
         Result = result;
+        RowLength = rowLength;
         HasResult = true;
     }
 }

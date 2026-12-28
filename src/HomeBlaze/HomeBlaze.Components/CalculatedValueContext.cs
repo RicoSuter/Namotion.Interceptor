@@ -26,7 +26,7 @@ internal readonly struct CalculatedValueContext(
         try
         {
             var value = graph is not null && property is { Subject: CalculatedValue used, Name: nameof(CalculatedValue.Value) }
-                ? graph.GetResult(used)
+                ? graph.GetResult(used, evaluation)
                 : property.GetValue();
 
             // As on every path that shows a value: the text of a value that holds a secret member could show the secret.

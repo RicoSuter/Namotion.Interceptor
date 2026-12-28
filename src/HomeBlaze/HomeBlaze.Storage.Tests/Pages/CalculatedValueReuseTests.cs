@@ -172,4 +172,26 @@ public class CalculatedValueReuseTests
         });
         Assert.Equal(0m, FindValue(page, "outside").Value);
     }
+
+    [Theory]
+    [InlineData("(w/Value ?? 0) + (v/Value ?? 0)", 5, null)]
+    [InlineData("(v/Value ?? 0) + (w/Value ?? 0)", 5, null)]
+    [InlineData("(w/Value ?? 0) + (v/Value ?? 0)", 6, "Expression: uses more than 8 calculated values in a row")]
+    [InlineData("(v/Value ?? 0) + (w/Value ?? 0)", 6, "Expression: uses more than 8 calculated values in a row")]
+    public async Task WhenAReusedValueLeadsToARowThroughAnotherSubject_ThenTheLimitIsTheSameInEveryOrder(
+        string expression, int count, string? expectedError)
+    {
+        // Arrange: the longest row is top, w, v and, through the relay, the values u
+        var row = Enumerable.Range(2, count - 1).Select(index => Calculate($"u{index}", $"u{index - 1}/Value"));
+
+        // Act
+        var page = await AddPageAsync(
+            [Calculate("u1", "1"), .. row, Relay("relay", $"u{count}/Value"),
+                Calculate("v", "relay/Output"), Calculate("w", "v/Value"), Calculate("top", expression)]);
+
+        // Assert
+        Assert.Equal(expectedError, FindValue(page, "top").GetError());
+        Assert.Equal(expectedError is null ? 2m : null, FindValue(page, "top").Value);
+        Assert.Equal(1m, FindValue(page, "w").Value);
+    }
 }

@@ -16,13 +16,14 @@ internal sealed class CalculatedValueEvaluation
     private readonly CalculatedValue _value;
     private readonly CalculatedValueEvaluation? _outer;
     private readonly int _depth;
+    private int _greatestDepth;
     private string? _error;
 
     private CalculatedValueEvaluation(CalculatedValue value, CalculatedValueEvaluation? outer)
     {
         _value = value;
         _outer = outer;
-        _depth = outer is null ? 1 : outer._depth + 1;
+        _depth = _greatestDepth = outer is null ? 1 : outer._depth + 1;
     }
 
     /// <summary>The path that is read right now.</summary>
@@ -33,13 +34,20 @@ internal sealed class CalculatedValueEvaluation
     /// <param name="expression">The expression.</param>
     /// <param name="graph">The graph of the calculated values that the expression uses, or null when it uses none.</param>
     /// <param name="resolver">The resolver of the paths.</param>
+    /// <param name="rowLength">The number of values in the longest row that the evaluation took, also through other subjects.</param>
     /// <param name="error">The error when the evaluation reads the value again or too many calculated values in a row, otherwise null.
     /// The result is then missing.</param>
     public static ExpressionValue Evaluate(
-        CalculatedValue value, ParsedExpression expression, CalculatedValueGraph? graph, SubjectPathResolver resolver, out string? error)
+        CalculatedValue value,
+        ParsedExpression expression,
+        CalculatedValueGraph? graph,
+        SubjectPathResolver resolver,
+        out int rowLength,
+        out string? error)
     {
         var outer = _innermost;
-        error = outer?.Enter(value);
+        rowLength = 1;
+        error = outer?.Enter(value, rowLength);
         if (error is not null)
         {
             return ExpressionValue.Missing;
@@ -51,6 +59,7 @@ internal sealed class CalculatedValueEvaluation
         {
             var context = new CalculatedValueContext(resolver, value, graph, evaluation);
             var result = expression.EvaluateWithoutPipes(ref context);
+            rowLength = evaluation._greatestDepth - evaluation._depth + 1;
             error = evaluation._error;
             return error is null ? result : ExpressionValue.Missing;
         }
@@ -60,9 +69,12 @@ internal sealed class CalculatedValueEvaluation
         }
     }
 
-    // Called on the innermost evaluation. An error is also the one of the evaluations that lead to it: those of the circle, or
-    // all of them when there are too many.
-    private string? Enter(CalculatedValue value)
+    /// <summary>
+    /// Counts a value that this evaluation, the innermost one, reads, with the row below it when its result is reused, so that the
+    /// limit does not depend on the order in which values are read. Returns the error of a circle or of too many values, or null.
+    /// </summary>
+    // An error is also the one of the evaluations that lead to it: those of the circle, or all of them when there are too many.
+    public string? Enter(CalculatedValue value, int rowLength)
     {
         CalculatedValueEvaluation? first = this;
         while (first is not null && !ReferenceEquals(first._value, value))
@@ -70,8 +82,13 @@ internal sealed class CalculatedValueEvaluation
             first = first._outer;
         }
 
-        if (first is null && _depth < CalculatedValueGraph.MaximumDepth)
+        if (first is null && _depth + rowLength <= CalculatedValueGraph.MaximumDepth)
         {
+            for (var evaluation = this; evaluation is not null; evaluation = evaluation._outer)
+            {
+                evaluation._greatestDepth = Math.Max(evaluation._greatestDepth, _depth + rowLength);
+            }
+
             return null;
         }
 
