@@ -112,6 +112,7 @@ public class ExpressionDisplayTests
     {
         { 242.56, "Watt", "242.56 W" },
         { 1023.6m, "watt", "1.02 kW" },
+        { 1225.0, "Watt", "1.23 kW" },
         { 500, "WattHour", "500 Wh" },
         { 0.51f, "Percent", "51%" },
         { 21.5, "DegreeCelsius", "21.5°C" },

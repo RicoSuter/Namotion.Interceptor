@@ -85,6 +85,10 @@ public class StateUnitExtensionsTests
     [InlineData(StateUnit.Kelvin, 1.5, "1.5 K")]
     [InlineData(StateUnit.Minute, 30, "30 min")]
     [InlineData(StateUnit.Hour, 1234, "1234 h")]
+    [InlineData(StateUnit.Watt, 1225, "1.23 kW")]
+    [InlineData(StateUnit.Watt, -1225, "-1.23 kW")]
+    [InlineData(StateUnit.DegreeCelsius, 21.125, "21.13°C")]
+    [InlineData(StateUnit.DegreeCelsius, -0.004, "0°C")]
     public void WhenFormatWithUnit_ThenAutoScalesCorrectly(StateUnit unit, double value, string expected)
     {
         // Act
@@ -179,6 +183,8 @@ public class StateUnitExtensionsTests
     [InlineData("1", "100%")]
     [InlineData("0.33333", "33.3%")]
     [InlineData("-0.25", "-25%")]
+    [InlineData("0.1225", "12.3%")]
+    [InlineData("-0.1225", "-12.3%")]
     public void WhenFractionIsFormattedAsPercent_ThenRoundsToOneDecimalPlace(string fraction, string expected)
     {
         // Act

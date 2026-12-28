@@ -149,17 +149,19 @@ public static class StateUnitExtensions
         SecretValueTypes.HoldsSecret(value) ? string.Empty : value.ToString() ?? "";
 
     /// <summary>
-    /// Formats a fraction as a percentage rounded to one decimal place, for example 0.756 as "75.6%".
+    /// Formats a fraction as a percentage rounded to one decimal place, for example 0.756 as "75.6%". A half rounds away
+    /// from zero.
     /// </summary>
     /// <exception cref="OverflowException">The fraction times 100 exceeds the range of <see cref="decimal"/>.</exception>
     public static string FormatPercent(decimal fraction)
     {
-        var percent = Math.Round(fraction * 100m, 1);
-        return $"{percent.ToString("0.##", CultureInfo.InvariantCulture)}%";
+        var percent = fraction * 100m;
+        return $"{percent.ToString("0.#", CultureInfo.InvariantCulture)}%";
     }
 
     /// <summary>
-    /// Formats a decimal value with auto-scaling within its unit family.
+    /// Formats a decimal value with auto-scaling within its unit family, rounded to two decimal places. A half rounds away
+    /// from zero.
     /// </summary>
     public static string FormatWithUnit(decimal value, StateUnit unit)
     {
@@ -172,8 +174,7 @@ public static class StateUnitExtensions
         var unitInfo = GetUnitInfo(unit);
         if (unitInfo != null)
         {
-            var rounded = Math.Round(value, 2);
-            var formatted = rounded.ToString("0.##", CultureInfo.InvariantCulture);
+            var formatted = value.ToString("0.##", CultureInfo.InvariantCulture);
             var separator = unitInfo.Value.NeedsSpace ? " " : "";
             return $"{formatted}{separator}{unitInfo.Value.Suffix}";
         }
@@ -231,13 +232,8 @@ public static class StateUnitExtensions
         return true;
     }
 
-    private static string FormatDecimalValue(decimal value, string suffix)
-    {
-        // Round to 2 decimal places, strip trailing zeros
-        var rounded = Math.Round(value, 2);
-        var formatted = rounded.ToString("0.##", CultureInfo.InvariantCulture);
-        return $"{formatted} {suffix}";
-    }
+    private static string FormatDecimalValue(decimal value, string suffix) =>
+        $"{value.ToString("0.##", CultureInfo.InvariantCulture)} {suffix}";
 
     /// <summary>
     /// Gets the unit suffix and whether it needs a space separator.
