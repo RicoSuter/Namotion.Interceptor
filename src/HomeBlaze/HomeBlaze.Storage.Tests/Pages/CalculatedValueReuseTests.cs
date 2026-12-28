@@ -12,8 +12,8 @@ public class CalculatedValueReuseTests
     [Fact]
     public async Task WhenAValueIsUsedSeveralTimes_ThenEachEvaluationCalculatesItOnceAndKeepsNothing()
     {
-        // Arrange: without reuse, a read of the last value would calculate the first one 3^11 times
-        const int count = 12;
+        // Arrange: without reuse, a read of the last value would calculate the first one 3^7 times
+        const int count = 8;
         var blocks = Enumerable.Range(2, count - 1).Select(index =>
             Calculate($"v{index}", $"max(v{index - 1}/Value, v{Math.Max(1, index - 2)}/Value, v{Math.Max(1, index - 3)}/Value)"));
         var page = await AddPageAsync(

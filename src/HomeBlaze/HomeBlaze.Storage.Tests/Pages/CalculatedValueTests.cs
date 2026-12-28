@@ -365,7 +365,7 @@ public class CalculatedValueTests
     }
 
     [Fact]
-    public async Task WhenMoreThan16ValuesUseEachOtherInARow_ThenTheValuesAboveAreMissingWithAnError()
+    public async Task WhenMoreThan8ValuesUseEachOtherInARow_ThenTheValuesAboveAreMissingWithAnError()
     {
         // Arrange
         const int count = 200;
@@ -375,12 +375,12 @@ public class CalculatedValueTests
         var page = await AddPageAsync([Calculate("v1", "1"), .. blocks]);
 
         // Assert
-        Assert.Equal(16m, FindValue(page, "v16").Value);
-        Assert.Null(FindValue(page, "v16").GetError());
-        Assert.All(["v17", "v18", $"v{count}"], name =>
+        Assert.Equal(8m, FindValue(page, "v8").Value);
+        Assert.Null(FindValue(page, "v8").GetError());
+        Assert.All(["v9", "v10", $"v{count}"], name =>
         {
             Assert.Null(FindValue(page, name).Value);
-            Assert.Equal("Expression: uses more than 16 calculated values in a row", FindValue(page, name).GetError());
+            Assert.Equal("Expression: uses more than 8 calculated values in a row", FindValue(page, name).GetError());
         });
     }
 
@@ -400,21 +400,21 @@ public class CalculatedValueTests
 
         // Assert
         Assert.Equal(missing, present);
-        Assert.All(present[..16], Assert.Null);
-        Assert.All(present[16..], error => Assert.Equal("Expression: uses more than 16 calculated values in a row", error));
-        Assert.Equal(1m, FindValue(page, "v16").Value);
-        Assert.Null(FindValue(page, "v17").Value);
+        Assert.All(present[..8], Assert.Null);
+        Assert.All(present[8..], error => Assert.Equal("Expression: uses more than 8 calculated values in a row", error));
+        Assert.Equal(1m, FindValue(page, "v8").Value);
+        Assert.Null(FindValue(page, "v9").Value);
 
         string?[] GetErrors() => [.. Enumerable.Range(1, count).Select(index => FindValue(page, $"v{index}").GetError())];
     }
 
     [Theory]
-    [InlineData("v16/Value + y/Value")]
-    [InlineData("y/Value + v16/Value")]
+    [InlineData("v8/Value + y/Value")]
+    [InlineData("y/Value + v8/Value")]
     public async Task WhenAValueIsOnACircleAndUsesALongRow_ThenTheErrorIsTheCircleAndAValueOutsideHasNone(string expression)
     {
         // Arrange
-        var blocks = Enumerable.Range(2, 15).Select(index => Calculate($"v{index}", $"v{index - 1}/Value + 1"));
+        var blocks = Enumerable.Range(2, 7).Select(index => Calculate($"v{index}", $"v{index - 1}/Value + 1"));
 
         // Act
         var page = await AddPageAsync(
@@ -460,12 +460,12 @@ public class CalculatedValueTests
         var page = await AddPageAsync([Calculate("v1", "1"), .. blocks]);
 
         // Assert
-        Assert.Equal(16m, FindValue(page, "v16").Value);
-        Assert.Null(FindValue(page, "v16").GetError());
-        Assert.All(["v17", $"v{count}"], name =>
+        Assert.Equal(8m, FindValue(page, "v8").Value);
+        Assert.Null(FindValue(page, "v8").GetError());
+        Assert.All(["v9", $"v{count}"], name =>
         {
             Assert.Null(FindValue(page, name).Value);
-            Assert.Equal("Expression: uses more than 16 calculated values in a row", FindValue(page, name).GetError());
+            Assert.Equal("Expression: uses more than 8 calculated values in a row", FindValue(page, name).GetError());
         });
     }
 

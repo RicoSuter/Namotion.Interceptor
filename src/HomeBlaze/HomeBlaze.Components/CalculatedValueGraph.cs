@@ -13,7 +13,7 @@ namespace HomeBlaze.Components;
 internal sealed class CalculatedValueGraph
 {
     /// <summary>The number of calculated values that can use each other in a row, which bounds the stack of an evaluation.</summary>
-    public const int MaximumDepth = 16;
+    public const int MaximumDepth = 8;
 
     /// <summary>The error of a value with more than <see cref="MaximumDepth"/> calculated values in a row.</summary>
     public static readonly string TooDeepError = $"uses more than {MaximumDepth} calculated values in a row";
