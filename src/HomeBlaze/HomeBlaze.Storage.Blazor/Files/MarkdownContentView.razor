@@ -125,13 +125,9 @@ else
 
     private List<MarkdownRenderSegment> GetRenderSegments(bool groupsText)
     {
-        if (!ReferenceEquals(_segmentedChildren, Children))
-        {
-            _textParameters.Clear();
-        }
-
         if (!ReferenceEquals(_segmentedChildren, Children) || _areSegmentsGrouped != groupsText)
         {
+            _textParameters.Clear();
             _segments = Children is null ? [] : MarkdownMarkup.GetRenderSegments(Children.Values, groupsText);
             _segmentedChildren = Children;
             _areSegmentsGrouped = groupsText;

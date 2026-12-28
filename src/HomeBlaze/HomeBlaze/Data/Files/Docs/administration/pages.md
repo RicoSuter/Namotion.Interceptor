@@ -287,6 +287,7 @@ A viewed page also does this for a block with HTML that a browser would not buil
 - **Elements in a place where a browser moves them**: such as a `<div>` in a `<p>`, or a `<tr>` directly in a `<table>` without a `<tbody>`.
 - **Names in the wrong case**: SVG names need their exact case, such as `viewBox` and `linearGradient`, and HTML elements lower case.
 - **A value where it is not text or a quoted attribute value**: such as `<div title={{ path }}>`, or in a comment or a `<style>` element.
+- **A plain `&`** in an attribute of an element with a value in it, or in the text before a value: write `&amp;`, also between the parameters of a link. In an attribute this also holds for some rare character names, such as `&check;`.
 - **A value in an `<img>`, a `<pre>`, a button or a form field**, which includes a Mermaid diagram with a value, or in an attribute with a prefix such as `xlink:href`. Use `href` in place of `xlink:href`.
 - **An element with a value in it that has a script attribute**: such as `onclick`. A `<script>` element anywhere has the same effect.
 - **An element that is not made for text and graphics**: such as `<iframe>`, `<form>`, `<dialog>` or `<math>`, also without a value. A custom element such as `<my-element>` can stand next to values, but not hold one.

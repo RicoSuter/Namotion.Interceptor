@@ -62,21 +62,31 @@ public class MarkupTemplateReaderTests
     [Fact]
     public void WhenElementsAtTheTopHaveTheSameMarkup_ThenEachHasItsOwnKeyThatALaterReadRepeats()
     {
-        // Arrange
-        ImmutableArray<RenderExpression> expressions = [.. Enumerable.Range(0, 3).Select(index => new RenderExpression($"{index}", null!, null!))];
-
         // Act
-        var before = GetKeys("<p>\0</p><p>\0</p>");
-        var after = GetKeys("<div>\0</div><p>\0</p><p>\0</p>");
+        var before = GetKeys("<p>\0</p><p>\0</p>", "a", "a");
+        var after = GetKeys("<div>\0</div><p>\0</p><p>\0</p>", "a", "a", "a");
 
         // Assert: the elements inside need no key, because a change inside replaces the element at the top.
         Assert.Equal(2, before.Distinct().Count());
         Assert.Equal(before, after[1..]);
-        Assert.Null(Assert.Single(GetKeys("<div><b>\0</b></div>")[1..]));
-
-        object?[] GetKeys(string markup) =>
-            [.. MarkupTemplateReader.Read(markup, expressions).Where(frame => frame.Kind == MarkupTemplateFrameKind.OpenElement).Select(frame => frame.Key)];
+        Assert.Null(Assert.Single(GetKeys("<div><b>\0</b></div>", "a")[1..]));
     }
+
+    [Fact]
+    public void WhenAnElementWithAnotherExpressionIsAddedBeforeAnEqualOne_ThenTheKeyStaysWithTheExpression()
+    {
+        // Act
+        var before = GetKeys("<p title=\"\0\">\0</p>", "a", "b");
+        var after = GetKeys("<p title=\"\0\">\0</p><p title=\"\0\">\0</p>", "a", "c", "a", "b");
+
+        // Assert
+        Assert.Equal(before[0], after[1]);
+        Assert.NotEqual(before[0], after[0]);
+    }
+
+    private static object?[] GetKeys(string markup, params string[] expressions) =>
+        [.. MarkupTemplateReader.Read(markup, [.. expressions.Select(text => new RenderExpression(text, null!, null!))])
+            .Where(frame => frame.Kind == MarkupTemplateFrameKind.OpenElement).Select(frame => frame.Key)];
 
     [Theory]
     [InlineData("<p>Power {} W</p>\n", "<p>[Power ]{0}[ W]</>[\n]")]

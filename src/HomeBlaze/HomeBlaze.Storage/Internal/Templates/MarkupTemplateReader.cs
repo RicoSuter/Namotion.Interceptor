@@ -14,6 +14,8 @@ internal sealed partial class MarkupTemplateReader
     /// <summary>Stands for the value of an expression in the markup.</summary>
     public const char ValuePlaceholder = '\0';
 
+    private const string WhiteSpace = " \t\n\f\r";
+
     // A browser stops nesting at 512 elements.
     private const int MaximumDepth = 256;
 
@@ -51,59 +53,66 @@ internal sealed partial class MarkupTemplateReader
     {
         for (var position = 0; position < _markup.Length;)
         {
-            var token = Token().Match(_markup, position);
-            position = token.Index + token.Length;
-            if (!token.Success || !ReadToken(token, position))
+            if (!ReadToken(position, out var end))
             {
                 return false;
             }
+
+            position = end;
         }
 
         WriteMarkup(_markup.Length, _markup.Length);
         return _openElements.Count == 0;
     }
 
-    private bool ReadToken(Match token, int end)
+    // Only a start tag needs a match, which is slow and big. A page has several times as many other tokens.
+    private bool ReadToken(int start, out int end)
     {
-        var parent = _openElements.LastOrDefault().Name;
-        if (token.Groups["start"].Success)
+        var parent = _openElements.Count > 0 ? _openElements[^1].Name : null;
+        var rest = _markup.AsSpan(start);
+        if (rest[0] == ValuePlaceholder)
         {
-            return ReadStartTag(token, end);
-        }
-
-        if (token.Groups["end"].Success)
-        {
-            if (token.Groups["end"].Value != parent)
-            {
-                return false;
-            }
-
-            CloseElement(token.Index, end);
-            return true;
-        }
-
-        if (token.Groups["value"].Success)
-        {
+            end = start + 1;
             if (MarkupElementRules.HoldsOnlyItsParts(parent) || !WriteOpenElements())
             {
                 return false;
             }
 
-            WriteMarkup(token.Index, end);
+            WriteMarkup(start, end);
             _frames.Add(new MarkupTemplateFrame(MarkupTemplateFrameKind.Value, Parts: [ReadExpression()]));
             return true;
         }
 
-        if (token.Groups["text"].Success)
+        // A '<' before white space starts no tag.
+        if (rest[0] != '<' || (rest.Length > 1 && WhiteSpace.Contains(rest[1])))
         {
+            var length = rest[1..].IndexOfAny('<', ValuePlaceholder);
+            end = length < 0 ? _markup.Length : start + 1 + length;
+
             // A value after an open character reference would become part of it.
-            var text = token.ValueSpan;
-            return !(MarkupElementRules.HoldsOnlyItsParts(parent) && text.ContainsAnyExcept(" \t\n\f\r")) &&
+            var text = _markup.AsSpan(start, end - start);
+            return !(MarkupElementRules.HoldsOnlyItsParts(parent) && text.ContainsAnyExcept(WhiteSpace)) &&
                    !(end < _markup.Length && _markup[end] == ValuePlaceholder && text.LastIndexOf('&') > text.LastIndexOf(';'));
         }
 
-        // A comment, which is text in a style element of HTML.
-        return parent != "style";
+        if (rest.StartsWith("</"))
+        {
+            var length = rest.IndexOf('>');
+            end = start + length + 1;
+            if (length < 0 || parent is null || !rest[2..length].TrimEnd(WhiteSpace).SequenceEqual(parent))
+            {
+                return false;
+            }
+
+            CloseElement(start, end);
+            return true;
+        }
+
+        var token = Tag().Match(_markup, start);
+        end = start + token.Length;
+
+        // Without a name it is a comment, which is text in a style element of HTML.
+        return token.Success && (token.Groups["start"].Success ? ReadStartTag(token, end) : parent != "style");
     }
 
     private bool ReadStartTag(Match tag, int end)
@@ -115,7 +124,8 @@ internal sealed partial class MarkupTemplateReader
         if (_openElements.Count == MaximumDepth ||
             !MarkupElementRules.IsKnown(name, isSvg) ||
             !MarkupElementRules.CanStandIn(name, parent.Name, isSvg) ||
-            attributes.DistinctBy(static attribute => attribute.Value, StringComparer.OrdinalIgnoreCase).Count() != attributes.Count)
+            (attributes.Count > 1 &&
+             attributes.DistinctBy(static attribute => attribute.Value, StringComparer.OrdinalIgnoreCase).Count() != attributes.Count))
         {
             return false;
         }
@@ -152,9 +162,12 @@ internal sealed partial class MarkupTemplateReader
             _writtenElements--;
             if (_writtenElements == 0)
             {
+                // With the expressions, which the markup does not name: a page can repeat one pattern for several paths.
                 var markup = _markup[_openElements[0].Tag.Index..end];
-                var count = _topElementCounts[markup] = _topElementCounts.GetValueOrDefault(markup) + 1;
-                _frames[_topElementFrame] = _frames[_topElementFrame] with { Key = new MarkupElementKey(markup, count) };
+                var expressions = _expressions[(_readExpressions - markup.Count(ValuePlaceholder)).._readExpressions];
+                var source = string.Join(ValuePlaceholder, [markup, .. expressions.Select(static expression => expression.Text)]);
+                var number = _topElementCounts[source] = _topElementCounts.GetValueOrDefault(source) + 1;
+                _frames[_topElementFrame] = _frames[_topElementFrame] with { Key = new MarkupElementKey(source, number) };
             }
         }
 
@@ -244,12 +257,8 @@ internal sealed partial class MarkupTemplateReader
     [GeneratedRegex(
         """
         \G(?:
-            (?<value>\0)
-
             # A comment, up to where a browser ends it.
-          | <!--(?!-?>)(?:(?!--!?>)[^\0])*-->
-
-          | </(?<end>[A-Za-z][A-Za-z0-9-]*)[ \t\n\f\r]*>
+            <!--(?!-?>)(?:(?!--!?>)[^\0])*-->
 
             # A start tag. Each attribute has a content, so that their captures match one to one.
           | <(?<start>[A-Za-z][A-Za-z0-9-]*)
@@ -261,13 +270,10 @@ internal sealed partial class MarkupTemplateReader
                 )
             )*)
             [ \t\n\f\r]*(?<slash>/)?>
-
-            # Text, in which a '<' before white space starts no tag.
-          | (?<text>(?:[^<\0]|<(?=[ \t\n\f\r]))[^<\0]*)
         )
         """,
         RegexOptions.ExplicitCapture | RegexOptions.IgnorePatternWhitespace)]
-    private static partial Regex Token();
+    private static partial Regex Tag();
 
     // An '&' that starts no complete reference matches alone. HTML 5 gives the two names another character than HTML 4 and .NET.
     [GeneratedRegex("&((?!lang;|rang;)([A-Za-z][A-Za-z0-9]*|#[0-9]+|#[xX][0-9A-Fa-f]+);)?", RegexOptions.ExplicitCapture)]

@@ -53,8 +53,9 @@ internal static partial class MarkupElementRules
     }.ToFrozenDictionary(static name => name.ToLowerInvariant());
 
     /// <summary>Gets whether the element is known, so that a browser builds it as written where it can stand.</summary>
+    // A custom element has a hyphen in its name.
     public static bool IsKnown(string name, bool isSvg) =>
-        isSvg ? SvgElements.Contains(name) : CanHoldValue(name, isSvg) || StaticElements.Contains(name) || IsCustomElement(name);
+        isSvg ? SvgElements.Contains(name) : CanHoldValue(name, isSvg) || StaticElements.Contains(name) || name.Contains('-');
 
     /// <summary>Gets whether a known element can have a value in its attributes or its content.</summary>
     public static bool CanHoldValue(string name, bool isSvg) =>
@@ -101,8 +102,4 @@ internal static partial class MarkupElementRules
     private static partial Regex SettableAttributeName();
 
     private static bool IsHeading(string? name) => name is "h1" or "h2" or "h3" or "h4" or "h5" or "h6";
-
-    private static bool IsCustomElement(string name) =>
-        name.Contains('-') && char.IsAsciiLetterLower(name[0]) && !name.Any(char.IsAsciiLetterUpper) &&
-        name is not ("annotation-xml" or "font-face" or "color-profile" or "missing-glyph");
 }
