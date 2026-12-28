@@ -215,6 +215,14 @@ internal class SubscriptionManager : IAsyncDisposable
                 var item = notification.MonitoredItems[i];
                 if (_monitoredItems.TryGetValue(item.ClientHandle, out var monitoredItem))
                 {
+                    if (item.Value.StatusCode.CodeBits == StatusCodes.BadNodeIdUnknown)
+                    {
+                        // Keeps the last value, like a failed read. The item may stay silent even after the node
+                        // returned, so it is marked as failed for the health monitor to create it again.
+                        subscription.FindItemByClientHandle(item.ClientHandle)?.SetError(new ServiceResult(StatusCodes.BadNodeIdUnknown));
+                        continue;
+                    }
+
                     changes.Add(new NotificationUpdate(
                         monitoredItem,
                         _configuration.ValueConverter.ConvertToPropertyValue(item.Value.Value, monitoredItem.Property),

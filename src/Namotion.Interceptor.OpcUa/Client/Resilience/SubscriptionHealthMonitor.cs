@@ -62,6 +62,8 @@ internal sealed class SubscriptionHealthMonitor
                 var hasRecovered = false;
                 try
                 {
+                    await DeleteCreatedItemsOfUnknownNodesAsync(subscription, cancellationToken).ConfigureAwait(false);
+
                     // Try to heal failed monitored items by reapplying the subscription changes
                     await _applyChangesAsync(subscription, cancellationToken).ConfigureAwait(false);
 
@@ -102,6 +104,29 @@ internal sealed class SubscriptionHealthMonitor
         {
             ReportErrorIfRunning(ex, cancellationToken);
             _logger.LogError(ex, "OPC UA subscription health check failed.");
+        }
+    }
+
+    /// <summary>
+    /// Deletes the items the server created but whose node it reported as unknown since, because applying the changes
+    /// only creates items that do not exist.
+    /// </summary>
+    private static async Task DeleteCreatedItemsOfUnknownNodesAsync(Subscription subscription, CancellationToken cancellationToken)
+    {
+        var items = subscription.MonitoredItems.Where(static item => item.Created && IsNodeUnknown(item)).ToArray();
+        if (items.Length == 0 || subscription.Session is not { } session)
+        {
+            return;
+        }
+
+        // Not RemoveItem and AddItem: a reconnect that copies the subscription between the two would lose the item.
+        // The results do not matter, because the server refuses only items it no longer has.
+        await session.DeleteMonitoredItemsAsync(
+            null, subscription.Id, [.. items.Select(static item => item.Status.Id)], cancellationToken).ConfigureAwait(false);
+
+        foreach (var item in items)
+        {
+            item.ServerId = 0;
         }
     }
 

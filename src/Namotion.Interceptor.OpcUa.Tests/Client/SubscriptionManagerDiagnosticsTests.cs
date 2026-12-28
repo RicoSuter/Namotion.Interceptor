@@ -6,6 +6,7 @@ using Namotion.Interceptor.OpcUa.Client;
 using Namotion.Interceptor.OpcUa.Client.Connection;
 using Namotion.Interceptor.OpcUa.Client.Polling;
 using Namotion.Interceptor.OpcUa.Client.ReadAfterWrite;
+using Namotion.Interceptor.OpcUa.Client.Resilience;
 using Namotion.Interceptor.OpcUa.Tests.Integration.Testing;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Testing;
@@ -115,6 +116,33 @@ public class SubscriptionManagerDiagnosticsTests
 
         // Assert
         Assert.True(lockHeldDuringApply);
+    }
+
+    [Fact]
+    public async Task WhenTheServerReportsTheNodeAsUnknown_ThenThePropertyKeepsItsValueAndTheItemIsMarkedForRetry()
+    {
+        // Arrange
+        var configuration = CreateConfiguration();
+        await using var source = CreateClientSource(configuration: configuration);
+        var root = (TestRoot)source.RootSubject;
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        await using var manager = CreateManager(source, propertyWriter, configuration, new ConcurrentQueue<Exception>());
+        var monitoredItem = CreateNameItem(root);
+        MarkCreated(monitoredItem, revisedSamplingInterval: 0);
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(monitoredItem);
+        manager.TrackMonitoredItem(monitoredItem);
+        await propertyWriter.LoadInitialStateAndResumeAsync(CancellationToken.None);
+        manager.OnFastDataChange(subscription, CreateNotification(monitoredItem.ClientHandle, "value"), []);
+        var notification = CreateNotification(monitoredItem.ClientHandle, null);
+        notification.MonitoredItems[0].Value.StatusCode = new StatusCode(StatusCodes.BadNodeIdUnknown).SetOverflow(true);
+
+        // Act
+        manager.OnFastDataChange(subscription, notification, []);
+
+        // Assert
+        Assert.Equal("value", root.Name);
+        Assert.True(SubscriptionHealthMonitor.IsNodeUnknown(monitoredItem));
     }
 
     [Fact]
@@ -700,7 +728,7 @@ public class SubscriptionManagerDiagnosticsTests
         return monitoredItem.ClientHandle;
     }
 
-    private static DataChangeNotification CreateNotification(uint clientHandle, object value) =>
+    private static DataChangeNotification CreateNotification(uint clientHandle, object? value) =>
         new()
         {
             MonitoredItems =
