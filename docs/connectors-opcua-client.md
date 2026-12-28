@@ -310,7 +310,7 @@ A certificate the override sets on `SecurityConfiguration.ApplicationCertificate
 
 ## Monitoring & Subscriptions
 
-The source timestamp of a value becomes its change timestamp. If the server sends none, the time the value was received is used, and for the initial state the time the load started.
+The source timestamp of a value becomes its change timestamp. If the server sends none, the time the value was received is used, or for the initial state and a read-after-write the time it was requested.
 
 ### Sampling vs Exception-Based Monitoring
 
@@ -413,7 +413,7 @@ var config = new OpcUaClientConfiguration
 - Multiple rapid writes are coalesced into a single read
 - Reads are batched for efficiency
 - A read value is skipped when the property already holds a value with the same or a newer source timestamp, checked and applied atomically with the notifications of the property's current subscription
-- If the server sends no source timestamp, the time at which the read was requested is used instead. A newer local value that was not sent yet is then replaced by the read one until it is sent
+- Without a source timestamp, a newer local value that was not sent yet is replaced by the read one until it is sent
 - Circuit breaker prevents repeated failures from overwhelming the server
 - Logged when activated so you can verify which properties need this fallback
 

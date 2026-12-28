@@ -29,7 +29,8 @@ public class MissingSourceTimestampTests
     {
         // Arrange
         await using var client = new Client();
-        client.ClaimName();
+        client.Source.Ownership.ClaimSource(client.Name.Reference);
+        client.Name.Reference.SetPropertyData(client.Source.OpcUaNodeIdKey, NameNode);
         var startedAt = DateTimeOffset.UtcNow;
 
         // Act
@@ -69,11 +70,9 @@ public class MissingSourceTimestampTests
         // Arrange
         await using var client = new Client();
         await client.PropertyWriter.LoadInitialStateAndResumeAsync(CancellationToken.None);
-        var pollingManager = client.SessionManager.PollingManager!;
 
         // Act
-        pollingManager.AddItem(client.CreateItem());
-        pollingManager.Start();
+        client.SessionManager.PollingManager!.AddItem(client.CreateItem());
         await AsyncTestHelpers.WaitUntilAsync(() => client.Source.PollingMetrics.TotalReads >= 2);
 
         // Assert
@@ -87,15 +86,19 @@ public class MissingSourceTimestampTests
     /// </summary>
     private sealed class Client : IAsyncDisposable
     {
-        private readonly ConcurrentQueue<SubjectPropertyChange> _changes = [];
-        private readonly IDisposable _changeSubscription;
-
         public Client()
         {
             var configuration = CreateConfiguration();
             configuration.PollingInterval = TimeSpan.FromMilliseconds(100);
             Source = CreateClientSource(configuration: configuration);
-            var channel = new FakeServerChannel(configuration.ResolvedTelemetryContext) { Read = Read };
+            var channel = new FakeServerChannel(configuration.ResolvedTelemetryContext)
+            {
+                Read = _ =>
+                {
+                    ReadAt = DateTimeOffset.UtcNow;
+                    return CreateValue();
+                }
+            };
             PropertyWriter = new SubjectPropertyWriter(Source, NullLogger.Instance);
             SessionManager = new SessionManager(
                 Source, PropertyWriter, configuration, Source.PollingMetrics, Source.ReadAfterWriteMetrics, NullLogger.Instance);
@@ -103,9 +106,9 @@ public class MissingSourceTimestampTests
             typeof(OpcUaSubjectClientSource)
                 .GetField("_sessionManager", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(Source, SessionManager);
-            _changeSubscription = Source.RootSubject.Context
+            Source.RootSubject.Context
                 .GetPropertyChangeObservable(ImmediateScheduler.Instance)
-                .Subscribe(_changes.Enqueue);
+                .Subscribe(Changes.Enqueue);
         }
 
         public OpcUaSubjectClientSource Source { get; }
@@ -114,14 +117,14 @@ public class MissingSourceTimestampTests
 
         public SubjectPropertyWriter PropertyWriter { get; }
 
-        public IReadOnlyCollection<SubjectPropertyChange> Changes => _changes;
+        public ConcurrentQueue<SubjectPropertyChange> Changes { get; } = [];
 
         /// <summary>
         /// Gets when the server answered the last read.
         /// </summary>
         public DateTimeOffset ReadAt { get; private set; }
 
-        private RegisteredSubjectProperty Name =>
+        public RegisteredSubjectProperty Name =>
             new RegisteredSubject(Source.RootSubject).TryGetProperty(nameof(TestRoot.Name))!;
 
         public MonitoredItem CreateItem() => new(NullTelemetryContext.Instance)
@@ -131,15 +134,6 @@ public class MissingSourceTimestampTests
             Handle = Name
         };
 
-        /// <summary>
-        /// Makes the name part of the initial state.
-        /// </summary>
-        public void ClaimName()
-        {
-            Source.Ownership.ClaimSource(Name.Reference);
-            Name.Reference.SetPropertyData(Source.OpcUaNodeIdKey, NameNode);
-        }
-
         public void AssertAppliedWithReceivedTime()
         {
             var change = Assert.Single(Changes);
@@ -147,16 +141,7 @@ public class MissingSourceTimestampTests
             Assert.Equal(change.ReceivedTimestamp, change.ChangedTimestamp);
         }
 
-        public async ValueTask DisposeAsync()
-        {
-            _changeSubscription.Dispose();
-            await Source.DisposeAsync(); // Disposes the session manager as well.
-        }
-
-        private DataValue Read(NodeId nodeId)
-        {
-            ReadAt = DateTimeOffset.UtcNow;
-            return CreateValue();
-        }
+        // Disposes the session manager as well.
+        public ValueTask DisposeAsync() => Source.DisposeAsync();
     }
 }

@@ -9,10 +9,9 @@ internal static class DataValueExtensions
     /// </summary>
     public static DateTimeOffset GetSourceTimestampOrDefault(this DataValue dataValue, DateTimeOffset defaultTimestamp)
     {
-        // The SDK leaves the kind of its minimum and maximum unspecified, which a plain conversion takes for local
-        // time and, depending on the time zone, throws.
+        // Not a plain conversion: it takes the SDK's minimum and maximum, which have no kind, for local time.
         return dataValue.SourceTimestamp == DateTime.MinValue
             ? defaultTimestamp
-            : new DateTimeOffset(DateTime.SpecifyKind(dataValue.SourceTimestamp, DateTimeKind.Utc));
+            : new DateTimeOffset(dataValue.SourceTimestamp.Ticks, TimeSpan.Zero);
     }
 }

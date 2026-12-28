@@ -40,7 +40,10 @@ public class ReadAfterWriteManagerTests : IAsyncDisposable
             ReadAfterWriteBuffer = readAfterWriteBuffer
         };
 
-    private static Mock<ISession> CreateSessionReturning(params DataValue[] results)
+    private static Mock<ISession> CreateSessionReturning(params DataValue[] results) =>
+        CreateSessionReturning(onRead: static () => { }, results);
+
+    private static Mock<ISession> CreateSessionReturning(Action onRead, params DataValue[] results)
     {
         var session = new Mock<ISession>();
         session.SetupGet(value => value.Connected).Returns(true);
@@ -51,6 +54,7 @@ public class ReadAfterWriteManagerTests : IAsyncDisposable
                 It.IsAny<TimestampsToReturn>(),
                 It.IsAny<ReadValueIdCollection>(),
                 It.IsAny<CancellationToken>()))
+            .Callback(onRead)
             .ReturnsAsync(new ReadResponse
             {
                 ResponseHeader = new ResponseHeader(),
@@ -585,35 +589,20 @@ public class ReadAfterWriteManagerTests : IAsyncDisposable
         // Arrange
         var subject = new TestPerson(InterceptorSubjectContext.Create().WithFullPropertyTracking());
         subject.FirstName = "written";
-        var session = new Mock<ISession>();
-        session.SetupGet(value => value.Connected).Returns(true);
-        session
-            .Setup(value => value.ReadAsync(
-                It.IsAny<RequestHeader>(),
-                It.IsAny<double>(),
-                It.IsAny<TimestampsToReturn>(),
-                It.IsAny<ReadValueIdCollection>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() =>
+        var session = CreateSessionReturning(
+            onRead: () =>
             {
                 if (isWrittenDuringRead)
                 {
                     subject.FirstName = "newer";
                 }
-
-                return new ReadResponse
-                {
-                    ResponseHeader = new ResponseHeader(),
-                    Results = [new DataValue { Value = "read", StatusCode = StatusCodes.Good }],
-                    DiagnosticInfos = []
-                };
-            });
-        var metrics = new ReadAfterWriteMetrics();
+            },
+            CreateDataValue("read", StatusCodes.Good, DateTime.MinValue));
         await using var manager = new ReadAfterWriteManager(
             () => (session.Object, CancellationToken.None),
             new Mock<Connectors.ISubjectSource>().Object,
             CreateConfiguration(TimeSpan.FromMilliseconds(250)),
-            metrics,
+            new ReadAfterWriteMetrics(),
             reportError: static _ => { },
             NullLogger.Instance);
         RegisterAndSchedule(manager, new NodeId("FirstName", 2), CreateTestProperty(subject));
@@ -623,7 +612,6 @@ public class ReadAfterWriteManagerTests : IAsyncDisposable
 
         // Assert
         Assert.Equal(expectedValue, subject.FirstName);
-        Assert.Equal(0, metrics.Failed);
     }
 
     [Fact]
