@@ -343,7 +343,9 @@ internal sealed class AgentTestContext<TProvider> : IAsyncDisposable
     {
         var runCount = Agent.RunCount;
         Agent.RunNow();
-        await AsyncTestHelpers.WaitUntilAsync(() => Agent.RunCount > runCount && !Agent.IsBusy);
+        // The agent writes the status of the ended run only after it is no longer busy.
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => Agent.RunCount > runCount && !Agent.IsBusy && Agent.StatusMessage != LlmAgent.BackgroundRunStatusMessage);
     }
 
     /// <summary>Waits until the running turn has ended with <paramref name="status"/>.</summary>

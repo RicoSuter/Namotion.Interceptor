@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Change;
 using Namotion.Interceptor.Tracking.Tests.Models;
 
@@ -551,34 +552,24 @@ public class SubjectPropertyChangeTests
         DateTimeOffset? newTimestamp = DateTimeOffset.UnixEpoch;
         Guid? newGuid = Guid.Empty;
         var accumulator = 0m;
-        void Run(int iterations)
+        void Run()
         {
-            for (var i = 0; i < iterations; i++)
-            {
-                var decimalChange = SubjectPropertyChange.Create(
-                    _property, ChangeOrigin.Local, _changedTimestamp, null, oldDecimal, newDecimal);
-                var timestampChange = SubjectPropertyChange.Create<DateTimeOffset?>(
-                    _property, ChangeOrigin.Local, _changedTimestamp, null, null, newTimestamp);
-                var guidChange = SubjectPropertyChange.Create<Guid?>(
-                    _property, ChangeOrigin.Local, _changedTimestamp, null, null, newGuid);
-                accumulator += decimalChange.GetOldValue<decimal?>()!.Value
-                    + (decimalChange.GetNewValue<decimal?>() ?? 1m)
-                    + timestampChange.GetNewValue<DateTimeOffset?>()!.Value.Offset.Hours
-                    + (guidChange.GetOldValue<Guid?>() is null ? 1 : 0);
-            }
+            var decimalChange = SubjectPropertyChange.Create(
+                _property, ChangeOrigin.Local, _changedTimestamp, null, oldDecimal, newDecimal);
+            var timestampChange = SubjectPropertyChange.Create<DateTimeOffset?>(
+                _property, ChangeOrigin.Local, _changedTimestamp, null, null, newTimestamp);
+            var guidChange = SubjectPropertyChange.Create<Guid?>(
+                _property, ChangeOrigin.Local, _changedTimestamp, null, null, newGuid);
+            accumulator += decimalChange.GetOldValue<decimal?>()!.Value
+                + (decimalChange.GetNewValue<decimal?>() ?? 1m)
+                + timestampChange.GetNewValue<DateTimeOffset?>()!.Value.Offset.Hours
+                + (guidChange.GetOldValue<Guid?>() is null ? 1 : 0);
         }
 
-        Run(100);
+        Run();
 
-        // Act: a GC from a parallel test can make the runtime rebuild a trimmed cache, which allocates once
-        // in whichever round it falls into; only an allocation in every round comes from the change.
-        var allocated = long.MaxValue;
-        for (var round = 0; round < 3 && allocated > 0; round++)
-        {
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            Run(1000);
-            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        }
+        // Act
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(Run);
 
         // Assert
         Assert.NotEqual(0m, accumulator);
@@ -1278,26 +1269,16 @@ public class SubjectPropertyChangeTests
     }
 
     /// <summary>
-    /// Converts <paramref name="change"/> in a tight loop and returns the bytes allocated. The read is
+    /// Converts <paramref name="change"/> repeatedly and returns the bytes allocated. The read is
     /// passed in as a non-capturing lambda, so its delegate is cached before the measured window and the
     /// result is consumed, which keeps the conversion from being optimized away.
     /// </summary>
     private static long MeasureRollbackAllocations(
         SubjectPropertyChange change, Func<SubjectPropertyChange, int> read)
     {
-        // Warm up so JIT compilation does not land inside the measured window.
-        var accumulator = 0L;
-        for (var i = 0; i < 100; i++)
-        {
-            accumulator += read(change.ToRollbackChange());
-        }
-
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1000; i++)
-        {
-            accumulator += read(change.ToRollbackChange());
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long accumulator = read(change.ToRollbackChange());
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(
+            () => accumulator += read(change.ToRollbackChange()));
 
         Assert.NotEqual(0L, accumulator);
         return allocated;
