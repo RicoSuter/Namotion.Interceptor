@@ -266,11 +266,11 @@ public class InPlaceMarkupTests
     public async Task WhenTheTimeZoneOfTheViewerResolvesAfterTheFirstRender_ThenADateIsShownInIt()
     {
         // Arrange & Act: dates are shown as a placeholder until the browser has told its time zone. No server runs in this one,
-        // which is 5 hours and 45 minutes ahead.
+        // which is 8 hours and 45 minutes ahead. A browser reports some zones by an old name that not every server knows, not this one.
         var (_, page) = await OpenPageAsync(
             "<div id=\"live\">Since {{ $P/Since }}</div>\n",
             live => live.Since = new DateTimeOffset(2031, 5, 6, 7, 8, 9, TimeSpan.Zero),
-            new() { TimezoneId = "Asia/Kathmandu" });
+            new() { TimezoneId = "Australia/Eucla" });
 
         // Assert
         await Assertions.Expect(page.Locator("#live")).ToContainTextAsync(":53", new() { Timeout = Timeout });
