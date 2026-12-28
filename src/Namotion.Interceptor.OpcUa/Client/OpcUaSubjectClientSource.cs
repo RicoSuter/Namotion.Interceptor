@@ -195,22 +195,15 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             await _structureLock.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                var rootNode = await TryGetRootNodeAsync(session, cancellationToken).ConfigureAwait(false);
-                if (rootNode is not null)
+                var rootNode = await _subjectLoader.GetRootNodeAsync(session, cancellationToken).ConfigureAwait(false);
+                var monitoredItems = await _subjectLoader.LoadSubjectAsync(_subject, rootNode, session, cancellationToken).ConfigureAwait(false);
+                if (monitoredItems.Count > 0)
                 {
-                    var monitoredItems = await _subjectLoader.LoadSubjectAsync(_subject, rootNode, session, cancellationToken).ConfigureAwait(false);
-                    if (monitoredItems.Count > 0)
-                    {
-                        await _sessionManager.CreateSubscriptionsAsync(monitoredItems, session, cancellationToken).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        _logger.LogWarning("No OPC UA monitored items found.");
-                    }
+                    await _sessionManager.CreateSubscriptionsAsync(monitoredItems, session, cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
-                    _logger.LogWarning("Connected to OPC UA server successfully but could not find root node.");
+                    _logger.LogWarning("No OPC UA monitored items found.");
                 }
             }
             finally
@@ -622,37 +615,6 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
         sessionManager.ReportLivenessFromSessionState();
     }
 
-    private async Task<ReferenceDescription?> TryGetRootNodeAsync(Session session, CancellationToken cancellationToken)
-    {
-        if (_configuration.RootPath is { Length: > 0 } rootPath)
-        {
-            var currentNodeId = ObjectIds.ObjectsFolder;
-
-            for (var i = 0; i < rootPath.Length; i++)
-            {
-                var references = await BrowseNodeAsync(session, currentNodeId, cancellationToken).ConfigureAwait(false);
-                var match = references.FirstOrDefault(reference => reference.BrowseName.Name == rootPath[i]);
-                if (match is null)
-                {
-                    return null;
-                }
-
-                if (i == rootPath.Length - 1)
-                {
-                    return match;
-                }
-
-                currentNodeId = ExpandedNodeId.ToNodeId(match.NodeId, session.NamespaceUris);
-            }
-        }
-
-        return new ReferenceDescription
-        {
-            NodeId = new ExpandedNodeId(ObjectIds.ObjectsFolder),
-            BrowseName = new QualifiedName("Objects", 0)
-        };
-    }
-
     public override async ValueTask<WriteResult> WriteChangesAsync(ReadOnlyMemory<SubjectPropertyChange> changes, CancellationToken cancellationToken)
     {
         if (_writer is null)
@@ -758,27 +720,6 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             // failure on the new session, which is caught and retried by the health check loop.
             await sessionManager.DisconnectTransportAsync(cancellationToken).ConfigureAwait(false);
         }
-    }
-
-    private async Task<ReferenceDescriptionCollection> BrowseNodeAsync(
-        Session session,
-        NodeId nodeId,
-        CancellationToken cancellationToken)
-    {
-        const uint nodeClassMask = (uint)NodeClass.Variable | (uint)NodeClass.Object;
-
-        var (_, _, nodeProperties, _) = await session.BrowseAsync(
-            requestHeader: null,
-            view: null,
-            [nodeId],
-            maxResultsToReturn: 0u,
-            BrowseDirection.Forward,
-            ReferenceTypeIds.HierarchicalReferences,
-            includeSubtypes: true,
-            nodeClassMask,
-            cancellationToken).ConfigureAwait(false);
-
-        return nodeProperties[0];
     }
 
     private void Reset()
