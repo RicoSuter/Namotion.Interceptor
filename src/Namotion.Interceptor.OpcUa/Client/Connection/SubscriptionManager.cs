@@ -44,11 +44,13 @@ internal class SubscriptionManager : IAsyncDisposable
     private readonly Func<Subscription, CancellationToken, Task> _applyChangesAsync;
 
     private readonly ConcurrentDictionary<uint, MonitoredItemState> _monitoredItems = new();
-    private readonly ConcurrentQueue<uint> _unknownNodeClientHandles = new();
     // Keyed by object, not by the server-assigned id: a subscription recreated after a failed transfer
     // is a new object numbering from 1 again, possibly under the same id, while a transferred one keeps
     // its object and its numbering.
     private readonly ConditionalWeakTable<Subscription, SubscriptionApplyState> _applyStates = new();
+    // Per subscription, because a subscription the SDK recreates can report before it is tracked, and weak, because
+    // nothing reads the reports of a replaced one.
+    private readonly ConditionalWeakTable<Subscription, ConcurrentQueue<uint>> _unknownNodeClientHandles = new();
     private readonly ConcurrentDictionary<Subscription, byte> _subscriptions = new();
     private readonly ConcurrentDictionary<uint, int> _healAttempts = new();
     private readonly Lock _trackingMutationLock = new();
@@ -222,7 +224,7 @@ internal class SubscriptionManager : IAsyncDisposable
                         // Keeps the last value, like a failed read. The item may stay silent even after the node
                         // returned, so the health check creates it again. Not marked here, because processing a create
                         // response that is still pending would reset the error.
-                        _unknownNodeClientHandles.Enqueue(item.ClientHandle);
+                        _unknownNodeClientHandles.GetOrCreateValue(subscription).Enqueue(item.ClientHandle);
                         continue;
                     }
 
@@ -320,9 +322,14 @@ internal class SubscriptionManager : IAsyncDisposable
     /// </summary>
     internal void MarkItemsOfUnknownNodes()
     {
-        while (_unknownNodeClientHandles.TryDequeue(out var clientHandle))
+        foreach (var (subscription, _) in _subscriptions)
         {
-            foreach (var (subscription, _) in _subscriptions)
+            if (!_unknownNodeClientHandles.TryGetValue(subscription, out var clientHandles))
+            {
+                continue;
+            }
+
+            while (clientHandles.TryDequeue(out var clientHandle))
             {
                 if (subscription.FindItemByClientHandle(clientHandle) is { Created: true } item)
                 {

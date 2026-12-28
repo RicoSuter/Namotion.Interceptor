@@ -206,6 +206,34 @@ public class SubscriptionManagerDiagnosticsTests
     }
 
     [Fact]
+    public async Task WhenARecreatedSubscriptionReportsAnUnknownNodeBeforeItIsTracked_ThenTheItemIsMarkedOnceItIs()
+    {
+        // Arrange
+        var configuration = CreateConfiguration();
+        await using var source = CreateClientSource(configuration: configuration);
+        await using var manager = CreateManager(
+            source, new SubjectPropertyWriter(source, NullLogger.Instance), configuration, new ConcurrentQueue<Exception>());
+        var monitoredItem = CreateNameItem((TestRoot)source.RootSubject);
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(monitoredItem);
+        manager.TrackMonitoredItem(monitoredItem);
+        manager.TryAddSubscription(subscription);
+        var recreatedSubscription = new Subscription(subscription, copyEventHandlers: true);
+        var recreatedItem = recreatedSubscription.FindItemByClientHandle(monitoredItem.ClientHandle)!;
+        MarkCreated(recreatedItem, revisedSamplingInterval: 0);
+
+        // Act
+        manager.OnFastDataChange(
+            recreatedSubscription, CreateNotification(recreatedItem.ClientHandle, null, StatusCodes.BadNodeIdUnknown), []);
+        manager.MarkItemsOfUnknownNodes();
+        manager.UpdateTransferredSubscriptions([recreatedSubscription]);
+        manager.MarkItemsOfUnknownNodes();
+
+        // Assert
+        Assert.True(SubscriptionHealthMonitor.IsNodeUnknown(recreatedItem));
+    }
+
+    [Fact]
     public async Task WhenARecreatedSubscriptionsItemIsNotCreatedYet_ThenItsReadAfterWriteMovesToThatSubscriptionsLock()
     {
         // Arrange - the item can receive notifications under the recreated subscription's lock before the
