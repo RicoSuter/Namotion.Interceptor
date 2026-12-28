@@ -559,10 +559,12 @@ internal class SubscriptionManager : IAsyncDisposable
                     continue;
                 }
 
-                if (!SubscriptionHealthMonitor.IsRetryable(monitoredItem))
+                // An unknown node cannot be polled either, so it stays subscribed until the server has it.
+                if (!SubscriptionHealthMonitor.IsRetryable(monitoredItem) ||
+                    SubscriptionHealthMonitor.IsNodeUnknown(monitoredItem))
                 {
                     // A runtime transition to permanent-bad is left in the subscription until reconnect,
-                    // but drop any heal counter so the map only tracks currently-retryable failing items.
+                    // but drop any heal counter so the map only tracks items that can be escalated.
                     if (!_healAttempts.IsEmpty)
                     {
                         _healAttempts.TryRemove(monitoredItem.ClientHandle, out _);

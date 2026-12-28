@@ -570,6 +570,33 @@ public class SubscriptionManagerDiagnosticsTests
         Assert.Equal(0, pollingManager.PollingItemCount);
     }
 
+    [Fact]
+    public async Task WhenTheNodeOfAnItemIsUnknown_ThenTheItemStaysSubscribedInsteadOfBeingPolled()
+    {
+        // Arrange
+        var configuration = CreateConfiguration();
+        await using var source = CreateClientSource(configuration: configuration);
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        await using var pollingManager = new PollingManager(
+            source, sessionProvider: () => default, propertyWriter, configuration,
+            source.PollingMetrics, source.ReportBackgroundError, NullLogger.Instance);
+        await using var manager = CreateManager(
+            source, propertyWriter, configuration, new ConcurrentQueue<Exception>(), (_, _) => Task.CompletedTask, pollingManager);
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        var monitoredItem = CreateFailedNameItem(source, StatusCodes.BadNodeIdUnknown);
+        subscription.AddItem(monitoredItem);
+        manager.TrackMonitoredItem(monitoredItem);
+        manager.TryAddSubscription(subscription);
+
+        // Act
+        await manager.ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, CancellationToken.None);
+        await EscalateAsync(manager, SubscriptionManager.MaxHealAttemptsBeforeEscalation + 1);
+
+        // Assert
+        Assert.Same(monitoredItem, Assert.Single(subscription.MonitoredItems));
+        Assert.Equal(0, pollingManager.PollingItemCount);
+    }
+
     private static async Task EscalateAsync(SubscriptionManager manager, int passes)
     {
         for (var pass = 0; pass < passes; pass++)

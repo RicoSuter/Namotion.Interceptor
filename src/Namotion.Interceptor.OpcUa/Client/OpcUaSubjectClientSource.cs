@@ -553,7 +553,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
                     await sessionManager.CreateSubscriptionsAsync(monitoredItems, session, token).ConfigureAwait(false);
 
                     _logger.LogInformation(
-                        "Subscriptions recreated successfully with {Count} monitored items.",
+                        "Subscriptions recreated for {Count} requested monitored items.",
                         monitoredItems.Count);
                 }
             }

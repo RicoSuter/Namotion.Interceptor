@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Opc.Ua;
 using Opc.Ua.Client;
@@ -14,6 +15,9 @@ internal sealed class SubscriptionHealthMonitor
     private readonly Action<Exception> _reportError;
     private readonly Func<Subscription, CancellationToken, Task> _applyChangesAsync;
 
+    // Weak, because a reconnect replaces the subscriptions.
+    private readonly ConditionalWeakTable<Subscription, RetryBackoff> _backoffs = new();
+
     public SubscriptionHealthMonitor(
         ILogger logger,
         Action<Exception> reportError,
@@ -26,7 +30,8 @@ internal sealed class SubscriptionHealthMonitor
     }
 
     /// <summary>
-    /// Retries the failed monitored items of every subscription that has any.
+    /// Retries the failed monitored items of every subscription that has any. A subscription in which only unknown nodes
+    /// fail is retried less and less often until one of them recovers. Calls must not overlap.
     /// </summary>
     /// <param name="subscriptions">The subscriptions to check.</param>
     /// <param name="onItemsRecovered">Called for a subscription in which at least one item recovered.</param>
@@ -46,6 +51,15 @@ internal sealed class SubscriptionHealthMonitor
                     continue;
                 }
 
+                // Other failures end within a few checks, by recovering or by the escalation to polling.
+                var onlyUnknownNodes = HasOnlyUnknownNodes(subscription);
+                var backoff = _backoffs.GetOrCreateValue(subscription);
+                if (onlyUnknownNodes && backoff.ShouldSkip())
+                {
+                    continue;
+                }
+
+                var hasRecovered = false;
                 try
                 {
                     // Try to heal failed monitored items by reapplying the subscription changes
@@ -54,6 +68,7 @@ internal sealed class SubscriptionHealthMonitor
                     var stillUnhealthyCount = GetUnhealthyCount(subscription);
                     if (stillUnhealthyCount < unhealthyCount)
                     {
+                        hasRecovered = true;
                         onItemsRecovered?.Invoke(subscription);
                     }
 
@@ -75,6 +90,8 @@ internal sealed class SubscriptionHealthMonitor
                     ReportErrorIfRunning(ex, cancellationToken);
                     _logger.LogError(ex, "Failed to heal OPC UA subscription {Id}.", subscription.Id);
                 }
+
+                backoff.RecordRetry(startOver: hasRecovered || !onlyUnknownNodes);
             }
         }
         catch (OperationCanceledException)
@@ -109,6 +126,21 @@ internal sealed class SubscriptionHealthMonitor
         return count;
     }
 
+    private static bool HasOnlyUnknownNodes(Subscription subscription)
+    {
+        foreach (var item in subscription.MonitoredItems)
+        {
+            if (IsUnhealthy(item) && IsRetryable(item) && !IsNodeUnknown(item))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    internal static bool IsNodeUnknown(MonitoredItem item) =>
+        item.Status?.Error?.StatusCode == StatusCodes.BadNodeIdUnknown;
+
     /// <summary>
     /// Determines if a monitored item is unhealthy (not created or has bad status).
     /// </summary>
@@ -126,5 +158,34 @@ internal sealed class SubscriptionHealthMonitor
     {
         var statusCode = item.Status?.Error?.StatusCode ?? StatusCodes.Good;
         return OpcUaStatusCodeClassifier.IsTransientError(statusCode);
+    }
+
+    /// <summary>
+    /// Counts health checks between the retries of one subscription. Not thread-safe.
+    /// </summary>
+    private sealed class RetryBackoff
+    {
+        // Five minutes at the default interval, which bounds how long a node that appears stays unnoticed.
+        private const int MaxChecksBetweenRetries = 60;
+
+        private int _checksBetweenRetries;
+        private int _checksToSkip;
+
+        public bool ShouldSkip()
+        {
+            if (_checksToSkip == 0)
+            {
+                return false;
+            }
+
+            _checksToSkip--;
+            return true;
+        }
+
+        public void RecordRetry(bool startOver)
+        {
+            _checksBetweenRetries = startOver ? 1 : Math.Clamp(_checksBetweenRetries * 2, 1, MaxChecksBetweenRetries);
+            _checksToSkip = _checksBetweenRetries - 1;
+        }
     }
 }
