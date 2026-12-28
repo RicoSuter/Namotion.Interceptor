@@ -1,5 +1,4 @@
 using System.Collections.Frozen;
-using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
@@ -14,113 +13,51 @@ namespace Namotion.Interceptor.Tracking.Derived;
 [RunsFirst]
 internal sealed class DerivedPropertyBaselineHandler : ILifecycleHandler
 {
-    // The derived property names of a type's property dictionary, the static one of generated subjects. Weak, so that
-    // neither a type nor its dictionary is kept; a subject whose dictionary differs, such as one with properties added
-    // at run time, is enumerated instead.
-    private static readonly ConditionalWeakTable<Type, TypeEntry> Entries = new();
-
-    // Consecutive attaches mostly attach subjects of one type, which the thread's last entry answers without a lookup.
-    // Keeps at most one type alive per thread, as the type gate does.
-    [ThreadStatic]
-    private static TypeEntry? _last;
-
     /// <inheritdoc />
     public void HandleLifecycleChange(SubjectLifecycleChange change)
     {
-        if (!change.IsContextAttach)
+        if (change.IsContextAttach)
         {
-            return;
+            CaptureBaselines(change.Subject);
         }
+    }
 
-        var subject = change.Subject;
-        var properties = subject.Properties;
-        if (GetEntry(subject.GetType()).TryGetNames(properties) is { } names)
+    /// <summary>
+    /// Records the value of each derived property of <paramref name="subject"/> that is not attached and has none
+    /// recorded yet.
+    /// </summary>
+    internal static void CaptureBaselines(IInterceptorSubject subject)
+    {
+        // A getter that attaches a new subject on every evaluation, which reads the getter in turn, would multiply its
+        // nested evaluations with a second one per level.
+        if (DerivedPropertyRecorder.EvaluationDepth > 0)
         {
-            foreach (var name in names)
-            {
-                DerivedPropertyOwnership.CaptureAttachBaseline(new PropertyReference(subject, name));
-            }
-
             return;
         }
 
         // The dictionaries of generated and dynamic subjects are frozen, whose values enumerate without allocating.
+        var properties = subject.Properties;
         if (properties is FrozenDictionary<string, SubjectPropertyMetadata> frozen)
         {
-            foreach (var metadata in frozen.Values)
+            foreach (ref readonly var metadata in frozen.Values.AsSpan())
             {
-                if (IsCaptured(metadata))
-                {
-                    DerivedPropertyOwnership.CaptureAttachBaseline(new PropertyReference(subject, metadata.Name));
-                }
+                CaptureBaseline(subject, metadata);
             }
 
             return;
         }
 
-        foreach (var (name, metadata) in properties)
+        foreach (var metadata in properties.Values)
         {
-            if (IsCaptured(metadata))
-            {
-                DerivedPropertyOwnership.CaptureAttachBaseline(new PropertyReference(subject, name));
-            }
+            CaptureBaseline(subject, metadata);
         }
     }
 
-    private static bool IsCaptured(SubjectPropertyMetadata metadata) => metadata.IsDerived && metadata.GetValue is not null;
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static TypeEntry GetEntry(Type type)
+    private static void CaptureBaseline(IInterceptorSubject subject, in SubjectPropertyMetadata metadata)
     {
-        var last = _last;
-        if (last is not null && ReferenceEquals(last.Type, type))
+        if (metadata.IsDerived && metadata.GetValue is not null)
         {
-            return last;
-        }
-
-        var entry = Entries.GetValue(type, static type => new TypeEntry(type));
-        _last = entry;
-        return entry;
-    }
-
-    private sealed class TypeEntry(Type type)
-    {
-        // Replaced as a whole, so a reader sees a dictionary with its own names.
-        private Snapshot? _snapshot;
-
-        public Type Type { get; } = type;
-
-        // The names when the dictionary is the one cached for the type, or null. The first dictionary seen is cached: for
-        // a generated subject that is the type's static dictionary, which is never collected. One of a subject with
-        // properties of its own, such as a dynamic subject, is replaced by the next dictionary seen once it was
-        // collected, so subjects whose dictionaries differ allocate here at most once per collected dictionary.
-        public string[]? TryGetNames(IReadOnlyDictionary<string, SubjectPropertyMetadata> properties)
-        {
-            var snapshot = Volatile.Read(ref _snapshot);
-            if (snapshot is not null && snapshot.Properties.TryGetTarget(out var cached))
-            {
-                return ReferenceEquals(cached, properties) ? snapshot.Names : null;
-            }
-
-            var names = FindNames(properties);
-            Interlocked.CompareExchange(ref _snapshot, new Snapshot(new WeakReference<IReadOnlyDictionary<string, SubjectPropertyMetadata>>(properties), names), snapshot);
-            return names;
-        }
-
-        private static string[] FindNames(IReadOnlyDictionary<string, SubjectPropertyMetadata> properties)
-        {
-            List<string>? names = null;
-            foreach (var (name, metadata) in properties)
-            {
-                if (IsCaptured(metadata))
-                {
-                    (names ??= []).Add(name);
-                }
-            }
-
-            return names?.ToArray() ?? [];
+            DerivedPropertyOwnership.CaptureAttachBaseline(new PropertyReference(subject, metadata.Name));
         }
     }
-
-    private sealed record Snapshot(WeakReference<IReadOnlyDictionary<string, SubjectPropertyMetadata>> Properties, string[] Names);
 }

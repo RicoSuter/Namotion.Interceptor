@@ -223,30 +223,6 @@ public class DerivedPropertyAttachTests
     }
 
     [Fact]
-    public void WhenTheGetterThrowsAtALaterBaseline_ThenTheEarlierBaselineAndItsDependenciesAreCleared()
-    {
-        // Arrange
-        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithParents();
-        var root = new EvaluatorRoot(context);
-        var machine = new EvaluatorMachine();
-        var isThrowing = false;
-        machine.Worker.Evaluator = _ => isThrowing ? throw new InvalidOperationException("Not ready.") : root.Anchor;
-        var result = new PropertyReference(machine.Worker, nameof(EvaluatorWorker.Result));
-        DerivedPropertyOwnership.CaptureAttachBaseline(result);
-        var hadBaseline = result.TryGetDerivedPropertyData()!.HasAttachBaseline;
-
-        // Act
-        isThrowing = true;
-        DerivedPropertyOwnership.CaptureAttachBaseline(result);
-
-        // Assert
-        Assert.True(hadBaseline);
-        Assert.False(result.TryGetDerivedPropertyData()!.HasAttachBaseline);
-        Assert.Empty(result.GetRequiredProperties().ToArray());
-        Assert.DoesNotContain(result, new PropertyReference(root, nameof(EvaluatorRoot.Anchor)).GetUsedByProperties().Items.ToArray());
-    }
-
-    [Fact]
     public void WhenAPropertyWithABaselineIsDetachedWithoutBeingAttached_ThenTheBaselineAndItsDependenciesAreCleared()
     {
         // Arrange
@@ -326,9 +302,9 @@ public class DerivedPropertyAttachTests
     }
 
     [Fact]
-    public void WhenAGetterEvaluatedBeforeItsAttachAttachesAnotherSubject_ThenOnlyTheBaselineEvaluationsAreReportedAsBaseline()
+    public void WhenAGetterAttachesAnotherSubject_ThenThatSubjectIsEvaluatedOnceByItsAttach()
     {
-        // Arrange
+        // Arrange: a second evaluation per level would multiply the evaluations of getters that attach nested subjects.
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithParents();
         var root = new EvaluatorRoot(context);
         var otherRoot = new EvaluatorRoot(context);
@@ -357,7 +333,231 @@ public class DerivedPropertyAttachTests
 
         // Assert
         Assert.Equal([true, false], outerEvaluations.ToArray());
-        Assert.Equal([true, false], nestedEvaluations.ToArray());
+        Assert.Equal([false], nestedEvaluations.ToArray());
+    }
+
+    [Fact]
+    public async Task WhenASourceWriteLandedButIsStillInItsObserversWhileTheSubjectAttaches_ThenTheDerivedChangeIsPublished()
+    {
+        // Arrange: the attach evaluates the new value of the source before the write moved the source's version.
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking();
+        var parent = new Person(context);
+        var child = new Person();
+        var published = new List<string>();
+        using var fullNameSubscription = new PropertyReference(child, nameof(Person.FullName)).SubscribeInline(
+            (in SubjectPropertyChange change) => published.Add(Describe(change)));
+        var isAttached = new TaskCompletionSource();
+        var isLanded = new TaskCompletionSource();
+        using var firstNameSubscription = new PropertyReference(child, nameof(Person.FirstName)).SubscribeInline(
+            (in SubjectPropertyChange _) =>
+            {
+                isLanded.SetResult();
+                isAttached.Task.Wait(TestTimeouts.Default);
+            });
+        var write = Task.CompletedTask;
+        context.AddService<ILifecycleHandler>(new AttachingHook(child, () =>
+        {
+            write = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => child.FirstName = "Ann");
+            isLanded.Task.Wait(TestTimeouts.Default);
+        }));
+
+        // Act
+        parent.Father = child;
+        isAttached.SetResult();
+        await write.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(["FullName: NA -> Ann"], published);
+    }
+
+    [Fact]
+    public void WhenAValueDiffersForAnUntrackedReasonAndLaterChanges_ThenTheChangeStartsFromTheAttachedValue()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithParents();
+        var root = new EvaluatorRoot(context) { Anchor = 1 };
+        var machine = new EvaluatorMachine();
+        var untracked = 10;
+        machine.Worker.Evaluator = _ => root.Anchor + untracked;
+        var published = new List<(int OldValue, int NewValue)>();
+        using var subscription = RecordResultChanges(machine, published);
+        context.AddService<ILifecycleHandler>(new AttachingHook(machine.Worker, () => untracked = 20));
+        root.Machine = machine;
+        var publishedOnAttach = published.Count;
+
+        // Act: the value returns to the one from before the attach.
+        untracked = 10;
+        new PropertyReference(machine.Worker, nameof(EvaluatorWorker.Result)).RecalculateDerivedProperty();
+
+        // Assert
+        Assert.Equal(0, publishedOnAttach);
+        Assert.Equal([(21, 11)], published.ToArray());
+    }
+
+    [Fact]
+    public void WhenARecalculationIsRequestedWhileTheSubjectAttaches_ThenTheChangeOfTheUntrackedStateIsPublished()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithParents();
+        var root = new EvaluatorRoot(context);
+        var machine = new EvaluatorMachine();
+        var untracked = 1;
+        machine.Worker.Evaluator = _ => untracked;
+        var published = new List<(int OldValue, int NewValue)>();
+        using var subscription = RecordResultChanges(machine, published);
+        context.AddService<ILifecycleHandler>(new AttachingHook(machine.Worker, () =>
+        {
+            untracked = 2;
+            new PropertyReference(machine.Worker, nameof(EvaluatorWorker.Result)).RecalculateDerivedProperty();
+        }));
+
+        // Act
+        root.Machine = machine;
+
+        // Assert
+        Assert.Equal([(1, 2)], published.ToArray());
+    }
+
+    [Fact]
+    public void WhenTheAttachEvaluationThrows_ThenTheFirstSuccessPublishesTheChangeFromTheValueBeforeTheAttach()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithParents();
+        var root = new EvaluatorRoot(context) { Anchor = 5 };
+        var machine = new EvaluatorMachine();
+        machine.Worker.Evaluator = _ => root.Anchor < 0 ? throw new InvalidOperationException("Not ready.") : root.Anchor;
+        var published = new List<(int OldValue, int NewValue)>();
+        using var subscription = RecordResultChanges(machine, published);
+        context.AddService<ILifecycleHandler>(new AttachingHook(machine.Worker, () => root.Anchor = -1));
+        root.Machine = machine;
+
+        // Act: the default of the type, which would equal the value of a property that never had one.
+        root.Anchor = 0;
+
+        // Assert
+        Assert.Equal([(5, 0)], published.ToArray());
+    }
+
+    [Fact]
+    public void WhenDependenciesSwitchAndTheirVersionsSumToTheSameValue_ThenTheChangeIsPublished()
+    {
+        // Arrange: the read of the root's anchor (version 0) is replaced by one of the other root's (version 0).
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithParents();
+        var root = new EvaluatorRoot(context) { Anchor = 5 };
+        var otherRoot = new EvaluatorRoot(context) { Anchor = 7 };
+        var machine = new EvaluatorMachine();
+        var usesOther = false;
+        machine.Worker.Evaluator = _ => usesOther ? otherRoot.Anchor : root.Anchor;
+        var published = new List<(int OldValue, int NewValue)>();
+        using var subscription = RecordResultChanges(machine, published);
+        context.AddService<ILifecycleHandler>(new AttachingHook(machine.Worker, () => usesOther = true));
+
+        // Act
+        root.Machine = machine;
+
+        // Assert
+        Assert.Equal([(5, 7)], published.ToArray());
+    }
+
+    [Fact]
+    public void WhenARootThatHoldsAChildAttachesAndASourceOfTheRootIsWrittenWhileTheChildAttaches_ThenTheChangeOfTheRootIsPublished()
+    {
+        // Arrange: the children of a root attach before the root itself.
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking();
+        var child = new Person();
+        var root = new Person { Father = child };
+        var published = new List<string>();
+        using var subscription = new PropertyReference(root, nameof(Person.FullName)).SubscribeInline(
+            (in SubjectPropertyChange change) => published.Add(Describe(change)));
+        context.AddService<ILifecycleHandler>(new AttachingHook(child, () => root.FirstName = "Ann"));
+
+        // Act
+        ((IInterceptorSubject)root).Context.AddFallbackContext(context);
+
+        // Assert
+        Assert.Equal(["FullName: NA -> Ann"], published);
+    }
+
+    [Fact]
+    public void WhenASubjectAttachesToAnotherGraphWhileItAttaches_ThenTheValueBeforeTheFirstAttachIsKept()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking();
+        var otherContext = InterceptorSubjectContext.Create().WithFullPropertyTracking();
+        var parent = new Person(context);
+        var otherParent = new Person(otherContext);
+        var child = new Person();
+        var published = new List<string>();
+        using var subscription = new PropertyReference(child, nameof(Person.FullName)).SubscribeInline(
+            (in SubjectPropertyChange change) => published.Add(Describe(change)));
+        context.AddService<ILifecycleHandler>(new AttachingHook(child, () =>
+        {
+            child.FirstName = "Ann";
+            otherParent.Father = child;
+        }));
+
+        // Act
+        parent.Father = child;
+
+        // Assert
+        Assert.Equal(["FullName: NA -> Ann"], published);
+    }
+
+    [Fact]
+    public void WhenAStructuralWriteChangesADerivedValueOnAttach_ThenTheDerivedChangeCarriesTheTimestampOfTheWrite()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithParents();
+        var root = new EvaluatorRoot(context) { Anchor = 1 };
+        var machine = new EvaluatorMachine();
+        machine.Worker.Evaluator = worker => worker.TryGetFirstParent<EvaluatorRoot>()?.Anchor ?? -1;
+        var changes = SubscribeToChanges(context);
+
+        // Act
+        root.Machine = machine;
+
+        // Assert
+        var machineChange = Assert.Single(changes, change => change.Property.Name == nameof(EvaluatorRoot.Machine));
+        var resultChange = Assert.Single(changes, change => change.Property.Name == nameof(EvaluatorWorker.Result));
+        Assert.Equal(machineChange.ChangedTimestamp, resultChange.ChangedTimestamp);
+    }
+
+    [Fact]
+    public void WhenADerivedPropertyWasAddedToTheSubject_ThenItsChangeWhileTheSubjectAttachesIsPublished()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking();
+        var parent = new Person(context);
+        var child = new Person();
+        ((IInterceptorSubject)child).AddProperties(new SubjectPropertyMetadata(
+            "Own", typeof(string), [new DerivedAttribute()], _ => "Own " + child.FirstName, null, isIntercepted: true, isDynamic: true));
+        var published = new List<string>();
+        using var subscription = new PropertyReference(child, "Own").SubscribeInline(
+            (in SubjectPropertyChange change) => published.Add(Describe(change)));
+        context.AddService<ILifecycleHandler>(new AttachingHook(child, () => child.FirstName = "Ann"));
+
+        // Act
+        parent.Father = child;
+
+        // Assert
+        Assert.Equal(["Own: Own  -> Own Ann"], published);
+    }
+
+    [Fact]
+    public void WhenAnAttachPublishedNothing_ThenItKeepsNoValueFromBeforeTheAttach()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking();
+        var parent = new Person(context);
+        var child = new Person { FirstName = "Ann" };
+
+        // Act
+        parent.Father = child;
+
+        // Assert
+        var data = new PropertyReference(child, nameof(Person.FullName)).TryGetDerivedPropertyData()!;
+        Assert.False(data.HasAttachBaseline);
+        Assert.Null(data.AttachBaseline);
     }
 
     private static IDisposable RecordResultChanges(EvaluatorMachine machine, List<(int OldValue, int NewValue)> published) =>

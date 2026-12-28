@@ -45,13 +45,14 @@ internal sealed class DerivedPropertyData
 
     /// <summary>
     /// The value of the getter before its subject's attach made the subject observable, valid while
-    /// <see cref="HasAttachBaseline"/> is set; the attach takes both. Read and written under lock(this).
+    /// <see cref="HasAttachBaseline"/> is set. The attach takes both, and keeps them until the first commit after it when
+    /// its own value differs. Read and written under lock(this).
     /// </summary>
     internal object? AttachBaseline;
 
     /// <summary>
-    /// <see cref="AttachBaseline"/> holds a value, and the dependencies hold what the baseline evaluation read. Read and
-    /// written under lock(this).
+    /// <see cref="AttachBaseline"/> holds a value. Before the attach, the dependencies hold what the baseline evaluation
+    /// read. Written under lock(this).
     /// </summary>
     internal bool HasAttachBaseline;
 

@@ -16,7 +16,8 @@ internal static class DerivedPropertyTestHelpers
     /// Whether the getter runs to record the value before its subject's attach. A test that counts, pauses or writes
     /// in the attach evaluation returns its value without doing so then.
     /// </summary>
-    public static bool IsAttachBaseline => DerivedPropertyOwnership.IsCapturingAttachBaseline;
+    public static bool IsAttachBaseline =>
+        DerivedPropertyRecorder.CurrentProperty is { } property && property.TryGetDerivedPropertyData() is { IsAttached: false };
 
     public static List<SubjectPropertyChange> SubscribeToChanges(IInterceptorSubjectContext context)
     {
