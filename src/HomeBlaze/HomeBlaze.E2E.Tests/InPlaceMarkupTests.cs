@@ -2,7 +2,6 @@ using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.E2E.Tests.Models;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
-using HomeBlaze.Storage.Internal.Templates;
 using Microsoft.Playwright;
 
 namespace HomeBlaze.E2E.Tests;
@@ -58,9 +57,9 @@ public class InPlaceMarkupTests
         // Arrange: the value has characters that markup has to encode.
         var (_, page) = await OpenPageAsync(content, live => (live.Text, live.Level) = ("a <b> & \"c\"", 42));
         var file = (MarkdownFile)_fixture.GetDemoFolder().Children[PageName];
-        var templates = MarkdownMarkup.GetRenderSegments(file.Children.Values, null, templates: new Dictionary<RenderExpression, MarkupTemplate?>());
-        Assert.Contains(templates, segment => segment.Template is not null);
-        var markups = MarkdownMarkup.GetRenderSegments(file.Children.Values, null).Select(segment => segment.Html!).ToArray();
+        var segments = MarkdownMarkup.GetRenderSegments(file.Children.Values);
+        Assert.Contains(segments, segment => !segment.Frames.IsDefault);
+        var markups = segments.Select(segment => segment.GetMarkup(null)!).ToArray();
 
         // Act
         var result = await page.EvaluateAsync<string[]>(

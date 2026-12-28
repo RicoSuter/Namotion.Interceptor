@@ -1,4 +1,5 @@
 using System.Text;
+using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Internal.Templates;
 
 namespace HomeBlaze.Storage.Tests.Templates;
@@ -9,7 +10,10 @@ public class MarkupTemplateReaderTests
     // </>, unchanged markup as [markup] and a value as {index}.
     private static string? Read(string markup)
     {
-        var frames = MarkupTemplateReader.Read(markup.Replace("{}", "\0", StringComparison.Ordinal));
+        // The text of an expression is its index. It is never evaluated here, so it needs no page.
+        var texts = markup.Split("{}");
+        var frames = MarkupTemplateReader.Read(
+            string.Join('\0', texts), [.. Enumerable.Range(0, texts.Length - 1).Select(index => new RenderExpression($"{index}", null!, null!))]);
         if (frames.IsDefault)
         {
             return null;
@@ -22,20 +26,20 @@ public class MarkupTemplateReaderTests
             switch (frame.Kind)
             {
                 case MarkupTemplateFrameKind.Markup:
-                    result.Append('[').Append(frame.Text).Append(']');
+                    result.Append('[').Append(frame.Name).Append(']');
                     break;
                 case MarkupTemplateFrameKind.Value:
-                    result.Append('{').Append(frame.ValueIndex).Append('}');
+                    result.Append('{').Append(Assert.Single(frame.Parts).Expression!.Text).Append('}');
                     break;
                 case MarkupTemplateFrameKind.OpenElement:
-                    result.Append('<').Append(frame.Text);
+                    result.Append('<').Append(frame.Name);
                     while (frames[index + 1].Kind == MarkupTemplateFrameKind.Attribute)
                     {
                         var attribute = frames[++index];
-                        result.Append(' ').Append(attribute.Text).Append("=\"");
+                        result.Append(' ').Append(attribute.Name).Append("=\"");
                         foreach (var part in attribute.Parts)
                         {
-                            result.Append(part.Text ?? $"{{{part.ValueIndex}}}");
+                            result.Append(part.Text ?? $"{{{part.Expression!.Text}}}");
                         }
 
                         result.Append('"');

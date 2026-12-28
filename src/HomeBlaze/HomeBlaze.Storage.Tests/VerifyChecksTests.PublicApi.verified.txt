@@ -320,15 +320,17 @@ namespace HomeBlaze.Storage.Internal
     }
     public static class MarkdownMarkup
     {
-        public static System.Collections.Generic.List<HomeBlaze.Storage.Internal.MarkdownRenderSegment> GetRenderSegments(System.Collections.Generic.IEnumerable<Namotion.Interceptor.IInterceptorSubject> children, HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone, bool groupsText = false, System.Collections.Generic.Dictionary<HomeBlaze.Storage.Internal.RenderExpression, HomeBlaze.Storage.Internal.Templates.MarkupTemplate?>? templates = null) { }
+        public static System.Collections.Generic.List<HomeBlaze.Storage.Internal.MarkdownRenderSegment> GetRenderSegments(System.Collections.Generic.IEnumerable<Namotion.Interceptor.IInterceptorSubject> children, bool groupsText = false) { }
     }
     public readonly struct MarkdownRenderSegment : System.IEquatable<HomeBlaze.Storage.Internal.MarkdownRenderSegment>
     {
-        public MarkdownRenderSegment(string? Html, Namotion.Interceptor.IInterceptorSubject? Widget, HomeBlaze.Storage.Internal.HtmlSegment? Start = null, HomeBlaze.Storage.Internal.Templates.MarkupTemplate? Template = null) { }
+        public MarkdownRenderSegment(string? Html, Namotion.Interceptor.IInterceptorSubject? Widget, HomeBlaze.Storage.Internal.HtmlSegment? Start = null, System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts = default, System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame> Frames = default) { }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame> Frames { get; init; }
         public string? Html { get; init; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts { get; init; }
         public HomeBlaze.Storage.Internal.HtmlSegment? Start { get; init; }
-        public HomeBlaze.Storage.Internal.Templates.MarkupTemplate? Template { get; init; }
         public Namotion.Interceptor.IInterceptorSubject? Widget { get; init; }
+        public string? GetMarkup(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Browsable(false)]
@@ -353,19 +355,13 @@ namespace HomeBlaze.Storage.Internal
 }
 namespace HomeBlaze.Storage.Internal.Templates
 {
-    public sealed class MarkupTemplate
-    {
-        public MarkupTemplate(System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame> frames, System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.RenderExpression> expressions) { }
-        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame> Frames { get; }
-        public string GetText(in HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame frame, HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone) { }
-    }
     public readonly struct MarkupTemplateFrame : System.IEquatable<HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame>
     {
-        public MarkupTemplateFrame(HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrameKind Kind, string? Text = null, int ValueIndex = -1, System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts = default) { }
+        public MarkupTemplateFrame(HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrameKind Kind, string? Name = null, System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts = default) { }
         public HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrameKind Kind { get; init; }
+        public string? Name { get; init; }
         public System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts { get; init; }
-        public string? Text { get; init; }
-        public int ValueIndex { get; init; }
+        public string GetText(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone) { }
     }
     public enum MarkupTemplateFrameKind
     {
@@ -377,9 +373,10 @@ namespace HomeBlaze.Storage.Internal.Templates
     }
     public readonly struct MarkupTemplatePart : System.IEquatable<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart>
     {
-        public MarkupTemplatePart(string? Text, int ValueIndex = -1) { }
+        public MarkupTemplatePart(string? Text, HomeBlaze.Storage.Internal.RenderExpression? Expression = null) { }
+        public HomeBlaze.Storage.Internal.RenderExpression? Expression { get; init; }
         public string? Text { get; init; }
-        public int ValueIndex { get; init; }
+        public string GetText(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone) { }
     }
 }
 namespace HomeBlaze.Storage.Metadata

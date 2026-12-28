@@ -698,7 +698,7 @@ public class MarkdownFileTests
             first => Assert.True(first.EndsWithBlock),
             error => Assert.Contains("markdown-block-error", error.Html),
             after => Assert.True(after.StartsWithBlock));
-        var markup = MarkdownMarkup.GetRenderSegments(markdown.Children.Values, timeZone: null).Select(segment => segment.Html).ToArray();
+        var markup = MarkdownMarkup.GetRenderSegments(markdown.Children.Values).Select(segment => segment.Html).ToArray();
         Assert.Equal(3, markup.Length);
         Assert.Contains("markdown-block-error", markup[1]);
     }

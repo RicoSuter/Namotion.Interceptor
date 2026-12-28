@@ -1,11 +1,36 @@
 using System.Collections.Immutable;
+using HomeBlaze.Components.Abstractions.TimeZones;
 
 namespace HomeBlaze.Storage.Internal.Templates;
 
-/// <summary>One step of rendering a <see cref="MarkupTemplate"/>.</summary>
+/// <summary>
+/// One step of rendering a block with values. The steps of a block are the same for every render, so that a changed value
+/// changes only the text or the attribute that shows it.
+/// </summary>
 /// <param name="Kind">What the frame renders.</param>
-/// <param name="Text">The markup, the name of the element or the name of the attribute, or null.</param>
-/// <param name="ValueIndex">The index of the expression in its block, for <see cref="MarkupTemplateFrameKind.Value"/>.</param>
-/// <param name="Parts">The parts of the value, for <see cref="MarkupTemplateFrameKind.Attribute"/>.</param>
+/// <param name="Name">The markup, the name of the element or the name of the attribute, or null.</param>
+/// <param name="Parts">The parts of the value of an attribute, or the expression of a value.</param>
 public readonly record struct MarkupTemplateFrame(
-    MarkupTemplateFrameKind Kind, string? Text = null, int ValueIndex = -1, ImmutableArray<MarkupTemplatePart> Parts = default);
+    MarkupTemplateFrameKind Kind, string? Name = null, ImmutableArray<MarkupTemplatePart> Parts = default)
+{
+    /// <summary>
+    /// Gets the text of a <see cref="MarkupTemplateFrameKind.Value"/> or of a <see cref="MarkupTemplateFrameKind.Attribute"/>.
+    /// Call it during the render, which records the values it reads.
+    /// </summary>
+    /// <param name="timeZone">The time zone of the viewer for dates, or null for the time zone of the server.</param>
+    public string GetText(ITimeZoneDisplay? timeZone)
+    {
+        if (Parts.Length < 2)
+        {
+            return Parts.IsEmpty ? string.Empty : Parts[0].GetText(timeZone);
+        }
+
+        var texts = new string[Parts.Length];
+        for (var index = 0; index < texts.Length; index++)
+        {
+            texts[index] = Parts[index].GetText(timeZone);
+        }
+
+        return string.Concat(texts);
+    }
+}
