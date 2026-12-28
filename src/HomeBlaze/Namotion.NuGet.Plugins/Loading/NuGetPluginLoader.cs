@@ -75,6 +75,7 @@ public class NuGetPluginLoader : IDisposable
     /// <summary>
     /// Resolves, downloads, validates, and loads the specified plugins and their transitive dependencies.
     /// </summary>
+    /// <exception cref="ArgumentException">A plugin is requested more than once, ignoring casing.</exception>
     public async Task<NuGetPluginLoadResult> LoadPluginsAsync(
         IEnumerable<NuGetPluginReference> plugins,
         CancellationToken cancellationToken)
@@ -82,6 +83,18 @@ public class NuGetPluginLoader : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         var pluginList = plugins.ToList();
+        var duplicateNames = pluginList
+            .GroupBy(plugin => plugin.PackageName, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToList();
+        if (duplicateNames.Count > 0)
+        {
+            throw new ArgumentException(
+                $"A plugin can be requested only once per call, ignoring casing. Requested more than once: {string.Join(", ", duplicateNames)}.",
+                nameof(plugins));
+        }
+
         var failures = new List<NuGetPluginFailure>();
 
         var hostResolver = _options.HostDependencies ?? new HostDependencyResolver([]);

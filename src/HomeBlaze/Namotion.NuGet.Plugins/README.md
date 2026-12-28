@@ -386,7 +386,7 @@ All failures are isolated to the affected plugin while other plugins continue lo
 ```csharp
 var result = await loader.LoadPluginsAsync(plugins, cancellationToken);
 
-// All failures are reported in the result:
+// Plugin-level failures are reported in the result:
 foreach (var failure in result.Failures)
 {
     logger.LogWarning("Plugin '{Plugin}' failed to load: {Reason}",
@@ -418,6 +418,10 @@ foreach (var plugin in result.LoadedPlugins)
         plugin.PackageName, plugin.PackageVersion, plugin.Assemblies.Count);
 }
 ```
+
+### Call-level failures (thrown)
+
+`LoadPluginsAsync` throws an `ArgumentException` that names the plugins when one is requested more than once in a call, also in another casing or another version, before it reads any feed. No plugin of the call loads.
 
 ## Reference Verification
 
@@ -691,7 +695,7 @@ The main entry point. Implements `IDisposable`.
 | Member | Description |
 |---|---|
 | `NuGetPluginLoader(options, logger?)` | Constructor. Logger is optional and defaults to `NullLogger`. |
-| `LoadPluginsAsync(plugins, cancellationToken)` | Resolves, validates, downloads, and loads the given plugin requests. Returns `NuGetPluginLoadResult`. |
+| `LoadPluginsAsync(plugins, cancellationToken)` | Resolves, validates, downloads, and loads the given plugin requests, each plugin once. Returns `NuGetPluginLoadResult`. |
 | `LoadedPlugins` | All currently loaded plugins. |
 | `GetTypes<T>()` | Finds all concrete types assignable to `T` across all loaded plugins. |
 | `GetTypes(predicate)` | Finds all types matching a predicate across all loaded plugins. |
