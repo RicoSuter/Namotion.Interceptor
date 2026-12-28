@@ -13,14 +13,15 @@ namespace Namotion.NuGet.Plugins.Tests.Resolution;
 internal sealed class FakeHttpFeed : IDisposable
 {
     private readonly HttpListener _listener = new();
-    private readonly string _packageDirectory;
+    private readonly List<(PackageIdentity Identity, string Version, byte[] Content)> _packages;
     private readonly string _baseUrl;
     private readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    /// <param name="packageDirectory">The folder with the packages to serve.</param>
+    /// <param name="packageDirectory">The folder with the packages to serve. Packages added to it later are not served.</param>
     public FakeHttpFeed(string packageDirectory)
     {
-        _packageDirectory = packageDirectory;
+        // Read once here, because a request can outlive the feed and would then hold a file open that the test deletes.
+        _packages = ReadPackages(packageDirectory);
 
         // A unique path keeps NuGet's user-wide HTTP cache, keyed by URL, from serving the responses of another feed.
         _baseUrl = $"http://127.0.0.1:{GetFreePort()}/{Guid.NewGuid():N}/";
@@ -110,8 +111,8 @@ internal sealed class FakeHttpFeed : IDisposable
             ["flat", var id, "index.json"] when GetPackages(id) is { Count: > 0 } packages =>
                 Json($$"""{"versions": [{{string.Join(", ", packages.Select(package => $"\"{package.Version.ToLowerInvariant()}\""))}}]}"""),
             ["flat", var id, var version, _] =>
-                GetPackages(id).FirstOrDefault(package => package.Version.Equals(version, StringComparison.OrdinalIgnoreCase)) is { Path: not null } package
-                    ? File.ReadAllBytes(package.Path)
+                GetPackages(id).FirstOrDefault(package => package.Version.Equals(version, StringComparison.OrdinalIgnoreCase)) is { Content: not null } package
+                    ? package.Content
                     : null,
             ["registration", var id, "index.json"] when GetPackages(id) is { Count: > 0 } packages => Json($$"""
                 {"items": [{"lower": "{{packages[0].Version}}", "upper": "{{packages[^1].Version}}", "items": [{{string.Join(", ", packages.Select(CreateRegistrationLeaf))}}]}]}
@@ -120,21 +121,26 @@ internal sealed class FakeHttpFeed : IDisposable
         };
     }
 
-    private string CreateRegistrationLeaf((PackageIdentity Identity, string Version, string Path) package)
+    private string CreateRegistrationLeaf((PackageIdentity Identity, string Version, byte[] Content) package)
     {
         return $$"""{"catalogEntry": {"id": "{{package.Identity.Id}}", "version": "{{package.Version}}", "listed": {{(UnlistedPackages.Contains(package.Identity) ? "false" : "true")}} } }""";
     }
 
-    private List<(PackageIdentity Identity, string Version, string Path)> GetPackages(string id)
+    private List<(PackageIdentity Identity, string Version, byte[] Content)> GetPackages(string id)
     {
-        return Directory.GetFiles(_packageDirectory, "*.nupkg")
+        return _packages.Where(package => package.Identity.Id.Equals(id, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    private static List<(PackageIdentity Identity, string Version, byte[] Content)> ReadPackages(string packageDirectory)
+    {
+        return Directory.GetFiles(packageDirectory, "*.nupkg")
             .Select(path =>
             {
-                using var reader = new PackageArchiveReader(path);
+                var content = File.ReadAllBytes(path);
+                using var reader = new PackageArchiveReader(new MemoryStream(content));
                 var identity = reader.GetIdentity();
-                return (Identity: identity, Version: identity.Version.ToNormalizedString(), Path: path);
+                return (Identity: identity, Version: identity.Version.ToNormalizedString(), Content: content);
             })
-            .Where(package => package.Identity.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
             .OrderBy(package => package.Identity.Version)
             .ToList();
     }
