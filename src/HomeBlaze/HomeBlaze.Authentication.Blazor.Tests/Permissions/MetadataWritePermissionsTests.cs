@@ -128,13 +128,7 @@ public class MetadataWritePermissionsTests
         var canWrite = graph.Permissions.CanReorder(device);
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
-        {
-            for (var i = 0; i < 100; i++)
-            {
-                canWrite &= graph.Permissions.CanReorder(device);
-            }
-        });
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => canWrite &= graph.Permissions.CanReorder(device));
 
         // Assert
         Assert.True(canWrite);

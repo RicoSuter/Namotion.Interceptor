@@ -11,6 +11,12 @@ internal sealed class ConnectedSystem : IAsyncDisposable
 {
     internal static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// A host that refuses every connection. Its port is outside the range that test servers get their free ports from, so
+    /// no speaker of a parallel test can answer on it.
+    /// </summary>
+    internal const string UnreachableHost = "127.0.0.1:1";
+
     private const int MaxStartAttempts = 5;
 
     /// <summary>

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Testing;
 using static HomeBlaze.Automation.Tests.Testing.RuleBuilder;
 
 namespace HomeBlaze.Automation.Tests.Runtime;
@@ -109,37 +110,20 @@ public class PropertyTriggerEngineTests
         engine.Activate([rule], [rule]);
         IReadOnlyList<CompiledRule> rules = [rule];
         IReadOnlySet<PropertyReference> unread = new HashSet<PropertyReference> { new(weather, nameof(TestSensor.Rain)) };
-        engine.OnTick(rules);
-        engine.ObserveReaders(rules, unread);
-        engine.GetNextDueAt(rules, Now);
+        void Tick()
+        {
+            engine.OnTick(rules);
+            engine.ObserveReaders(rules, unread);
+            engine.GetNextDueAt(rules, Now);
+        }
+
+        Tick();
 
         // Act
-        var allocated = MeasureTickAllocations(engine, rules, unread);
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(Tick);
 
         // Assert
         Assert.Equal(0, allocated);
-    }
-
-    // On a loaded runner, a one-time allocation of the runtime on the thread of the test can fall into a measurement. It
-    // falls into one round, while an allocation of the engine falls into every round, so the rounds end with the first one
-    // without any.
-    private static long MeasureTickAllocations(PropertyTriggerEngine engine, IReadOnlyList<CompiledRule> rules, IReadOnlySet<PropertyReference> unread)
-    {
-        var allocated = long.MaxValue;
-        for (var round = 0; round < 3 && allocated > 0; round++)
-        {
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var index = 0; index < 1000; index++)
-            {
-                engine.OnTick(rules);
-                engine.ObserveReaders(rules, unread);
-                engine.GetNextDueAt(rules, Now);
-            }
-
-            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        }
-
-        return allocated;
     }
 
     [Fact]
