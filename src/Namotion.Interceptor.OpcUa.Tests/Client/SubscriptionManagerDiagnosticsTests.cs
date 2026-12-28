@@ -718,6 +718,83 @@ public class SubscriptionManagerDiagnosticsTests
         Assert.DoesNotContain(monitoredItem, subscription.MonitoredItems);
     }
 
+    [Theory]
+    [InlineData(StatusCodes.BadNotSupported)]
+    [InlineData(StatusCodes.BadMonitoredItemFilterUnsupported)]
+    public async Task WhenPollingIsDisabledAndAnUnknownNodeAppearsWithoutSupportForSubscriptions_ThenItsItemIsRemovedOnce(uint statusCode)
+    {
+        // Arrange
+        var configuration = CreateConfiguration();
+        configuration.EnablePollingFallback = false;
+        await using var source = CreateClientSource(configuration: configuration);
+        var logger = new RecordingLogger();
+        await using var manager = CreateManager(
+            source,
+            new SubjectPropertyWriter(source, NullLogger.Instance),
+            configuration,
+            new ConcurrentQueue<Exception>(),
+            static (_, _) => Task.CompletedTask,
+            logger: logger);
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        var monitoredItem = CreateFailedNameItem(source, StatusCodes.BadNodeIdUnknown);
+        subscription.AddItem(monitoredItem);
+        manager.TrackMonitoredItem(monitoredItem);
+        manager.TryAddSubscription(subscription);
+        await manager.ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, CancellationToken.None);
+
+        // Act - as the creation filter does for an item that reports it at once.
+        monitoredItem.SetError(new ServiceResult(statusCode));
+        await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+        await manager.EscalatePersistentlyFailedItemsAsync(CancellationToken.None);
+
+        // Assert
+        Assert.DoesNotContain(monitoredItem, subscription.MonitoredItems);
+        Assert.False(manager.IsTracked(monitoredItem));
+        Assert.Equal(0, manager.MonitoredItemCount);
+        Assert.Single(logger.Errors, message => message.Contains("does not support subscriptions", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhenTheRemovalOfFailedItemsCreatesAnItemKeptForRetry_ThenTheItemCountsAsCreated()
+    {
+        // Arrange - one node does not support subscriptions, the other is created only at the second request, which the
+        // removal of the first one sends.
+        var configuration = CreateConfiguration();
+        configuration.EnableReadAfterWrite = false;
+        await using var source = CreateClientSource(configuration: configuration);
+        var channel = new FakeServerChannel(configuration.ResolvedTelemetryContext);
+        channel.GetMonitoredItemStatus = item =>
+            item.ItemToMonitor.NodeId == new NodeId("Unsupported", 2) ? StatusCodes.BadNotSupported :
+            channel.Count<CreateMonitoredItemsRequest>() == 1 ? StatusCodes.BadTooManyMonitoredItems :
+            StatusCodes.Good;
+        var (sessionManager, _) = ConnectToFakeServer(source, configuration, channel);
+        await using var _ = sessionManager;
+        var subject = new RegisteredSubject((TestRoot)source.RootSubject);
+        MonitoredItem[] monitoredItems =
+        [
+            CreateItem(subject.TryGetProperty(nameof(TestRoot.Name))!, "Unsupported"),
+            CreateItem(subject.TryGetProperty(nameof(TestRoot.Number_Unit))!, "Created")
+        ];
+
+        // Act
+        var result = await sessionManager.SubscriptionManager.CreateBatchedSubscriptionsAsync(
+            monitoredItems, sessionManager.CurrentSession!, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(2, channel.Count<CreateMonitoredItemsRequest>());
+        Assert.Equal((Created: 1, KeptForRetry: 0), result);
+        Assert.Equal(1, sessionManager.PollingManager!.PollingItemCount);
+
+        static MonitoredItem CreateItem(RegisteredSubjectProperty property, string nodeName) =>
+            new(NullTelemetryContext.Instance)
+            {
+                StartNodeId = new NodeId(nodeName, 2),
+                AttributeId = Opc.Ua.Attributes.Value,
+                DisplayName = nodeName,
+                Handle = property
+            };
+    }
+
     [Fact]
     public async Task WhenTwoPropertiesOfOneNodeAreEscalated_ThenBothArePolled()
     {

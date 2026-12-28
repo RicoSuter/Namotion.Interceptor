@@ -164,28 +164,6 @@ internal sealed class PollingManager : IAsyncDisposable
     }
 
     /// <summary>
-    /// Removes the property that <see cref="AddItem"/> added for <paramref name="monitoredItem"/>, if it is still
-    /// polled. Another property of the same node stays polled. Idempotent.
-    /// </summary>
-    public void RemoveItem(MonitoredItem monitoredItem)
-    {
-        if (monitoredItem.Handle is not RegisteredSubjectProperty property)
-        {
-            return;
-        }
-
-        var nodeId = monitoredItem.StartNodeId;
-        lock (_pollingItemsMutationLock)
-        {
-            if (_pollingItems.TryGetValue(nodeId, out var pollingItem))
-            {
-                RemovePropertiesUnderLock(nodeId, pollingItem, static (candidate, property) =>
-                    candidate.Reference == property.Reference, property);
-            }
-        }
-    }
-
-    /// <summary>
     /// Removes the polled properties of a detached subject. Idempotent.
     /// </summary>
     public void RemoveItemsForSubject(IInterceptorSubject subject)

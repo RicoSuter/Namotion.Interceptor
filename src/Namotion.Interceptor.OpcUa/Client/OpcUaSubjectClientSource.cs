@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
@@ -28,7 +29,11 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
     private volatile SubjectPropertyWriter? _propertyWriter;
     private OutboundWriter? _writer;
 
+    // Released only through ReleaseStructureLock. Never waited for under the context's lifecycle lock, see OnSubjectDetaching.
     private readonly SemaphoreSlim _structureLock = new(1, 1);
+
+    // Subjects detached while _structureLock was held, whose items and claims its holder removes before releasing it.
+    private readonly ConcurrentQueue<IInterceptorSubject> _pendingDetachedSubjects = new();
     private volatile CancellationTokenSource? _reconnectCts; // Cancelled by KillAsync to abort in-flight reconnection
     private int _disposed; // 0 = false, 1 = true (thread-safe via Interlocked)
 
@@ -39,6 +44,11 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
     // _subjectLoadBackoff. Both are changed only under _structureLock.
     private volatile bool _isSubjectLoaded;
     private readonly HealthCheckBackoff _subjectLoadBackoff;
+
+    // Whether a load ran outside the health loop's retry since the loop last waited for its interval: the first
+    // connect's load, which the loop's first check follows at once, or a reconnect's. It counts as the retry of the
+    // current check. Touched only by the first connect and the health loop.
+    private bool _isSubjectLoadAttemptedThisCheck;
 
     private long _reconnectStartedTimestamp; // 0 = not reconnecting, otherwise Stopwatch timestamp when reconnection started (for stall detection)
 
@@ -161,9 +171,91 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
         Diagnostics = new OpcUaClientDiagnostics(this, Metrics);
     }
 
+    /// <summary>
+    /// Removes the monitored and polled items of a detached subject. Runs under the context's lifecycle lock, before the
+    /// ownership manager releases the subject's claims.
+    /// </summary>
     private void OnSubjectDetaching(IInterceptorSubject subject)
     {
-        RemoveItemsForSubject(subject);
+        // Never blocks on _structureLock: its holder may be this thread, inside a structural write of a load, or a thread
+        // whose next structural write waits for the lifecycle lock this thread holds.
+        if (_structureLock.Wait(0))
+        {
+            try
+            {
+                _sessionManager?.SubscriptionManager.RemoveItemsForSubject(subject);
+            }
+            finally
+            {
+                ReleaseStructureLock();
+            }
+
+            return;
+        }
+
+        // Stops the subject's notifications at once. The holder may still track and claim for the subject, so it repeats
+        // the removal, and releases those claims, when it releases the lock.
+        _sessionManager?.SubscriptionManager.RemoveItemsForSubject(subject);
+        _pendingDetachedSubjects.Enqueue(subject);
+
+        // The holder may have released the lock between the first attempt and the enqueue, without seeing the subject.
+        if (_structureLock.Wait(0))
+        {
+            ReleaseStructureLock();
+        }
+    }
+
+    /// <summary>
+    /// Releases <c>_structureLock</c>, after removing the items and claims of the subjects detached while it was held.
+    /// </summary>
+    private void ReleaseStructureLock()
+    {
+        while (true)
+        {
+            try
+            {
+                RemovePendingDetachedSubjects();
+            }
+            finally
+            {
+                _structureLock.Release();
+            }
+
+            // A detach that enqueued after the removal above, and found the lock still held, leaves its subject to this.
+            if (_pendingDetachedSubjects.IsEmpty || !_structureLock.Wait(0))
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes the items and releases the claims of the subjects detached while <c>_structureLock</c> was held, which is
+    /// what a detach does once no holder can track or claim for the subject any more. Must be called under the lock.
+    /// </summary>
+    private void RemovePendingDetachedSubjects()
+    {
+        if (_pendingDetachedSubjects.IsEmpty)
+        {
+            return;
+        }
+
+        var subjects = new HashSet<IInterceptorSubject>(System.Collections.Generic.ReferenceEqualityComparer.Instance);
+        while (_pendingDetachedSubjects.TryDequeue(out var subject))
+        {
+            if (subjects.Add(subject))
+            {
+                _sessionManager?.SubscriptionManager.RemoveItemsForSubject(subject);
+            }
+        }
+
+        foreach (var property in _ownership.Properties)
+        {
+            if (subjects.Contains(property.Subject))
+            {
+                _ownership.ReleaseSource(property);
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -200,19 +292,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             ReconnectionMetrics.RecordInitialConnection();
             _logger.LogInformation("Connected to OPC UA server successfully.");
 
-            await _structureLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                var monitoredItems = await LoadSubjectFromServerAsync(session, cancellationToken).ConfigureAwait(false);
-                if (monitoredItems.Count > 0)
-                {
-                    await _sessionManager.CreateSubscriptionsAsync(monitoredItems, session, cancellationToken).ConfigureAwait(false);
-                }
-            }
-            finally
-            {
-                _structureLock.Release();
-            }
+            await LoadSubjectAndSubscribeAsync(sessionManager, session, cancellationToken).ConfigureAwait(false);
 
             _isStarted = true;
 
@@ -353,9 +433,16 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
     /// <summary>
     /// Browses the server from the root node, claims the properties it finds and returns their monitored items. A load
     /// that finds no root node or nothing to monitor, or that throws, advances the backoff of
-    /// <see cref="TryLoadSubjectIfDueAsync"/>. Must be called under <c>_structureLock</c>.
+    /// <see cref="TryLoadSubjectIfDueAsync"/>, and any load counts as the attempt of the current health check. Must be
+    /// called under <c>_structureLock</c>.
     /// </summary>
     internal async Task<IReadOnlyList<MonitoredItem>> LoadSubjectFromServerAsync(ISession session, CancellationToken cancellationToken)
+    {
+        _isSubjectLoadAttemptedThisCheck = true;
+        return await LoadSubjectCoreAsync(session, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<MonitoredItem>> LoadSubjectCoreAsync(ISession session, CancellationToken cancellationToken)
     {
         IReadOnlyList<MonitoredItem> monitoredItems;
         try
@@ -389,22 +476,56 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
     }
 
     /// <summary>
-    /// Loads the subject as <see cref="LoadSubjectFromServerAsync"/> does, unless the backoff after failed loads skips
-    /// this health check, then returns null. Must be called under <c>_structureLock</c>, once per health check.
+    /// Loads the subject as <see cref="LoadSubjectFromServerAsync"/> does and subscribes to what the load found, under
+    /// <c>_structureLock</c>. Used by the first connect.
+    /// </summary>
+    internal async Task LoadSubjectAndSubscribeAsync(SessionManager sessionManager, Session session, CancellationToken cancellationToken)
+    {
+        await _structureLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var monitoredItems = await LoadSubjectFromServerAsync(session, cancellationToken).ConfigureAwait(false);
+            if (monitoredItems.Count > 0)
+            {
+                await sessionManager.CreateSubscriptionsAsync(monitoredItems, session, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            ReleaseStructureLock();
+        }
+    }
+
+    /// <summary>
+    /// Loads the subject as <see cref="LoadSubjectFromServerAsync"/> does, unless another load already ran in this
+    /// health check or the backoff after failed loads skips it, then returns null. Must be called under
+    /// <c>_structureLock</c>, once per health check.
     /// </summary>
     internal async Task<IReadOnlyList<MonitoredItem>?> TryLoadSubjectIfDueAsync(ISession session, CancellationToken cancellationToken) =>
-        _subjectLoadBackoff.ShouldSkip()
+        _isSubjectLoadAttemptedThisCheck || _subjectLoadBackoff.ShouldSkip()
             ? null
-            : await LoadSubjectFromServerAsync(session, cancellationToken).ConfigureAwait(false);
+            : await LoadSubjectCoreAsync(session, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// Ends the current health check, before the health loop waits for its interval.
+    /// </summary>
+    internal void CompleteHealthCheck() => _isSubjectLoadAttemptedThisCheck = false;
 
     /// <summary>
     /// Creates the monitored items for a new session: from the owned properties once the subject is loaded, otherwise
-    /// by loading the subject. Must be called under <c>_structureLock</c>.
+    /// by loading the subject, whose backoff then starts over. Must be called under <c>_structureLock</c>.
     /// </summary>
-    internal async Task<IReadOnlyList<MonitoredItem>> CreateMonitoredItemsForSessionAsync(ISession session, CancellationToken cancellationToken) =>
-        _isSubjectLoaded
-            ? CreateMonitoredItemsForReconnection()
-            : await LoadSubjectFromServerAsync(session, cancellationToken).ConfigureAwait(false);
+    internal async Task<IReadOnlyList<MonitoredItem>> CreateMonitoredItemsForSessionAsync(ISession session, CancellationToken cancellationToken)
+    {
+        if (_isSubjectLoaded)
+        {
+            return CreateMonitoredItemsForReconnection();
+        }
+
+        // A new session is often a restarted server, which may have its nodes by now.
+        _subjectLoadBackoff.Reset();
+        return await LoadSubjectFromServerAsync(session, cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Creates MonitoredItems for reconnection from owned properties.
@@ -446,7 +567,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
 
                     if (currentSession is not null && sessionIsConnected && !isReconnecting)
                     {
-                        if (await HandleHealthySessionAsync(sessionManager, stoppingToken).ConfigureAwait(false))
+                        if (await HandleHealthySessionAsync(sessionManager, propertyWriter, stoppingToken).ConfigureAwait(false))
                         {
                             continue;
                         }
@@ -461,6 +582,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
                     }
                 }
 
+                CompleteHealthCheck();
                 await Task.Delay(_configuration.SubscriptionHealthCheckInterval, stoppingToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -470,6 +592,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             {
                 ReportBackgroundError(ex, stoppingToken);
                 _logger.LogError(ex, "Error during health check or session restart. Retrying after delay.");
+                CompleteHealthCheck();
                 try { await Task.Delay(_configuration.SubscriptionHealthCheckInterval, stoppingToken).ConfigureAwait(false); }
                 catch (OperationCanceledException) { return; }
             }
@@ -478,7 +601,12 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
         _logger.LogInformation("OPC UA client health loop has stopped.");
     }
 
-    private async Task<bool> HandleHealthySessionAsync(SessionManager sessionManager, CancellationToken cancellationToken)
+    /// <summary>
+    /// Runs one health check on a connected session that is not reconnecting. Returns true if the next check should run
+    /// at once instead of after the check interval.
+    /// </summary>
+    internal async Task<bool> HandleHealthySessionAsync(
+        SessionManager sessionManager, SubjectPropertyWriter propertyWriter, CancellationToken cancellationToken)
     {
         Interlocked.Exchange(ref _reconnectStartedTimestamp, 0);
 
@@ -498,9 +626,10 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             return sessionManager.IsConnected;
         }
 
-        if (!_isSubjectLoaded)
+        if (!_isSubjectLoaded &&
+            !await RetrySubjectLoadAsync(sessionManager, propertyWriter, cancellationToken).ConfigureAwait(false))
         {
-            await RetrySubjectLoadAsync(sessionManager, cancellationToken).ConfigureAwait(false);
+            return false;
         }
 
         await _subscriptionHealthMonitor.CheckAndHealSubscriptionsAsync(
@@ -518,15 +647,15 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
     /// <summary>
     /// Retries the load of a subject that no load has found yet, as the backoff allows, and subscribes and reads what
     /// it finds. If subscribing or reading fails, the session is cleared, so the reconnect sets up the subscriptions
-    /// from the properties the load claimed.
+    /// from the properties the load claimed. Returns false if the session is gone, then the check must not use it.
     /// </summary>
-    private async Task RetrySubjectLoadAsync(SessionManager sessionManager, CancellationToken cancellationToken)
+    private async Task<bool> RetrySubjectLoadAsync(
+        SessionManager sessionManager, SubjectPropertyWriter propertyWriter, CancellationToken cancellationToken)
     {
         var session = sessionManager.CurrentSession;
-        var propertyWriter = _propertyWriter;
-        if (session is null || propertyWriter is null)
+        if (session is null)
         {
-            return;
+            return false;
         }
 
         var isBuffering = false;
@@ -538,7 +667,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
                 var monitoredItems = await TryLoadSubjectIfDueAsync(session, cancellationToken).ConfigureAwait(false);
                 if (monitoredItems is not { Count: > 0 })
                 {
-                    return;
+                    return true;
                 }
 
                 _logger.LogInformation("Found {Count} OPC UA nodes to monitor on a retried load.", monitoredItems.Count);
@@ -550,16 +679,18 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             }
             finally
             {
-                _structureLock.Release();
+                ReleaseStructureLock();
             }
 
             await propertyWriter.LoadInitialStateAndResumeAsync(cancellationToken).ConfigureAwait(false);
+            return true;
         }
         catch (Exception ex) when (isBuffering && !cancellationToken.IsCancellationRequested)
         {
             ReportBackgroundError(ex, cancellationToken);
             _logger.LogError(ex, "Failed to subscribe to the OPC UA nodes of a retried load. Clearing session for manual reconnection.");
             await sessionManager.ClearSessionAsync(cancellationToken).ConfigureAwait(false);
+            return false;
         }
     }
 
@@ -677,7 +808,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             }
             finally
             {
-                _structureLock.Release();
+                ReleaseStructureLock();
             }
 
             await propertyWriter.LoadInitialStateAndResumeAsync(token).ConfigureAwait(false);
@@ -840,25 +971,15 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
         }
     }
 
-    private void Reset()
+    /// <summary>
+    /// Forgets what earlier connect attempts loaded, at the start of a new one.
+    /// </summary>
+    internal void Reset()
     {
         _isStarted = false;
         _isSubjectLoaded = false;
         _subjectLoadBackoff.Reset();
         CleanupPropertyData();
-    }
-
-    private void RemoveItemsForSubject(IInterceptorSubject subject)
-    {
-        _structureLock.Wait();
-        try
-        {
-            _sessionManager?.SubscriptionManager.RemoveItemsForSubject(subject);
-        }
-        finally
-        {
-            _structureLock.Release();
-        }
     }
 
     public async ValueTask DisposeAsync()
@@ -882,6 +1003,9 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
         // even if properties are reused across multiple source instances
         CleanupPropertyData();
         _ownership.Dispose();
+
+        // No detach reaches the source once the ownership is disposed, and the claims are gone with it.
+        _pendingDetachedSubjects.Clear();
         Dispose();
     }
 

@@ -124,7 +124,13 @@ internal sealed class SubscriptionHealthMonitor
             // Try to heal failed monitored items by reapplying the subscription changes
             await _applyChangesAsync(subscription, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (cancellationToken.IsCancellationRequested && ex is not OperationCanceledException)
+        {
+            // The SDK can report a cancellation as another exception. A stop is neither a failed heal nor a reason to
+            // back off.
+            throw new OperationCanceledException(ex.Message, ex, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             ReportErrorIfRunning(ex, cancellationToken);
             _logger.LogError(ex, "Failed to heal OPC UA subscription {Id}.", subscription.Id);

@@ -127,8 +127,11 @@ internal class SubscriptionManager : IAsyncDisposable
     /// Replaces the tracked subscriptions with new ones of <paramref name="session"/> holding
     /// <paramref name="monitoredItems"/>, and sorts out the items that failed to be created.
     /// </summary>
-    /// <returns>How many items were not created and are kept for the health monitor to retry.</returns>
-    public async Task<int> CreateBatchedSubscriptionsAsync(
+    /// <returns>
+    /// How many tracked items were created, and how many were not and are kept for the health monitor to retry, once the
+    /// failed items were sorted out.
+    /// </returns>
+    public async Task<(int Created, int KeptForRetry)> CreateBatchedSubscriptionsAsync(
         IReadOnlyList<MonitoredItem> monitoredItems,
         Session session,
         CancellationToken cancellationToken)
@@ -149,6 +152,7 @@ internal class SubscriptionManager : IAsyncDisposable
         // during the window between flag reset and collection clearing (defense-in-depth).
         _shuttingDown = false;
 
+        var created = 0;
         var keptForRetry = 0;
         var itemCount = monitoredItems.Count;
         var maxItemsPerSubscription = _configuration.MaxItemsPerSubscription;
@@ -185,7 +189,23 @@ internal class SubscriptionManager : IAsyncDisposable
                 TrackMonitoredItem(item);
             }
 
-            keptForRetry += await ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, cancellationToken).ConfigureAwait(false);
+            await ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, cancellationToken).ConfigureAwait(false);
+
+            // Counted after the filter, whose ApplyChanges for the items it removed can create items it kept.
+            foreach (var item in subscription.MonitoredItems)
+            {
+                if (IsTracked(item))
+                {
+                    if (SubscriptionHealthMonitor.IsUnhealthy(item))
+                    {
+                        keptForRetry++;
+                    }
+                    else
+                    {
+                        created++;
+                    }
+                }
+            }
 
             // Register properties with ReadAfterWriteManager now that we know revised sampling intervals
             RegisterPropertiesWithReadAfterWriteManager(subscription);
@@ -194,7 +214,7 @@ internal class SubscriptionManager : IAsyncDisposable
             TryAddSubscription(subscription);
         }
 
-        return keptForRetry;
+        return (created, keptForRetry);
     }
 
     /// <summary>
@@ -538,7 +558,8 @@ internal class SubscriptionManager : IAsyncDisposable
     /// <summary>
     /// Removes the given items from the SDK subscription and applies the change (tolerating an
     /// ApplyChanges failure), then hands the polled items to the polling manager. Only for callers
-    /// that hold the source's structure lock, which keeps a subject detach out of the hand-off.
+    /// that hold the source's structure lock, whose release removes the items of a subject detached
+    /// during the hand-off again.
     /// </summary>
     internal async Task RemoveAndFallBackToPollingAsync(
         Subscription subscription,
@@ -588,19 +609,17 @@ internal class SubscriptionManager : IAsyncDisposable
     /// Escalates a retryable item that keeps failing past <see cref="MaxHealAttemptsBeforeEscalation"/>
     /// to polling instead of retrying forever, and an item whose node turns out not to support subscriptions
     /// at once. An item whose node is unknown, which polling cannot read either, and an item without a status
-    /// of its own, which the whole batch's failure left behind, are never escalated. Runs only when polling is
-    /// enabled; reconnect clears the polling set and re-attempts every item, so escalation is not permanent.
+    /// of its own, which the whole batch's failure left behind, are never escalated. With polling disabled an
+    /// item whose node does not support subscriptions is removed, as at its creation, and nothing is escalated.
+    /// Reconnect clears the polling set and re-attempts every item, so neither is permanent.
     /// </summary>
     public async Task EscalatePersistentlyFailedItemsAsync(CancellationToken cancellationToken)
     {
-        if (!_configuration.EnablePollingFallback || _pollingManager is null)
-        {
-            return;
-        }
-
+        var pollingManager = _configuration.EnablePollingFallback ? _pollingManager : null;
         foreach (var subscription in _subscriptions.Keys)
         {
             List<MonitoredItem>? toEscalate = null;
+            List<MonitoredItem>? toRemove = null;
 
             foreach (var monitoredItem in subscription.MonitoredItems)
             {
@@ -613,13 +632,30 @@ internal class SubscriptionManager : IAsyncDisposable
                     continue;
                 }
 
-                if (!IsTracked(monitoredItem)
+                // Matches the creation filter: retrying cannot make the node support subscriptions.
+                if (IsTracked(monitoredItem) &&
+                    IsSubscriptionUnsupported(monitoredItem.Status.Error?.StatusCode ?? StatusCodes.Good))
+                {
+                    if (pollingManager is null)
+                    {
+                        (toRemove ??= []).Add(monitoredItem);
+                    }
+                    else
+                    {
+                        (toEscalate ??= []).Add(monitoredItem);
+                    }
+
+                    continue;
+                }
+
+                if (pollingManager is null
+                    || !IsTracked(monitoredItem)
                     || !SubscriptionHealthMonitor.IsRetryable(monitoredItem)
                     || SubscriptionHealthMonitor.IsNodeUnknown(monitoredItem)
                     || SubscriptionHealthMonitor.HasNoStatus(monitoredItem))
                 {
-                    // An untracked item belongs to a detached subject, and escalating it would register that subject's
-                    // property for polling. A runtime transition to permanent-bad is left in the subscription until
+                    // Without polling there is nothing to escalate to. An untracked item belongs to a detached subject,
+                    // and escalating it would register that subject's property for polling. A runtime transition to permanent-bad is left in the subscription until
                     // reconnect. An unknown node fails a read as it fails a subscription, so it stays subscribed and is
                     // retried until it appears. An item without a status failed with its whole request, which polling
                     // does not fix either. Either way drop any heal counter, so an item that later fails for another
@@ -631,13 +667,6 @@ internal class SubscriptionManager : IAsyncDisposable
                     continue;
                 }
 
-                // Matches the creation filter: retrying cannot make the node support subscriptions.
-                if (IsSubscriptionUnsupported(monitoredItem.Status.Error?.StatusCode ?? StatusCodes.Good))
-                {
-                    (toEscalate ??= []).Add(monitoredItem);
-                    continue;
-                }
-
                 var attempts = _healAttempts.AddOrUpdate(monitoredItem.ClientHandle, 1, static (_, current) => current + 1);
 
                 if (ShouldEscalateToPolling(attempts, MaxHealAttemptsBeforeEscalation))
@@ -646,7 +675,12 @@ internal class SubscriptionManager : IAsyncDisposable
                 }
             }
 
-            if (toEscalate is not { Count: > 0 })
+            if (toRemove is not null)
+            {
+                await RemoveUnsupportedItemsAsync(subscription, toRemove, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (toEscalate is null || pollingManager is null)
             {
                 continue;
             }
@@ -685,7 +719,7 @@ internal class SubscriptionManager : IAsyncDisposable
                     {
                         if (_escalatingItems.Remove(monitoredItem.ClientHandle))
                         {
-                            _pollingManager.AddItem(monitoredItem);
+                            pollingManager.AddItem(monitoredItem);
                             escalatedCount++;
                         }
                     }
@@ -710,6 +744,26 @@ internal class SubscriptionManager : IAsyncDisposable
                     escalatedCount, subscription.Id);
             }
         }
+    }
+
+    /// <summary>
+    /// Untracks the items, whose nodes do not support subscriptions, and removes them from the subscription.
+    /// </summary>
+    private async Task RemoveUnsupportedItemsAsync(Subscription subscription, List<MonitoredItem> items, CancellationToken cancellationToken)
+    {
+        foreach (var monitoredItem in items)
+        {
+            _healAttempts.TryRemove(monitoredItem.ClientHandle, out _);
+            TryRemoveMonitoredItem(monitoredItem.ClientHandle);
+            _logger.LogError(
+                "OPC UA monitored item {DisplayName} does not support subscriptions ({Status}) and polling is disabled; removing it.",
+                monitoredItem.DisplayName, monitoredItem.Status.Error?.StatusCode);
+        }
+
+        await RemoveFromSubscriptionAsync(subscription, items, cancellationToken).ConfigureAwait(false);
+
+        // That ApplyChanges also retries the other failed items of the subscription.
+        RegisterRecoveredItems(subscription);
     }
 
     /// <summary>
@@ -899,17 +953,6 @@ internal class SubscriptionManager : IAsyncDisposable
 
             _escalatingItems[clientHandle] = monitoredItem.Property;
             return true;
-        }
-    }
-
-    /// <summary>
-    /// Ends the escalation of an item. Returns false if a subject detach removed the claim first.
-    /// </summary>
-    private bool TryReleaseEscalationClaim(uint clientHandle)
-    {
-        lock (_trackingMutationLock)
-        {
-            return _escalatingItems.Remove(clientHandle);
         }
     }
 

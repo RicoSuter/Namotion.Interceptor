@@ -1,6 +1,9 @@
+using System.Reflection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.OpcUa.Client;
+using Namotion.Interceptor.OpcUa.Client.Connection;
 using Namotion.Interceptor.OpcUa.Tests.Integration.Testing;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
@@ -19,9 +22,11 @@ internal static class ClientSourceTestFactory
     /// <c>ConnectorMetrics.MarkStarted</c> without a server.
     /// </param>
     /// <param name="configuration">The client configuration, or <c>null</c> for the default one.</param>
+    /// <param name="logger">The logger of the source, or <c>null</c> for none.</param>
     internal static OpcUaSubjectClientSource CreateClientSource(
         bool withPropertyTracking = true,
-        OpcUaClientConfiguration? configuration = null)
+        OpcUaClientConfiguration? configuration = null,
+        ILogger? logger = null)
     {
         var context = InterceptorSubjectContext
             .Create()
@@ -34,7 +39,27 @@ internal static class ClientSourceTestFactory
         }
 
         var root = new TestRoot(context);
-        return new OpcUaSubjectClientSource(root, configuration ?? CreateConfiguration(), NullLogger.Instance);
+        return new OpcUaSubjectClientSource(root, configuration ?? CreateConfiguration(), logger ?? NullLogger.Instance);
+    }
+
+    /// <summary>
+    /// Connects <paramref name="source"/> to a session that <paramref name="channel"/> answers, as a connect does, with
+    /// a session manager and a property writer of its own.
+    /// </summary>
+    /// <param name="source">The source to connect.</param>
+    /// <param name="configuration">The configuration <paramref name="source"/> was created with.</param>
+    /// <param name="channel">The channel that answers the session's requests.</param>
+    internal static (SessionManager SessionManager, SubjectPropertyWriter PropertyWriter) ConnectToFakeServer(
+        OpcUaSubjectClientSource source, OpcUaClientConfiguration configuration, FakeServerChannel channel)
+    {
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        var sessionManager = new SessionManager(
+            source, propertyWriter, configuration, source.PollingMetrics, source.ReadAfterWriteMetrics, NullLogger.Instance);
+        sessionManager.SetSession(channel.CreateSession());
+        typeof(OpcUaSubjectClientSource)
+            .GetField("_sessionManager", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(source, sessionManager);
+        return (sessionManager, propertyWriter);
     }
 
     internal static OpcUaClientConfiguration CreateConfiguration(

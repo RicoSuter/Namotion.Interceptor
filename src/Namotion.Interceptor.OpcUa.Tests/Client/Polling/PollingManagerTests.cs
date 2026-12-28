@@ -58,46 +58,6 @@ public class PollingManagerTests
     }
 
     [Fact]
-    public async Task WhenAnItemIsRemoved_ThenOnlyThePollingItemOfItsPropertyIsRemoved()
-    {
-        // Arrange - two properties mapped to the same node.
-        await using var source = CreateClientSource();
-        var subject = new RegisteredSubject((TestRoot)source.RootSubject);
-        var polledItem = new MonitoredItem(NullTelemetryContext.Instance)
-        {
-            StartNodeId = new NodeId("Name", 2),
-            AttributeId = Opc.Ua.Attributes.Value,
-            Handle = subject.TryGetProperty(nameof(TestRoot.Name))!
-        };
-        var otherItem = new MonitoredItem(NullTelemetryContext.Instance)
-        {
-            StartNodeId = new NodeId("Name", 2),
-            AttributeId = Opc.Ua.Attributes.Value,
-            Handle = subject.TryGetProperty(nameof(TestRoot.Number))!
-        };
-        await using var manager = new PollingManager(
-            source,
-            sessionProvider: () => default,
-            new SubjectPropertyWriter(source, NullLogger.Instance),
-            CreateConfiguration(),
-            new PollingMetrics(),
-            reportError: static _ => { },
-            NullLogger.Instance);
-        manager.AddItem(polledItem);
-        manager.AddItem(otherItem);
-
-        // Act
-        manager.RemoveItem(otherItem);
-        var countAfterRemovingTheOtherItem = manager.PollingItemCount;
-        manager.RemoveItem(polledItem);
-        manager.RemoveItem(polledItem);
-
-        // Assert
-        Assert.Equal(1, countAfterRemovingTheOtherItem);
-        Assert.Equal(0, manager.PollingItemCount);
-    }
-
-    [Fact]
     public async Task WhenTwoPropertiesShareANode_ThenEachPollReadsTheNodeOnceAndUpdatesBoth()
     {
         // Arrange
@@ -169,6 +129,84 @@ public class PollingManagerTests
         Assert.Equal(1, manager.PollingItemCount);
         Assert.Equal("polled", root.Name);
         Assert.NotEqual("polled", otherSubject.Name);
+    }
+
+    [Fact]
+    public async Task WhenAPolledValueHasAnotherTypeThanItsProperty_ThenItIsConvertedWithTheValueConverter()
+    {
+        // Arrange
+        await using var source = CreateClientSource();
+        var root = (TestRoot)source.RootSubject;
+        var session = CreateSession(nodesToRead =>
+            nodesToRead.Select(_ => new DataValue { Value = 1.5d, SourceTimestamp = DateTime.UtcNow, StatusCode = StatusCodes.Good }));
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        await propertyWriter.LoadInitialStateAndResumeAsync(CancellationToken.None);
+        await using var manager = CreatePollingManager(source, session.Object, propertyWriter);
+        manager.AddItem(CreateItem(root, nameof(TestRoot.Number), "Number"));
+
+        // Act
+        await manager.PollItemsAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(1.5m, root.Number);
+    }
+
+    [Fact]
+    public async Task WhenAPropertyIsAddedToAPolledNodeDuringAPoll_ThenTheNextPollWritesTheNodesValueToIt()
+    {
+        // Arrange
+        await using var source = CreateClientSource();
+        var root = (TestRoot)source.RootSubject;
+        PollingManager? manager = null;
+        var addedItem = CreateItem(root, nameof(TestRoot.Number_Unit), "Shared");
+        var session = CreateSession(nodesToRead =>
+        {
+            // After the poll took its snapshot of the node's entry and before it writes the value read.
+            manager!.AddItem(addedItem);
+            return nodesToRead.Select(_ => new DataValue { Value = "polled", SourceTimestamp = DateTime.UtcNow, StatusCode = StatusCodes.Good });
+        });
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        await propertyWriter.LoadInitialStateAndResumeAsync(CancellationToken.None);
+        await using var pollingManager = manager = CreatePollingManager(source, session.Object, propertyWriter);
+        manager.AddItem(CreateItem(root, nameof(TestRoot.Name), "Shared"));
+
+        // Act
+        await manager.PollItemsAsync(CancellationToken.None);
+        await manager.PollItemsAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal(("polled", "polled"), (root.Name, root.Number_Unit));
+        Assert.Equal(2, manager.PollingItemCount);
+    }
+
+    [Fact]
+    public async Task WhenAPolledPropertyIsDetachedDuringAPoll_ThenTheValueReadIsNotWrittenToIt()
+    {
+        // Arrange
+        await using var source = CreateClientSource();
+        var root = (TestRoot)source.RootSubject;
+        var otherSubject = new TestRoot(source.RootSubject.Context);
+        PollingManager? manager = null;
+        var session = CreateSession(nodesToRead =>
+        {
+            // After the poll took its snapshot of the node's entry and before it writes the value read.
+            manager!.RemoveItemsForSubject(otherSubject);
+            return nodesToRead.Select(_ => new DataValue { Value = "polled", SourceTimestamp = DateTime.UtcNow, StatusCode = StatusCodes.Good });
+        });
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        await propertyWriter.LoadInitialStateAndResumeAsync(CancellationToken.None);
+        await using var pollingManager = manager = CreatePollingManager(source, session.Object, propertyWriter);
+        manager.AddItem(CreateItem(root, nameof(TestRoot.Name), "Shared"));
+        manager.AddItem(CreateItem(otherSubject, nameof(TestRoot.Name), "Shared"));
+
+        // Act
+        await manager.PollItemsAsync(CancellationToken.None);
+        await manager.PollItemsAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal("polled", root.Name);
+        Assert.NotEqual("polled", otherSubject.Name);
+        Assert.Equal(1, manager.PollingItemCount);
     }
 
     [Fact]

@@ -453,6 +453,49 @@ public class SubscriptionHealthMonitorTests
         Assert.Equal([1, 2, 4, 8, 16], checks.RetriedChecks);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenAStopCancelsTheHeal_ThenItNeitherLogsAnErrorNorAdvancesTheBackoff(bool isReportedAsServiceResult)
+    {
+        // Arrange - a failed heal leaves a gap of one check, after which the next check retries.
+        using var stop = new CancellationTokenSource();
+        var logger = new RecordingLogger();
+        var attempts = 0;
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(CreateMonitoredItem(StatusCodes.BadNodeIdUnknown, created: false));
+        var monitor = new SubscriptionHealthMonitor(
+            logger,
+            static _ => { },
+            DefaultCheckInterval,
+            applyChangesAsync: (_, _) =>
+            {
+                switch (++attempts)
+                {
+                    case 1:
+                        throw new ServiceResultException(StatusCodes.BadServerHalted);
+                    case 2:
+                        stop.Cancel();
+                        throw isReportedAsServiceResult
+                            ? new ServiceResultException(StatusCodes.BadRequestInterrupted)
+                            : new OperationCanceledException(stop.Token);
+                    default:
+                        return Task.CompletedTask;
+                }
+            });
+        await monitor.CheckAndHealSubscriptionsAsync([subscription], static _ => true, onItemsRecovered: null, CancellationToken.None);
+
+        // Act
+        var error = await Record.ExceptionAsync(() =>
+            monitor.CheckAndHealSubscriptionsAsync([subscription], static _ => true, onItemsRecovered: null, stop.Token));
+        await monitor.CheckAndHealSubscriptionsAsync([subscription], static _ => true, onItemsRecovered: null, CancellationToken.None);
+
+        // Assert
+        Assert.IsAssignableFrom<OperationCanceledException>(error);
+        Assert.Equal(3, attempts);
+        Assert.Single(logger.Errors);
+    }
+
     [Fact]
     public async Task WhenTheSubjectOfAFailedItemIsDetachedDuringAHeal_ThenNoRecoveryIsReported()
     {
