@@ -215,6 +215,14 @@ internal class SubscriptionManager : IAsyncDisposable
                 var item = notification.MonitoredItems[i];
                 if (_monitoredItems.TryGetValue(item.ClientHandle, out var monitoredItem))
                 {
+                    if (item.Value.StatusCode.CodeBits == StatusCodes.BadNodeIdUnknown)
+                    {
+                        // Keeps the last value, like a failed read. The item may stay silent even after the node
+                        // returned, so it is marked as failed for the health monitor to create it again.
+                        subscription.FindItemByClientHandle(item.ClientHandle)?.SetError(new ServiceResult(StatusCodes.BadNodeIdUnknown));
+                        continue;
+                    }
+
                     changes.Add(new NotificationUpdate(
                         monitoredItem,
                         _configuration.ValueConverter.ConvertToPropertyValue(item.Value.Value, monitoredItem.Property),
@@ -374,7 +382,7 @@ internal class SubscriptionManager : IAsyncDisposable
     /// <summary>
     /// Creates the items of a new subscription and sorts out the ones the server rejected one by one.
     /// </summary>
-    /// <exception cref="ServiceResultException">The request itself failed.</exception>
+    /// <exception cref="ServiceResultException">A request itself failed.</exception>
     internal async Task ApplyChangesAndFilterFailedMonitoredItemsAsync(
         Subscription subscription,
         CancellationToken cancellationToken)
@@ -433,7 +441,9 @@ internal class SubscriptionManager : IAsyncDisposable
 
         if (removedItems is { Count: > 0 })
         {
-            await RemoveAndFallBackToPollingAsync(subscription, removedItems, polledItems ?? [], cancellationToken).ConfigureAwait(false);
+            // Applying the removal also creates the items kept for retry, so its failure fails the connect as well.
+            await RemoveAndFallBackToPollingAsync(
+                subscription, removedItems, polledItems ?? [], cancellationToken, throwOnFailure: true).ConfigureAwait(false);
         }
 
         if (removedItems?.Count > 0 || keptForRetry > 0)
@@ -487,14 +497,15 @@ internal class SubscriptionManager : IAsyncDisposable
     }
 
     /// <summary>
-    /// Removes the given items from the SDK subscription and applies the change (tolerating an
-    /// ApplyChanges failure), then hands the polled items to the polling manager.
+    /// Removes the given items from the SDK subscription and applies the change (tolerating an ApplyChanges
+    /// failure unless <paramref name="throwOnFailure"/> is set), then hands the polled items to the polling manager.
     /// </summary>
     internal async Task RemoveAndFallBackToPollingAsync(
         Subscription subscription,
         IReadOnlyList<MonitoredItem> toRemove,
         IReadOnlyList<MonitoredItem> toPoll,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool throwOnFailure = false)
     {
         foreach (var monitoredItem in toRemove)
         {
@@ -508,7 +519,7 @@ internal class SubscriptionManager : IAsyncDisposable
         {
             await _applyChangesAsync(subscription, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!throwOnFailure)
         {
             ReportErrorIfRunning(ex, cancellationToken);
             _logger.LogWarning(ex, "ApplyChanges after removing failed OPC UA monitored items failed. Continuing with the remaining items.");

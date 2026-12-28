@@ -498,7 +498,8 @@ builder.Services.AddOpcUaSubjectClientSource(
 - With polling disabled there is nothing better to escalate to, so the item keeps being retried and recovers on its own once the node returns; it is never dropped.
 - Nodes that do not support subscriptions (`BadNotSupported`, `BadMonitoredItemFilterUnsupported`) fall back to polling immediately when enabled.
 - An item that cannot be created because the server does not know its node (`BadNodeIdUnknown`) is not escalated, because polling cannot read it either. It stays subscribed and is retried until the server has the node.
-- While unknown nodes are the only failures of a subscription, it is retried at doubling gaps of up to 60 health checks (five minutes at the default interval), until one of them recovers.
+- The same applies when the server reports `BadNodeIdUnknown` for a subscribed node, for example because it deleted the node: the property keeps its last value, and the item is deleted and created again once the server has the node. A server that deletes a node without reporting it goes unnoticed until the next reconnect that creates new subscriptions.
+- While unknown nodes are the only failures of a subscription, it is retried at doubling gaps of up to 60 health checks (five minutes at the default interval). The gaps start over when a node recovers or another one becomes unknown.
 - Skips permanent design-time errors (`BadAttributeIdInvalid`, `BadIndexRangeInvalid`).
 - A request to create monitored items that fails as a whole, for example with a timeout, fails the connect instead. It is retried with a new session until it succeeds, because without the items the client would stay connected and receive nothing.
 - Reconnect re-attempts a real subscription for every item, so escalation to polling is not permanent.
