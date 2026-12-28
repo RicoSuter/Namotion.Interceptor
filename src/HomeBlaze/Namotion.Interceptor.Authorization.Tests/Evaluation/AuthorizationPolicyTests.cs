@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Namotion.Interceptor.Authorization.Tests.Models;
 using Namotion.Interceptor.Registry.Paths;
+using Namotion.Interceptor.Testing;
 using static Namotion.Interceptor.Authorization.Tests.Policies;
 using static Namotion.Interceptor.Authorization.Tests.TestGraph;
 
@@ -355,14 +356,17 @@ public class AuthorizationPolicyTests
         var policy = Policies.Compile(
             [Role("Reader", allow: [Rule(Read, paths: ["*/**"])], deny: [Rule(Read, tags: ["secret"])])], ["Reader"], [], provider, root: home);
         Assert.True(policy.CanRead(member));
-        throws = true;
-        Assert.Throws<InvalidOperationException>(() => explain ? policy.Explain(member, PermissionAction.Read).IsAllowed : policy.CanRead(member));
-        throws = false;
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var canRead = policy.CanRead(member);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var canRead = false;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(
+            () => canRead = policy.CanRead(member),
+            prepare: () =>
+            {
+                throws = true;
+                Assert.Throws<InvalidOperationException>(() => explain ? policy.Explain(member, PermissionAction.Read).IsAllowed : policy.CanRead(member));
+                throws = false;
+            });
 
         // Assert
         Assert.True(canRead);
@@ -380,9 +384,8 @@ public class AuthorizationPolicyTests
         Assert.True(policy.CanWrite(member));
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var canWrite = policy.CanWrite(member);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var canWrite = false;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => canWrite = policy.CanWrite(member));
 
         // Assert
         Assert.True(canWrite);
