@@ -371,20 +371,17 @@ internal class SubscriptionManager : IAsyncDisposable
             transferredSubscriptions.Count, removedCount);
     }
 
+    /// <summary>
+    /// Creates the items of a new subscription and sorts out the ones the server rejected one by one.
+    /// </summary>
+    /// <exception cref="ServiceResultException">The request itself failed.</exception>
     internal async Task ApplyChangesAndFilterFailedMonitoredItemsAsync(
         Subscription subscription,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            await _applyChangesAsync(subscription, cancellationToken).ConfigureAwait(false);
-        }
-        catch (ServiceResultException error)
-        {
-            ReportErrorIfRunning(error, cancellationToken);
-            _logger.LogWarning(error, "ApplyChanges failed for a batch; attempting to keep valid OPC UA monitored items by removing failed ones.");
-        }
-
+        // A failure of the request fails the connect, which is retried with a new session. The server may have created
+        // items before the response was lost, and repeating the request in this session would create them twice.
+        await _applyChangesAsync(subscription, cancellationToken).ConfigureAwait(false);
         await FilterOutFailedMonitoredItemsAsync(subscription, cancellationToken).ConfigureAwait(false);
     }
 

@@ -498,6 +498,7 @@ builder.Services.AddOpcUaSubjectClientSource(
 - With polling disabled there is nothing better to escalate to, so the item keeps being retried and recovers on its own once the node returns; it is never dropped.
 - Nodes that do not support subscriptions (`BadNotSupported`, `BadMonitoredItemFilterUnsupported`) fall back to polling immediately when enabled.
 - Skips permanent design-time errors (`BadNodeIdUnknown`, `BadAttributeIdInvalid`, `BadIndexRangeInvalid`).
+- A request to create monitored items that fails as a whole, for example with a timeout, fails the connect instead. It is retried with a new session until it succeeds, because without the items the client would stay connected and receive nothing.
 - Reconnect re-attempts a real subscription for every item, so escalation to polling is not permanent.
 - Health checks run at configurable intervals (minimum: 1 second, default: 5 seconds).
 

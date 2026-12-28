@@ -357,128 +357,33 @@ public class SubscriptionManagerDiagnosticsTests
     }
 
     [Fact]
-    public async Task WhenPrimaryApplyChangesThrows_ThenSourceReportsExactFailureOnceAndFallsBack()
+    public async Task WhenTheRequestToCreateItemsFails_ThenItThrowsSoTheConnectIsRetriedWithANewSession()
     {
-        // Arrange
-        var error = new ServiceResultException(StatusCodes.BadUnexpectedError, "primary apply failed");
+        // Arrange - a request that fails as a whole leaves its items without a status of their own.
+        var error = new ServiceResultException(StatusCodes.BadRequestTimeout, "create failed");
         var configuration = CreateConfiguration();
         await using var source = CreateClientSource(configuration: configuration);
-        var reportedErrors = new ConcurrentQueue<Exception>();
-        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
-        await using var pollingManager = new PollingManager(
-            source,
-            sessionProvider: () => default,
-            propertyWriter,
-            configuration,
-            source.PollingMetrics,
-            source.ReportBackgroundError,
-            NullLogger.Instance);
         var applyAttempts = 0;
         await using var manager = CreateManager(
             source,
-            propertyWriter,
+            new SubjectPropertyWriter(source, NullLogger.Instance),
             configuration,
-            reportedErrors,
-            (_, _) => Interlocked.Increment(ref applyAttempts) == 1
-                ? Task.FromException(error)
-                : Task.CompletedTask,
-            pollingManager);
-        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
-        var monitoredItem = CreateFailedNameItem(source, StatusCodes.BadNotSupported);
-        subscription.AddItem(monitoredItem);
-        manager.TrackMonitoredItem(monitoredItem);
-
-        // Act
-        await manager.ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, CancellationToken.None);
-
-        // Assert
-        var reported = Assert.Single(reportedErrors);
-        Assert.Same(error, reported);
-        Assert.Same(error, source.Diagnostics.LastError);
-        Assert.Equal(2, applyAttempts);
-        Assert.Empty(subscription.MonitoredItems);
-        Assert.Equal(1, pollingManager.PollingItemCount);
-    }
-
-    [Fact]
-    public async Task WhenPrimaryApplyChangesTokenIsCancelled_ThenFailureIsNotReportedAndFilteringContinues()
-    {
-        // Arrange
-        using var cancellationTokenSource = new CancellationTokenSource();
-        cancellationTokenSource.Cancel();
-        var error = new ServiceResultException(StatusCodes.BadRequestCancelledByClient, "cancelled primary apply failed");
-        var configuration = CreateConfiguration();
-        configuration.EnablePollingFallback = false;
-        await using var source = CreateClientSource(configuration: configuration);
-        var reportedErrors = new ConcurrentQueue<Exception>();
-        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
-        var applyAttempts = 0;
-        await using var manager = CreateManager(
-            source,
-            propertyWriter,
-            configuration,
-            reportedErrors,
-            (_, _) => Interlocked.Increment(ref applyAttempts) == 1
-                ? Task.FromException(error)
-                : Task.CompletedTask);
-        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
-        subscription.AddItem(CreateFailedNameItem(source, StatusCodes.BadAttributeIdInvalid));
-
-        // Act
-        await manager.ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, cancellationTokenSource.Token);
-
-        // Assert
-        Assert.Empty(reportedErrors);
-        Assert.Null(source.Diagnostics.LastError);
-        Assert.Equal(2, applyAttempts);
-        Assert.Empty(subscription.MonitoredItems);
-    }
-
-    [Fact]
-    public async Task WhenDisposalWinsDuringPrimaryApplyChanges_ThenFailureIsNotReportedAndFilteringContinues()
-    {
-        // Arrange
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var error = new ServiceResultException(StatusCodes.BadSessionClosed, "shutdown primary apply failed");
-        var configuration = CreateConfiguration();
-        configuration.EnablePollingFallback = false;
-        await using var source = CreateClientSource(configuration: configuration);
-        var reportedErrors = new ConcurrentQueue<Exception>();
-        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
-        var applyAttempts = 0;
-        await using var manager = CreateManager(
-            source,
-            propertyWriter,
-            configuration,
-            reportedErrors,
-            async (_, _) =>
+            new ConcurrentQueue<Exception>(),
+            (_, _) =>
             {
-                if (Interlocked.Increment(ref applyAttempts) == 1)
-                {
-                    entered.TrySetResult();
-                    await release.Task;
-                    throw error;
-                }
+                applyAttempts++;
+                return Task.FromException(error);
             });
         var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
-        subscription.AddItem(CreateFailedNameItem(source, StatusCodes.BadAttributeIdInvalid));
-
-        var applyChanges = manager.ApplyChangesAndFilterFailedMonitoredItemsAsync(
-            subscription,
-            CancellationToken.None);
-        await entered.Task.WaitAsync(TestTimeouts.Default);
+        subscription.AddItem(CreateNameItem((TestRoot)source.RootSubject));
 
         // Act
-        await manager.DisposeAsync();
-        release.TrySetResult();
-        await applyChanges;
+        var thrown = await Assert.ThrowsAsync<ServiceResultException>(
+            () => manager.ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, CancellationToken.None));
 
         // Assert
-        Assert.Empty(reportedErrors);
-        Assert.Null(source.Diagnostics.LastError);
-        Assert.Equal(2, applyAttempts);
-        Assert.Empty(subscription.MonitoredItems);
+        Assert.Same(error, thrown);
+        Assert.Equal(1, applyAttempts);
     }
 
     [Fact]
