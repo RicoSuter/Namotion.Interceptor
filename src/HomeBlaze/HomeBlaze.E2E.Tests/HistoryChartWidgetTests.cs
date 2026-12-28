@@ -928,8 +928,8 @@ public class HistoryChartWidgetTests
         await Assertions.Expect(widget.GetByTestId("history-chart-view")).ToHaveAttributeAsync("data-plot-ready", "", new() { Timeout = Timeout });
 
         // Act - the labels are measured at several widths, because only some of them leave the newest label too close to the
-        // one before it. Returns the width, the number of shown labels, the least gap between two of them, and how far the
-        // newest one ends before the edge of the box.
+        // one before it. Returns the width, the number of shown labels, the least gap between two of them, the gap before
+        // the newest one, and how far that one ends before the edge of the box.
         var measurements = await widget.EvaluateAsync<double[][]>(
             """
             async (widget, timeout) => {
@@ -954,7 +954,7 @@ public class HistoryChartWidgetTests
                         .map(label => label.getBoundingClientRect());
                     const gaps = shown.slice(1).map((label, index) => label.left - shown[index].right);
                     const newest = labels[labels.length - 1].getBoundingClientRect();
-                    results.push([width, shown.length, Math.min(...gaps, width), lines.getBoundingClientRect().right - newest.right]);
+                    results.push([width, shown.length, Math.min(...gaps.slice(0, -1), width), gaps.at(-1) ?? 0, lines.getBoundingClientRect().right - newest.right]);
                 }
 
                 return results;
@@ -962,13 +962,15 @@ public class HistoryChartWidgetTests
             """,
             Timeout);
 
-        // Assert - the script of the chart keeps 8 pixels between two labels, less the rounding of their measured widths.
+        // Assert - the script of the chart keeps 8 pixels between two labels and 4 before the newest one, which it moves back
+        // inside the box, less the rounding of their measured widths.
         Assert.All(measurements, measurement =>
         {
-            var text = $"{measurement[0]} px wide: {measurement[1]} labels, least gap {measurement[2]:F1}, end {measurement[3]:F1}";
+            var text = $"{measurement[0]} px wide: {measurement[1]} labels, least gap {measurement[2]:F1}, last gap {measurement[3]:F1}, end {measurement[4]:F1}";
             Assert.True(measurement[1] >= 2, text);
             Assert.True(measurement[2] >= 7, text);
-            Assert.True(measurement[3] >= -1, text);
+            Assert.True(measurement[3] >= 3, text);
+            Assert.True(measurement[4] >= -1, text);
         });
     }
 
