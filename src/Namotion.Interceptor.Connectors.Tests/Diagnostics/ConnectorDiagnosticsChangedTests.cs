@@ -140,7 +140,7 @@ public class ConnectorDiagnosticsChangedTests
         _metrics.ReportError(error);
 
         // Act
-        var allocatedBytes = AllocationTestHelpers.MeasureAllocatedBytes(() => _metrics.ReportError(error), iterations: 100);
+        var allocatedBytes = AllocationTestHelpers.MeasureAllocatedBytes(() => _metrics.ReportError(error));
 
         // Assert
         Assert.Equal(0, allocatedBytes);

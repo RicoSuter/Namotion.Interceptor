@@ -354,7 +354,7 @@ public class ParsedExpressionEvaluationTests
         expression.EvaluateCondition(ref context);
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => expression.EvaluateCondition(ref context), iterations: 100);
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => expression.EvaluateCondition(ref context));
 
         // Assert
         Assert.Equal(0, allocated);
@@ -372,7 +372,7 @@ public class ParsedExpressionEvaluationTests
         Assert.True(expression.EvaluateCondition(ref context));
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => expression.EvaluateCondition(ref context), iterations: 100);
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => expression.EvaluateCondition(ref context));
 
         // Assert
         Assert.Equal(0, allocated);

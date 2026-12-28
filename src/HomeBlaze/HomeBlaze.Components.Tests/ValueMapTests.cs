@@ -191,7 +191,7 @@ public class ValueMapTests
         map.FindCase(binding, Resolver);
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => map.FindCase(binding, Resolver), iterations: 100);
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => map.FindCase(binding, Resolver));
 
         // Assert
         Assert.Equal(0, allocated);
@@ -209,7 +209,7 @@ public class ValueMapTests
         map.FindCase(binding, Resolver);
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => map.FindCase(binding, Resolver), iterations: 100);
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => map.FindCase(binding, Resolver));
 
         // Assert
         Assert.Equal(0, allocated);

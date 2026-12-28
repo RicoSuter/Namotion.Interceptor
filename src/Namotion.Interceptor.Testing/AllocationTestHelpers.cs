@@ -14,16 +14,19 @@ public static class AllocationTestHelpers
     /// </summary>
     /// <remarks>
     /// Call the measured code once before, so that its caches are filled. Every round has to do the same
-    /// work, because an allocation that happens in only one of them is not reported.
+    /// work, because an allocation that does not happen in every round is not reported. Lower
+    /// <paramref name="iterations"/> only when the body repeats the measured code itself or must run
+    /// exactly once per round: with one call per round, an allocation of every second call is missed.
     /// </remarks>
     /// <param name="body">The code to measure. Runs up to three times <paramref name="iterations"/> times.</param>
     /// <param name="iterations">How often a round calls <paramref name="body"/>.</param>
-    public static long MeasureAllocatedBytes(Action body, int iterations = 1)
+    public static long MeasureAllocatedBytes(Action body, int iterations = 100)
     {
-        // A background GC, which any test running in parallel can start, discards the unused rest of every
-        // thread's allocation context (up to 8 KB) without taking it off the thread's counter, so a single
-        // measurement can report bytes nobody allocated. While the body allocates nothing, the context stays
-        // empty after that, so this happens in one round at most.
+        // A GC, which any test running in parallel can cause, adds bytes to a single measurement in two ways.
+        // A background GC discards the unused rest of every thread's allocation context (up to 8 KB) without
+        // taking it off the thread's counter, so the counter includes bytes nobody allocated. And any GC can
+        // clear a cache that the runtime holds weakly, such as the names of an enum, which the next call
+        // allocates again.
         var allocated = long.MaxValue;
         for (var round = 0; round < MaximumRounds && allocated > 0; round++)
         {

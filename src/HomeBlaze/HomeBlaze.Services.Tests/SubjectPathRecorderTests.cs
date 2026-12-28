@@ -418,8 +418,8 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
         long withRecorder = 0;
         long withoutRecorder = 1;
 
-        // Act: a background GC of a parallel test can add bytes nobody allocated to one of the measurements (see
-        // AllocationTestHelpers), while an allocation of the recorder makes the sums differ in every round.
+        // Act: a GC of a parallel test can add bytes to one of the measurements (see AllocationTestHelpers), while
+        // an allocation of the recorder makes the sums differ in every round.
         for (var round = 0; round < 3 && withRecorder != withoutRecorder; round++)
         {
             withRecorder = 0;

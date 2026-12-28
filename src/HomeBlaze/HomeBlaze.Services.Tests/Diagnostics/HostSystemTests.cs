@@ -65,8 +65,8 @@ public class HostSystemTests
             // Act
             var fewCount = 0;
             var manyCount = 0;
-            var fewAllocated = AllocationTestHelpers.MeasureAllocatedBytes(() => fewCount = HostProcess.CountDirectoryEntries(fewEntries));
-            var manyAllocated = AllocationTestHelpers.MeasureAllocatedBytes(() => manyCount = HostProcess.CountDirectoryEntries(manyEntries));
+            var fewAllocated = AllocationTestHelpers.MeasureAllocatedBytes(() => fewCount = HostProcess.CountDirectoryEntries(fewEntries), iterations: 1);
+            var manyAllocated = AllocationTestHelpers.MeasureAllocatedBytes(() => manyCount = HostProcess.CountDirectoryEntries(manyEntries), iterations: 1);
 
             // Assert - a string per entry would add tens of kilobytes for the larger directory.
             Assert.Equal(10, fewCount);

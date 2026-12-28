@@ -594,7 +594,7 @@ public class ChangeMergerTests
         {
             survivorCount = merger.Merge(changes, deliveryRule).Length;
             merger.Reset();
-        });
+        }, iterations: 1);
 
         return (allocated, survivorCount);
     }

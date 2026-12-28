@@ -365,7 +365,7 @@ public class ParentTraversalTests
                     matches++;
                 }
             }
-        });
+        }, iterations: 1);
 
         return (allocated, matches);
     }

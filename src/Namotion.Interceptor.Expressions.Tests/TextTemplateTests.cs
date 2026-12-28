@@ -89,7 +89,7 @@ public class TextTemplateTests
         template.Render(ref context);
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => template.Render(ref context), iterations: 100);
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => template.Render(ref context));
 
         // Assert
         Assert.Equal(0, allocated);

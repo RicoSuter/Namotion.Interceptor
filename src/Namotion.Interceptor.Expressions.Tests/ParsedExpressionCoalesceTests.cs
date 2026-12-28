@@ -247,7 +247,7 @@ public class ParsedExpressionCoalesceTests
 
         // Act
         object? result = null;
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => result = expression.Evaluate(ref context).Value, iterations: 100);
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => result = expression.Evaluate(ref context).Value);
 
         // Assert
         Assert.Same(boxed, result);

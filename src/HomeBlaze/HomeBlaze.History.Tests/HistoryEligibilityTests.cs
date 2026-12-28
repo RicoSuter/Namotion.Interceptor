@@ -71,7 +71,7 @@ public class HistoryEligibilityTests
         Check(property);
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => Check(property), iterations: 100);
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => Check(property));
 
         // Assert
         Assert.Equal(0, allocated);

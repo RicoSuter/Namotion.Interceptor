@@ -572,7 +572,7 @@ public class SubjectPropertyChangeTests
         Run(100);
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => Run(1000));
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => Run(1000), iterations: 1);
 
         // Assert
         Assert.NotEqual(0m, accumulator);

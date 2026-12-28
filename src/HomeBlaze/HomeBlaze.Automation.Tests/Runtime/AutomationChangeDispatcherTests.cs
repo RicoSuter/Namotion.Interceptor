@@ -589,8 +589,7 @@ public class AutomationChangeDispatcherTests
     }
 
     // Writes alternate between two subjects that stay attached elsewhere, so that the registry allocates the same for each;
-    // the smallest object takes 24 bytes, so less than 8 bytes a write leaves room only for allocations of the runtime
-    // that happen once.
+    // the smallest object takes 24 bytes, so an allocation of every write is well above the limit of 8 bytes a write.
     [Fact]
     public void WhenAPropertyOffEveryRouteChangesWhileNoListenerResolves_ThenTheDispatcherAllocatesNothing()
     {
@@ -612,8 +611,8 @@ public class AutomationChangeDispatcherTests
         registration.PublishRoute(Watch(Gust(weather)), isUnbounded: false);
 
         // Act
-        // A background GC of a parallel test can add bytes nobody allocated to one of the measurements (see
-        // AllocationTestHelpers); only an allocation in every round comes from the dispatcher.
+        // A GC of a parallel test can add bytes to one of the measurements (see AllocationTestHelpers); only an
+        // allocation in every round comes from the dispatcher.
         var allocated = long.MaxValue;
         for (var round = 0; round < 3 && allocated >= limit; round++)
         {

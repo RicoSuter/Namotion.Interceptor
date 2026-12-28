@@ -223,7 +223,7 @@ public class JsonPathSelectTests
         }
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => count = path.Select(root).Count, iterations: 100);
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => count = path.Select(root).Count);
 
         // Assert
         Assert.Equal(1, count);
