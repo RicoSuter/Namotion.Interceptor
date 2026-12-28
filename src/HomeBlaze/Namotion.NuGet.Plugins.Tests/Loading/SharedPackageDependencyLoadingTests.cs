@@ -144,33 +144,6 @@ public class SharedPackageDependencyLoadingTests : IClassFixture<ReferenceVerifi
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task WhenThePluginWithTheNewerSharedVersionFailsBeforeLoading_ThenTheOtherKeepsItsVersionWithoutTheDependency(bool newerFirst)
-    {
-        // Arrange -- no version of the last package lies in [1.5.0, 2.0.0), so the plugins that require it fail
-        const string contractsName = "SharedDependencyRoundContracts";
-        const string dependencyName = "SharedDependencyRoundDependency";
-        const string unavailableName = "SharedDependencyRoundUnavailable";
-        TestPackageWriter.Write(_feedDirectory, contractsName, "1.0.0", null);
-        TestPackageWriter.Write(_feedDirectory, contractsName, "1.1.0", null, (dependencyName, "1.0.0"));
-        TestPackageWriter.Write(_feedDirectory, dependencyName, "1.0.0", null);
-        TestPackageWriter.Write(_feedDirectory, unavailableName, "1.0.0", null);
-        TestPackageWriter.Write(_feedDirectory, unavailableName, "2.0.0", null);
-        TestPackageWriter.Write(_feedDirectory, NewerPluginName, "1.0.0", null, (contractsName, "1.1.0"), (unavailableName, "[1.0.0, 2.0.0)"));
-        TestPackageWriter.Write(_feedDirectory, OlderPluginName, "1.0.0", null, (contractsName, "1.0.0"));
-        TestPackageWriter.Write(_feedDirectory, LaterPluginName, "1.0.0", null, (unavailableName, "[1.5.0, )"));
-        using var loader = new NuGetPluginLoader(CreateOptions(contractsName, dependencyName, unavailableName));
-
-        // Act
-        var result = await loader.LoadAsync([.. InOrder(newerFirst), LaterPluginName]);
-
-        // Assert
-        Assert.Equal([LaterPluginName, NewerPluginName], result.Failures.Select(failure => failure.PackageName).Order());
-        Assert.Equal([(contractsName, "1.0.0")], GetSharedDependencies(Assert.Single(result.LoadedPlugins)));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
     public async Task WhenAnotherLoaderLoadedTheNewerSharedVersion_ThenALaterPluginListsItsDependencies(bool isOtherLoaderDisposed)
     {
         // Arrange -- the contracts reach the dependency through a package without assembly, which never loads itself
@@ -204,32 +177,6 @@ public class SharedPackageDependencyLoadingTests : IClassFixture<ReferenceVerifi
         Assert.Equal([contractsName, dependencyName], plugin.SharedAssemblies.Select(assembly => assembly.GetName().Name).Order());
     }
 
-    [Fact]
-    public async Task WhenALoadedSharedVersionDependsOnAPackageThePluginHasAsPrivate_ThenThePluginFailsNamingBoth()
-    {
-        // Arrange
-        const string contractsName = "SharedDependencyPrivateContracts";
-        const string dependencyName = "SharedDependencyPrivate";
-        TestPackageWriter.Write(_feedDirectory, contractsName, "1.0.0", null);
-        TestPackageWriter.Write(_feedDirectory, contractsName, "1.1.0", null, (dependencyName, "1.0.0"));
-        TestPackageWriter.Write(_feedDirectory, dependencyName, "1.0.0", null);
-        TestPackageWriter.Write(_feedDirectory, NewerPluginName, "1.0.0", null, (contractsName, "1.1.0"));
-        TestPackageWriter.Write(_feedDirectory, OlderPluginName, "1.0.0", null, (contractsName, "1.0.0"), (dependencyName, "1.0.0"));
-        using var otherLoader = new NuGetPluginLoader(CreateOptions(contractsName, dependencyName));
-        (await otherLoader.LoadAsync(NewerPluginName)).AssertSuccess();
-        using var loader = new NuGetPluginLoader(CreateOptions(contractsName));
-
-        // Act
-        var result = await loader.LoadAsync(OlderPluginName);
-
-        // Assert
-        Assert.Empty(result.LoadedPlugins);
-        Assert.Equal(
-            $"The host-shared package '{contractsName}' depends on '{dependencyName}', which the host does not provide " +
-            $"and which is not host-shared; declare '{dependencyName}' host-shared too.",
-            Assert.Single(result.Failures).Reason);
-    }
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -255,7 +202,12 @@ public class SharedPackageDependencyLoadingTests : IClassFixture<ReferenceVerifi
         var result = await loader.LoadAsync(InOrder(newerFirst));
 
         // Assert
-        Assert.Equal(NewerPluginName, Assert.Single(result.Failures).PackageName);
+        var failure = Assert.Single(result.Failures);
+        Assert.Equal(NewerPluginName, failure.PackageName);
+        Assert.Equal(
+            $"The host-shared package '{dependencyName}' depends on '{lastDependencyName}', which the host does not provide " +
+            $"and which is not host-shared; declare '{lastDependencyName}' host-shared too.",
+            failure.Reason);
         Assert.Equal([(contractsName, "1.0.0")], GetSharedDependencies(Assert.Single(result.LoadedPlugins)));
     }
 

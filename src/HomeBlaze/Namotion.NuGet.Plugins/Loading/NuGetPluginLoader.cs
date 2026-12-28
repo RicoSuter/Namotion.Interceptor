@@ -300,7 +300,7 @@ public class NuGetPluginLoader : IDisposable
             var externalPackageNames = GetExternalHostPackageNames(entry, hostResolver).ToList();
 
             var loadedVersionConflicts = externalPackageNames
-                .SelectMany(packageName => _hostAssemblyRegistry.GetVersion(packageName) is { } loadedVersion
+                .SelectMany(packageName => _hostAssemblyRegistry.GetPackage(packageName)?.Version is { } loadedVersion
                     ? FindLoadedVersionConflicts(entry, packageName, loadedVersion)
                     : [])
                 .ToList();
@@ -490,9 +490,8 @@ public class NuGetPluginLoader : IDisposable
     {
         while (true)
         {
-            // The ranges a selected version declares need no check of their own: a plugin that resolved the version has
-            // them in its requirements, and the dependencies of a loaded version were selected with it, unless the loader
-            // that loaded it has other host dependencies.
+            // The ranges a selected version declares are already met: a plugin that resolved it requires them too, and a
+            // loaded version was selected with its dependencies, unless by a loader with other host dependencies.
             var selectedPackages = SelectHostPackages(pluginGraphs, hostResolver, failures);
             var selectedGraphs = pluginGraphs.Select(entry => UseHostPackages(entry, selectedPackages, hostResolver)).ToList();
 
@@ -504,14 +503,14 @@ public class NuGetPluginLoader : IDisposable
                 .SelectMany(entry => entry.Packages.Where(package => IsExternalHostPackage(package.PackageName, entry.Classifications, hostResolver)))
                 .DistinctBy(package => package.PackageName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            var assemblyPaths = new Dictionary<DependencyNode, IReadOnlyList<string>>();
+            var downloadedPackages = new List<(DependencyNode Package, IReadOnlyList<string> AssemblyPaths)>();
 
             // Only a version another loader registered from another cache is not cached yet.
             foreach (var package in hostPackages)
             {
                 try
                 {
-                    assemblyPaths[package] = await GetAssemblyPathsAsync(graphResolver, package.PackageName, package.Version);
+                    downloadedPackages.Add((package, await GetAssemblyPathsAsync(graphResolver, package.PackageName, package.Version)));
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
@@ -522,15 +521,15 @@ public class NuGetPluginLoader : IDisposable
 
             if (selectedGraphs.Count == pluginGraphs.Count)
             {
-                foreach (var package in hostPackages)
+                foreach (var (package, assemblyPaths) in downloadedPackages)
                 {
-                    _hostAssemblyRegistry.AddPackage(package, assemblyPaths[package]);
+                    _hostAssemblyRegistry.AddPackage(package, assemblyPaths);
                 }
 
                 return selectedGraphs;
             }
 
-            pluginGraphs = pluginGraphs.Where(entry => selectedGraphs.Any(graph => graph.Request == entry.Request)).ToList();
+            RemoveFailedPlugins(pluginGraphs, failures);
         }
     }
 
@@ -538,8 +537,7 @@ public class NuGetPluginLoader : IDisposable
     /// Selects one version of each external host package of the remaining plugins: the one an earlier call loaded, or
     /// else the highest version that one of these plugins resolved within the common range of all of them. The plugins
     /// that require any package without such a version fail, and the selection starts over without them, so none of them
-    /// narrows the range of another package. A plugin that <see cref="LoadHostPackagesAsync"/> fails, because it cannot use
-    /// the dependencies of a selected version, has taken part in the selection, so plugins moved to that version can fail with it.
+    /// narrows the range of another package.
     /// </summary>
     private Dictionary<string, DependencyNode> SelectHostPackages(
         List<ResolvedPluginGraph> pluginGraphs,
@@ -591,8 +589,7 @@ public class NuGetPluginLoader : IDisposable
 
     /// <summary>
     /// Returns the graph with the external host packages the plugin needs at their selected versions: the ones its other
-    /// packages require and, from there, the ones each selected version declares. These can differ from the ones it
-    /// resolved, because another plugin or an earlier call may have decided a version.
+    /// packages require and, from there, the ones each selected version declares.
     /// </summary>
     private ResolvedPluginGraph UseHostPackages(
         ResolvedPluginGraph entry,
@@ -602,7 +599,7 @@ public class NuGetPluginLoader : IDisposable
         var packages = entry.Packages
             .Where(package => !IsExternalHostPackage(package.PackageName, entry.Classifications, hostResolver))
             .ToList();
-        var packageNames = packages.Select(package => package.PackageName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var flatDependencies = DependencyGraphResolver.FlattenDependencies(packages);
         var classifications = new Dictionary<string, NuGetDependencyClassification>(entry.Classifications, StringComparer.OrdinalIgnoreCase);
 
         // The list grows while it is walked, so the dependencies of the added packages are added too.
@@ -612,7 +609,7 @@ public class NuGetPluginLoader : IDisposable
             {
                 // A dependency of a version an earlier call loaded can be missing in the graphs of this call.
                 var package = selectedPackages.GetValueOrDefault(packageId) ?? _hostAssemblyRegistry.GetPackage(packageId);
-                if (package != null && !hostResolver.Contains(packageId) && packageNames.Add(packageId))
+                if (package != null && !hostResolver.Contains(packageId) && flatDependencies.TryAdd(package.PackageName, package.Version))
                 {
                     packages.Add(package);
                     classifications[packageId] = NuGetDependencyClassification.Host;
@@ -623,7 +620,7 @@ public class NuGetPluginLoader : IDisposable
         return entry with
         {
             Packages = packages,
-            FlatDependencies = DependencyGraphResolver.FlattenDependencies(packages),
+            FlatDependencies = flatDependencies,
             Requirements = DependencyGraphResolver.FlattenRequirements(packages),
             Classifications = classifications,
         };

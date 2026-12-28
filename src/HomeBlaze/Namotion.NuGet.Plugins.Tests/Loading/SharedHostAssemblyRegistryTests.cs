@@ -18,7 +18,7 @@ public class SharedHostAssemblyRegistryTests
 
         // Act & Assert
         Assert.Throws<InvalidOperationException>(() => secondRegistry.AddPackage(new DependencyNode(packageName, new NuGetVersion(2, 1, 0), []), []));
-        Assert.Equal(new NuGetVersion(1, 6, 0), secondRegistry.GetVersion(packageName));
+        Assert.Equal(new NuGetVersion(1, 6, 0), secondRegistry.GetPackage(packageName)?.Version);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public class SharedHostAssemblyRegistryTests
 
         // Act & Assert
         Assert.Throws<ObjectDisposedException>(() => registry.AddPackage(new DependencyNode(packageName, new NuGetVersion(1, 6, 0), []), []));
-        Assert.Null(otherRegistry.GetVersion(packageName));
+        Assert.Null(otherRegistry.GetPackage(packageName)?.Version);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class SharedHostAssemblyRegistryTests
         secondRegistry.Dispose();
 
         // Assert
-        Assert.Equal(new NuGetVersion(1, 6, 0), firstRegistry.GetVersion(packageName));
+        Assert.Equal(new NuGetVersion(1, 6, 0), firstRegistry.GetPackage(packageName)?.Version);
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public class SharedHostAssemblyRegistryTests
         registry.Dispose();
 
         // Assert
-        Assert.Null(otherRegistry.GetVersion(packageName));
+        Assert.Null(otherRegistry.GetPackage(packageName)?.Version);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public class SharedHostAssemblyRegistryTests
         registry.ReleaseUnusedPackages(new HashSet<string>([usedPackageName]));
 
         // Assert
-        Assert.Equal(new NuGetVersion(1, 0, 0), registry.GetVersion(usedPackageName));
-        Assert.Null(registry.GetVersion(unusedPackageName));
+        Assert.Equal(new NuGetVersion(1, 0, 0), registry.GetPackage(usedPackageName)?.Version);
+        Assert.Null(registry.GetPackage(unusedPackageName)?.Version);
     }
 }

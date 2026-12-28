@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Runtime.Loader;
-using NuGet.Versioning;
 using Namotion.NuGet.Plugins.Resolution;
 
 namespace Namotion.NuGet.Plugins.Loading;
@@ -35,11 +34,6 @@ internal class SharedHostAssemblyRegistry : IDisposable
             }
         }
     }
-
-    /// <summary>
-    /// Gets the registered version of a package, or null when none is.
-    /// </summary>
-    public NuGetVersion? GetVersion(string packageName) => GetPackage(packageName)?.Version;
 
     /// <summary>
     /// Gets the registered version of a package with the dependencies it declares, or null when none is.
