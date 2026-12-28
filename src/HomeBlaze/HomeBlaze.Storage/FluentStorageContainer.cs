@@ -552,6 +552,13 @@ public partial class FluentStorageContainer :
     /// </summary>
     /// <returns>False when no file in this storage contains the subject as configuration, such as a subject of a
     /// document or of a file that is no configurable subject, or the storage is not connected.</returns>
+    /// <remarks>
+    /// A value of the file that the subject could not take stays in the file as it is while its property is unchanged.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// The property of such a value was changed, and the value needs a type that is not loaded or could not be created, so
+    /// the file can hold only one of the two values; nothing is written.
+    /// </exception>
     public async Task<bool> WriteConfigurationAsync(IInterceptorSubject subject, CancellationToken cancellationToken)
     {
         var connection = _connection;
@@ -570,7 +577,7 @@ public partial class FluentStorageContainer :
                 if (fileSubject is not IConfigurable || fileSubject is IStorageFile || entry is null)
                     return;
 
-                var json = _serializer.Serialize(fileSubject);
+                var json = _serializer.Serialize(fileSubject, entry.SkippedProperties, out var keptProperties);
                 var bytes = Encoding.UTF8.GetBytes(json);
                 // No applied keys: the instance holds what is written, and the serializer drops null and unknown keys.
                 // The policy compares the file subject only, so a nested subject that can need recreating is applied
@@ -581,6 +588,7 @@ public partial class FluentStorageContainer :
                         fileSubject.GetType(), json, entry.AppliedConfiguration, null, ConfigurationNaming.JsonProperty))
                 {
                     await WriteAndRecordAsync(connection, entry, bytes, token);
+                    entry.SkippedProperties = keptProperties;
                 }
                 else
                 {

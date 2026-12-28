@@ -53,25 +53,36 @@ internal sealed class FileSubjectFactory
     /// <summary>
     /// Creates the subject of a JSON file from its text: the configurable subject it describes,
     /// or a <see cref="JsonFile"/> when the text is plain or invalid JSON. Logs the values that cannot be read, see
-    /// <see cref="LogSkippedProperties"/>.
+    /// <see cref="LogSkippedProperties"/>, and returns them in <paramref name="skipped"/>.
     /// </summary>
-    public IInterceptorSubject CreateFromJson(IStorageContainer storage, string path, string json)
+    public IInterceptorSubject CreateFromJson(
+        IStorageContainer storage, string path, string json, out IReadOnlyCollection<SkippedConfigurationProperty> skipped)
     {
         // A configurable subject enters the context when it is created, which runs lifecycle handlers as an
         // assignment to the tree does. With the flow of the caller, work that a handler starts would count as
         // part of the work item that creates the subject, and its calls into the storage would be refused.
         using var suppressedFlow = ExecutionContext.SuppressFlow();
 
+        skipped = [];
+        IInterceptorSubject? created = null;
+        var skippedProperties = new List<SkippedConfigurationProperty>();
         try
         {
-            var skipped = new List<SkippedConfigurationProperty>();
-
             // Every configurable type is a subject as well.
-            if (_serializer.Deserialize(json, created: null, skipped.Add) is IInterceptorSubject subject)
+            if (_serializer.Deserialize(json, instance => created = instance, skippedProperties.Add) is IInterceptorSubject subject)
             {
-                LogSkippedProperties(path, skipped);
+                LogSkippedProperties(path, skippedProperties);
+                skipped = skippedProperties;
                 return subject;
             }
+        }
+        catch (Exception) when (created is not null && skippedProperties.Count > 0)
+        {
+            // Only values were rejected and all others are set, so the subject exists without them, as one that was
+            // running when its file was edited does.
+            LogSkippedProperties(path, skippedProperties);
+            skipped = skippedProperties;
+            return created;
         }
         catch (JsonException exception)
         {
@@ -81,6 +92,7 @@ internal sealed class FileSubjectFactory
         catch (Exception exception)
         {
             _logger?.LogError(exception, "Failed to deserialize JSON subject from: {Path}", path);
+            Release(created);
         }
 
         return new JsonFile(storage, path);
@@ -94,7 +106,7 @@ internal sealed class FileSubjectFactory
         if (skipped.Count > 0)
         {
             _logger?.LogWarning(
-                "The configuration of {Path} has issues that saving it would lose; correct them in the file: {Issues}",
+                "The configuration of {Path} has values that could not be applied. Each stays in the file until its property is changed; correct them in the file: {Issues}",
                 path, ConfigurableSubjectSerializer.DescribeSkippedProperties(skipped));
         }
     }

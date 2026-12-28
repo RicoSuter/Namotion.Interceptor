@@ -30,6 +30,9 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
     // serialized the earlier state could write last.
     private readonly SemaphoreSlim _writeLock = new(1, 1);
 
+    // The values of the file that the root did not take, set before the root is.
+    private IReadOnlyCollection<SkippedConfigurationProperty> _skippedProperties = [];
+
     /// <summary>
     /// The root subject loaded from configuration.
     /// </summary>
@@ -151,6 +154,7 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
 
         using var startup = _context.DeferHostedServiceStarts();
         var skipped = new List<SkippedConfigurationProperty>();
+        _skippedProperties = skipped;
 
         // All IConfigurable implementations are also IInterceptorSubject (via [InterceptorSubject] attribute)
         Root = _serializer.Deserialize(json, created: null, skipped.Add) as IInterceptorSubject ??
@@ -158,7 +162,7 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
         if (skipped.Count > 0)
         {
             _logger?.LogWarning(
-                "The root configuration has issues that saving it would lose; correct them in the file and restart HomeBlaze: {Issues}",
+                "The root configuration has values that could not be applied. Each stays in the file until its property is changed; correct them in the file and restart HomeBlaze: {Issues}",
                 ConfigurableSubjectSerializer.DescribeSkippedProperties(skipped));
         }
 
@@ -229,8 +233,9 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
         {
             _logger?.LogInformation("Saving root configuration to: {Path}", ConfigurationPath);
 
-            var json = _serializer.Serialize(root);
+            var json = _serializer.Serialize(root, _skippedProperties, out var keptProperties);
             await File.WriteAllTextAsync(ConfigurationPath, json, cancellationToken);
+            _skippedProperties = keptProperties;
 
             _logger?.LogInformation("Root configuration saved successfully");
         }

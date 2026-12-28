@@ -233,6 +233,7 @@ internal sealed class StorageReconciler
                 entry.Key = key;
                 entry.Subject = null;
                 entry.AppliedConfiguration = null;
+                entry.SkippedProperties = [];
                 continue;
             }
 
@@ -464,6 +465,7 @@ internal sealed class StorageReconciler
                 entry.Version = default;
                 entry.Hash = null;
                 entry.AppliedConfiguration = null;
+                entry.SkippedProperties = [];
             }
         }
     }
@@ -644,6 +646,7 @@ internal sealed class StorageReconciler
                 entry.Hash = hash;
                 entry.Subject = candidates[0].Subject;
                 entry.AppliedConfiguration = candidates[0].AppliedConfiguration;
+                entry.SkippedProperties = candidates[0].SkippedProperties;
                 _hasUnappliedMove = true;
             }
             else
@@ -651,7 +654,8 @@ internal sealed class StorageReconciler
                 var converted = await ConvertSecretsAsync(listed.Path, content, hash, entry.Version, cancellationToken);
                 entry.Hash = converted.Hash;
                 entry.Version = converted.Version;
-                entry.Subject = CreateFromJson(listed.Path, converted.Text, entry.Version);
+                entry.Subject = CreateFromJson(listed.Path, converted.Text, entry.Version, out var skipped);
+                entry.SkippedProperties = skipped;
                 entry.AppliedConfiguration = entry.Subject is IConfigurable ? converted.Text : null;
             }
         }
@@ -807,9 +811,10 @@ internal sealed class StorageReconciler
         => (StoragePath.IsJson(path) && !StorageMetadataPath.IsMetadataFile(path)) ||
            StoragePath.IsMarkdown(path);
 
-    private IInterceptorSubject CreateFromJson(string path, string json, StorageVersion version)
+    private IInterceptorSubject CreateFromJson(
+        string path, string json, StorageVersion version, out IReadOnlyCollection<SkippedConfigurationProperty> skipped)
     {
-        var subject = _subjectFactory.CreateFromJson(_storage, StoragePath.ToFullPath(path), json);
+        var subject = _subjectFactory.CreateFromJson(_storage, StoragePath.ToFullPath(path), json, out skipped);
         if (subject is JsonFile file)
         {
             SetMetadata(file, version);
@@ -927,8 +932,9 @@ internal sealed class StorageReconciler
             {
                 var skipped = new List<SkippedConfigurationProperty>();
                 // Replaced rather than updated: a key that the file no longer has gets its default, as after a restart.
-                _serializer.ReplaceConfiguration(entry.Subject, json, skipped.Add);
+                _serializer.ReplaceConfiguration(entry.Subject, json, entry.SkippedProperties, skipped.Add);
                 _subjectFactory.LogSkippedProperties(entry.Path, skipped);
+                entry.SkippedProperties = skipped;
                 entry.AppliedConfiguration = StoragePath.IsJson(entry.Path) ? json : null;
             }
 
@@ -944,7 +950,7 @@ internal sealed class StorageReconciler
 
         // The file is something else now: a plain file that became a subject, a subject of another type, or a
         // subject that became a plain file. Only a plain file that stays one keeps its instance.
-        var subject = CreateFromJson(entry.Path, json, version);
+        var subject = CreateFromJson(entry.Path, json, version, out var skippedProperties);
         if (subject is JsonFile && entry.Subject is JsonFile)
         {
             return false;
@@ -959,7 +965,8 @@ internal sealed class StorageReconciler
             Version = version,
             Hash = hash,
             Subject = subject,
-            AppliedConfiguration = subject is IConfigurable ? json : null
+            AppliedConfiguration = subject is IConfigurable ? json : null,
+            SkippedProperties = skippedProperties
         });
         _logger?.LogInformation("Replaced the subject of: {Path}", entry.Path);
         return true;
