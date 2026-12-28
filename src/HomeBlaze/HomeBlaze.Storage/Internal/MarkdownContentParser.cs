@@ -849,20 +849,13 @@ public sealed partial class MarkdownContentParser
         /// <summary>The text block that each HTML segment of this parse starts.</summary>
         public Dictionary<HtmlSegment, MarkdownTextBlock> TextBlocks { get; } = new(ReferenceEqualityComparer.Instance);
 
-        /// <summary>The HTML segment that starts each text block of this parse, the reverse of <see cref="TextBlocks"/>.</summary>
-        public Dictionary<MarkdownTextBlock, HtmlSegment> SegmentsByTextBlock { get; } = new(ReferenceEqualityComparer.Instance);
-
         /// <summary>The subjects whose block this parse remembered as applied.</summary>
         public List<IInterceptorSubject> RememberedSubjects { get; } = [];
 
         /// <summary>The content that this parse created or updated, by the index of the slot block or of the owner that holds it.</summary>
         public Dictionary<int, MarkdownFragment> Fragments { get; } = new();
 
-        public void AddTextBlock(HtmlSegment segment, MarkdownTextBlock textBlock)
-        {
-            TextBlocks[segment] = textBlock;
-            SegmentsByTextBlock[textBlock] = segment;
-        }
+        public void AddTextBlock(HtmlSegment segment, MarkdownTextBlock textBlock) => TextBlocks[segment] = textBlock;
 
         public int RegistrationCount => _registrations.Count;
 

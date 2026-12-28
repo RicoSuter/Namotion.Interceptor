@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Pages;
+using HomeBlaze.Storage.Tests.RecreateOnChange;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Tracking.Lifecycle;
@@ -326,6 +327,44 @@ public class MarkdownUnchangedBlockTests
         var text = GetText(page);
         Assert.Contains("https://example.com", text);
         Assert.DoesNotContain("https://example.org", text);
+    }
+
+    [Theory]
+    [InlineData("::", "{0}")]
+    [InlineData("::::", $":: {BoardType}#board\n::: Tile\n{{0}}:::\n::\n")]
+    public async Task WhenAReloadIsCanceledWhileABlockAppliesItsConfiguration_ThenTheNextReloadAppliesTheEarlierTextAgain(string fence, string around)
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var content = string.Format(around, $"{fence} {CallbackType}#callback Label={{0}}\n{fence}\n");
+        var page = await fixture.AddPageAsync("page.md", string.Format(content, 1));
+        var callback = Assert.IsType<TestCallback>(((IPathScope)page).TryGetNamedSubject("callback"));
+
+        // Act
+        await CancelReloadAsync(fixture, page, string.Format(content, 2), callback);
+        await fixture.UpdatePageAsync(page, string.Format(content, 1));
+
+        // Assert
+        Assert.Equal("1", Assert.IsType<TestCallback>(((IPathScope)page).TryGetNamedSubject("callback")).Label);
+    }
+
+    [Fact]
+    public async Task WhenARecreateOnChangeValueChangesAfterACanceledReload_ThenANewInstanceIsCreated()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var content = $":: {typeof(RecreatingTestLeaf).FullName}#leaf Name={{0}} Shape={{1}}\n::\n\n:: {CallbackType}#after Label={{0}}\n::\n";
+        var page = await fixture.AddPageAsync("page.md", string.Format(content, 1, "round"));
+        var leaf = page.Children["leaf"];
+        await CancelReloadAsync(fixture, page, string.Format(content, 2, "round"), Assert.IsType<TestCallback>(page.Children["after"]));
+
+        // Act
+        await fixture.UpdatePageAsync(page, string.Format(content, 2, "square"));
+
+        // Assert
+        var reloaded = Assert.IsType<RecreatingTestLeaf>(page.Children["leaf"]);
+        Assert.NotSame(leaf, reloaded);
+        Assert.Equal("square", reloaded.Shape);
     }
 
     [Fact]
