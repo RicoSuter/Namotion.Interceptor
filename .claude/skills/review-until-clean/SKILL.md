@@ -13,7 +13,7 @@ Review a change with independent reviewer agents, fix what they find and repeat 
 The target is one of the following. If the argument is missing or ambiguous, ask before starting.
 
 - **Branch or PR:** its diff against its base.
-- **Stack:** each PR as `<base>...<head>`, reviewed per PR; fixes go into the PR that introduced the code, and the PRs above are rebased.
+- **Stack:** each PR as `<base>...<head>`, reviewed per PR; fixes go into the PR that introduced the code, and the PRs above are brought up to date as described in "Stacked Pull Requests" of AGENTS.md.
 - **Design or plan:** a spec or plan file before implementation; only the design challenger and the requirements role apply.
 
 ## 1. Choose the roles
