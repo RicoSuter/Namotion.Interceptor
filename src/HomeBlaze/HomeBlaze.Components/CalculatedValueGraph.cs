@@ -19,29 +19,30 @@ internal sealed class CalculatedValueGraph
     public static readonly string TooDeepError = $"uses more than {MaximumDepth} calculated values in a row";
 
     private readonly Dictionary<CalculatedValue, CalculatedValueNode> _nodes = [];
+    private readonly CalculatedValueNode _root;
 
     /// <summary>Creates the graph of an evaluation.</summary>
     /// <param name="value">The value that is evaluated.</param>
     /// <param name="calculation">Its calculation, which can be another one than the value has.</param>
     public CalculatedValueGraph(CalculatedValue value, ParsedCalculation calculation)
     {
-        _nodes.Add(value, new CalculatedValueNode(value, calculation));
+        _root = new CalculatedValueNode(value, calculation);
+        _nodes.Add(value, _root);
     }
 
     /// <summary>
-    /// Gets the error of a value that uses itself, which names the shortest way back to it such as <c>circular: a -> b -> a</c>,
-    /// or of one that uses too many calculated values in a row, otherwise null. A circle of too many values is such a row. A row
+    /// Gets the error of the evaluated value when it uses itself, which names the shortest way back to it such as <c>circular: a -> b -> a</c>,
+    /// or too many calculated values in a row, otherwise null. A circle of too many values is such a row. A row
     /// ends at a value on a circle, which is not calculated.
     /// </summary>
-    public string? GetError(CalculatedValue value)
+    public string? GetError()
     {
-        var node = GetNode(value);
-        if (FindCircle(node) is { } circle)
+        if (FindCircle(_root) is { } circle)
         {
             return $"circular: {circle}";
         }
 
-        return GetRowLength(node, MaximumDepth + 1) > MaximumDepth ? TooDeepError : null;
+        return IsRowTooLong() ? TooDeepError : null;
     }
 
     /// <summary>Gets the result of a value that an evaluation of this graph uses, or null when it is missing.</summary>
@@ -53,9 +54,13 @@ internal sealed class CalculatedValueGraph
             return node.Result;
         }
 
-        // Not kept with an error: a value that uses one of a circle through another subject finds only by evaluating it that
-        // it is on the circle as well.
-        var result = value.Calculate(node.Calculation, this, out var error);
+        if (node.Calculation.Expression is not { } expression || FindCircle(node) is not null)
+        {
+            return null;
+        }
+
+        // Not kept with an error: each value that reads it must evaluate it again to find that it is on the same circle.
+        var result = value.Evaluate(expression, this, out var error);
         if (error is null)
         {
             node.SetResult(result);
@@ -98,28 +103,28 @@ internal sealed class CalculatedValueGraph
         return uses;
     }
 
-    // Gets the number of values in the longest row that starts at the node, up to the limit, which also bounds the recursion.
-    private int GetRowLength(CalculatedValueNode node, int limit)
+    // A step to the values that the current ones use, each once, leaves none when every row has ended.
+    private bool IsRowTooLong()
     {
-        if (limit == 0 || FindCircle(node) is not null)
+        var current = new HashSet<CalculatedValueNode> { _root };
+        for (var depth = 0; depth < MaximumDepth && current.Count > 0; depth++)
         {
-            return 0;
-        }
-
-        // A row shorter than the limit it was searched with is complete.
-        if (node.RowLimit < limit && node.RowLength == node.RowLimit)
-        {
-            var length = 0;
-            foreach (var (_, used) in GetUses(node))
+            var next = new HashSet<CalculatedValueNode>();
+            foreach (var node in current)
             {
-                length = Math.Max(length, GetRowLength(used, limit - 1));
+                foreach (var (_, used) in GetUses(node))
+                {
+                    if (FindCircle(used) is null)
+                    {
+                        next.Add(used);
+                    }
+                }
             }
 
-            node.RowLength = length + 1;
-            node.RowLimit = limit;
+            current = next;
         }
 
-        return Math.Min(node.RowLength, limit);
+        return current.Count > 0;
     }
 
     // Gets the shortest way from the node back to it with at most MaximumDepth values, or null.

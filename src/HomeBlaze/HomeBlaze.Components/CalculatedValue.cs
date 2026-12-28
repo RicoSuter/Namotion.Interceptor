@@ -6,6 +6,7 @@ using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Expressions;
 using Namotion.Interceptor.Registry.Attributes;
 
 namespace HomeBlaze.Components;
@@ -94,11 +95,7 @@ public partial class CalculatedValue : IConfigurable, ITitleProvider, ICalculate
     }
 
     /// <summary>Evaluates a calculation in the place of this value, such as the one that is being edited.</summary>
-    internal object? Calculate(ParsedCalculation calculation, out string? error) =>
-        Calculate(calculation, calculation.ValuePaths.IsEmpty ? null : new CalculatedValueGraph(this, calculation), out error);
-
-    /// <summary>Evaluates a calculation as a part of the evaluation that has the graph, null for one that uses no calculated value.</summary>
-    internal object? Calculate(ParsedCalculation calculation, CalculatedValueGraph? graph, out string? error)
+    internal object? Calculate(ParsedCalculation calculation, out string? error)
     {
         error = calculation.Error;
         if (calculation.Expression is not { } expression)
@@ -106,12 +103,14 @@ public partial class CalculatedValue : IConfigurable, ITitleProvider, ICalculate
             return null;
         }
 
-        error = graph?.GetError(this);
-        if (error is not null)
-        {
-            return null;
-        }
+        var graph = calculation.ValuePaths.IsEmpty ? null : new CalculatedValueGraph(this, calculation);
+        error = graph?.GetError();
+        return error is null ? Evaluate(expression, graph, out error) : null;
+    }
 
+    /// <summary>Evaluates an expression as a part of the evaluation that has the graph, null for one that uses no calculated value.</summary>
+    internal object? Evaluate(ParsedExpression expression, CalculatedValueGraph? graph, out string? error)
+    {
         var result = CalculatedValueEvaluation.Evaluate(this, expression, graph, _pathResolver, out error);
         return result.Value is IInterceptorSubject ? null : result.Value;
     }

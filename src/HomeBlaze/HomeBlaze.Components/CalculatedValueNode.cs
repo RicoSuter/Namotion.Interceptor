@@ -16,12 +16,6 @@ internal sealed class CalculatedValueNode(CalculatedValue value, ParsedCalculati
     /// <summary>The way from the value back to itself, or null.</summary>
     public string? Circle { get; set; }
 
-    /// <summary>The number of values in the longest row that starts at the value, at most <see cref="RowLimit"/>.</summary>
-    public int RowLength { get; set; }
-
-    /// <summary>The longest row that was searched for, 0 before the first search.</summary>
-    public int RowLimit { get; set; }
-
     public bool HasResult { get; private set; }
 
     public object? Result { get; private set; }
