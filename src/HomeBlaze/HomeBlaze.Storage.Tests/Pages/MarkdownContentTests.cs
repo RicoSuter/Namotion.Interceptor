@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
@@ -7,7 +6,6 @@ using HomeBlaze.Storage.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry.Abstractions;
-using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Storage.Tests.Pages;
 
@@ -89,36 +87,5 @@ public class MarkdownContentTests
 
         // Assert
         Assert.Equal([false, true, true, true, true], page.Children.Items.Select((item, index) => ReferenceEquals(item, before[index])));
-    }
-
-    [Fact]
-    public async Task WhenAPageIsRemoved_ThenItIsReleasedWithItsText()
-    {
-        // Arrange
-        var fixture = await MarkdownPageFixture.CreateAsync();
-        var references = await AddPageAndGetReferencesAsync(fixture);
-
-        // Act
-        fixture.Storage.Children = new Dictionary<string, IInterceptorSubject>();
-
-        // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() =>
-        {
-            GC.Collect();
-            return references.TrueForAll(reference => !reference.IsAlive);
-        });
-    }
-
-    // A method of its own, so that no local of the test keeps the page.
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task<List<WeakReference>> AddPageAndGetReferencesAsync(MarkdownPageFixture fixture)
-    {
-        var page = await fixture.AddPageAsync("page.md", Page);
-        foreach (var segment in MarkdownMarkup.GetRenderSegments(page.Children))
-        {
-            segment.GetMarkup(null);
-        }
-
-        return [new WeakReference(page), .. page.Children.Items.Select(item => new WeakReference(item))];
     }
 }

@@ -234,7 +234,7 @@ public class MarkdownMarkupTests
     }
 
     [Fact]
-    public async Task WhenAPageIsLoadedAgain_ThenItsChildrenAreAnotherDictionary()
+    public async Task WhenAPageIsLoadedAgain_ThenItsContentIsAnotherInstance()
     {
         // Arrange: a view keeps the segments of a page as long as it has the same content.
         var fixture = await MarkdownPageFixture.CreateAsync();
