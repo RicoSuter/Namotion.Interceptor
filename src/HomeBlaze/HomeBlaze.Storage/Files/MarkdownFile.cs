@@ -121,11 +121,10 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     public partial string? Content { get; private set; }
 
     /// <summary>
-    /// Child subjects parsed from markdown content.
-    /// Contains HtmlSegments, RenderExpressions, and the subjects created by blocks.
+    /// The parsed content: the subjects created by blocks as children, and the text and expressions around them in its items.
     /// </summary>
     [InlinePaths]
-    public partial IDictionary<string, IInterceptorSubject> Children { get; private set; }
+    public partial MarkdownContent Children { get; private set; }
 
     /// <summary>
     /// File size in bytes.
@@ -247,8 +246,8 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     IInterceptorSubject? IPathScope.TryGetNamedSubject(string name)
     {
         // The name table is not a tracked property, so a derived value that looks a name up would never be
-        // computed again when a reload replaces the subject behind the name. Children is tracked and is a
-        // new dictionary after every parse, so this read makes such a value depend on the parse. Do not
+        // computed again when a reload replaces the subject behind the name. Children is tracked and is
+        // new content after every parse, so this read makes such a value depend on the parse. Do not
         // remove it, although its result is not used.
         _ = Children;
 

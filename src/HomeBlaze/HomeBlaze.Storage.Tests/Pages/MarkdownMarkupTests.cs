@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Internal.Templates;
+using HomeBlaze.Storage.Pages;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Recorder;
@@ -14,8 +15,8 @@ public class MarkdownMarkupTests
 {
     private static readonly string Namespace = typeof(TestMeter).Namespace!;
 
-    private static string?[] GetMarkup(params IInterceptorSubject[] children) =>
-        MarkdownMarkup.GetRenderSegments(children.Select((child, index) => (child, index)).ToDictionary(item => $"{item.index}", item => item.child))
+    private static string?[] GetMarkup(params HtmlSegment[] segments) =>
+        MarkdownMarkup.GetRenderSegments(new MarkdownContent(new Dictionary<string, IInterceptorSubject>(), [.. segments]))
             .Select(segment => segment.GetMarkup(null)).ToArray();
 
     private static async Task<MarkdownFile> AddPageAsync(string text)
@@ -30,7 +31,7 @@ public class MarkdownMarkupTests
     }
 
     private static string GetPowerText(MarkdownFile page) =>
-        WebUtility.HtmlEncode(page.Children.Values.OfType<RenderExpression>().Single().GetText(null));
+        WebUtility.HtmlEncode(page.Children.Items.OfType<RenderExpression>().Single().GetText(null));
 
     [Fact]
     public void WhenABlockStartsAtTheStartOfASegment_ThenTheHtmlBeforeIsMarkupOfItsOwn()
@@ -235,7 +236,7 @@ public class MarkdownMarkupTests
     [Fact]
     public async Task WhenAPageIsLoadedAgain_ThenItsChildrenAreAnotherDictionary()
     {
-        // Arrange: a view keeps the segments of a page as long as it has the same dictionary.
+        // Arrange: a view keeps the segments of a page as long as it has the same content.
         var fixture = await MarkdownPageFixture.CreateAsync();
         var page = await fixture.AddPageAsync("page.md", "First.");
         var children = page.Children;
@@ -245,7 +246,7 @@ public class MarkdownMarkupTests
 
         // Assert
         Assert.NotSame(children, page.Children);
-        Assert.Equal("First.", Assert.IsType<HtmlSegment>(Assert.Single(children).Value).Html.Trim()[3..^4]);
+        Assert.Equal("First.", Assert.IsType<HtmlSegment>(Assert.Single(children.Items)).Html.Trim()[3..^4]);
     }
 
     [Fact]
@@ -253,7 +254,7 @@ public class MarkdownMarkupTests
     {
         // Arrange
         var page = await AddPageAsync("{{ meter/Power | raw }} and {{ meter/Power + 1 | raw }}");
-        var expressions = page.Children.Values.OfType<RenderExpression>().ToArray();
+        var expressions = page.Children.Items.OfType<RenderExpression>().ToArray();
         var meter = page.Children.Values.OfType<TestMeter>().Single();
         var values = new MarkdownPathValues();
 
@@ -278,7 +279,7 @@ public class MarkdownMarkupTests
         // Arrange
         var page = await AddPageAsync(text);
         var values = new MarkdownPathValues();
-        page.Children.Values.OfType<RenderExpression>().Single().GetText(null, values);
+        page.Children.Items.OfType<RenderExpression>().Single().GetText(null, values);
         page.Children.Values.OfType<TestMeter>().Single().Power = 8;
 
         // Act
@@ -331,7 +332,7 @@ public class MarkdownMarkupTests
         // Arrange
         var fixture = await MarkdownPageFixture.CreateAsync();
         var page = await fixture.AddPageAsync("page.md", "{{ /later.md/Title }}");
-        var expression = page.Children.Values.OfType<RenderExpression>().Single();
+        var expression = page.Children.Items.OfType<RenderExpression>().Single();
         var values = new MarkdownPathValues();
         var before = expression.GetText(null, values);
 

@@ -8,12 +8,15 @@ namespace HomeBlaze.Storage.Internal;
 /// <summary>
 /// Represents a raw HTML segment within a MarkdownFile. A viewed page renders it directly, without a component wrapper, to
 /// allow split HTML tags; in edit mode a segment that starts a block of text renders that block in a wrapper of its own.
+/// It is a subject so that the page editor can select it, but it never gets into the object graph, see <see cref="MarkdownContent"/>.
 /// </summary>
 [InterceptorSubject]
 [Browsable(false)]
 [DisplayName("Text")]
 public partial class HtmlSegment
 {
+    private readonly ImmutableArray<int> _blockStarts;
+
     /// <summary>Gets the HTML of the segment, joined from <see cref="Blocks"/>.</summary>
     public string Html => Blocks.Length == 1 ? Blocks[0] : string.Concat((IEnumerable<string>)Blocks);
 
@@ -43,6 +46,7 @@ public partial class HtmlSegment
     {
         Start = start;
         Kind = kind;
+        _blockStarts = blockStarts;
         if (blockStarts.IsDefaultOrEmpty)
         {
             Blocks = [html];
@@ -68,6 +72,13 @@ public partial class HtmlSegment
 
         Blocks = blocks.ToImmutable();
     }
+
+    /// <summary>Gets whether the constructor would create an equal segment with these arguments.</summary>
+    internal bool IsCreatedFrom(string html, ImmutableArray<int> blockStarts, HtmlSegmentStart start, string? kind) =>
+        Start == start &&
+        Kind == kind &&
+        _blockStarts.AsSpan().SequenceEqual(blockStarts.AsSpan()) &&
+        Html == html;
 }
 
 /// <summary>What an <see cref="HtmlSegment"/> starts among the top-level content of its page or block.</summary>

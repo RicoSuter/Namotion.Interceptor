@@ -1,7 +1,5 @@
 using System.Buffers;
 using System.Collections.Immutable;
-using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
@@ -17,13 +15,10 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Storage.Internal;
 
 /// <summary>
-/// Turns the blocks and expressions of a markdown page into the child subjects of its <see cref="MarkdownFile"/>.
+/// Turns the text, blocks and expressions of a markdown page into the content of its <see cref="MarkdownFile"/>.
 /// </summary>
 public sealed partial class MarkdownContentParser
 {
-    internal const string HtmlKeyPrefix = "Html_";
-    internal const string ExpressionKeyPrefix = "Expression_";
-
     private const string PagesRoutePrefix = "/pages";
     private const string BrowserRoutePrefix = "/browser";
 
@@ -358,7 +353,7 @@ public sealed partial class MarkdownContentParser
     public Task<MarkdownParseResult> ParseAsync(
         string? content,
         MarkdownFile parent,
-        IDictionary<string, IInterceptorSubject> existingChildren,
+        MarkdownContent existingChildren,
         CancellationToken cancellationToken) =>
         ParseAsync(content, parent, existingChildren, reusableSubjects: null, cancellationToken);
 
@@ -369,7 +364,7 @@ public sealed partial class MarkdownContentParser
     internal async Task<MarkdownParseResult> ParseAsync(
         string? content,
         MarkdownFile parent,
-        IDictionary<string, IInterceptorSubject> existingChildren,
+        MarkdownContent existingChildren,
         IReadOnlyDictionary<int, IInterceptorSubject>? reusableSubjects,
         CancellationToken cancellationToken)
     {
@@ -401,30 +396,30 @@ public sealed partial class MarkdownContentParser
         }
     }
 
-    private async Task<IDictionary<string, IInterceptorSubject>> BuildChildrenAsync(
+    private async Task<MarkdownContent> BuildChildrenAsync(
         IReadOnlyList<MarkdownSegment> segments,
-        IDictionary<string, IInterceptorSubject> existingChildren,
+        MarkdownContent existingChildren,
         ParseState state,
         CancellationToken cancellationToken)
     {
         var children = new Dictionary<string, IInterceptorSubject>();
+        var items = ImmutableArray.CreateBuilder<object>(segments.Count);
         var blockPosition = 0;
 
         for (var index = 0; index < segments.Count; index++)
         {
+            // Each segment is one item, so what the last parse created for this place is at the same index.
+            var existingItem = index < existingChildren.Items.Length ? existingChildren.Items[index] : null;
             switch (segments[index])
             {
                 case HtmlMarkdownSegment html:
-                    AddHtml(children, existingChildren, index, html.Html, html.BlockStarts, html.TextBlock, state);
+                    items.Add(GetOrCreateHtml(existingItem, html.Html, html.BlockStarts, html.TextBlock, state));
                     break;
 
                 case ExpressionMarkdownSegment expression:
-                    // The text is part of the key, so that a changed expression replaces the subject.
-                    var expressionKey = $"{ExpressionKeyPrefix}{index}_{ComputeHash(expression.Text)}";
-                    children[expressionKey] =
-                        existingChildren.TryGetValue(expressionKey, out var existingExpression) && existingExpression is RenderExpression
-                            ? existingExpression
-                            : new RenderExpression(expression.Text, state.Page, _pathResolver);
+                    items.Add(existingItem is RenderExpression existing && existing.Text == expression.Text
+                        ? existing
+                        : new RenderExpression(expression.Text, state.Page, _pathResolver));
                     break;
 
                 case BlockMarkdownSegment block:
@@ -433,25 +428,23 @@ public sealed partial class MarkdownContentParser
                     if (subject is null)
                     {
                         state.AddErrorBox();
-                        AddHtml(
-                            children, existingChildren, index, error!.Render(), blockStarts: default, textBlock: null, state);
+                        items.Add(GetOrCreateHtml(existingItem, error!.Render(), blockStarts: default, textBlock: null, state));
                     }
                     else
                     {
                         children[key!] = subject;
+                        items.Add(subject);
                     }
 
                     break;
             }
         }
 
-        return children;
+        return new MarkdownContent(children, items.MoveToImmutable());
     }
 
-    private static void AddHtml(
-        Dictionary<string, IInterceptorSubject> children,
-        IDictionary<string, IInterceptorSubject> existingChildren,
-        int index,
+    private static HtmlSegment GetOrCreateHtml(
+        object? existing,
         string html,
         ImmutableArray<int> blockStarts,
         MarkdownTextBlock? textBlock,
@@ -463,18 +456,16 @@ public sealed partial class MarkdownContentParser
             : HtmlSegmentStart.Source;
         var kind = textBlock is null ? null : GetKind(textBlock);
 
-        // The index is part of the key because the same HTML can occur several times. The block starts are part of the
-        // hash so that a change of them replaces the subject.
-        var key = $"{HtmlKeyPrefix}{index}_{ComputeHash(html, blockStarts.IsDefault ? default : blockStarts.AsSpan())}";
-        var isReused = existingChildren.TryGetValue(key, out var existing) && existing is HtmlSegment reused &&
-                       reused.Start == start && reused.Kind == kind;
-        var segment = isReused ? (HtmlSegment)existing! : new HtmlSegment(html, blockStarts, start, kind);
+        var segment = existing is HtmlSegment reused && reused.IsCreatedFrom(html, blockStarts, start, kind)
+            ? reused
+            : new HtmlSegment(html, blockStarts, start, kind);
 
-        children[key] = segment;
         if (textBlock is not null)
         {
             state.AddTextBlock(segment, textBlock);
         }
+
+        return segment;
     }
 
     // The kind of a text block that cannot be edited as text, see HtmlSegment.Kind. A list or a quote with a block inside is
@@ -732,25 +723,6 @@ public sealed partial class MarkdownContentParser
                     subject.GetType().FullName,
                     state.Page.FullPath);
             }
-        }
-    }
-
-    private static string ComputeHash(string content, ReadOnlySpan<int> blockStarts = default)
-    {
-        var blockStartBytes = MemoryMarshal.AsBytes(blockStarts);
-        var byteCount = Encoding.UTF8.GetByteCount(content) + blockStartBytes.Length;
-        var buffer = ArrayPool<byte>.Shared.Rent(byteCount);
-        try
-        {
-            var bytesWritten = Encoding.UTF8.GetBytes(content, buffer);
-            blockStartBytes.CopyTo(buffer.AsSpan(bytesWritten));
-            Span<byte> hashBuffer = stackalloc byte[32];
-            SHA256.HashData(buffer.AsSpan(0, bytesWritten + blockStartBytes.Length), hashBuffer);
-            return Convert.ToHexStringLower(hashBuffer[..8]);
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 
