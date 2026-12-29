@@ -233,11 +233,18 @@ internal sealed class DerivedPropertyData
     internal void UpdateDependencies(in PropertyReference derivedProperty, ReadOnlySpan<RecordedDependency> recorded)
     {
         var previous = RequiredPropertiesSpan;
-        if (previous.Length == recorded.Length && IsSameOrder(previous, recorded))
+        if (previous.Length != recorded.Length || !IsSameOrder(previous, recorded))
         {
-            return;
+            ReplaceDependencies(derivedProperty, previous, recorded);
         }
+    }
 
+    // Not inlined: the JIT otherwise copies it into the owner loop, where it slows every recalculation down although
+    // the dependencies rarely change.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ReplaceDependencies(
+        in PropertyReference derivedProperty, ReadOnlySpan<PropertyReference> previous, ReadOnlySpan<RecordedDependency> recorded)
+    {
         foreach (ref readonly var old in previous)
         {
             if (IndexOf(recorded, old) < 0)
