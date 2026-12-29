@@ -32,7 +32,7 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
         FromValue(property, property.GetValue());
 
     /// <summary>
-    /// Binds the path of a widget: the value of the property it ends at, or the subject it leads to when it ends at no
+    /// Binds the path of a widget for its render: the value of the property it ends at, or the subject it leads to when it ends at no
     /// property, such as the name of a block or an entry of a collection. A path that is null, empty, malformed or leads
     /// nowhere gives an empty binding.
     /// </summary>

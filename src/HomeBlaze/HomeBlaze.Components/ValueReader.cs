@@ -208,7 +208,8 @@ public static class ValueReader
     }
 
     /// <summary>
-    /// Resolves the path of a widget to a property, or to null when the path is null, empty, malformed or leads nowhere.
+    /// Resolves the path of a widget to a property for its render, or to null when the path is null, empty, malformed or leads
+    /// nowhere.
     /// </summary>
     public static RegisteredSubjectProperty? ResolveProperty(SubjectPathResolver resolver, IInterceptorSubject widget, string? path)
     {

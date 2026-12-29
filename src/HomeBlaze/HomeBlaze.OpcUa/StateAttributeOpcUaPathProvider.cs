@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using HomeBlaze.Abstractions;
+using HomeBlaze.Services;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 
@@ -9,7 +9,7 @@ public class StateAttributeOpcUaPathProvider : PathProviderBase
 {
     public override bool TryGetPropertySegment(RegisteredSubjectProperty property, [NotNullWhen(true)] out string? segment)
     {
-        segment = property.TryGetAttribute(KnownAttributes.State) is not null || property.CanContainSubjects ? property.Name : null;
+        segment = property.GetStateMetadata() is { PublishesChanges: true } || property.CanContainSubjects ? property.Name : null;
         return segment is not null;
     }
 }

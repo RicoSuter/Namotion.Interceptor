@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using HomeBlaze.Abstractions;
+using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
 using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -19,7 +19,7 @@ public class StateAttributePathProvider : PathProviderBase
 
     public override bool TryGetPropertySegment(RegisteredSubjectProperty property, [NotNullWhen(true)] out string? segment)
     {
-        segment = property.TryGetAttribute(KnownAttributes.State) is not null || property.CanContainSubjects || IsMetadataWithValue(property)
+        segment = property.GetStateMetadata() is { PublishesChanges: true } || property.CanContainSubjects || IsMetadataWithValue(property)
             ? property.Name
             : null;
         return segment is not null;

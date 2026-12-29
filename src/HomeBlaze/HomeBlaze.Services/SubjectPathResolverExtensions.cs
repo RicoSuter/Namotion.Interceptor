@@ -11,7 +11,7 @@ namespace HomeBlaze.Services;
 public static class SubjectPathResolverExtensions
 {
     /// <summary>
-    /// Resolves a property value from a path for display. The value of a property that is not
+    /// Resolves a property value from a path. The value of a property that is not
     /// <see cref="SubjectRegistryExtensions.IsDisplayable"/>, such as a secret configuration property, is never returned.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>
