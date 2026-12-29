@@ -24,6 +24,11 @@ namespace HomeBlaze.Components;
 [InterceptorSubject]
 public partial class CalculatedValue : IConfigurable, ITitleProvider
 {
+    // The graph of an evaluation gives the results of the values that it uses. A getter that is read meanwhile was reached in
+    // another way, such as through the property of another subject, and could lead back without end.
+    [ThreadStatic]
+    private static bool _isCalculating;
+
     private readonly SubjectPathResolver _pathResolver;
     private ParsedCalculation? _calculation;
 
@@ -98,8 +103,21 @@ public partial class CalculatedValue : IConfigurable, ITitleProvider
     /// <summary>Evaluates a calculation in the place of this value, such as the one that is being edited.</summary>
     internal object? Calculate(ParsedCalculation calculation)
     {
-        var graph = CreateGraph(calculation);
-        return calculation.Expression is { } expression && graph?.GetError() is null ? Evaluate(expression, graph) : null;
+        if (_isCalculating)
+        {
+            return null;
+        }
+
+        _isCalculating = true;
+        try
+        {
+            var graph = CreateGraph(calculation);
+            return calculation.Expression is { } expression && graph?.GetError() is null ? Evaluate(expression, graph) : null;
+        }
+        finally
+        {
+            _isCalculating = false;
+        }
     }
 
     /// <summary>Gets what is wrong with a calculation in the place of this value, or null, without evaluating it.</summary>

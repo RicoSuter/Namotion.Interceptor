@@ -310,6 +310,57 @@ public class CalculatedValueTests
         Assert.StartsWith("Expression: circular: ", value.GetError());
     }
 
+    [Fact]
+    public async Task WhenACircleOfOtherValuesAppearsWhileAValueIsCalculated_ThenTheCalculationEnds()
+    {
+        // Arrange: x uses y, and reading the trigger adds the page that leads from y back to y
+        var fixture = await CreateFixtureAsync();
+        var trigger = new TestTrigger();
+        fixture.Storage.Children = new Dictionary<string, IInterceptorSubject>(fixture.Storage.Children) { ["Trigger"] = trigger };
+        var page = await fixture.AddPageAsync("page.md", string.Join("\n",
+            Calculate("x", "y/Value"), Calculate("y", "../Trigger/Reading + (../Late/Value ?? 10)")));
+        var late = new CalculatedValue(fixture.Services.GetRequiredService<SubjectPathResolver>()) { Expression = "/page.md/y/Value ?? 20" };
+        trigger.OnRead = () =>
+            fixture.Storage.Children = new Dictionary<string, IInterceptorSubject>(fixture.Storage.Children) { ["Late"] = late };
+
+        // Act
+        var whileItAppears = FindValue(page, "x").Value;
+
+        // Assert
+        Assert.Equal(21m, whileItAppears);
+    }
+
+    [Theory]
+    [InlineData("x/Value/2", "1", null)]
+    [InlineData("x/Value/Value", "1", null)]
+    [InlineData("y/Value/2", "x/Value/2", null)]
+    [InlineData("1 + (x/Value/Power ?? 0)", "1", 1)]
+    public async Task WhenTheWayBackToAValueGoesThroughAValueInTheMiddleOfAPath_ThenTheCalculationEnds(string x, string y, int? expected)
+    {
+        // Arrange
+        var page = await AddPageAsync(Calculate("x", x), Calculate("y", y));
+
+        // Act
+        var result = FindValue(page, "x").Value;
+        _ = FindValue(page, "x").GetError();
+
+        // Assert
+        Assert.Equal((decimal?)expected, result);
+    }
+
+    [Fact]
+    public async Task WhenTheWayBackToAValueGoesThroughAPropertyOfAnotherSubject_ThenTheCalculationEnds()
+    {
+        // Arrange
+        var page = await AddPageAsync(Relay("relay", "x/Value"), Calculate("x", "(relay/Output ?? 0) + 1"));
+
+        // Act
+        var result = FindValue(page, "x").Value;
+
+        // Assert - how often such a circle has added up depends on the reads of the property.
+        Assert.IsType<decimal>(result);
+    }
+
     private static readonly string Circles = string.Join("\n",
         Calculate("x", "x/Value ?? 5"),
         Calculate("p", "q/Value ?? 1"),
@@ -473,13 +524,20 @@ public class CalculatedValueTests
     }
 
     [Fact]
-    public async Task WhenAValueIsOnAPage_ThenItsStateHasTheUnit()
+    public async Task WhenAValueIsOnAPage_ThenItsStateHasTheUnitAndOnlyARenderMayReadIt()
     {
+        // Arrange
+        var fixture = await CreateFixtureAsync();
+
         // Act
-        var page = await AddPageAsync(Meters, Calculate("solar", "a/Power", "Unit=Watt"));
+        var page = await fixture.AddPageAsync("page.md", Meters + "\n" + Calculate("solar", "a/Power", "Unit=Watt"));
 
         // Assert
+        var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
         var property = FindValue(page, "solar").TryGetRegisteredProperty(nameof(CalculatedValue.Value))!;
         Assert.Equal(StateUnit.Watt, property.GetStateMetadata()!.Unit);
+        Assert.True(property.IsRenderable());
+        Assert.False(property.IsDisplayable());
+        Assert.Null(resolver.ResolveScopedValue("solar/Value", PathStyle.Canonical, page));
     }
 }

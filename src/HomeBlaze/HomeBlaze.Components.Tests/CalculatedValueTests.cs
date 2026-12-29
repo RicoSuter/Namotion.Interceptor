@@ -5,6 +5,7 @@ using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Components;
 using HomeBlaze.Components.Inputs;
+using HomeBlaze.Components.Tests.Models;
 using HomeBlaze.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -206,6 +207,27 @@ public class CalculatedValueTests : IAsyncLifetime
         // Assert
         Assert.StartsWith("Expression: circular: ", error);
         Assert.Null(result);
+    }
+
+    [Fact]
+    public void WhenThePathOfAValueOnThePageIsTyped_ThenThePickerPreviewsIt()
+    {
+        // Arrange
+        var card = new Card(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
+        var resolver = new SubjectPathResolver(((IInterceptorSubject)card).Context, () => card);
+        card.Content = new CalculatedValue(resolver) { Expression = "20 + 1" };
+        _context.Services.AddSingleton(resolver);
+        using var graph = new PersistenceTestGraph();
+        _context.Services.AddSingleton(graph.RootManager);
+        _context.Render<MudPopoverProvider>();
+
+        // Act
+        var picker = _context.Render<SubjectPathPicker>(parameters => parameters
+            .Add(component => component.Value, "solar/Value")
+            .Add(component => component.LocalSubjects, new Dictionary<string, IInterceptorSubject> { ["solar"] = card.Content }));
+
+        // Assert
+        Assert.Contains("21", picker.Markup);
     }
 
     [Fact]

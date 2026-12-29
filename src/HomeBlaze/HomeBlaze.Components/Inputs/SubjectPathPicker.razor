@@ -596,7 +596,8 @@
                     var key = Value[..slashIndex];
                     if (LocalSubjects.TryGetValue(key, out var local))
                     {
-                        value = PathResolver.ResolveValue(Value[(slashIndex + 1)..], PathStyle.Canonical, relativeTo: local);
+                        // A block of a page, so the path is for the text of the page, which a render shows.
+                        value = PathResolver.ResolveDisplayablePropertyFrom(Value[(slashIndex + 1)..], PathStyle.Canonical, local)?.GetValue();
                     }
                 }
             }
