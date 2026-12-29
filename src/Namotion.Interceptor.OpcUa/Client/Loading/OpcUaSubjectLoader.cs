@@ -89,7 +89,7 @@ internal sealed class OpcUaSubjectLoader
             _logger,
             cancellationToken);
 
-        // A detached root is not an error, which would be retried for as long as it stays detached.
+        // The context of a root that is attached only from here on has no services to shed its staged subjects with.
         if (!context.IsRootAttached)
         {
             return [];
@@ -98,6 +98,10 @@ internal sealed class OpcUaSubjectLoader
         await LoadSubjectsAsync([(node, subject)], context).ConfigureAwait(false);
         await _attributeLoader.LoadAttributesAsync(context.Variables, context).ConfigureAwait(false);
 
+        // The rounds that the browse cache serves send no request that would observe the cancellation.
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // A detached root is not an error, which would be retried for as long as it stays detached.
         if (context.IsRootAttached)
         {
             context.Commit();
@@ -399,7 +403,7 @@ internal sealed class OpcUaSubjectLoader
 
         // Siblings may share a BrowseName under different NodeIds; AddProperty would throw on the second. Checked only
         // here, so that a sibling without a known type does not take the name.
-        if (registeredSubject.Subject.TryGetRegisteredSubject()?.TryGetProperty(nodeReference.BrowseName.Name) is not null)
+        if (registeredSubject.Subject.Properties.ContainsKey(nodeReference.BrowseName.Name))
         {
             _logger.LogWarning(
                 "Skipping OPC UA child '{BrowseName}' (NodeId: {NodeId}): a sibling already added a dynamic property with this BrowseName.",

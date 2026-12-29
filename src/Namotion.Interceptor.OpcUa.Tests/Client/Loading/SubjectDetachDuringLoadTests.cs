@@ -9,6 +9,7 @@ using Namotion.Interceptor.OpcUa.Client.Connection;
 using Namotion.Interceptor.OpcUa.Tests.Integration.Testing;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Registry.Attributes;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
@@ -127,6 +128,73 @@ public class SubjectDetachDuringLoadTests
             [new(person, "FirstName"), new(person, "Nickname"), new(address!, "City")],
             client.Source.Ownership.Properties);
         Assert.Equal(3, client.SessionManager.SubscriptionManager.MonitoredItemCount);
+    }
+
+    [Fact]
+    public async Task WhenASubjectIsDetachedAndAttachedAgainAfterItsChildrenWereMatched_ThenItsReferenceIsReused()
+    {
+        // Arrange: held while the type of Nickname is read, which is after the load read the registration of the person.
+        await using var client = new ConnectedClient();
+        var person = new TestPerson();
+        var address = person.Address;
+        client.Root.People = [person];
+        client.TypeResolver.BeforeResolve = () =>
+        {
+            client.Root.People = [];
+            client.Root.People = [person];
+        };
+
+        // Act
+        await client.LoadAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Same(address, person.Address);
+        Assert.Equal(
+            [new(person, "FirstName"), new(person, "Nickname"), new(address!, "City")],
+            client.Source.Ownership.Properties);
+    }
+
+    [Fact]
+    public async Task WhenASubjectIsDetachedAndAttachedAgainAfterItsChildrenWereMatched_ThenTheItemsOfItsCollectionAreReused()
+    {
+        // Arrange: held while the collection is browsed, which is after the load read the registration of the machine.
+        var graph = new PersonInGraph();
+        await using var client = new ConnectedClient(graph.Machine);
+        var hold = client.HoldBrowse("People");
+        var load = client.LoadAsync();
+        await hold.Reached.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        await Task.Run(() =>
+        {
+            graph.DetachAncestor();
+            graph.AttachAncestor();
+        }).WaitAsync(TestTimeouts.Default);
+        hold.Release();
+        await load.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Same(graph.Person, Assert.Single(graph.Machine.People));
+        Assert.Contains(new PropertyReference(graph.Person, "FirstName"), client.Source.Ownership.Properties);
+    }
+
+    [Fact]
+    public async Task WhenAParentIsDetachedWhileItsNewChildIsCreated_ThenItsNextAttachRegistersTheWholeChild()
+    {
+        // Arrange: the new person has an address of its own and never becomes attached during the load.
+        var graph = new PersonInGraph();
+        graph.DetachPerson();
+        await using var client = new ConnectedClient(graph.Top, []);
+        client.SubjectFactory.BeforeCreate = graph.DetachAncestor;
+        await client.LoadAsync().WaitAsync(TestTimeouts.Default);
+        var person = Assert.Single(graph.Machine.People);
+
+        // Act
+        graph.AttachAncestor();
+
+        // Assert
+        Assert.NotNull(person.TryGetRegisteredSubject());
+        Assert.NotNull(person.Address!.TryGetRegisteredSubject());
     }
 
     [Theory]
@@ -335,7 +403,8 @@ public class SubjectDetachDuringLoadTests
             var configuration = CreateConfiguration();
             configuration.RootPath = rootPath ?? ["Machine"];
             configuration.DefaultSamplingInterval = 0; // Registers the items for read-after-write.
-            configuration.TypeResolver = new StringTypeResolver();
+            configuration.TypeResolver = TypeResolver;
+            configuration.SubjectFactory = SubjectFactory;
 
             Source = subject is null
                 ? CreateClientSource(configuration: configuration)
@@ -355,6 +424,10 @@ public class SubjectDetachDuringLoadTests
         public SessionManager SessionManager { get; }
 
         public FakeServerChannel Channel { get; }
+
+        public StringTypeResolver TypeResolver { get; } = new();
+
+        public HookedSubjectFactory SubjectFactory { get; } = new();
 
         public TestRoot Root => (TestRoot)Source.RootSubject;
 
@@ -404,19 +477,17 @@ public class SubjectDetachDuringLoadTests
     /// </summary>
     private sealed class PersonInGraph
     {
-        private readonly DynamicSubject _top;
-        private readonly TestRoot _machine = new();
         private readonly RegisteredSubjectProperty _machineProperty;
 
         public PersonInGraph()
         {
             var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithLifecycle();
             context.AddService(WriteHook);
-            _top = new DynamicSubject(context);
+            Top = new DynamicSubject(context);
             object? machine = null;
-            _machineProperty = _top.TryGetRegisteredSubject()!.AddProperty(
-                "Machine", typeof(TestRoot), _ => machine, (_, value) => machine = value);
-            _machineProperty.SetValue(_machine);
+            _machineProperty = Top.TryGetRegisteredSubject()!.AddProperty(
+                "Machine", typeof(TestRoot), _ => machine, (_, value) => machine = value, new PathAttribute("opc", "Machine"));
+            AttachAncestor();
             AttachPerson();
 
             Registry = context.TryGetService<ISubjectRegistry>()!;
@@ -430,6 +501,10 @@ public class SubjectDetachDuringLoadTests
             };
         }
 
+        public DynamicSubject Top { get; }
+
+        public TestRoot Machine { get; } = new();
+
         public TestPerson Person { get; } = new() { Address = null };
 
         public WriteHook WriteHook { get; } = new();
@@ -440,9 +515,11 @@ public class SubjectDetachDuringLoadTests
 
         public List<TestAddress> AttachedAddresses { get; } = [];
 
-        public void AttachPerson() => _machine.People = [Person];
+        public void AttachPerson() => Machine.People = [Person];
 
-        public void DetachPerson() => _machine.People = [];
+        public void DetachPerson() => Machine.People = [];
+
+        public void AttachAncestor() => _machineProperty.SetValue(Machine);
 
         public void DetachAncestor() => _machineProperty.SetValue(null);
     }
@@ -478,9 +555,26 @@ public class SubjectDetachDuringLoadTests
 
     private sealed class StringTypeResolver() : OpcUaTypeResolver(NullLogger<OpcUaTypeResolver>.Instance)
     {
+        public Action? BeforeResolve { get; set; }
+
         public override Task<IReadOnlyDictionary<NodeId, Type?>> ResolveVariableNodeTypesAsync(
-            ISession session, IReadOnlyCollection<ReferenceDescription> variables, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyDictionary<NodeId, Type?>>(variables.ToDictionary(
+            ISession session, IReadOnlyCollection<ReferenceDescription> variables, CancellationToken cancellationToken)
+        {
+            BeforeResolve?.Invoke();
+            return Task.FromResult<IReadOnlyDictionary<NodeId, Type?>>(variables.ToDictionary(
                 variable => (NodeId)variable.NodeId, _ => (Type?)typeof(string)));
+        }
+    }
+
+    private sealed class HookedSubjectFactory() : OpcUaSubjectFactory(DefaultSubjectFactory.Instance)
+    {
+        public Action? BeforeCreate { get; set; }
+
+        public override Task<IInterceptorSubject> CreateCollectionSubjectAsync(
+            RegisteredSubjectProperty property, ReferenceDescription node, object? index, ISession session, CancellationToken cancellationToken)
+        {
+            BeforeCreate?.Invoke();
+            return base.CreateCollectionSubjectAsync(property, node, index, session, cancellationToken);
+        }
     }
 }

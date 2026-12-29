@@ -1,4 +1,5 @@
 using System.Reactive.Concurrency;
+using System.Reactive.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.Dynamic;
@@ -233,6 +234,55 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
     }
 
     [Fact]
+    public async Task WhenAParentIsDetachedAfterItsNewChildWasLoaded_ThenTheCommitDoesNotClaimTheChild()
+    {
+        // Arrange: Sensor is bound by the first load. On the reload it has gained Extra with the variable Level, and the
+        // application removes Sensor while the attributes of Level are browsed, when its claim is already queued.
+        // Extra stays attached, so only its missing registration tells. The binding of Other shows the claims.
+        var extraId = new NodeId(2003, 2);
+        var levelId = new NodeId(2004, 2);
+        var otherId = new NodeId(2005, 2);
+        var subjectFactory = new RecordingOpcUaSubjectFactory();
+        var (loader, source, subject) = CreateFixture(subjectFactory);
+        var rootNode = CreateObjectReferenceDescription("Root", RootId);
+        var tree = new Dictionary<NodeId, ReferenceDescription[]>
+        {
+            [RootId] = [CreateObjectReferenceDescription("Sensor", SensorId)]
+        };
+        var mockSession = CreateMockSession();
+        SetupBrowseAsync(mockSession, tree);
+        SetupReadAsync(mockSession, new Dictionary<NodeId, (NodeId, int)> { [levelId] = (DataTypeIds.Double, -1) });
+        await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
+
+        var sensorProperty = subject.TryGetRegisteredSubject()!.TryGetProperty("Sensor")!;
+        tree[RootId] = [CreateObjectReferenceDescription("Sensor", SensorId), CreateObjectReferenceDescription("Other", otherId)];
+        tree[SensorId] = [CreateObjectReferenceDescription("Extra", extraId)];
+        tree[extraId] = [CreateTestReferenceDescription("Level", levelId)];
+        SetupBrowseAsync(mockSession, tree, failWhile: nodeId =>
+        {
+            if (nodeId == levelId)
+            {
+                Assert.NotNull(subjectFactory.GetCreatedSubject("Extra").TryGetRegisteredSubject()!.TryGetProperty("Level"));
+                sensorProperty.SetValue(null);
+            }
+            return false;
+        });
+
+        IReadOnlyCollection<PropertyReference>? claimsDuringCommit = null;
+        using var subscription = subject.Context
+            .GetPropertyChangeObservable(ImmediateScheduler.Instance)
+            .Where(change => change.Property.Name == "Other")
+            .Subscribe(_ => claimsDuringCommit = source.Ownership.Properties);
+
+        // Act
+        await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
+
+        // Assert
+        Assert.NotNull(claimsDuringCommit);
+        Assert.Empty(claimsDuringCommit);
+    }
+
+    [Fact]
     public async Task WhenTheParentThatFoundASharedNodeIsDetachedDuringTheLoad_ThenOnlyARepeatedLoadBindsTheNode()
     {
         // Arrange: the first load binds Sensor and Status with its child Inner. On the reload both Sensor and Inner
@@ -273,14 +323,20 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
             return false;
         });
 
-        // Act: the failed load must not bind the subject, which the detach of Sensor cut off from the registry.
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None));
-        var extraAfterFailure = inner.TryGetRegisteredSubject()!.Properties.Single(property => property.Name == "Extra").GetValue();
+        // Act: the failed load must not bind the subject, which the detach of Sensor cut off from the registry, not even
+        // until its rollback, because an observer would see it.
+        var changesOfExtra = new List<object?>();
+        using (subject.Context.GetPropertyChangeObservable(ImmediateScheduler.Instance)
+                   .Where(change => change.Property.Name == "Extra" && change.GetNewValue<object?>() is not null)
+                   .Subscribe(change => changesOfExtra.Add(change.GetNewValue<object?>())))
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None));
+        }
         var monitoredItems = await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
 
         // Assert
-        Assert.Null(extraAfterFailure);
+        Assert.Empty(changesOfExtra);
         var extra = (IInterceptorSubject)inner.TryGetRegisteredSubject()!.Properties.Single(property => property.Name == "Extra").GetValue()!;
         Assert.NotNull(extra.TryGetRegisteredSubject());
         AssertMonitoredAndClaimed(source, monitoredItems, levelId);
@@ -480,6 +536,30 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
         // Assert
         AssertMonitoredAndClaimed(source, monitoredItems, TemperatureId);
         AssertSensorIsBound(subject, "Status");
+    }
+
+    [Fact]
+    public async Task WhenLoadIsCanceledDuringItsLastRequest_ThenNothingIsCommitted()
+    {
+        // Arrange: the server still answers the request during which the load is canceled.
+        using var cancellation = new CancellationTokenSource();
+        var (loader, source, subject) = CreateFixture();
+        var mockSession = CreateMockSession();
+        SetupBrowseAsync(mockSession, SensorTree, failWhile: nodeId =>
+        {
+            if (nodeId == TemperatureId)
+            {
+                cancellation.Cancel();
+            }
+            return false;
+        });
+        SetupReadAsync(mockSession, SensorTreeDataTypes);
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => loader.LoadSubjectAsync(
+            subject, CreateObjectReferenceDescription("Root", RootId), mockSession.Object, cancellation.Token));
+        Assert.Empty(source.Ownership.Properties);
+        Assert.Null(subject.TryGetRegisteredSubject()!.TryGetProperty("Sensor")!.GetValue());
     }
 
     [Fact]
