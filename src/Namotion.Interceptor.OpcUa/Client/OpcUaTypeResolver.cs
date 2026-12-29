@@ -83,7 +83,8 @@ public class OpcUaTypeResolver
 
     /// <summary>
     /// Infers the CLR type of every Variable node in <paramref name="variables"/> from one batched read
-    /// of its DataType and ValueRank attributes. The result is keyed by resolved <see cref="NodeId"/>:
+    /// of its DataType and ValueRank attributes, and one batched browse per level of supertypes for the
+    /// DataTypes that are not built-in types. The result is keyed by resolved <see cref="NodeId"/>:
     /// a key is absent when the reference's <see cref="ExpandedNodeId"/> cannot be resolved against the
     /// session's namespace table, and a key with a null value means the type could not be inferred, so
     /// the loader skips the node. A ValueRank of zero or more yields an array of the mapped element type.
@@ -94,7 +95,8 @@ public class OpcUaTypeResolver
     /// <see cref="ResolveVariableNodeTypeAsync"/> instead and keep the batching, the positional alignment
     /// of the two attributes per node and the transient status handling.
     /// </remarks>
-    /// <exception cref="OpcUaTransientServiceException">A DataType or ValueRank read returned a transient bad status.</exception>
+    /// <exception cref="OpcUaTransientServiceException">A read or browse returned a transient bad status.</exception>
+    /// <exception cref="ServiceResultException">A request failed, for example because the connection was lost.</exception>
     public virtual async Task<IReadOnlyDictionary<NodeId, Type?>> ResolveVariableNodeTypesAsync(
         ISession session,
         IReadOnlyCollection<ReferenceDescription> variables,
@@ -133,29 +135,44 @@ public class OpcUaTypeResolver
         // positionally aligned with `nodesToRead[i]`.
         var allResults = await session.ReadNodesAsync(nodesToRead, TimestampsToReturn.Neither, _logger, cancellationToken).ConfigureAwait(false);
 
+        var customDataTypeIds = new HashSet<NodeId>();
         for (var i = 0; i < resolvedVariables.Count; i++)
         {
-            var (nodeId, reference) = resolvedVariables[i];
-            var dataTypeIndex = i * 2;
-            var valueRankIndex = dataTypeIndex + 1;
+            var nodeId = resolvedVariables[i].NodeId;
+            var dataType = allResults[i * 2];
 
             // Abort on a transient attribute read: an unresolved type silently drops the
             // property from the model (does not self-heal). Permanent statuses fall through
             // to the graceful skip in ResolveVariableNodeTypeAsync.
-            OpcUaStatusCodeClassifier.ThrowIfLoadMustRetry(allResults[dataTypeIndex].StatusCode, "Read", nodeId);
-            OpcUaStatusCodeClassifier.ThrowIfLoadMustRetry(allResults[valueRankIndex].StatusCode, "Read", nodeId);
+            OpcUaStatusCodeClassifier.ThrowIfLoadMustRetry(dataType.StatusCode, "Read", nodeId);
+            OpcUaStatusCodeClassifier.ThrowIfLoadMustRetry(allResults[i * 2 + 1].StatusCode, "Read", nodeId);
 
+            if (StatusCode.IsGood(dataType.StatusCode) && dataType.Value is NodeId dataTypeId && IsCustomDataType(dataTypeId))
+            {
+                customDataTypeIds.Add(dataTypeId);
+            }
+        }
+
+        var builtInTypes = await ResolveCustomDataTypesAsync(session, customDataTypeIds, cancellationToken).ConfigureAwait(false);
+
+        for (var i = 0; i < resolvedVariables.Count; i++)
+        {
+            var (nodeId, reference) = resolvedVariables[i];
             Type? type = null;
             try
             {
                 type = await ResolveVariableNodeTypeAsync(
-                        new OpcUaVariableNodeContext(session, reference, nodeId, allResults[dataTypeIndex], allResults[valueRankIndex]),
+                        new OpcUaVariableNodeContext(session, reference, nodeId, allResults[i * 2], allResults[i * 2 + 1]) { BuiltInTypes = builtInTypes },
                         cancellationToken)
                     .ConfigureAwait(false);
             }
             catch (OpcUaTransientServiceException)
             {
                 // An override that reads from the server itself has to be able to abort the load.
+                throw;
+            }
+            catch (ServiceResultException ex) when (OpcUaStatusCodeClassifier.IsLoadRetryException(ex))
+            {
                 throw;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -182,7 +199,8 @@ public class OpcUaTypeResolver
     /// This is the extension point for typing a node by something other than its built-in type, such as
     /// its browse name. Both attributes have already been classified, so a bad status here is permanent
     /// and returning null is the right answer for it. Throwing
-    /// <see cref="OpcUaTransientServiceException"/> aborts the load so the source retries it; any other
+    /// <see cref="OpcUaTransientServiceException"/> aborts the load so the source retries it, and so does a
+    /// <see cref="ServiceResultException"/> about the session, the connection or the server. Any other
     /// exception is logged and treated as an uninferable type.
     /// </remarks>
     protected virtual async Task<Type?> ResolveVariableNodeTypeAsync(
@@ -201,7 +219,13 @@ public class OpcUaTypeResolver
             return null;
         }
 
-        var builtIn = await TypeInfo.GetBuiltInTypeAsync(dataTypeId, node.Session.TypeTree, cancellationToken).ConfigureAwait(false);
+        var builtIn = GetBuiltInType(dataTypeId);
+        if (IsCustomDataType(dataTypeId) && node.BuiltInTypes?.TryGetValue(dataTypeId, out builtIn) is not true)
+        {
+            // An override passed another DataType than the one the batch has read.
+            builtIn = (await ResolveCustomDataTypesAsync(node.Session, [dataTypeId], cancellationToken).ConfigureAwait(false))[dataTypeId];
+        }
+
         var elementType = TryMapBuiltInType(builtIn);
         if (elementType is null)
         {
@@ -210,6 +234,50 @@ public class OpcUaTypeResolver
 
         var rank = node.ValueRank.Value is int parsedRank ? parsedRank : -1;
         return rank >= 0 ? elementType.MakeArrayType() : elementType;
+    }
+
+    private static BuiltInType GetBuiltInType(NodeId dataTypeId) => TypeInfo.GetBuiltInType(dataTypeId, typeTree: null);
+
+    private static bool IsCustomDataType(NodeId dataTypeId) =>
+        !NodeId.IsNull(dataTypeId) && GetBuiltInType(dataTypeId) == BuiltInType.Null;
+
+    /// <summary>
+    /// Finds the built-in type above each of the DataTypes, which is <see cref="BuiltInType.Null"/> when there is none.
+    /// </summary>
+    private async Task<Dictionary<NodeId, BuiltInType>> ResolveCustomDataTypesAsync(
+        ISession session, IReadOnlyCollection<NodeId> dataTypeIds, CancellationToken cancellationToken)
+    {
+        var superTypeIds = new Dictionary<NodeId, NodeId>();
+        var level = dataTypeIds.ToList();
+        while (level.Count > 0)
+        {
+            // Not through the node cache of the session, which logs a failed request and reports the type as unknown.
+            var references = await session.BrowseSuperTypesAsync(level, _logger, cancellationToken).ConfigureAwait(false);
+            foreach (var typeId in level)
+            {
+                superTypeIds[typeId] = references.TryGetValue(typeId, out var superTypes) && superTypes.Count > 0
+                    ? ExpandedNodeId.ToNodeId(superTypes[0].NodeId, session.NamespaceUris) ?? NodeId.Null
+                    // The application can have loaded types into the node cache that the server does not expose.
+                    : await session.TypeTree.FindSuperTypeAsync(typeId, cancellationToken).ConfigureAwait(false);
+            }
+
+            level = level.Select(typeId => superTypeIds[typeId])
+                .Where(typeId => IsCustomDataType(typeId) && !superTypeIds.ContainsKey(typeId))
+                .Distinct()
+                .ToList();
+        }
+
+        return dataTypeIds.ToDictionary(dataTypeId => dataTypeId, dataTypeId =>
+        {
+            // Bounded, because the supertypes that a faulty server reports can form a cycle.
+            var typeId = dataTypeId;
+            for (var i = 0; i < superTypeIds.Count && IsCustomDataType(typeId); i++)
+            {
+                typeId = superTypeIds[typeId];
+            }
+
+            return GetBuiltInType(typeId);
+        });
     }
 
     /// <summary>

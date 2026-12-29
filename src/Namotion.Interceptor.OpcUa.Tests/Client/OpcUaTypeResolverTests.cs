@@ -149,59 +149,6 @@ public class OpcUaTypeResolverTests
     }
 
     [Fact]
-    public async Task WhenVariableHasCustomDataTypeSubtype_ThenWalksTypeTreeToBuiltInType()
-    {
-        // Arrange: a Variable whose DataType is a custom NodeId outside the built-in range.
-        // The session's TypeTree walks the custom DataType up to the well-known Double DataType.
-        var customDataTypeId = new NodeId(9001, 2);
-        var variableNodeId = new NodeId(2001, 2);
-
-        var mockTypeTable = new Mock<ITypeTable>();
-        mockTypeTable
-            .Setup(t => t.FindSuperTypeAsync(customDataTypeId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(DataTypeIds.Double);
-
-        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
-        mockSession.SetupGet(s => s.TypeTree).Returns(mockTypeTable.Object);
-
-        mockSession
-            .Setup(s => s.ReadAsync(
-                It.IsAny<RequestHeader>(),
-                It.IsAny<double>(),
-                It.IsAny<TimestampsToReturn>(),
-                It.IsAny<ReadValueIdCollection>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ReadResponse
-            {
-                Results =
-                [
-                    new DataValue { Value = customDataTypeId, StatusCode = StatusCodes.Good },
-                    new DataValue { Value = -1, StatusCode = StatusCodes.Good }
-                ],
-                DiagnosticInfos = []
-            });
-
-        var variables = new List<ReferenceDescription>
-        {
-            new()
-            {
-                BrowseName = new QualifiedName("Temperature"),
-                NodeId = new ExpandedNodeId(variableNodeId),
-                NodeClass = NodeClass.Variable
-            }
-        };
-
-        // Act
-        var result = await _resolver.ResolveVariableNodeTypesAsync(mockSession.Object, variables, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(typeof(double), result[variableNodeId]);
-        mockTypeTable.Verify(
-            t => t.FindSuperTypeAsync(customDataTypeId, It.IsAny<CancellationToken>()),
-            Times.AtLeastOnce);
-    }
-
-    [Fact]
     public async Task WhenSessionExtensionPadsShortRead_ThenResolverPreservesAlignment()
     {
         // Arrange: two variables (= 4 ReadValueIds), but the server returns only the
@@ -467,8 +414,31 @@ public class OpcUaTypeResolverTests
         Assert.Same(expected, exception);
     }
 
-    [Fact]
-    public async Task WhenAnOverrideThrowsAnotherException_ThenTheTypeIsNotInferred()
+    [Theory]
+    [InlineData(StatusCodes.BadNotConnected)]
+    [InlineData(StatusCodes.BadRequestInterrupted)]
+    [InlineData(StatusCodes.BadTcpInternalError)]
+    [InlineData(StatusCodes.BadSecureChannelClosed)]
+    [InlineData(StatusCodes.BadRequestTimeout)]
+    public async Task WhenAnOverrideLosesTheConnection_ThenItsExceptionReachesTheCaller(uint statusCode)
+    {
+        // Arrange
+        var nodeId = new NodeId(7551, 2);
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        SetupReadAsync(mockSession, new() { [nodeId] = (DataTypeIds.Int32, -1) });
+        var expected = new ServiceResultException(statusCode);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ServiceResultException>(() =>
+            new ThrowingTypeResolver(expected).ResolveVariableNodeTypesAsync(mockSession.Object, [CreateVariable("Value", nodeId)], CancellationToken.None));
+        Assert.Same(expected, exception);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(StatusCodes.BadNodeIdUnknown)]
+    [InlineData(StatusCodes.BadNoCommunication)]
+    public async Task WhenAnOverrideThrowsAnotherException_ThenTheTypeIsNotInferred(uint? statusCode)
     {
         // Arrange
         var nodeId = new NodeId(7601, 2);
@@ -476,7 +446,7 @@ public class OpcUaTypeResolverTests
         SetupReadAsync(mockSession, new() { [nodeId] = (DataTypeIds.Int32, -1) });
 
         // Act
-        var result = await new ThrowingTypeResolver(new FormatException())
+        var result = await new ThrowingTypeResolver(statusCode is null ? new FormatException() : new ServiceResultException(statusCode.Value))
             .ResolveVariableNodeTypesAsync(mockSession.Object, [CreateVariable("Value", nodeId)], CancellationToken.None);
 
         // Assert

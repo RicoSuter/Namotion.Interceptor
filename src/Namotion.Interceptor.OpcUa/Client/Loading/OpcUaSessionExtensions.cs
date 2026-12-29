@@ -58,9 +58,43 @@ internal static class OpcUaSessionExtensions
     {
         var uniqueNodeIds = nodeIds.Distinct().ToList();
         var result = new Dictionary<NodeId, ReferenceDescriptionCollection>(uniqueNodeIds.Count);
-        await BrowseInBatchesAsync(session, uniqueNodeIds, int.MaxValue, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
+        await BrowseInBatchesAsync(session, uniqueNodeIds, CreateChildrenDescription, int.MaxValue, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
         return result;
     }
+
+    /// <summary>
+    /// Browses the supertypes of several types in batched calls. A type that the server does not know is omitted.
+    /// </summary>
+    public static async Task<Dictionary<NodeId, ReferenceDescriptionCollection>> BrowseSuperTypesAsync(
+        this ISession session,
+        List<NodeId> typeIds,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        // A type has one supertype, so neither limit is reached by a server that follows the specification.
+        var result = new Dictionary<NodeId, ReferenceDescriptionCollection>(typeIds.Count);
+        await BrowseInBatchesAsync(session, typeIds, CreateSuperTypeDescription, int.MaxValue, 0, 1, result, logger, cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    private static BrowseDescription CreateChildrenDescription(NodeId nodeId) => new()
+    {
+        NodeId = nodeId,
+        BrowseDirection = BrowseDirection.Forward,
+        ReferenceTypeId = ReferenceTypeIds.HierarchicalReferences,
+        IncludeSubtypes = true,
+        NodeClassMask = NodeClassMask,
+        ResultMask = (uint)BrowseResultMask.All
+    };
+
+    private static BrowseDescription CreateSuperTypeDescription(NodeId nodeId) => new()
+    {
+        NodeId = nodeId,
+        BrowseDirection = BrowseDirection.Inverse,
+        ReferenceTypeId = ReferenceTypeIds.HasSubtype,
+        NodeClassMask = (uint)NodeClass.DataType,
+        ResultMask = (uint)BrowseResultMask.None
+    };
 
     /// <summary>
     /// Reads multiple node attributes in batched calls with split-and-retry on
@@ -136,6 +170,7 @@ internal static class OpcUaSessionExtensions
     private static async Task BrowseInBatchesAsync(
         ISession session,
         List<NodeId> nodeIds,
+        Func<NodeId, BrowseDescription> createDescription,
         int maxBatchSize,
         uint maxReferencesPerNode,
         int maxContinuationRounds,
@@ -156,15 +191,7 @@ internal static class OpcUaSessionExtensions
                 response = await session.BrowseAsync(
                     null, null,
                     maxReferencesPerNode,
-                    new BrowseDescriptionCollection(batch.Select(nodeId => new BrowseDescription
-                    {
-                        NodeId = nodeId,
-                        BrowseDirection = BrowseDirection.Forward,
-                        ReferenceTypeId = ReferenceTypeIds.HierarchicalReferences,
-                        IncludeSubtypes = true,
-                        NodeClassMask = NodeClassMask,
-                        ResultMask = (uint)BrowseResultMask.All
-                    })),
+                    new BrowseDescriptionCollection(batch.Select(createDescription)),
                     cancellationToken).ConfigureAwait(false);
             }
             catch (ServiceResultException ex) when (count > 1 && OpcUaStatusCodeClassifier.IsBatchTooLarge(ex))
@@ -174,7 +201,7 @@ internal static class OpcUaSessionExtensions
                     count, ex.StatusCode);
 
                 LowerMaxNodesPerBrowse(session, ex, count / 2);
-                await BrowseInBatchesAsync(session, batch, count / 2, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
+                await BrowseInBatchesAsync(session, batch, createDescription, count / 2, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
                 offset += count;
                 continue;
             }
@@ -196,7 +223,7 @@ internal static class OpcUaSessionExtensions
                     "The server had no continuation points left for {RetryCount} of {Count} nodes. Browsing them again in smaller batches.",
                     retryNodeIds.Count, count);
 
-                await BrowseInBatchesAsync(session, retryNodeIds, count / 2, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
+                await BrowseInBatchesAsync(session, retryNodeIds, createDescription, count / 2, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
             }
 
             offset += count;

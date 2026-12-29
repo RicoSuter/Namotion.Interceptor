@@ -91,6 +91,19 @@ internal static class OpcUaStatusCodeClassifier
     }
 
     /// <summary>
+    /// True iff a request failed for a reason about the session, the connection or the server, so a load must abort.
+    /// </summary>
+    /// <remarks>
+    /// Wider than <see cref="ThrowIfLoadMustRetry"/>, because the client stack also throws statuses for a lost
+    /// connection that describe a single node when the server returns them in a result.
+    /// </remarks>
+    public static bool IsLoadRetryException(ServiceResultException exception) =>
+        LoadRetryCodes.Contains(exception.StatusCode)
+        || exception.StatusCode is StatusCodes.BadNotConnected
+            or StatusCodes.BadRequestInterrupted
+            or StatusCodes.BadTcpInternalError;
+
+    /// <summary>
     /// True iff the <see cref="ServiceResultException"/> indicates the server rejected
     /// the batch size rather than the operation itself.
     /// </summary>
