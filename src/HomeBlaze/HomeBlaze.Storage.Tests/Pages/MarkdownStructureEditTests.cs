@@ -307,6 +307,21 @@ public class MarkdownStructureEditTests
     }
 
     [Fact]
+    public async Task WhenThePageBecameEmpty_ThenATextBlockThatIsStillShownHasNoLines()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var page = await fixture.AddPageAsync("page.md", TextPage);
+        var shown = FindText(page, "Old text.");
+
+        // Act
+        await fixture.UpdatePageAsync(page, "");
+
+        // Assert
+        Assert.Null(page.GetTextBlockLines(shown));
+    }
+
+    [Fact]
     public async Task WhenThePageHasALoneCarriageReturn_ThenItsTextHasNoMarkdownAndAllowsNothing()
     {
         // Arrange

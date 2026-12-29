@@ -18,10 +18,10 @@ public sealed record MarkdownParseResult(
         new Dictionary<int, IInterceptorSubject>(),
         new Dictionary<string, IInterceptorSubject>());
 
-    /// <summary>A snapshot without text blocks, such as one that a write published before the read of its text.</summary>
-    internal static readonly IReadOnlyDictionary<HtmlSegment, MarkdownTextBlock> NoTextBlocks =
+    /// <summary>
+    /// The text block that each HTML segment of the parse starts, by the segment. None on a page without content and in a
+    /// snapshot that a write published before the read of its text.
+    /// </summary>
+    internal IReadOnlyDictionary<HtmlSegment, MarkdownTextBlock> TextBlocks { get; init; } =
         FrozenDictionary<HtmlSegment, MarkdownTextBlock>.Empty;
-
-    /// <summary>The text block that each HTML segment of the parse starts, by the segment.</summary>
-    internal IReadOnlyDictionary<HtmlSegment, MarkdownTextBlock> TextBlocks { get; init; } = NoTextBlocks;
 }

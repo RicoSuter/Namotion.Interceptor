@@ -2,7 +2,6 @@ using System.Runtime.CompilerServices;
 using HomeBlaze.Components;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
-using HomeBlaze.Storage.Pages;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Testing;
 using Xunit;
@@ -117,16 +116,10 @@ public class CalculatedValueLeakTests
         return string.Concat(MarkdownMarkup.GetRenderSegments(page.Children).Select(segment => segment.GetMarkup(null, view)));
     }
 
-    // The text and the syntax tree of the page as last read.
+    // The text of the page as last read, which its syntax tree holds too.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void AddVersion(MarkdownFile page, List<WeakReference> references)
-    {
+    private static void AddVersion(MarkdownFile page, List<WeakReference> references) =>
         references.Add(new WeakReference(page.Content));
-        references.Add(new WeakReference(GetParseResult(page).Page));
-    }
-
-    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_parseResult")]
-    private static extern ref MarkdownParseResult GetParseResult(MarkdownFile page);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ReplaceMeter(MarkdownPageFixture fixture, int power, List<WeakReference> references)

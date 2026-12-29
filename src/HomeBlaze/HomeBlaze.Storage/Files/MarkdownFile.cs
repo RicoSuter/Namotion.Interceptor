@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
@@ -1294,7 +1295,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
         {
             Page = write.Page,
             BlockSubjects = write.BlockSubjects,
-            TextBlocks = MarkdownParseResult.NoTextBlocks
+            TextBlocks = FrozenDictionary<HtmlSegment, MarkdownTextBlock>.Empty
         };
         if (!ReferenceEquals(Interlocked.CompareExchange(ref _parseResult, published, snapshot), snapshot))
         {

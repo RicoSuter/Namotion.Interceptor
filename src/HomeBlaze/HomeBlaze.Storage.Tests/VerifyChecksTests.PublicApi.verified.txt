@@ -494,11 +494,7 @@ namespace HomeBlaze.Storage.Pages
         public static string InsertBlockText(string source, int line, string blockText, string lineEnding) { }
         public static string WriteConfiguration(string source, HomeBlaze.Storage.Pages.MarkdownBlock block, string configurationJson) { }
     }
-    public sealed class MarkdownContent : System.Collections.ObjectModel.ReadOnlyDictionary<string, Namotion.Interceptor.IInterceptorSubject>
-    {
-        public System.Collections.Immutable.ImmutableArray<object> Items { get; }
-        public new static HomeBlaze.Storage.Pages.MarkdownContent Empty { get; }
-    }
+    public sealed class MarkdownContent : System.Collections.ObjectModel.ReadOnlyDictionary<string, Namotion.Interceptor.IInterceptorSubject> { }
     public readonly struct MarkdownEditResult : System.IEquatable<HomeBlaze.Storage.Pages.MarkdownEditResult>
     {
         public MarkdownEditResult(string? Refusal, Namotion.Interceptor.IInterceptorSubject? Subject = null) { }

@@ -7,7 +7,7 @@ namespace HomeBlaze.Storage.Pages;
 
 /// <summary>
 /// The content of a page or of a slot. The entries are the widgets by their key, which are the children in the object graph.
-/// <see cref="Items"/> also has the text and the expressions, which are not in the graph.
+/// The text and the expressions are not in the graph and not among the entries.
 /// </summary>
 public sealed class MarkdownContent : ReadOnlyDictionary<string, IInterceptorSubject>
 {
@@ -17,10 +17,10 @@ public sealed class MarkdownContent : ReadOnlyDictionary<string, IInterceptorSub
     }
 
     /// <summary>Gets content without anything in it.</summary>
-    public static new MarkdownContent Empty { get; } = new(new Dictionary<string, IInterceptorSubject>(), []);
+    internal static new MarkdownContent Empty { get; } = new(new Dictionary<string, IInterceptorSubject>(), []);
 
     /// <summary>Gets each <see cref="HtmlSegment"/>, <see cref="RenderExpression"/> and widget in page order.</summary>
-    public ImmutableArray<object> Items { get; }
+    internal ImmutableArray<object> Items { get; }
 
     /// <summary>The segments that all views of the content share, see <see cref="MarkdownMarkup.GetRenderSegments"/>.</summary>
     internal MarkdownRenderSegment[]? RenderSegments { get; set; }
