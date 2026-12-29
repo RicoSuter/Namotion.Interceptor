@@ -22,6 +22,7 @@ public class CustomDataTypeTests : OpcUaSubjectLoaderTestsBase
     private static readonly NodeId StateTypeId = new(100, 2);
     private static readonly NodeId BaseStateTypeId = new(101, 2);
     private static readonly NodeId SpeedTypeId = new(102, 2);
+    private static readonly NodeId OtherStateTypeId = new(103, 2);
 
     private readonly Dictionary<NodeId, NodeId> _dataTypes = new()
     {
@@ -32,6 +33,7 @@ public class CustomDataTypeTests : OpcUaSubjectLoaderTestsBase
     private readonly Dictionary<NodeId, NodeId> _superTypes = new()
     {
         [StateTypeId] = BaseStateTypeId,
+        [OtherStateTypeId] = BaseStateTypeId,
         [BaseStateTypeId] = DataTypeIds.Enumeration,
         [SpeedTypeId] = DataTypeIds.Double
     };
@@ -100,6 +102,7 @@ public class CustomDataTypeTests : OpcUaSubjectLoaderTestsBase
         // Arrange
         _dataTypes[OtherCustomId] = SpeedTypeId;
         _dataTypes[new NodeId(5, 2)] = StateTypeId;
+        _dataTypes[new NodeId(6, 2)] = OtherStateTypeId;
         var typeLookups = new List<NodeId[]>();
         _channel.BeforeResponseAsync = request =>
         {
@@ -115,14 +118,48 @@ public class CustomDataTypeTests : OpcUaSubjectLoaderTestsBase
         var monitoredItems = await LoadAsync(loader, subject);
 
         // Assert
-        Assert.Equal(4, monitoredItems.Count);
+        Assert.Equal(5, monitoredItems.Count);
         Assert.Equal(typeof(string), GetPropertyType(subject, PlainId));
         Assert.Equal(typeof(int), GetPropertyType(subject, CustomId));
         Assert.Equal(typeof(double), GetPropertyType(subject, OtherCustomId));
         Assert.Equal(2, typeLookups.Count);
-        Assert.Equal(new HashSet<NodeId> { StateTypeId, SpeedTypeId }, typeLookups[0].ToHashSet());
-        Assert.Equal(2, typeLookups[0].Length);
+        Assert.Equal(new HashSet<NodeId> { StateTypeId, OtherStateTypeId, SpeedTypeId }, typeLookups[0].ToHashSet());
+        Assert.Equal(3, typeLookups[0].Length);
         Assert.Equal([BaseStateTypeId], typeLookups[1]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenTheServerRejectsABatchOfDataTypes_ThenTheyAreResolvedInSmallerOnes(bool isWholeBatchRejected)
+    {
+        // Arrange: the server rejects the request, or it has no continuation points for the nodes in it.
+        _dataTypes[OtherCustomId] = SpeedTypeId;
+        var typeLookups = new List<IServiceRequest>();
+        var batchSize = 0;
+        _channel.BeforeResponseAsync = request =>
+        {
+            batchSize = GetNodeIds(request).Intersect(_superTypes.Keys).Count();
+            if (batchSize > 0)
+            {
+                typeLookups.Add(request);
+            }
+            return batchSize > 1 && isWholeBatchRejected
+                ? Task.FromException(new ServiceResultException(StatusCodes.BadTooManyOperations))
+                : Task.CompletedTask;
+        };
+        _channel.BrowseStatus = _ => batchSize > 1 ? StatusCodes.BadNoContinuationPoints : StatusCodes.Good;
+        var (loader, _, subject) = CreateLoader((_, _) => Task.FromResult(true));
+
+        // Act
+        await LoadAsync(loader, subject);
+
+        // Assert: the node cache of the session would resolve them as well, but not with a browse of the supertypes.
+        Assert.Equal(typeof(int), GetPropertyType(subject, CustomId));
+        Assert.Equal(typeof(double), GetPropertyType(subject, OtherCustomId));
+        Assert.Equal([2, 1, 1, 1], typeLookups.Select(request => GetNodeIds(request).Length));
+        Assert.All(typeLookups, request => Assert.All(
+            Assert.IsType<BrowseRequest>(request).NodesToBrowse, node => Assert.Equal(BrowseDirection.Inverse, node.BrowseDirection)));
     }
 
     [Theory]
@@ -149,8 +186,9 @@ public class CustomDataTypeTests : OpcUaSubjectLoaderTestsBase
         _superTypes[BaseStateTypeId] = StateTypeId;
         var (loader, _, subject) = CreateLoader((_, _) => Task.FromResult(true));
 
-        // Act
-        var monitoredItems = await LoadAsync(loader, subject).WaitAsync(TestTimeouts.Default);
+        // Act: the channel completes synchronously, so an endless walk would never return to a wait on this thread.
+        var monitoredItems = await DedicatedThreadTestHelpers
+            .RunOnDedicatedThreadAsync(() => LoadAsync(loader, subject)).Unwrap().WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Equal([PlainId], monitoredItems.Select(item => item.StartNodeId));
