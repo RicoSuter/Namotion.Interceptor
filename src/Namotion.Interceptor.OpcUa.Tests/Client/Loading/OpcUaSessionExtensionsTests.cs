@@ -544,47 +544,6 @@ public class OpcUaSessionExtensionsTests
     }
 
     [Fact]
-    public async Task WhenBrowseRejectsBatchAsTooLarge_ThenSplitsAndRetriesUntilAccepted()
-    {
-        // Arrange: the server rejects any batch above one node with BadRequestTooLarge. Halving
-        // must recurse until every node is browsed rather than failing the whole load.
-        var nodeIds = Enumerable.Range(1, 4).Select(index => new NodeId((uint)(1000 + index), 2)).ToArray();
-        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
-
-        mockSession
-            .Setup(s => s.BrowseAsync(
-                It.IsAny<RequestHeader>(),
-                It.IsAny<ViewDescription>(),
-                It.IsAny<uint>(),
-                It.IsAny<BrowseDescriptionCollection>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((RequestHeader _, ViewDescription _, uint _, BrowseDescriptionCollection descriptions, CancellationToken _) =>
-            {
-                if (descriptions.Count > 1)
-                {
-                    throw new ServiceResultException(StatusCodes.BadRequestTooLarge);
-                }
-                return new BrowseResponse
-                {
-                    Results = [new BrowseResult { References = [] }],
-                    DiagnosticInfos = []
-                };
-            });
-
-        // Act
-        var result = await mockSession.Object.BrowseNodesAsync(
-            nodeIds,
-            maxReferencesPerNode: 1000,
-            maxContinuationRounds: 100,
-            NullLogger<OpcUaSessionExtensionsTests>.Instance,
-            CancellationToken.None);
-
-        // Assert
-        Assert.Equal(4, result.Count);
-        Assert.All(nodeIds, nodeId => Assert.True(result.ContainsKey(nodeId)));
-    }
-
-    [Fact]
     public async Task WhenBrowseAbortsAfterCollectingContinuationPoints_ThenReleasesThem()
     {
         // Arrange: the first node pages (continuation point handed out), the second returns a

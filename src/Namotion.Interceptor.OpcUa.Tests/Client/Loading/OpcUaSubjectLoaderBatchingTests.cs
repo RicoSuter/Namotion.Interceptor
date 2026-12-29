@@ -223,8 +223,7 @@ public class OpcUaSubjectLoaderBatchingTests : OpcUaSubjectLoaderTestsBase
         // Call 3: the next level in one call. Sensors[0..2] and Settings are its subjects; Settings
         //         is served from the cache, so the request carries the three sensors.
         // Call 4: the attribute browse of the five value variables of both levels, after the last level.
-        // The container browse of Sensors is a cache hit from call 2. A loader that recursed once
-        // per branch kind browsed the sensors and Settings in separate passes and needed one more call.
+        // The container browse of Sensors is a cache hit from call 2.
         var browseCallCount = mockSession.Invocations.Count(invocation => invocation.Method.Name == nameof(ISession.BrowseAsync));
         Assert.Equal(4, browseCallCount);
     }
@@ -300,10 +299,6 @@ public class OpcUaSubjectLoaderBatchingTests : OpcUaSubjectLoaderTestsBase
         // Level 1: Item[0] (1 node), then the 4 dynamic Object children of Item[0] and Child.
         // Level 2: 2 Item[0] nodes, then 8 dynamic Object children.
         // Level 3: 4 Item[0] nodes. After the last level comes the attribute browse of the 8 Value variables.
-        // A loader that recursed separately below collections and below subject references browsed
-        // each branch's subtree in its own pass: with C(d) the calls for an uncached subject with d
-        // container levels below it and K(d) for a cached one, C(0) = 2, K(0) = 1,
-        // C(d) = 2 + C(d - 1) + K(d - 1) and K(d) = 1 + C(d - 1) + K(d - 1), which is 23 calls here.
         var nodesPerBrowseCall = mockSession.Invocations
             .Where(invocation => invocation.Method.Name == nameof(ISession.BrowseAsync))
             .Select(invocation => ((BrowseDescriptionCollection)invocation.Arguments[3]).Count)

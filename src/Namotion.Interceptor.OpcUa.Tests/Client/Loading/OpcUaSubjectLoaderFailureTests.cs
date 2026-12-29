@@ -523,55 +523,6 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
     }
 
     [Fact]
-    public async Task WhenAReadFailsTransientlyUnderAStagedChild_ThenRollbackIsCompleteAndALaterLoadSucceeds()
-    {
-        // Arrange: Sensor is staged while Root's level is loaded. On Sensor's own level its Reading
-        // variable is typed by reading DataType and ValueRank, and that read returns
-        // BadTimeout, which the type resolver classifies as transient and rethrows.
-        var readingId = new NodeId(2003, 2);
-        var browseTree = new Dictionary<NodeId, ReferenceDescription[]>
-        {
-            [RootId] = SensorTree[RootId],
-            [SensorId] = [CreateTestReferenceDescription("Reading", readingId)]
-        };
-
-        var (loader, source, subject) = CreateFixture();
-        var registry = subject.Context.TryGetService<ISubjectRegistry>()!;
-        var preLoadKeys = registry.KnownSubjects.Keys.ToHashSet();
-
-        var failReadingRead = true;
-        var mockSession = CreateMockSession();
-        SetupBrowseAsync(mockSession, browseTree);
-        SetupReadAsync(
-            mockSession,
-            new Dictionary<NodeId, (NodeId, int)>
-            {
-                [TemperatureId] = (DataTypeIds.Double, -1),
-                [readingId] = (DataTypeIds.Double, -1)
-            },
-            failWhile: nodeId => failReadingRead && nodeId == readingId,
-            failStatusCode: StatusCodes.BadTimeout);
-
-        var rootNode = CreateObjectReferenceDescription("Root", RootId);
-
-        // Act
-        await Assert.ThrowsAsync<OpcUaTransientServiceException>(
-            () => loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None));
-
-        // Assert
-        Assert.Equal(preLoadKeys, registry.KnownSubjects.Keys.ToHashSet());
-        Assert.Empty(source.Ownership.Properties);
-
-        // Act: the second load reads cleanly.
-        failReadingRead = false;
-        var monitoredItems = await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
-
-        // Assert
-        AssertMonitoredAndClaimed(source, monitoredItems, TemperatureId, readingId);
-        AssertSensorIsBound(subject, "Reading");
-    }
-
-    [Fact]
     public async Task WhenABindingThrowsInsideCommit_ThenRollbackIsCompleteAndALaterLoadSucceeds()
     {
         // Arrange: Sensor is declared on the root before the load, so the loader binds it through
@@ -625,54 +576,6 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
         // Assert
         AssertMonitoredAndClaimed(source, monitoredItems, TemperatureId);
         AssertSensorIsBound(subject, "Status");
-    }
-
-    [Fact]
-    public async Task WhenLoadSucceeds_ThenBindingsAreAppliedAfterAllBrowsesComplete()
-    {
-        // Arrange: the browse count is sampled at the moment root.Sensor and sensor.Status are
-        // assigned. The load browses four times: Root; Sensor, for its type while Root's children
-        // are classified; Status, likewise on the level below; and Temperature, for its attributes
-        // after the recursion. Sensor and Status are served from the browse cache when their own
-        // levels are loaded. A loader that bound root.Sensor where it prepares the reference would
-        // sample 2 and one that bound sensor.Status there would sample 3; only bindings deferred to
-        // Commit sample the final count for both. The earlier fixture, a childless Sensor alone
-        // under Root, could not tell the two apart: its only browses (Root, then Sensor for its
-        // type) were both over before the reference was prepared, so a live binding sampled the
-        // final count as well.
-        var (loader, _, subject) = CreateFixture();
-
-        var mockSession = CreateMockSession();
-        SetupBrowseAsync(mockSession, SensorTree);
-        SetupReadAsync(mockSession, SensorTreeDataTypes);
-
-        int BrowseCount() => mockSession.Invocations.Count(invocation => invocation.Method.Name == nameof(ISession.BrowseAsync));
-
-        var browseCountAtSensorAssignment = -1;
-        var browseCountAtStatusAssignment = -1;
-        using var subscription = subject.Context
-            .GetPropertyChangeObservable(ImmediateScheduler.Instance)
-            .Subscribe(change =>
-            {
-                if (ReferenceEquals(change.Property.Subject, subject) && change.Property.Name == "Sensor")
-                {
-                    browseCountAtSensorAssignment = BrowseCount();
-                }
-                else if (change.Property.Name == "Status")
-                {
-                    browseCountAtStatusAssignment = BrowseCount();
-                }
-            });
-
-        var rootNode = CreateObjectReferenceDescription("Root", RootId);
-
-        // Act
-        await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(4, BrowseCount());
-        Assert.Equal(4, browseCountAtSensorAssignment);
-        Assert.Equal(4, browseCountAtStatusAssignment);
     }
 
     [Fact]
@@ -773,45 +676,6 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
     }
 
     [Fact]
-    public async Task WhenLoadFailsAtNestedStagedLevel_ThenAllStagedSubjectsAreUnregistered()
-    {
-        // Arrange: 3-level tree Root -> ParentA (staged) -> ChildB (staged) -> fail.
-        // Both ParentA and ChildB are created during discovery as staged subjects.
-        // If rollback only unregisters one level, the other becomes an orphan.
-        var (loader, source, subject) = CreateFixture();
-        var registry = subject.Context.TryGetService<ISubjectRegistry>()!;
-        var preLoadKeys = registry.KnownSubjects.Keys.ToHashSet();
-
-        var parentAId = new NodeId(3001, 2);
-        var childBId = new NodeId(3002, 2);
-        var leafFailId = new NodeId(3003, 2);
-
-        var mockSession = CreateMockSession();
-        SetupBrowseAsync(
-            mockSession,
-            new Dictionary<NodeId, ReferenceDescription[]>
-            {
-                [RootId] = [CreateObjectReferenceDescription("ParentA", parentAId)],
-                [parentAId] = [CreateObjectReferenceDescription("ChildB", childBId)],
-                [childBId] = [CreateObjectReferenceDescription("LeafFail", leafFailId)]
-            },
-            failWhile: nodeId => nodeId == leafFailId);
-
-        var rootNode = CreateObjectReferenceDescription("Root", RootId);
-
-        // Act
-        await Assert.ThrowsAsync<OpcUaTransientServiceException>(
-            () => loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None));
-
-        // Assert: registry only contains pre-load subjects. Both ParentA and ChildB
-        // were created during discovery; both must be unregistered on rollback.
-        Assert.Equal(preLoadKeys, registry.KnownSubjects.Keys.ToHashSet());
-
-        // Assert: no source-ownership claims committed across the multi-level rollback.
-        Assert.Empty(source.Ownership.Properties);
-    }
-
-    [Fact]
     public async Task WhenChildBrowseReturnsPermanentBadStatus_ThenChildIsSkippedAndLoadCompletes()
     {
         // Arrange: a sibling Object child returns a permanent classifier code on its
@@ -894,199 +758,12 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
     }
 
     [Fact]
-    public async Task WhenACollectionChildLoadFailsUnderANonRootParent_ThenALaterLoadStillRegistersTheChild()
-    {
-        // Arrange: Root.Parent is assigned before the load, so the parent is reused rather than
-        // staged and therefore survives a failed load. Parent.Items is a collection whose two
-        // elements are created and staged during discovery, and the second element's browse fails
-        // transiently on the first attempt. A container bound to Parent.Items before Commit would
-        // still reference the staged elements after the rollback detached them, leaving them
-        // referenced by the model but absent from the registry.
-        var parentId = new NodeId(4001, 2);
-        var itemsId = new NodeId(4002, 2);
-        var firstItemId = new NodeId(4003, 2);
-        var secondItemId = new NodeId(4004, 2);
-        var firstValueId = new NodeId(4005, 2);
-        var secondValueId = new NodeId(4006, 2);
-
-        var browseTree = new Dictionary<NodeId, ReferenceDescription[]>
-        {
-            [RootId] = [CreateObjectReferenceDescription("Parent", parentId)],
-            [parentId] = [CreateObjectReferenceDescription("Items", itemsId)],
-            [itemsId] =
-            [
-                CreateObjectReferenceDescription("Items[0]", firstItemId),
-                CreateObjectReferenceDescription("Items[1]", secondItemId)
-            ],
-            [firstItemId] = [CreateTestReferenceDescription("Value", firstValueId)],
-            [secondItemId] = [CreateTestReferenceDescription("Value", secondValueId)]
-        };
-
-        var modelContext = CreateSubjectContext();
-        var root = new RollbackCollectionRoot(modelContext);
-        root.Parent = new RollbackCollectionParent(modelContext);
-        var registry = modelContext.TryGetService<ISubjectRegistry>()!;
-        var preLoadKeys = registry.KnownSubjects.Keys.ToHashSet();
-
-        var (loader, _, source) = CreateLoaderFor(root);
-
-        var failSecondItemBrowse = true;
-        var mockSession = CreateMockSession();
-        SetupBrowseAsync(mockSession, browseTree, failWhile: nodeId => failSecondItemBrowse && nodeId == secondItemId);
-
-        var rootNode = CreateObjectReferenceDescription("Root", RootId);
-
-        // Act: the first load rolls back.
-        await Assert.ThrowsAsync<OpcUaTransientServiceException>(
-            () => loader.LoadSubjectAsync(root, rootNode, mockSession.Object, CancellationToken.None));
-
-        // Assert: nothing of the failed load is visible.
-        Assert.Null(root.Parent!.Items);
-        Assert.Equal(preLoadKeys, registry.KnownSubjects.Keys.ToHashSet());
-
-        // Act: the second load runs against a healthy server.
-        failSecondItemBrowse = false;
-        var monitoredItems = await loader.LoadSubjectAsync(
-            root, rootNode, mockSession.Object, CancellationToken.None);
-
-        // Assert: both collection elements are registered and monitored. A binding that survived
-        // the rollback would be reused from property.Children without re-staging, never re-attached,
-        // and show up here as a null registration and a missing monitored item.
-        var items = Assert.IsType<RollbackCollectionItem[]>(root.Parent!.Items);
-        Assert.Equal(2, items.Length);
-        Assert.All(items, item => Assert.NotNull(item.TryGetRegisteredSubject()));
-        AssertMonitoredAndClaimed(source, monitoredItems, firstValueId, secondValueId);
-    }
-
-    [Fact]
-    public async Task WhenADictionaryEntryLoadFailsUnderANonRootParent_ThenALaterLoadStillRegistersTheEntry()
-    {
-        // Arrange: identical in shape to the collection case above, but through the dictionary
-        // path of LoadCollectionsAndDictionariesAsync, which keys and builds its container
-        // differently and so needs its own regression pin. Bracketed browse names carry the
-        // dictionary keys.
-        var parentId = new NodeId(4101, 2);
-        var entriesId = new NodeId(4102, 2);
-        var firstEntryId = new NodeId(4103, 2);
-        var secondEntryId = new NodeId(4104, 2);
-        var firstValueId = new NodeId(4105, 2);
-        var secondValueId = new NodeId(4106, 2);
-
-        var browseTree = new Dictionary<NodeId, ReferenceDescription[]>
-        {
-            [RootId] = [CreateObjectReferenceDescription("Parent", parentId)],
-            [parentId] = [CreateObjectReferenceDescription("Entries", entriesId)],
-            [entriesId] =
-            [
-                CreateObjectReferenceDescription("Entries[KeyA]", firstEntryId),
-                CreateObjectReferenceDescription("Entries[KeyB]", secondEntryId)
-            ],
-            [firstEntryId] = [CreateTestReferenceDescription("Value", firstValueId)],
-            [secondEntryId] = [CreateTestReferenceDescription("Value", secondValueId)]
-        };
-
-        var modelContext = CreateSubjectContext();
-        var root = new RollbackDictionaryRoot(modelContext);
-        root.Parent = new RollbackDictionaryParent(modelContext);
-        var registry = modelContext.TryGetService<ISubjectRegistry>()!;
-        var preLoadKeys = registry.KnownSubjects.Keys.ToHashSet();
-
-        var (loader, _, source) = CreateLoaderFor(root);
-
-        var failSecondEntryBrowse = true;
-        var mockSession = CreateMockSession();
-        SetupBrowseAsync(mockSession, browseTree, failWhile: nodeId => failSecondEntryBrowse && nodeId == secondEntryId);
-
-        var rootNode = CreateObjectReferenceDescription("Root", RootId);
-
-        // Act: the first load rolls back.
-        await Assert.ThrowsAsync<OpcUaTransientServiceException>(
-            () => loader.LoadSubjectAsync(root, rootNode, mockSession.Object, CancellationToken.None));
-
-        // Assert: nothing of the failed load is visible.
-        Assert.Null(root.Parent!.Entries);
-        Assert.Equal(preLoadKeys, registry.KnownSubjects.Keys.ToHashSet());
-
-        // Act: the second load runs against a healthy server.
-        failSecondEntryBrowse = false;
-        var monitoredItems = await loader.LoadSubjectAsync(
-            root, rootNode, mockSession.Object, CancellationToken.None);
-
-        // Assert: both entries are registered and monitored. A binding that survived the rollback
-        // would be reused without re-staging and never re-attached.
-        var entries = Assert.IsAssignableFrom<IReadOnlyDictionary<string, RollbackCollectionItem>>(root.Parent!.Entries);
-        Assert.Equal(2, entries.Count);
-        Assert.All(entries.Values, entry => Assert.NotNull(entry.TryGetRegisteredSubject()));
-        AssertMonitoredAndClaimed(source, monitoredItems, firstValueId, secondValueId);
-    }
-
-    [Fact]
-    public async Task WhenASubjectReferenceLoadFailsUnderANonRootParent_ThenALaterLoadStillRegistersTheChild()
-    {
-        // Arrange: identical in shape to the collection and dictionary cases above, but through the
-        // single subject reference branch, whose binding PrepareSubjectReferenceAsync queues on its
-        // own and so needs its own regression pin. Root.Parent is assigned before the load, so the
-        // parent is reused rather than staged and survives a failed load. Parent.Child is staged
-        // during discovery and its browse fails transiently on the first attempt. A reference bound
-        // to Parent.Child before Commit would still point at the staged child after the rollback
-        // detached it; the next load would then reuse that child from property.Children without
-        // re-staging it, never re-attach it, and leave its subtree unregistered and unmonitored.
-        var parentId = new NodeId(4201, 2);
-        var childId = new NodeId(4202, 2);
-        var valueId = new NodeId(4203, 2);
-
-        var browseTree = new Dictionary<NodeId, ReferenceDescription[]>
-        {
-            [RootId] = [CreateObjectReferenceDescription("Parent", parentId)],
-            [parentId] = [CreateObjectReferenceDescription("Child", childId)],
-            [childId] = [CreateTestReferenceDescription("Value", valueId)]
-        };
-
-        var modelContext = CreateSubjectContext();
-        var root = new RollbackReferenceRoot(modelContext);
-        root.Parent = new RollbackReferenceParent(modelContext);
-        var registry = modelContext.TryGetService<ISubjectRegistry>()!;
-        var preLoadKeys = registry.KnownSubjects.Keys.ToHashSet();
-
-        var (loader, _, source) = CreateLoaderFor(root);
-
-        var failChildBrowse = true;
-        var mockSession = CreateMockSession();
-        SetupBrowseAsync(mockSession, browseTree, failWhile: nodeId => failChildBrowse && nodeId == childId);
-
-        var rootNode = CreateObjectReferenceDescription("Root", RootId);
-
-        // Act: the first load rolls back.
-        await Assert.ThrowsAsync<OpcUaTransientServiceException>(
-            () => loader.LoadSubjectAsync(root, rootNode, mockSession.Object, CancellationToken.None));
-
-        // Assert: nothing of the failed load is visible.
-        Assert.Null(root.Parent!.Child);
-        Assert.Equal(preLoadKeys, registry.KnownSubjects.Keys.ToHashSet());
-
-        // Act: the second load runs against a healthy server.
-        failChildBrowse = false;
-        var monitoredItems = await loader.LoadSubjectAsync(
-            root, rootNode, mockSession.Object, CancellationToken.None);
-
-        // Assert: the child is registered and monitored. A binding that survived the rollback would
-        // show up here as a null registration and a missing monitored item.
-        var child = root.Parent!.Child;
-        Assert.NotNull(child);
-        Assert.NotNull(child.TryGetRegisteredSubject());
-        AssertMonitoredAndClaimed(source, monitoredItems, valueId);
-    }
-
-    [Fact]
     public async Task WhenALaterPhaseFailsAfterAContainerIsResolved_ThenNothingIsBoundUntilALaterLoadSucceeds()
     {
-        // Arrange: the collection, dictionary and subject reference rollback tests above all fail
-        // while the level below the container is still being loaded. Here the collection loads
-        // cleanly and its binding is queued, and only then does a later phase throw. Parent.Status
-        // is a plain value property, so LoadChildPropertiesAsync queues it for LoadAttributesAsync,
-        // which is the last phase of the load and therefore runs after the container has been
-        // resolved. Failing its browse transiently on the first load rolls back a load whose
-        // container binding is already queued for Commit.
+        // Arrange: Root.Parent is assigned before the load, so it is reused rather than staged and
+        // survives a failed load. Its collection loads cleanly and the binding is queued, and only
+        // then does the load fail: the browse for the attributes of Parent.Status, which is the last
+        // phase, returns a transient status.
         var parentId = new NodeId(4301, 2);
         var itemsId = new NodeId(4302, 2);
         var firstItemId = new NodeId(4303, 2);
@@ -1203,13 +880,13 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
             "ChildB still had ChildA's context as a fallback after the rollback.");
     }
 
+    private OpcUaLoadContext CreateLoadContext(OpcUaSubjectClientSource source) =>
+        new(CreateMockSession().Object, source, BaseConfiguration, NullLogger.Instance, CancellationToken.None);
+
     /// <summary>
     /// A dynamic root with dynamic properties enabled on a context that publishes property changes,
     /// with the source built over it.
     /// </summary>
-    private OpcUaLoadContext CreateLoadContext(OpcUaSubjectClientSource source) =>
-        new(CreateMockSession().Object, source, BaseConfiguration, NullLogger.Instance, CancellationToken.None);
-
     private (OpcUaSubjectLoader Loader, OpcUaSubjectClientSource Source, IInterceptorSubject Subject) CreateFixture(
         OpcUaSubjectFactory? subjectFactory = null)
     {

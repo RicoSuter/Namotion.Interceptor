@@ -154,13 +154,12 @@ public class OpcUaSubjectLoaderTestsBase
     /// Sets up ReadAsync to answer the DataType and ValueRank pair of every node in
     /// <paramref name="dataTypes"/>, whatever the batch size, and <c>BadNodeIdUnknown</c> for any
     /// other node. A node for which <paramref name="failWhile"/> returns true at call time is
-    /// answered with <paramref name="failStatusCode"/> instead.
+    /// answered with <c>BadServerHalted</c> instead.
     /// </summary>
     private protected static void SetupReadAsync(
         Mock<ISession> mockSession,
         Dictionary<NodeId, (NodeId DataTypeId, int ValueRank)> dataTypes,
-        Func<NodeId, bool>? failWhile = null,
-        uint failStatusCode = StatusCodes.BadServerHalted)
+        Func<NodeId, bool>? failWhile = null)
     {
         mockSession
             .Setup(s => s.ReadAsync(
@@ -178,8 +177,8 @@ public class OpcUaSubjectLoaderTestsBase
                     var nodeId = nodesToRead[i].NodeId;
                     if (failWhile?.Invoke(nodeId) == true)
                     {
-                        results.Add(new DataValue { StatusCode = failStatusCode });
-                        results.Add(new DataValue { StatusCode = failStatusCode });
+                        results.Add(new DataValue { StatusCode = StatusCodes.BadServerHalted });
+                        results.Add(new DataValue { StatusCode = StatusCodes.BadServerHalted });
                     }
                     else if (dataTypes.TryGetValue(nodeId, out var dataType))
                     {
