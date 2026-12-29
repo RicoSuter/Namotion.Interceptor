@@ -10,6 +10,8 @@ internal sealed class FakeHueBridge : IAsyncDisposable
 {
     public const string BridgeId = "001788fffe1a2b3c";
 
+    private const string EventStreamPath = "/eventstream/clip/v2";
+
     private readonly HueBridgePayloads _payloads = new(
         lightCount: 1, roomCount: 0, zoneCount: 0, buttonDeviceCount: 0, buttonsPerDevice: 0, motionSensorCount: 0);
 
@@ -39,7 +41,9 @@ internal sealed class FakeHueBridge : IAsyncDisposable
 
     public string? EventStreamAcceptHeader => _eventStreamAcceptHeader;
 
-    public int EventStreamRequestCount => CountRequests("/eventstream/clip/v2");
+    public string? EventStreamAppKey => _server.Requests.Last(request => request.Path == EventStreamPath).AppKey;
+
+    public int EventStreamRequestCount => CountRequests(EventStreamPath);
 
     /// <summary>The number of polls started.</summary>
     public int PollCount => CountRequests("/clip/v2/resource/zigbee_connectivity");
@@ -78,7 +82,7 @@ internal sealed class FakeHueBridge : IAsyncDisposable
     private async Task AnswerAsync(HttpContext context)
     {
         var path = context.Request.Path.Value!;
-        if (path == "/eventstream/clip/v2")
+        if (path == EventStreamPath)
         {
             await AnswerEventStreamAsync(context);
         }

@@ -26,7 +26,7 @@ The bridge shows its connection in these properties:
 | Property | Description |
 |----------|-------------|
 | `IsConnected` | Whether the bridge is connected. Commands need this connection |
-| `IsEventStreamConnected` | Whether the bridge accepted the request for the event stream that delivers live updates. Without it, values only change with the next poll |
+| `IsEventStreamConnected` | Whether the event stream for live updates is connected. Without it, values only change with the next poll. A connection that died in the network still shows as connected for about a minute |
 | `EventStreamStatusMessage` | Why the event stream is not connected while the bridge is |
 
 ### JSON Configuration
@@ -180,7 +180,7 @@ The Hue Bridge publishes real-time updates via Server-Sent Events (SSE). The `Hu
 
 ### Polling Cycle
 
-As a backup to the event stream, a full state refresh runs every `PollingInterval` (default 60s), and at once when the event stream is lost or connected again. This catches any updates that may have been missed by the event stream (e.g., during brief disconnections). Its eleven resource requests are issued one at a time rather than concurrently, because the bridge rate limits a burst and answers the excess with a 429 and an HTML error page. A resource the bridge returns unchanged since the previous poll is not deserialized again and, unless the event stream changed it since, raises no change. An answer with a failure status, with errors in place of data, or without a data list fails the poll rather than reading as a bridge without devices.
+As a backup to the event stream, a full state refresh runs every `PollingInterval` (default 60s), and at once when the event stream is connected again. This catches any updates that may have been missed by the event stream (e.g., during brief disconnections). Its eleven resource requests are issued one at a time rather than concurrently, because the bridge rate limits a burst and answers the excess with a 429 and an HTML error page. A resource the bridge returns unchanged since the previous poll is not deserialized again and, unless the event stream changed it since, raises no change. An answer with a failure status, with errors in place of data, or without a data list fails the poll rather than reading as a bridge without devices.
 
 ## Resilience
 
@@ -191,7 +191,7 @@ The bridge runs in a reconnect loop inside `ExecuteAsync`:
 1. If `BridgeId` or `AppKey` is missing, the bridge enters an error state and waits for configuration changes via `IConfigurable.ApplyConfigurationAsync`
 2. On successful connection, it starts the event stream and polling loop in parallel
 3. If the event stream is lost, polls and commands continue and the event stream connects again by itself: at once when it had been connected for at least `RetryInterval`, otherwise after `RetryInterval`. A press of a button in the meantime can arrive late or be missed
-4. A failed poll is tolerated, and the next one follows after the shorter of `PollingInterval` and `RetryInterval`. After three consecutive failed polls, the connection is torn down and the bridge is searched again after `RetryInterval`
+4. A failed poll is tolerated: the connection is kept until three consecutive polls fail. It is then torn down, and the bridge is searched again after `RetryInterval`
 5. A configuration change ends the wait for missing configuration. It does not interrupt an existing connection or the wait for the next attempt: a changed `BridgeId`, `HostAddress` or `AppKey` is used from the next connection attempt
 
 ### Failure Modes and Recovery

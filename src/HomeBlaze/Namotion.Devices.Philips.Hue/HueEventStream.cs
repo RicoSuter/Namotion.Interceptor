@@ -23,7 +23,7 @@ internal sealed class HueEventStream
     /// <param name="bridge">The bridge that gets the state of the event stream and its events.</param>
     /// <param name="baseAddress">The base address of the bridge.</param>
     /// <param name="appKey">The application key.</param>
-    /// <param name="pollSignal">Released when the event stream is lost and when it is connected again.</param>
+    /// <param name="pollSignal">Released when the event stream is connected again, so that a poll gets what was missed.</param>
     /// <param name="timeProvider">The time provider for the reconnects.</param>
     /// <param name="logger">The logger.</param>
     public HueEventStream(
@@ -47,6 +47,9 @@ internal sealed class HueEventStream
         {
             AllowAutoRedirect = false,
             ConnectTimeout = TimeSpan.FromSeconds(10),
+            // Keep-alive does not probe while a request is unacknowledged, so a retry must not go out on an idle connection
+            // that may be dead.
+            PooledConnectionLifetime = TimeSpan.Zero,
             ConnectCallback = ConnectAsync
         };
 
@@ -60,9 +63,14 @@ internal sealed class HueEventStream
         try
         {
             socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
-            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 30);
-            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 10);
-            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 3);
+
+            // Windows supports these options from version 1709.
+            if (!OperatingSystem.IsWindows() || OperatingSystem.IsWindowsVersionAtLeast(10, 0, 16299))
+            {
+                socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 30);
+                socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 10);
+                socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 3);
+            }
 
             await socket.ConnectAsync(context.DnsEndPoint, cancellationToken).ConfigureAwait(false);
             return new NetworkStream(socket, ownsSocket: true);
@@ -130,13 +138,9 @@ internal sealed class HueEventStream
             isReconnect = true;
 
             var retryInterval = _bridge.EffectiveRetryInterval;
-            if (connectedTimestamp is not null)
+            if (connectedTimestamp is not null && _timeProvider.GetElapsedTime(connectedTimestamp.Value) >= retryInterval)
             {
-                RequestPoll();
-                if (_timeProvider.GetElapsedTime(connectedTimestamp.Value) >= retryInterval)
-                {
-                    continue;
-                }
+                continue;
             }
 
             await Task.Delay(retryInterval, _timeProvider, cancellationToken).ConfigureAwait(false);

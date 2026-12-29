@@ -7,7 +7,7 @@ namespace Namotion.Devices.Philips.Hue.Tests;
 public class HueEventStreamTests
 {
     [Fact]
-    public async Task WhenConnected_ThenTheSocketFindsADeadConnectionByKeepAlive()
+    public async Task WhenConnected_ThenTheSocketUsesTcpKeepAlive()
     {
         // Arrange
         await using var fakeBridge = await FakeHueBridge.StartAsync();
@@ -23,7 +23,8 @@ public class HueEventStreamTests
         using var httpClient = new HttpClient(handler);
 
         // Act
-        using var response = await httpClient.GetAsync($"https://{fakeBridge.HostAddress}/api/config");
+        using var response = await httpClient.GetAsync(
+            $"https://{fakeBridge.HostAddress}/api/config", HttpCompletionOption.ResponseHeadersRead);
 
         // Assert
         Assert.True(response.IsSuccessStatusCode);

@@ -30,6 +30,7 @@ public class HueBridgeEventStreamTests
         Assert.True(bridge.IsEventStreamConnected);
         Assert.Null(bridge.EventStreamStatusMessage);
         Assert.Null(fakeBridge.EventStreamAcceptHeader);
+        Assert.Equal("test-key", fakeBridge.EventStreamAppKey);
         Assert.Equal(1, fakeBridge.PollCount);
     }
 
@@ -96,9 +97,6 @@ public class HueBridgeEventStreamTests
         var wasConnected = bridge.IsConnected;
         var wasEventStreamConnected = bridge.IsEventStreamConnected;
 
-        await AsyncTestHelpers.WaitUntilAsync(
-            () => fakeBridge.PollCount == 2, message: "The bridge was not polled when the event stream was lost.");
-        await _timeProvider.WaitForTimerAsync(PollingInterval);
         fakeBridge.IsLightOn = true;
         await _timeProvider.FireTimerAsync(RetryInterval);
 
@@ -109,7 +107,7 @@ public class HueBridgeEventStreamTests
         Assert.True(bridge.IsConnected);
         Assert.True(bridge.IsEventStreamConnected);
         Assert.Null(bridge.EventStreamStatusMessage);
-        Assert.Equal(3, fakeBridge.PollCount);
+        Assert.Equal(2, fakeBridge.PollCount);
     }
 
     [Fact]
@@ -214,29 +212,6 @@ public class HueBridgeEventStreamTests
         await AsyncTestHelpers.WaitUntilAsync(() => light.IsOn == true);
         Assert.Equal(1, fakeBridge.EventStreamRequestCount);
         Assert.Equal(line.Length == 0 ? 0 : 1, _logger.Warnings.Count);
-    }
-
-    [Fact]
-    public async Task WhenAPollFails_ThenTheNextOneFollowsAfterTheShorterRetryInterval()
-    {
-        // Arrange
-        await using var fakeBridge = await FakeHueBridge.StartAsync();
-        using var bridge = await StartConnectedBridgeAsync(fakeBridge);
-
-        // Act
-        fakeBridge.FailsPolls = true;
-        await _timeProvider.FireTimerAsync(PollingInterval);
-        await _timeProvider.WaitForTimerAsync(RetryInterval);
-        var messageAfterFailure = bridge.StatusMessage;
-        fakeBridge.FailsPolls = false;
-        _timeProvider.Advance(RetryInterval);
-
-        // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => bridge.StatusMessage is null);
-        await _timeProvider.WaitForTimerAsync(PollingInterval);
-        Assert.Contains("1 of 3", messageAfterFailure);
-        Assert.Equal(3, fakeBridge.PollCount);
-        Assert.True(bridge.IsConnected);
     }
 
     private HueBridge CreateBridge(FakeHueBridge fakeBridge) =>

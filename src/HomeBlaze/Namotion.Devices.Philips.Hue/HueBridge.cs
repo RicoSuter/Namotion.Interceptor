@@ -114,8 +114,8 @@ public partial class HueBridge : BackgroundService,
     public partial bool IsConnected { get; internal set; }
 
     /// <summary>
-    /// Gets a value indicating whether the bridge accepted the request for the event stream that delivers live updates.
-    /// Without it, values only change with the next poll.
+    /// Gets a value indicating whether the event stream for live updates is connected. Without it, values only change with
+    /// the next poll. A connection that died in the network still counts as connected for about a minute.
     /// </summary>
     [State(IsDiscrete = true)]
     public partial bool IsEventStreamConnected { get; internal set; }
@@ -617,21 +617,16 @@ public partial class HueBridge : BackgroundService,
                     consecutiveFailures, MaxConsecutivePollFailures);
             }
 
-            // A bridge that is gone or got another address is noticed by failing polls, so they follow sooner.
-            var interval = consecutiveFailures > 0 && EffectiveRetryInterval < EffectivePollingInterval
-                ? EffectiveRetryInterval
-                : EffectivePollingInterval;
-
-            await WaitForNextPollAsync(pollSignal, interval, cancellationToken);
+            await WaitForNextPollAsync(pollSignal, cancellationToken);
         }
     }
 
     /// <summary>
-    /// Waits for the interval or until the event stream requests a poll.
+    /// Waits for the polling interval or until the event stream requests a poll.
     /// </summary>
-    private async Task WaitForNextPollAsync(SemaphoreSlim pollSignal, TimeSpan interval, CancellationToken cancellationToken)
+    private async Task WaitForNextPollAsync(SemaphoreSlim pollSignal, CancellationToken cancellationToken)
     {
-        using var intervalCancellation = new CancellationTokenSource(interval, _timeProvider);
+        using var intervalCancellation = new CancellationTokenSource(EffectivePollingInterval, _timeProvider);
         using var waitCancellation = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken, intervalCancellation.Token);
 
