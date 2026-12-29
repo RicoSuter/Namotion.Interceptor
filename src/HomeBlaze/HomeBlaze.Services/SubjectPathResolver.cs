@@ -154,7 +154,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
                 var buffer = recorder is null ? null : RouteBuffer.Take(isDerived ? _derivedRouteRecorder : null);
                 var resolved = ResolveInternal(registry, root, path[1..], style, buffer);
                 cached = (version, resolved, buffer?.Release(cached.Route));
-                _resolveCache[key] = cached;
+                AddToCache(_resolveCache, key, cached, version, registry);
             }
 
             if (recorder is not null && !isDerived)
@@ -260,8 +260,11 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         {
             var buffer = recorder is null ? null : RouteBuffer.Take(isDerived ? _derivedRouteRecorder : null);
             var paths = ComputeCanonicalPaths(subject, root, registry, buffer);
-            cached = (version, paths, buffer?.Release(cached.Route));
-            _canonicalPathsCache[subject] = cached;
+            cached = (version, paths ?? Array.Empty<string>(), buffer?.Release(cached.Route));
+
+            // No clear follows for a subject that already left the registry, and computing its paths again is a single lookup.
+            if (paths is not null)
+                AddToCache(_canonicalPathsCache, subject, cached, version, registry);
         }
 
         if (recorder is not null && !isDerived)
@@ -350,6 +353,19 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         _canonicalPathsCache.Clear();
         _resolveCache.Clear();
         _pathsVersion.Value = version;
+    }
+
+    // An entry computed before a change may be added after the change cleared the cache, and would then keep the subjects
+    // that left with it. The version is read after the add: a clear that does not see the entry released the lock of its
+    // bucket before the add took it, so the read sees the version of the change, which is raised before the clear. Removing
+    // the newer entry of another thread instead only costs computing it again.
+    private static void AddToCache<TKey, TEntry>(
+        ConcurrentDictionary<TKey, TEntry> cache, TKey key, TEntry entry, long version, ISubjectRegistry? registry)
+        where TKey : notnull
+    {
+        cache[key] = entry;
+        if (GetStructureVersion(registry) != version)
+            cache.TryRemove(key, out _);
     }
 
     // A cache entry carries the registry's version read before it was computed and is served only while that version is
@@ -503,24 +519,19 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         return current;
     }
 
-    private static IReadOnlyList<string> ComputeCanonicalPaths(
+    // Returns null when the registry does not know the subject.
+    private static IReadOnlyList<string>? ComputeCanonicalPaths(
         IInterceptorSubject subject, IInterceptorSubject? root, ISubjectRegistry? registry, ISubjectPathRecorder? recorder)
     {
         // Root subject's canonical path is "/"
         if (subject == root)
             return ["/"];
 
-        if (registry == null)
+        var registered = registry?.TryGetRegisteredSubject(subject);
+        if (registry == null || registered == null)
         {
             recorder?.MarkUnbounded();
-            return Array.Empty<string>();
-        }
-
-        var registered = registry.TryGetRegisteredSubject(subject);
-        if (registered == null)
-        {
-            recorder?.MarkUnbounded();
-            return Array.Empty<string>();
+            return null;
         }
 
         // Every parent may give a path, so a gained parent may give the shortest one.
