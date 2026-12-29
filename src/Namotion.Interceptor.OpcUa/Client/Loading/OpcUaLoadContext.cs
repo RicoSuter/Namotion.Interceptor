@@ -10,15 +10,9 @@ using ReferenceEqualityComparer = System.Collections.Generic.ReferenceEqualityCo
 namespace Namotion.Interceptor.OpcUa.Client.Loading;
 
 /// <summary>
-/// Per-load staged context. All ownership claims and property bindings are queued during
-/// discovery and applied by <see cref="Commit"/>. A failure before <see cref="Commit"/> leaves the
-/// model at its pre-load state, except for the dynamic properties and attributes that discovery
-/// adds eagerly. A failure inside <see cref="Commit"/> releases the claims it established and
-/// restores the bindings it applied. <see cref="Dispose"/> detaches every staged subject that
-/// nothing references, after a failure as well as after a commit, so the registry sheds it, and
-/// removes its items from <see cref="MonitoredItems"/>.
-/// Unrelated to <c>Namotion.Interceptor.Tracking.Transactions.SubjectTransaction</c>,
-/// which captures property-change scopes for the tracking layer.
+/// The state of one load: discovery queues claims and bindings, <see cref="Commit"/> applies them, and
+/// <see cref="Dispose"/> sheds the staged subjects that nothing references. The reasoning is in
+/// docs/design/opcua-client-loader.md.
 /// </summary>
 internal sealed class OpcUaLoadContext : IDisposable
 {
