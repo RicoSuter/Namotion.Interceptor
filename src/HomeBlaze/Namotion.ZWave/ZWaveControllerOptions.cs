@@ -109,8 +109,8 @@ public sealed record ZWaveControllerOptions
     /// Whether to read link diagnostics. Default: false. When set, the connect enables the controller's transmit reports if it
     /// lists SerialApiSetup and <see cref="StopNetworkManagementOnConnect"/> is set, routes and neighbors are read from the
     /// controller's memory, and transmissions and received commands are counted per node. Nothing is sent to the nodes for
-    /// it. Without <see cref="StopNetworkManagementOnConnect"/>, enabling the transmit reports would change what the
-    /// controller does, so there is no signal strength and no route of each transmission then.
+    /// it. Without <see cref="StopNetworkManagementOnConnect"/>, the connect does not enable the transmit reports, as that
+    /// would change what the controller does; reports the controller already sends are still used.
     /// </summary>
     public bool ReadLinkDiagnostics { get; init; }
 
