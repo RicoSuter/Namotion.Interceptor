@@ -327,11 +327,13 @@ public class ZWaveLinkDiagnosticsTests
         var measured = await TurnOnAsync(simulator, hub, component, link, 0xB9);
         var saturated = await TurnOnAsync(simulator, hub, component, link, 126);
         var noSignal = await TurnOnAsync(simulator, hub, component, link, 125);
+        var unavailable = await TurnOnAsync(simulator, hub, component, link, 127);
 
         // Assert
         Assert.Equal((-71, "-71 dBm"), measured);
         Assert.Equal((null, "Receiver saturated"), saturated);
         Assert.Equal((null, "No signal detected"), noSignal);
+        Assert.Equal(noSignal, unavailable);
         Assert.Equal([3], Assert.IsType<int[]>(link.RepeaterNodeIds));
         Assert.Equal($"via {hub.Devices[3].Title}", link.Route);
     }
@@ -638,7 +640,7 @@ public class ZWaveLinkDiagnosticsTests
             [(FunctionId.GetPriorityRoute, (byte)20), (FunctionId.GetRoutingInfo, (byte)20)],
             frames.Where(frame => frame.Function is FunctionId.GetPriorityRoute or FunctionId.GetRoutingInfo).Select(frame => (frame.Function, frame.Payload[0])));
         Assert.DoesNotContain(frames, frame => frame.Function == FunctionId.SendData && frame.Payload[0] == 20);
-        await AsyncTestHelpers.WaitUntilAsync(() => device.Link!.Route == $"via {hub.Devices[21].Title}", () => device.Link!.Route);
+        Assert.Equal($"via {hub.Devices[21].Title}", device.Link!.Route);
     }
 
     [Fact]
@@ -685,6 +687,44 @@ public class ZWaveLinkDiagnosticsTests
         Assert.False(hub.ReadAllLinkDiagnostics_IsEnabled);
         await Assert.ThrowsAsync<InvalidOperationException>(() => device.ReadLinkDiagnosticsAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default));
         await Assert.ThrowsAsync<InvalidOperationException>(() => hub.ReadAllLinkDiagnosticsAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
+    public async Task WhenTheFlagIsTurnedOnBeforeTheReconnect_ThenReadAllLinkDiagnosticsFollowsTheConnection()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator, configure: hub => hub.ReadLinkDiagnostics = false);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+
+        // Act
+        hub.ReadLinkDiagnostics = true;
+
+        // Assert
+        Assert.False(hub.ReadAllLinkDiagnostics_IsEnabled);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => hub.ReadAllLinkDiagnosticsAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
+    public async Task WhenTheFlagIsTurnedOffBeforeTheReconnect_ThenReadAllLinkDiagnosticsStillReadsTheConnection()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        await WaitForConnectReadsAsync(hub);
+        var routeReadsBefore = CountRouteReads(simulator);
+
+        // Act
+        hub.ReadLinkDiagnostics = false;
+        var isEnabled = hub.ReadAllLinkDiagnostics_IsEnabled;
+        await hub.ReadAllLinkDiagnosticsAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(isEnabled);
+        Assert.Equal(routeReadsBefore + 1, CountRouteReads(simulator));
     }
 
     [Fact]

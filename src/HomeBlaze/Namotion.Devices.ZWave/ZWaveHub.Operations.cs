@@ -73,7 +73,7 @@ public partial class ZWaveHub : IPairingController
 
     [Derived]
     [PropertyAttribute("ReadAllLinkDiagnostics", KnownAttributes.IsEnabled)]
-    public bool ReadAllLinkDiagnostics_IsEnabled => IsConnected && ReadLinkDiagnostics;
+    public bool ReadAllLinkDiagnostics_IsEnabled => IsConnected && HasLink();
 
     /// <summary>Gets or sets the connected controller, or null; tracked, unlike <see cref="Controller"/>, for the derived properties.</summary>
     internal partial ZWaveController? OperationController { get; set; }
@@ -140,7 +140,7 @@ public partial class ZWaveHub : IPairingController
     /// Reads the route and the neighbors of every device that has <see cref="ZWaveDevice.Link"/> from the stick's memory,
     /// one device after another, as <see cref="ZWaveDevice.ReadLinkDiagnosticsAsync"/> does, and returns when all are read.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The stick is not connected, the hub does not read link diagnostics, or a device was removed meanwhile.</exception>
+    /// <exception cref="InvalidOperationException">The stick is not connected, no device has a link because the connection does not read link diagnostics, or a device was removed meanwhile.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection while the reads ran, as it reconnected or stopped.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed while the reads ran.</exception>
     [Operation(Title = "Read Link Diagnostics", Icon = "Route", Position = 6, Description = "Reads the routes and the neighbors of all devices from the stick's memory, without sending anything to the devices.")]
@@ -152,9 +152,9 @@ public partial class ZWaveHub : IPairingController
             throw new InvalidOperationException("The Z-Wave stick is not connected.");
         }
 
-        if (!ReadLinkDiagnostics)
+        if (!HasLink())
         {
-            throw new InvalidOperationException("The hub does not read link diagnostics.");
+            throw new InvalidOperationException("No device has link diagnostics: the connection does not read them.");
         }
 
         foreach (var device in Devices.Values)
@@ -164,6 +164,20 @@ public partial class ZWaveHub : IPairingController
                 await device.ReadLinkDiagnosticsAsync(cancellationToken);
             }
         }
+    }
+
+    // Follows the connection, not the configured flag, which a change applies only at the reconnect.
+    private bool HasLink()
+    {
+        foreach (var device in Devices.Values)
+        {
+            if (device.Link is not null)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void OnNetworkManagementStateChanged(object? sender, EventArgs eventArgs) => Operations.RefreshState();

@@ -211,8 +211,9 @@ public sealed class ZWaveNode
     /// <summary>
     /// Reads the node's route and neighbors from the controller's memory into <see cref="LinkStatistics"/>, after the reads
     /// requested before; nothing is sent to the node, so a sleeping node is read as well. Completes when both reads are done
-    /// or skipped: a function the controller does not list, or one that it did not answer in time, refused or answered with
-    /// something invalid earlier in this connection, is skipped, and its value stays as it is.
+    /// or skipped, after the <see cref="ZWaveController.LinkStatisticsChanged"/> they raise: a function the controller does
+    /// not list, or one that it did not answer in time, refused or answered with something invalid earlier in this
+    /// connection, is skipped, and its value stays as it is.
     /// </summary>
     /// <param name="cancellationToken">Stops waiting; the reads still run.</param>
     /// <exception cref="InvalidOperationException">

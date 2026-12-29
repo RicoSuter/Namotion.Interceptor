@@ -169,6 +169,12 @@ internal sealed class LinkDiagnosticsReader
         try
         {
             await ReadPendingAsync(node, pending.Reads, stopping).ConfigureAwait(false);
+            if (pending.Waiters is not null)
+            {
+                // Runs after the coalesced LinkStatisticsChanged the reads queued, so that a waiter sees its handlers' work.
+                await _network.InvokeAsync(static () => { }).ConfigureAwait(false);
+            }
+
             outcome = ReadOutcome.Read;
         }
         catch (Exception exception) when (_network.IsStoppedException(exception))
