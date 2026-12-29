@@ -161,8 +161,7 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
         var removed = new TestContainer { Name = "Removed" };
         var kept = new TestContainer { Name = "Kept" };
         var root = new TestContainerWithItemList(context);
-        var resolver = new SubjectPathResolver(context, () => root);
-        context.AddService<ISubjectPathResolver>(resolver);
+        var resolver = AddResolver(context, root);
         root.Items = [removed, kept];
 
         var start = new Barrier(3);
@@ -189,6 +188,14 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
 
         await Task.WhenAll(ReadAsync(recorder: null), ReadAsync(new DiscardingRecorder()), remove);
         return new RemovalRound(resolver, kept, new WeakReference(removed));
+    }
+
+    // A method of its own, because the resolver keeps everything that is captured where the lambda is.
+    private static SubjectPathResolver AddResolver(IInterceptorSubjectContext context, IInterceptorSubject root)
+    {
+        var resolver = new SubjectPathResolver(context, () => root);
+        context.AddService<ISubjectPathResolver>(resolver);
+        return resolver;
     }
 
     private static Task AssertCollectedAsync(IEnumerable<WeakReference> references)
