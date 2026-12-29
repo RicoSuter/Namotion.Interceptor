@@ -1,11 +1,14 @@
+using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services.Lifecycle;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Registry.Attributes;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
@@ -22,6 +25,7 @@ public class HistoryEligibilityTests
     [InlineData(nameof(EligibilityTestSubject.Child), false)]
     [InlineData(nameof(EligibilityTestSubject.Marker), false)]
     [InlineData(nameof(EligibilityTestSubject.Noise), false)]
+    [InlineData(nameof(EligibilityTestSubject.Unpublished), false)]
     public void WhenPropertyIsChecked_ThenHasHistoryMatches(string propertyName, bool expected)
     {
         // Arrange
@@ -127,6 +131,12 @@ public partial class EligibilityTestSubject
 
     [State(IsHistorized = false)]
     public partial double Noise { get; set; }
+
+    public double Unpublished => 2;
+
+    [Derived]
+    [PropertyAttribute(nameof(Unpublished), KnownAttributes.State)]
+    public StateMetadata Unpublished_State => new() { PublishesChanges = false };
 }
 
 public enum EligibilityTestEnum

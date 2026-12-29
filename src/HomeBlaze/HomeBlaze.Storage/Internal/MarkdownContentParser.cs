@@ -285,13 +285,14 @@ public sealed partial class MarkdownContentParser
     /// <see cref="MarkdownSegmentBuilder.FindExpressions"/> finds with its resolved value as the page shows it: also
     /// one in the front matter or in an invalid block, which the page itself does not evaluate; an expression in the
     /// arguments of a block is left as written, because the widget evaluates it. An expression with an error, and one inside markdown code, is kept as written, and everything
-    /// else stays as written. Only a displayable property is shown (<see cref="SubjectRegistryExtensions.IsDisplayable"/>).
+    /// else stays as written. Only a property that a render may show is shown (<see cref="SubjectRegistryExtensions.IsRenderable"/>).
     /// Uses the same resolution semantics as <see cref="RenderExpression"/> (in the scope of the markdown file).
     /// </summary>
     /// <param name="content">The markdown content.</param>
     /// <param name="parent">The markdown file the expressions are relative to.</param>
     /// <param name="includeSourcePaths">When true, each resolved value is followed by the absolute canonical path of
-    /// its property in parentheses. An expression that is not one path, or that does not resolve to a property, renders as without it.</param>
+    /// its property in parentheses. An expression that is not one path, that does not resolve to a property, or whose property only a page can read,
+    /// renders as without it.</param>
     public string? RenderContent(string? content, MarkdownFile parent, bool includeSourcePaths = false)
     {
         if (string.IsNullOrEmpty(content))
@@ -335,7 +336,8 @@ public sealed partial class MarkdownContentParser
         var valueText = context.ToText(expression.Evaluate(ref context));
         if (!includeSourcePaths ||
             expression.SinglePath is not { } path ||
-            _pathResolver.ResolveScopedDisplayableProperty(path, PathStyle.Canonical, parent) is not { } property ||
+            _pathResolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, parent) is not { } property ||
+            !property.IsDisplayable() || // The reader of the path is not a page.
             GetAbsolutePath(property) is not { } sourcePath)
         {
             return valueText;

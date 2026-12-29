@@ -153,6 +153,21 @@ public class StateAttributePathProviderTests
         Assert.Contains("Child", includedProperties);
     }
 
+    [Fact]
+    public void WhenAStateDoesNotPublishItsChanges_ThenItIsNotIncluded()
+    {
+        // Arrange
+        var subject = new PartlyPublishedThing(CreateContext()).TryGetRegisteredSubject()!;
+        var provider = new StateAttributePathProvider();
+
+        // Act
+        var includedProperties = subject.Properties.Where(provider.IsPropertyIncluded).Select(property => property.Name).ToList();
+
+        // Assert
+        Assert.Contains(nameof(PartlyPublishedThing.Published), includedProperties);
+        Assert.DoesNotContain(nameof(PartlyPublishedThing.Unpublished), includedProperties);
+    }
+
     private static IInterceptorSubjectContext CreateContext()
     {
         return InterceptorSubjectContext.Create()
