@@ -82,7 +82,7 @@ internal static partial class MarkdownWriteRules
     private const string LayoutMessage =
         "With the permission to edit page layout, only layout blocks can be added, changed, removed or moved: cards, tabs, " +
         "tab, flow, grid and canvas layouts, Responsive blocks, expansion panels, alerts, style blocks, value widgets such " +
-        "as ValueTile, Indicator, Progress, Gauge, ValueList, SubjectTable and ValueMap, HistoryChart charts, and Widget " +
+        "as ValueTile, Indicator, Progress, Gauge, ValueList, SubjectTable, ValueMap and CalculatedValue, HistoryChart charts, and Widget " +
         "references to existing subjects, with single values of their configuration on the head line or in the json block " +
         "(the Cell, Node, Column, Series, Value and Case blocks of a grid, a canvas, a table, a chart, a value list and a " +
         "value map follow the same rules), links only to " +
