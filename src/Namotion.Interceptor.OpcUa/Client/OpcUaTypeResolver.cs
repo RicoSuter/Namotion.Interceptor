@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Dynamic;
 using Namotion.Interceptor.OpcUa.Attributes;
+using Namotion.Interceptor.OpcUa.Client.Loading;
 using Opc.Ua;
 using Opc.Ua.Client;
 

@@ -2,6 +2,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Namotion.Interceptor.Dynamic;
 using Namotion.Interceptor.OpcUa.Client;
+using Namotion.Interceptor.OpcUa.Client.Loading;
+using Namotion.Interceptor.OpcUa.Tests.Client.Loading;
 using Opc.Ua;
 using Opc.Ua.Client;
 

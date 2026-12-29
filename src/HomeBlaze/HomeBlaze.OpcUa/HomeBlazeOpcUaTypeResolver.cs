@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions.Attributes;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.OpcUa.Client;
+using Namotion.Interceptor.OpcUa.Client.Loading;
 
 namespace HomeBlaze.OpcUa;
 
