@@ -8,6 +8,7 @@ using HomeBlaze.Components.Inputs;
 using HomeBlaze.Components.Tests.Models;
 using HomeBlaze.Services;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
@@ -208,7 +209,36 @@ public class CalculatedValueTests : IAsyncLifetime
             .Add(component => component.LocalSubjects, new Dictionary<string, IInterceptorSubject> { ["solar"] = card.Content }));
 
         // Assert
-        Assert.Contains("21", picker.Markup);
+        Assert.Contains("Preview: 21", picker.Markup);
+    }
+
+    [Fact]
+    public async Task WhenASubjectIsExpanded_ThenThePickerDoesNotOfferAValueThatIsNotPublished()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
+        var card = new Card(context);
+        var resolver = new SubjectPathResolver(context, () => card);
+        card.Content = new CalculatedValue(resolver) { Expression = "20 + 1" };
+        _context.Services.AddSingleton(resolver);
+        using var graph = new PersistenceTestGraph();
+        _context.Services.AddSingleton(graph.RootManager);
+        _context.Render<MudPopoverProvider>();
+        var picker = _context.Render<SubjectPathPicker>(parameters => parameters
+            .Add(component => component.LocalSubjects, new Dictionary<string, IInterceptorSubject>
+            {
+                ["solar"] = card.Content,
+                ["mixed"] = new PartlyPublishedSubject(context)
+            }));
+
+        // Act
+        var arrows = picker.FindAll(".mud-treeview-item-arrow button");
+        await arrows[0].ClickAsync(new MouseEventArgs());
+
+        // Assert
+        Assert.Contains(nameof(PartlyPublishedSubject.Power), picker.Markup);
+        Assert.DoesNotContain(nameof(PartlyPublishedSubject.Unpublished), picker.Markup);
+        Assert.DoesNotContain(picker.FindAll(".mud-treeview-item-label"), label => label.TextContent.Trim() == nameof(CalculatedValue.Value));
     }
 
     [Fact]

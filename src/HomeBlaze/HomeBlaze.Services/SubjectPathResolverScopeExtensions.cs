@@ -91,7 +91,7 @@ public static class SubjectPathResolverScopeExtensions
     /// as if it did not exist.
     /// </summary>
     /// <remarks>Only for a render. A subject that reads a value for itself uses <see cref="ResolveScopedValue"/>.</remarks>
-    public static RegisteredSubjectProperty? ResolveScopedDisplayableProperty(
+    public static RegisteredSubjectProperty? ResolveScopedRenderableProperty(
         this SubjectPathResolver resolver,
         string path,
         PathStyle style,

@@ -301,8 +301,8 @@
                 if (property is { IsSubjectReference: true, Children.Length: > 0 } && !property.Children[0].Subject.IsBrowsable())
                     continue;
 
-                // Determine if property has state attribute
-                var hasState = property.GetStateMetadata() != null;
+                // Determine if property has state attribute; a value that only pages can read is not offered
+                var hasState = property.GetStateMetadata() is { PublishesChanges: true };
 
                 // Determine if this property is expandable
                 var isExpandable = false;
@@ -504,7 +504,7 @@
                 return false;
 
             // Has state attribute - will be shown
-            if (p.GetStateMetadata() != null)
+            if (p.GetStateMetadata() is { PublishesChanges: true })
                 return true;
 
             // Operation that can be selected - will be shown; skip the metadata lookup when no predicate is
@@ -597,7 +597,7 @@
                     if (LocalSubjects.TryGetValue(key, out var local))
                     {
                         // A block of a page, so the path is for the text of the page, which a render shows.
-                        value = PathResolver.ResolveDisplayablePropertyFrom(Value[(slashIndex + 1)..], PathStyle.Canonical, local)?.GetValue();
+                        value = PathResolver.ResolveRenderablePropertyFrom(Value[(slashIndex + 1)..], PathStyle.Canonical, local)?.GetValue();
                     }
                 }
             }

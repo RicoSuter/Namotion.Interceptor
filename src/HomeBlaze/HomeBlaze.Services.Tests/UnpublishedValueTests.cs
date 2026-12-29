@@ -43,8 +43,8 @@ public class UnpublishedValueTests
         // Act
         var value = resolver.ResolveValue(path, PathStyle.Canonical);
         var scopedValue = resolver.ResolveScopedValue(path, PathStyle.Canonical, subject);
-        var rendered = resolver.ResolveScopedDisplayableProperty(path, PathStyle.Canonical, subject);
-        var member = resolver.ResolveDisplayablePropertyFrom(nameof(UnpublishedValueSubject.Unpublished), PathStyle.Canonical, subject);
+        var rendered = resolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, subject);
+        var member = resolver.ResolveRenderablePropertyFrom(nameof(UnpublishedValueSubject.Unpublished), PathStyle.Canonical, subject);
 
         // Assert
         Assert.Null(value);

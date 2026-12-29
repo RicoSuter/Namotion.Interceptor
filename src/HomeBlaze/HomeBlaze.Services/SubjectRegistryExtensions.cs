@@ -78,7 +78,10 @@ public static class SubjectRegistryExtensions
     /// What only renders a page uses <see cref="IsRenderable"/>.
     /// </remarks>
     public static bool IsDisplayable(this RegisteredSubjectProperty property) =>
-        property.IsRenderable() && property.GetStateMetadata()?.PublishesChanges != false;
+        property.IsRenderable() &&
+        // The metadata is only read where it can say no: a reader that is derived would depend on it.
+        (property.Reference.Metadata is { IsIntercepted: true } or { IsDerived: true } ||
+         property.GetStateMetadata()?.PublishesChanges != false);
 
     /// <summary>
     /// Gets whether the render of a page may show the value of the property: one that <see cref="IsDisplayable"/>, or one whose

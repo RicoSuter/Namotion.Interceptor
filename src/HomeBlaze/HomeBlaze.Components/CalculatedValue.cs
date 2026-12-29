@@ -54,7 +54,8 @@ public partial class CalculatedValue : IConfigurable, ITitleProvider
     /// The result, or null while an operand is missing, when <see cref="GetError"/> gives an error, and for a result that is a subject.
     /// </summary>
     /// <remarks>
-    /// Calculated on each read, and only pages read it, see <see cref="StateMetadata.PublishesChanges"/>.
+    /// Calculated on each read, and only pages read it, see <see cref="StateMetadata.PublishesChanges"/>. A property of another
+    /// subject must not give it on as its own: it is null while another value is calculated, so that a circle ends.
     /// </remarks>
     // Not derived, so that nothing is calculated while no page is open: a render records the sources that the getter reads and
     // follows them itself.

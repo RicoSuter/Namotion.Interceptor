@@ -50,11 +50,12 @@ public class StateMetadata
 
     /// <summary>
     /// Whether a change of the value is published. Set to false for a value that is calculated on each read, which only pages
-    /// can show, because they follow the sources of what they show. Automations and virtual subjects do not find the property.
+    /// can show, because they follow the sources of what they show. Automations and virtual subjects do not find the property,
+    /// history does not record it and the path picker does not offer it.
     /// </summary>
     /// <remarks>
-    /// Only for a property of the type <see cref="object"/>: the path picker, history and the servers for other systems do not
-    /// check this and leave out a property for this type.
+    /// Only for a plain getter of the type <see cref="object"/>: a derived or partial property always publishes its changes, and
+    /// the servers for other systems do not check this but leave out a property of this type.
     /// </remarks>
     public bool PublishesChanges { get; init; } = true;
 }

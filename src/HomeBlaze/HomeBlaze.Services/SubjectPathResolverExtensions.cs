@@ -34,7 +34,7 @@ public static class SubjectPathResolverExtensions
     /// that is not <see cref="SubjectRegistryExtensions.IsRenderable"/> resolves to null.
     /// </summary>
     /// <remarks>Only for a render. A subject that reads a value for itself uses <see cref="ResolveValue"/>.</remarks>
-    public static RegisteredSubjectProperty? ResolveDisplayablePropertyFrom(
+    public static RegisteredSubjectProperty? ResolveRenderablePropertyFrom(
         this SubjectPathResolver resolver,
         string path,
         PathStyle style,
