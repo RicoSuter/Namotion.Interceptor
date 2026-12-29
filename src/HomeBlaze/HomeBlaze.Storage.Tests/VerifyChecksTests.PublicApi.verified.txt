@@ -496,7 +496,6 @@ namespace HomeBlaze.Storage.Pages
     }
     public sealed class MarkdownContent : System.Collections.ObjectModel.ReadOnlyDictionary<string, Namotion.Interceptor.IInterceptorSubject>
     {
-        public MarkdownContent(System.Collections.Generic.IDictionary<string, Namotion.Interceptor.IInterceptorSubject> widgets, System.Collections.Immutable.ImmutableArray<object> items) { }
         public System.Collections.Immutable.ImmutableArray<object> Items { get; }
         public new static HomeBlaze.Storage.Pages.MarkdownContent Empty { get; }
     }
