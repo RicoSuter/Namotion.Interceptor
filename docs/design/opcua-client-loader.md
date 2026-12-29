@@ -16,6 +16,8 @@ The secondary reason is reuse. `RegisteredSubjectProperty.Children` is written o
 
 So a newly constructed subject is attached to its discovering parent's context by `OpcUaLoadContext.RegisterStagedSubject` before it is browsed, and that link is what the rollback path has to undo.
 
+Lifecycle handlers see this order. The attach of a new subject is reported during discovery, with `IsContextAttach` set, `Property` null and `ReferenceCount` 0, because no property holds the subject yet. The property reference is reported separately, when the commit binds it. The subjects of a load that fails are attached and detached again without ever having been in the model.
+
 ## Staging is keyed to the discovering parent
 
 `RegisterStagedSubject` adds the immediate parent's context as a fallback context, not the root context. `ContextInheritanceHandler` swaps that link for a remaining parent's context when the discovering parent releases the subject, and removes it when the last reference goes away, so nothing is left behind, also for a subject reachable under two parents. The handler adds no link of its own for a staged subject, because its add is gated on the subject not already being context-attached, which staging has already made true.
