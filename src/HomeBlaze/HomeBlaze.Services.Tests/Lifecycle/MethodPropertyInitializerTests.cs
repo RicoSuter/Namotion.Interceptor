@@ -556,6 +556,22 @@ public class MethodPropertyInitializerTests
     }
 
     [Fact]
+    public async Task WhenTwoSubjectsOfATypeAttach_ThenTheOperationOfEachRunsOnIt()
+    {
+        // Arrange
+        var context = CreateContext();
+        _ = new MethodTestSubject(context);
+        var subject = new MethodTestSubject(context);
+        var metadata = (MethodMetadata)subject.TryGetRegisteredSubject()!.TryGetProperty("Stop")!.GetValue()!;
+
+        // Act
+        await metadata.InvokeAsync(null, null, CancellationToken.None);
+
+        // Assert
+        Assert.True(subject.StopCalled);
+    }
+
+    [Fact]
     public void WhenASubjectWithAnOperationReEntersTheGraph_ThenItsOperationIsRegisteredOnce()
     {
         // Arrange
