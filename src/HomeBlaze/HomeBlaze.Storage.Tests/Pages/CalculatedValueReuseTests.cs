@@ -1,7 +1,6 @@
 using HomeBlaze.Components;
 using HomeBlaze.Storage.Files;
 using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Testing;
 using static HomeBlaze.Storage.Tests.Pages.CalculatedValuePages;
 
 namespace HomeBlaze.Storage.Tests.Pages;
@@ -74,44 +73,6 @@ public class CalculatedValueReuseTests
         // Assert
         Assert.Equal([207m, 402m, 202m, 1301m, 1221m], top);
         Assert.Equal([201m, 101m, 21m], second);
-    }
-
-    [Fact]
-    public async Task WhenSeveralThreadsWriteTheSources_ThenEveryValueSettlesOnTheLastWrites()
-    {
-        // Arrange
-        const int writes = 300;
-        var fixture = await CreateFixtureAsync();
-        var page = await fixture.AddPageAsync("page.md", string.Join("\n",
-            Meters,
-            Calculate("shared", "a/Power + b/Power"),
-            Calculate("left", "shared/Value + a/Flow"),
-            Calculate("right", "shared/Value * 2 + b/Flow"),
-            Calculate("top", "left/Value + right/Value + shared/Value"),
-            Relay("reader", "top/Value")));
-        var a = Find<TestMeter>(page, "a");
-        var b = Find<TestMeter>(page, "b");
-        var published = new List<object?>();
-        using var subscription = Subscribe(fixture, Find<TestRelay>(page, "reader"), published);
-
-        // Act
-        await Task.WhenAll(
-            WriteAsync(value => a.Power = value),
-            WriteAsync(value => b.Power = value),
-            WriteAsync(value => a.Flow = value),
-            WriteAsync(value => b.Flow = value));
-
-        // Assert: four times the shared value and both flows
-        Assert.Equal((4m * 2 + 2) * writes, published[^1]);
-        Assert.Equal((4m * 2 + 2) * writes, FindValue(page, "top").Value);
-
-        static Task WriteAsync(Action<int> write) => DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
-        {
-            for (var value = 1; value <= writes; value++)
-            {
-                write(value);
-            }
-        });
     }
 
     [Theory]

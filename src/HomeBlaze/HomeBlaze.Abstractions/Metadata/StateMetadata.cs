@@ -53,8 +53,8 @@ public class StateMetadata
     /// can show, because they follow the sources of what they show. Automations and virtual subjects do not find the property.
     /// </summary>
     /// <remarks>
-    /// Only for a property of the type <see cref="object"/> with a plain getter, neither derived nor partial: the path picker,
-    /// history and the servers for other systems leave out only the properties of this type.
+    /// Only for a property of the type <see cref="object"/>: the path picker, history and the servers for other systems do not
+    /// check this and leave out a property for this type.
     /// </remarks>
     public bool PublishesChanges { get; init; } = true;
 }

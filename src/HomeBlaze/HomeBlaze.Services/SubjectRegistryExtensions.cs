@@ -77,7 +77,8 @@ public static class SubjectRegistryExtensions
     /// and can hold internal data, such as the text of an answer while an agent writes it, so it is not shown.
     /// What only renders a page uses <see cref="IsRenderable"/>.
     /// </remarks>
-    public static bool IsDisplayable(this RegisteredSubjectProperty property) => IsReadable(property, includesUnpublished: false);
+    public static bool IsDisplayable(this RegisteredSubjectProperty property) =>
+        property.IsRenderable() && property.GetStateMetadata()?.PublishesChanges != false;
 
     /// <summary>
     /// Gets whether the render of a page may show the value of the property: one that <see cref="IsDisplayable"/>, or one whose
@@ -85,11 +86,9 @@ public static class SubjectRegistryExtensions
     /// </summary>
     /// <remarks>
     /// Only for a render, which records the sources of the value and follows them. Anything that waits for a change of the
-    /// property itself would wait forever, and a subject that gave the value on as its own could close a circle that nothing finds.
+    /// property itself would wait forever.
     /// </remarks>
-    public static bool IsRenderable(this RegisteredSubjectProperty property) => IsReadable(property, includesUnpublished: true);
-
-    private static bool IsReadable(RegisteredSubjectProperty property, bool includesUnpublished)
+    public static bool IsRenderable(this RegisteredSubjectProperty property)
     {
         if (property.GetConfigurationMetadata()?.IsSecret == true)
         {
@@ -107,8 +106,7 @@ public static class SubjectRegistryExtensions
             isDerived |= attribute is DerivedAttribute;
         }
 
-        return isDerived || property.Reference.Metadata.IsIntercepted ||
-            (property.GetStateMetadata() is { } state && (includesUnpublished || state.PublishesChanges));
+        return isDerived || property.Reference.Metadata.IsIntercepted || property.GetStateMetadata() is not null;
     }
 
     /// <summary>Gets the property when it is <see cref="IsDisplayable"/>, else null.</summary>

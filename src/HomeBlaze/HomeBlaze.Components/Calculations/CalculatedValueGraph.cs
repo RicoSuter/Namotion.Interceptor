@@ -32,7 +32,7 @@ internal sealed class CalculatedValueGraph
     /// </summary>
     public string? GetError()
     {
-        if (FindCircle(_root) is { } circle)
+        if (FindCircle(_root) is { Length: > 0 } circle)
         {
             return $"circular: {circle}";
         }
@@ -49,7 +49,7 @@ internal sealed class CalculatedValueGraph
             // Set first: a path can lead somewhere else than in the search for circles when another thread changes the page
             // meanwhile, and an evaluation that comes back to a value would never end.
             node.IsEvaluated = true;
-            if (node.Calculation.Expression is { } expression && FindCircle(node) is null)
+            if (node.Calculation.Expression is { } expression && FindCircle(node).Length == 0)
             {
                 node.Result = value.Evaluate(expression, this);
             }
@@ -99,7 +99,7 @@ internal sealed class CalculatedValueGraph
             {
                 foreach (var (_, used) in GetUses(node))
                 {
-                    if (FindCircle(used) is null)
+                    if (FindCircle(used).Length == 0)
                     {
                         next.Add(used);
                     }
@@ -112,63 +112,31 @@ internal sealed class CalculatedValueGraph
         return current.Count > 0;
     }
 
-    // Gets the shortest way from the node back to it with at most MaximumDepth values, or null.
-    private string? FindCircle(CalculatedValueNode node)
+    // Gets the shortest way from the node back to it with at most MaximumDepth values, or an empty text.
+    private string FindCircle(CalculatedValueNode node) => node.Circle ??= SearchCircle(node);
+
+    private string SearchCircle(CalculatedValueNode node)
     {
-        if (!node.IsCircleSearched)
-        {
-            node.Circle = SearchCircle(node);
-            node.IsCircleSearched = true;
-        }
-
-        return node.Circle;
-    }
-
-    private string? SearchCircle(CalculatedValueNode node)
-    {
-        if (GetUses(node).Count == 0)
-        {
-            return null;
-        }
-
         var visited = new HashSet<CalculatedValueNode>();
-        var current = new List<Step> { new(node, string.Empty, null) };
-        for (var depth = 0; depth < MaximumDepth && current.Count > 0; depth++)
+        var steps = new Queue<(CalculatedValueNode Node, string Way, int Depth)>([(node, string.Empty, 1)]);
+        while (steps.TryDequeue(out var step))
         {
-            var next = new List<Step>();
-            foreach (var step in current)
+            foreach (var (name, used) in GetUses(step.Node))
             {
-                foreach (var (name, used) in GetUses(step.Node))
+                var way = $"{step.Way} -> {name}";
+                if (ReferenceEquals(used, node))
                 {
-                    if (ReferenceEquals(used, node))
-                    {
-                        return GetWay(step, name);
-                    }
+                    // The value does not know its own name, so the path that leads back to it names it at both ends.
+                    return name + way;
+                }
 
-                    if (visited.Add(used))
-                    {
-                        next.Add(new Step(used, name, step));
-                    }
+                if (step.Depth < MaximumDepth && visited.Add(used))
+                {
+                    steps.Enqueue((used, way, step.Depth + 1));
                 }
             }
-
-            current = next;
         }
 
-        return null;
+        return string.Empty;
     }
-
-    // The value does not know its own name, so the path that leads back to it names it at both ends.
-    private static string GetWay(Step last, string name)
-    {
-        var way = name;
-        for (var step = last; step.Previous is not null; step = step.Previous)
-        {
-            way = $"{step.Name} -> {way}";
-        }
-
-        return $"{name} -> {way}";
-    }
-
-    private sealed record Step(CalculatedValueNode Node, string Name, Step? Previous);
 }
