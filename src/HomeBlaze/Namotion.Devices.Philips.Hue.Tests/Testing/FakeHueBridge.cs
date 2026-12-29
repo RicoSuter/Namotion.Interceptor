@@ -25,6 +25,9 @@ internal sealed class FakeHueBridge : IAsyncDisposable
 
     public bool RefusesEventStream { private get; set; }
 
+    /// <summary>Whether the bridge accepts the request for the event stream and never answers it.</summary>
+    public bool IgnoresEventStream { private get; set; }
+
     /// <summary>Whether the light is on in the answer to a poll.</summary>
     public bool IsLightOn { private get; set; }
 
@@ -90,6 +93,11 @@ internal sealed class FakeHueBridge : IAsyncDisposable
     private async Task AnswerEventStreamAsync(HttpContext context)
     {
         EventStreamConnectionIds.Enqueue(context.Connection.Id);
+
+        if (IgnoresEventStream)
+        {
+            await Task.Delay(Timeout.Infinite, context.RequestAborted);
+        }
 
         // What a bridge answers without this header is not documented.
         if (RefusesEventStream || context.Request.Headers.Accept != "text/event-stream")

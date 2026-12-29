@@ -14,6 +14,8 @@ internal sealed class HueEventStream(
 {
     private const string DataPrefix = "data:";
 
+    private static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(20);
+
     /// <summary>
     /// Creates a handler that finds a dead connection by TCP keep-alive: the event stream can be silent for hours, so
     /// without it a connection that was lost in the network looks like a bridge without changes.
@@ -21,7 +23,6 @@ internal sealed class HueEventStream(
     internal static SocketsHttpHandler CreateHandler() => new()
     {
         AllowAutoRedirect = false,
-        ConnectTimeout = TimeSpan.FromSeconds(10),
         // Keep-alive does not probe while a request is unacknowledged, so a retry must not go out on an idle connection
         // that may be dead.
         PooledConnectionLifetime = TimeSpan.Zero,
@@ -73,7 +74,7 @@ internal sealed class HueEventStream(
             Exception? failure = null;
             try
             {
-                using var reader = new StreamReader(await httpClient.GetStreamAsync("eventstream/clip/v2", cancellationToken));
+                using var reader = new StreamReader(await OpenAsync(httpClient, cancellationToken));
 
                 var isReconnect = bridge.EventStreamStatusMessage is not null;
                 SetState(isConnected: true, null);
@@ -101,8 +102,7 @@ internal sealed class HueEventStream(
                 break;
             }
 
-            // The message of a connect timeout is in its inner exception.
-            var message = (failure?.InnerException as TimeoutException ?? failure)?.Message ?? "The bridge closed the event stream.";
+            var message = failure?.Message ?? "The bridge closed the event stream.";
             logger.Log(
                 message != bridge.EventStreamStatusMessage ? LogLevel.Warning : LogLevel.Debug,
                 failure, "The event stream of the Hue bridge is not connected: {Reason}", message);
@@ -116,6 +116,22 @@ internal sealed class HueEventStream(
         }
 
         SetState(isConnected: false, null);
+    }
+
+    private async Task<Stream> OpenAsync(HttpClient httpClient, CancellationToken cancellationToken)
+    {
+        using var timeout = new CancellationTokenSource(ResponseTimeout, timeProvider);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+        try
+        {
+            // The token ends only the wait for the headers, not the stream.
+            return await httpClient.GetStreamAsync("eventstream/clip/v2", linked.Token);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            throw new TimeoutException(
+                $"The bridge did not answer the request for the event stream within {ResponseTimeout.TotalSeconds} seconds.");
+        }
     }
 
     private void ApplyEvents(ReadOnlySpan<char> data)

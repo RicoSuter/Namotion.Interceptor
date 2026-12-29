@@ -9,6 +9,7 @@ public class HueBridgeEventStreamTests
 {
     private static readonly TimeSpan PollingInterval = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(20);
 
     private readonly RecordingLogger<HueBridge> _logger = new();
     private readonly TimerTrackingTimeProvider _timeProvider = new();
@@ -128,6 +129,30 @@ public class HueBridgeEventStreamTests
         Assert.Equal(ServiceStatus.Running, bridge.Status);
         Assert.False(bridge.IsEventStreamConnected);
         Assert.Contains("503", bridge.EventStreamStatusMessage);
+    }
+
+    [Fact]
+    public async Task WhenTheRequestForTheEventStreamIsNotAnswered_ThenItIsRepeated()
+    {
+        // Arrange
+        await using var fakeBridge = await FakeHueBridge.StartAsync();
+        fakeBridge.IgnoresEventStream = true;
+        using var bridge = CreateBridge(fakeBridge);
+        await bridge.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => fakeBridge.EventStreamRequestCount == 1);
+
+        // Act
+        await _timeProvider.FireTimerAsync(ResponseTimeout);
+        await AsyncTestHelpers.WaitUntilAsync(() => bridge.EventStreamStatusMessage is not null);
+        var message = bridge.EventStreamStatusMessage;
+        fakeBridge.IgnoresEventStream = false;
+        await _timeProvider.FireTimerAsync(RetryInterval - ResponseTimeout);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => bridge.IsEventStreamConnected);
+        Assert.Equal("The bridge did not answer the request for the event stream within 20 seconds.", message);
+        Assert.Equal(2, fakeBridge.EventStreamRequestCount);
+        Assert.True(bridge.IsConnected);
     }
 
     [Fact]
