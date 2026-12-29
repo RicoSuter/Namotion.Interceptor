@@ -253,7 +253,9 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
     private IRenderedComponent<JsonFileEditComponent> RenderJsonEditor(JsonFile file, string shownText)
     {
         JSInterop.Setup<string>(invocation => invocation.Identifier.EndsWith("getValue", StringComparison.Ordinal)).SetResult(shownText);
-        return Render<JsonFileEditComponent>(parameters => parameters.Add(editor => editor.Subject, file));
+        var component = Render<JsonFileEditComponent>(parameters => parameters.Add(editor => editor.Subject, file));
+        component.WaitForAssertion(() => Assert.True(component.HasComponent<DisposeAwareCodeEditor>()));
+        return component;
     }
 
     private void AddGraphServices(PageTestGraph graph)

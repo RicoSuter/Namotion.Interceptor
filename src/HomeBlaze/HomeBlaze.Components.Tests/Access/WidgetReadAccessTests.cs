@@ -46,6 +46,7 @@ public sealed partial class WidgetReadAccessTests : WidgetAccessTestBase
     private static readonly Dictionary<Type, string> ExcludedTypes = new()
     {
         [typeof(Alert)] = "Shows a fixed icon and the widget inside it; binds no path.",
+        [typeof(CalculatedValue)] = "Shows nothing but an error in its own expression; the widgets and texts that use its value check it.",
         [typeof(CanvasLayout)] = LayoutReason,
         [typeof(ExpansionPanels)] = LayoutReason + " The titles of its panels are plain text.",
         [typeof(FlowLayout)] = LayoutReason,
