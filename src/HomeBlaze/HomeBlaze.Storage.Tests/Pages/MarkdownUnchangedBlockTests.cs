@@ -71,20 +71,22 @@ public class MarkdownUnchangedBlockTests
     }
 
     [Fact]
-    public async Task WhenABlockIsKeptByAReload_ThenTheTextOfTheEarlierVersionIsCollected()
+    public async Task WhenABlockAndTheOneInsideItAreKeptByAReload_ThenTheTextOfTheEarlierVersionIsCollected()
     {
         // Arrange
         var fixture = await MarkdownPageFixture.CreateAsync();
-        var kept = $":: {LeafType}#kept Count=1\n::\n\n";
+        var kept = $":: {BoardType} Columns=2\n::: Tile Position=1\n:::\n::\n\n";
         var page = await fixture.AddPageAsync("page.md", $"{kept}First version\n");
-        var leaf = page.GetBlockSubject(0);
+        var board = Assert.IsType<TestBoard>(page.GetBlockSubject(0));
+        var tile = Assert.Single(board.Tiles);
         var earlierText = GetContentReference(page);
 
         // Act
         await fixture.UpdatePageAsync(page, $"{kept}Second version\n");
 
         // Assert
-        Assert.Same(leaf, page.GetBlockSubject(0));
+        Assert.Same(board, page.GetBlockSubject(0));
+        Assert.Same(tile, Assert.Single(board.Tiles));
         await AsyncTestHelpers.WaitUntilAsync(() =>
         {
             GC.Collect();

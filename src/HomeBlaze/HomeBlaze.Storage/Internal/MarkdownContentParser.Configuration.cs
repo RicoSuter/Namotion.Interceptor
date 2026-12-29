@@ -535,7 +535,7 @@ public sealed partial class MarkdownContentParser
     }
 
     /// <summary>
-    /// Where the text of a block is in the text of the page it was parsed from, which all blocks of that parse share
+    /// Where the text of a block is in the text of the page that last applied or kept it, which all blocks of that parse share
     /// instead of a copy each, and the subjects of the blocks inside it by their distance from the block.
     /// </summary>
     // Fragments are the contents of the block and of its slot blocks by the distance of the slot block, 0 for the block.
