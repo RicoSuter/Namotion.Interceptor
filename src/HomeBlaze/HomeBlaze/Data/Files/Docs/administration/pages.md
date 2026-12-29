@@ -274,6 +274,18 @@ The reader sees "Speed: 600 RPM", and the tooltip of the text shows the target s
 - **In the frontmatter**.
 - **In the address of a markdown link**: `[text](https://example.com/{{ path }})` gives a broken link. Write the link as an HTML `<a>` element, where an expression works inside the `href` attribute.
 
+### How a Change Is Shown
+
+A changed value changes only its own text or attribute on the page. The elements around it stay as they are, also in HTML and SVG that you write: a CSS animation runs on, a CSS transition runs from the old value to the new one, and an opened `<details>` element stays open.
+
+~~~~markdown
+<div style="width: {{ /Demo/Conveyor/CurrentSpeed | raw }}px; height: 8px; background: teal; transition: width 1s"></div>
+~~~~
+
+The reader sees a bar that glides to its new width whenever the speed changes.
+
+If an animation restarts with every change instead, check the HTML around it: close every element, put attribute values in quotes, and write `&` as `&amp;`. A value in a button, a form field, an `<img>` or a `<pre>` always has this effect. [Updates in Place](../architecture/design/storage.md#updates-in-place) lists all cases.
+
 ### Expression Limits
 
 - **Length and depth**: An expression is at most 1000 characters long and nests at most 32 levels. Each parenthesis counts as a level, and so does each `not` or `!`, so a chain of them reaches the limit. A longer or deeper expression shows an error in place of the value.

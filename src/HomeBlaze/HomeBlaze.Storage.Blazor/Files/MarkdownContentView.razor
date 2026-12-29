@@ -58,11 +58,16 @@ else
                               Subject="@text"
                               Type="SubjectComponentType.Widget"
                               IsSelectionEnabled="@_isAtSelection"
-                              AdditionalParameters="@GetTextParameters(text, segment.Html!)" />
+                              AdditionalParameters="@GetTextParameters(text, segment.GetMarkup(TimeZone)!)" />
         }
-        else if (segment.Html is not null)
+        else if (!segment.Frames.IsDefault)
         {
-            @((MarkupString)segment.Html)
+            @* Runs as part of this render, so that the render records the values. *@
+            @(builder => MarkupTemplateRenderer.Render(builder, segment.Frames, TimeZone))
+        }
+        else
+        {
+            @((MarkupString)segment.GetMarkup(TimeZone)!)
         }
     }
 
@@ -109,25 +114,30 @@ else
     private bool _isAtSelection;
 
     // The parameters of the widget of each block of text, kept while its markup stays the same, so that a render for another
-    // block, such as one for the change of an expression, renders that widget again only when its own markup changed. A
-    // reload replaces the children and all their segments, and with them these.
-    private Dictionary<HtmlSegment, Dictionary<string, object?>>? _textParameters;
-    private IDictionary<string, IInterceptorSubject>? _textParametersChildren;
+    // block, such as one for the change of an expression, renders that widget again only when its own markup changed.
+    private readonly Dictionary<HtmlSegment, Dictionary<string, object?>> _textParameters = [];
 
-    // Runs on every render and keeps nothing: the values of expressions are read here so that the render records them, and
-    // a reload replaces the dictionary and its subjects.
-    private List<MarkdownRenderSegment> GetRenderSegments(bool groupsText) =>
-        Children is null ? [] : MarkdownMarkup.GetRenderSegments(Children.Values, TimeZone, groupsText);
+    // The blocks and widgets of the children, which hold no values: the render reads those, so that it records them. A reload
+    // replaces the children and all their segments, and with them these and the text parameters.
+    private List<MarkdownRenderSegment> _segments = [];
+    private IDictionary<string, IInterceptorSubject>? _segmentedChildren;
+    private bool _areSegmentsGrouped;
+
+    private List<MarkdownRenderSegment> GetRenderSegments(bool groupsText)
+    {
+        if (!ReferenceEquals(_segmentedChildren, Children) || _areSegmentsGrouped != groupsText)
+        {
+            _textParameters.Clear();
+            _segments = Children is null ? [] : MarkdownMarkup.GetRenderSegments(Children.Values, groupsText);
+            _segmentedChildren = Children;
+            _areSegmentsGrouped = groupsText;
+        }
+
+        return _segments;
+    }
 
     private Dictionary<string, object?> GetTextParameters(HtmlSegment segment, string html)
     {
-        if (!ReferenceEquals(_textParametersChildren, Children))
-        {
-            _textParameters?.Clear();
-            _textParametersChildren = Children;
-        }
-
-        _textParameters ??= [];
         if (_textParameters.TryGetValue(segment, out var parameters) && string.Equals((string?)parameters[ITextBlockWidget.HtmlParameterName], html, StringComparison.Ordinal))
         {
             return parameters;
@@ -143,7 +153,6 @@ else
         return parameters;
     }
 
-    // Adds the markup collected so far and empties the builder.
     // Text is a block of its own where it is selectable, in Inline mode, and in the preview next to the editor, where a click
     // reveals it. The content of a place keeps its text as a viewed page does.
     private bool IsGroupingText() => (Revealer is not null || (IsEditing && Selection is not null && StructureEditor is not null)) && IsBlockContent;
