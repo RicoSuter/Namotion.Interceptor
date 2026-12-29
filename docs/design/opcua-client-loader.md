@@ -56,7 +56,9 @@ Notifications are not held back while subscriptions are being set up, because an
 
 A batch starts at the operation limit of the server and is browsed or read again in batches of at most half the size when the server rejects it. The continuation-point quota is not used to cap a browse batch, because most nodes fit in one page and need no point, so the cap cost more calls than the occasional split.
 
-A batch that needs more continuation points than the quota allows is rejected with `BadNoContinuationPoints`, or the server evicts its oldest points, which fails their BrowseNext with `BadContinuationPointInvalid`. `BrowseBatchAsync` splits in both cases, after it has released the points that it still holds. A single node is not retried that way, since one node cannot exceed a quota, and its status aborts the load as transient. Both statuses stay in the load-retry list for that case.
+When a batch needs more continuation points than the quota allows, the server refuses the surplus nodes with `BadNoContinuationPoints`, or it evicts its oldest points, which fails their BrowseNext with `BadContinuationPointInvalid`. In both cases `BrowseInBatchesAsync` browses only these nodes again, after it has followed the points of the other nodes to the end, so that the retry has the whole quota. A single node is not retried that way, since one node cannot exceed a quota, and its status aborts the load as transient. Both statuses stay in the load-retry list for that case.
+
+A server can also return fewer results than requested without reporting a limit. The nodes without a result then go into the next batch, and a response without any result aborts the load.
 
 Only `BadTooManyOperations` is about the number of nodes alone, so only then is the lower size kept, in the `OperationLimits` of the session, where value reads and the SDK use it as well. The size of a message depends on the nodes in it and says nothing about the next batch. A timeout does not shrink the batch: it aborts the load, which is retried with the same sizes.
 

@@ -384,7 +384,7 @@ public class OpcUaSubjectLoaderBatchingTests : OpcUaSubjectLoaderTestsBase
         // round 2 is needed). Round 2 is rejected with BadTooManyOperations when more
         // than one continuation point is sent, forcing a split-and-retry. This exercises
         // the multi-round path of ProcessContinuationPointsAsync together with the
-        // recursive split inside BrowseNextBatchAsync, which must keep the swapped
+        // recursive split inside BrowseNextInBatchesAsync, which must keep the swapped
         // current and next buffers aligned across rounds and splits.
         var rootId = new NodeId(1, 0);
         var var1Id = new NodeId(2001, 2);

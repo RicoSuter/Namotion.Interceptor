@@ -267,11 +267,11 @@ public class OpcUaSessionExtensionsTests
     }
 
     [Fact]
-    public async Task WhenTheServerCapsTheBrowseResultsWithoutReportingALimit_ThenTheBatchIsSplitUntilTheyFit()
+    public async Task WhenTheServerCapsTheBrowseResultsWithoutReportingALimit_ThenTheOtherNodesAreBrowsedInTheNextBatches()
     {
-        // Arrange: every response has at most two results, and every result a continuation point. The points of a
-        // response that is not used must be released.
+        // Arrange: every response has at most two results, and every result a continuation point.
         NodeId[] nodeIds = [new(1001, 2), new(1002, 2), new(1003, 2), new(1004, 2), new(1005, 2)];
+        var batchSizes = new List<int>();
         var pendingPoints = new List<uint>();
         var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
         mockSession
@@ -283,6 +283,7 @@ public class OpcUaSessionExtensionsTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((RequestHeader _, ViewDescription _, uint _, BrowseDescriptionCollection descriptions, CancellationToken _) =>
             {
+                batchSizes.Add(descriptions.Count);
                 var results = new BrowseResultCollection();
                 foreach (var description in descriptions.Take(2))
                 {
@@ -320,9 +321,92 @@ public class OpcUaSessionExtensionsTests
             nodeIds, maxReferencesPerNode: 0, maxContinuationRounds: 100, NullLogger.Instance, CancellationToken.None);
 
         // Assert
+        Assert.Equal([5, 3, 1], batchSizes);
         Assert.Equal(nodeIds, result.Keys.Order());
         Assert.All(result, entry => Assert.Equal($"Child{entry.Key.Identifier}", Assert.Single(entry.Value).BrowseName.Name));
         Assert.Empty(pendingPoints);
+    }
+
+    [Fact]
+    public async Task WhenBrowseReturnsNoResultForABatch_ThenTheLoadIsAbortedAfterOneCall()
+    {
+        // Arrange
+        var firstNodeId = new NodeId(1001, 2);
+        var browseCalls = 0;
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        mockSession
+            .Setup(s => s.BrowseAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<ViewDescription>(),
+                It.IsAny<uint>(),
+                It.IsAny<BrowseDescriptionCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                browseCalls++;
+                return new BrowseResponse { Results = [], DiagnosticInfos = [] };
+            });
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<OpcUaTransientServiceException>(() =>
+            mockSession.Object.BrowseNodesAsync(
+                [firstNodeId, new NodeId(1002, 2), new NodeId(1003, 2), new NodeId(1004, 2)],
+                maxReferencesPerNode: 0,
+                maxContinuationRounds: 100,
+                NullLogger.Instance,
+                CancellationToken.None));
+
+        Assert.Equal(firstNodeId, exception.NodeId);
+        Assert.Equal(1, browseCalls);
+    }
+
+    [Fact]
+    public async Task WhenTheLoadIsCanceledDuringBrowseNext_ThenTheContinuationPointsAreReleasedWithALiveToken()
+    {
+        // Arrange
+        using var cancellation = new CancellationTokenSource();
+        var releases = new List<(byte Point, bool IsCanceled)>();
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        mockSession
+            .Setup(s => s.BrowseAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<ViewDescription>(),
+                It.IsAny<uint>(),
+                It.IsAny<BrowseDescriptionCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new BrowseResponse
+            {
+                Results = [new BrowseResult { References = [], ContinuationPoint = [0x01] }],
+                DiagnosticInfos = []
+            });
+        mockSession
+            .Setup(s => s.BrowseNextAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<bool>(),
+                It.IsAny<ByteStringCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RequestHeader _, bool isRelease, ByteStringCollection points, CancellationToken token) =>
+            {
+                if (!isRelease)
+                {
+                    cancellation.Cancel();
+                    token.ThrowIfCancellationRequested();
+                }
+
+                releases.Add((points[0][0], token.IsCancellationRequested));
+                return new BrowseNextResponse { Results = [], DiagnosticInfos = [] };
+            });
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            mockSession.Object.BrowseNodesAsync(
+                [new NodeId(1001, 2)],
+                maxReferencesPerNode: 0,
+                maxContinuationRounds: 100,
+                NullLogger.Instance,
+                cancellation.Token));
+
+        Assert.Equal([((byte)0x01, false)], releases);
     }
 
     [Fact]
@@ -804,7 +888,7 @@ public class OpcUaSessionExtensionsTests
     }
 
     [Fact]
-    public async Task WhenServerReturnsBadNoContinuationPoints_ThenBatchSizeHalvesAndRetries()
+    public async Task WhenServerReturnsBadNoContinuationPoints_ThenOnlyTheRefusedNodesAreBrowsedAgainInSmallerBatches()
     {
         // Arrange: the server issues at most two continuation points per browse call and answers
         // every operation past that with BadNoContinuationPoints. Without splitting, reconnect
@@ -832,9 +916,7 @@ public class OpcUaSessionExtensionsTests
                         continue;
                     }
 
-                    // Good results carry both a reference and a continuation point. Processing them
-                    // before the split is detected would put this reference into the result bucket
-                    // and the retry would append it a second time.
+                    // A node with a result must not be browsed again, or this reference would be appended twice.
                     var identifier = (uint)descriptions[index].NodeId.Identifier;
                     results.Add(new BrowseResult
                     {
@@ -890,21 +972,18 @@ public class OpcUaSessionExtensionsTests
             NullLogger<OpcUaSessionExtensionsTests>.Instance,
             CancellationToken.None);
 
-        // Assert: the batch halves until every operation fits inside the quota, so it converges
-        // instead of repeating the rejected size.
-        Assert.Equal([5, 2, 2, 1], batchSizes);
+        // Assert: the three refused nodes are browsed again in batches of at most half the size.
+        Assert.Equal([5, 2, 1], batchSizes);
 
-        // Every node is browsed, and each appears exactly once with its own single child. A
-        // duplicate would mean the split ran after the result buckets were already filled.
+        // Every node is browsed, and each appears exactly once with its own single child.
         Assert.Equal(5, result.Count);
         Assert.All(nodeIds, nodeId => Assert.True(result.ContainsKey(nodeId)));
         Assert.All(result.Values, references =>
             Assert.Equal(references.Count, references.Select(reference => reference.NodeId).Distinct().Count()));
         Assert.All(result.Values, references => Assert.Single(references));
 
-        // The two continuation points the server did issue for the rejected batch are handed back
-        // before retrying, otherwise the smaller batches compete with quota this attempt holds.
-        Assert.Equal(2, releasedTokens.Count);
+        // The points that the server did issue are followed to the end and not thrown away.
+        Assert.Empty(releasedTokens);
     }
 
     [Fact]

@@ -62,17 +62,9 @@ internal static class OpcUaSessionExtensions
             return result;
         }
 
-        var seen = new HashSet<NodeId>(nodeIds.Count);
         var uniqueNodeIds = new List<NodeId>(nodeIds.Count);
-        foreach (var nodeId in nodeIds)
-        {
-            if (seen.Add(nodeId))
-            {
-                uniqueNodeIds.Add(nodeId);
-            }
-        }
-
-        await BrowseInBatchesAsync(session, uniqueNodeIds, 0, uniqueNodeIds.Count, int.MaxValue, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
+        uniqueNodeIds.AddRange(nodeIds.Distinct());
+        await BrowseInBatchesAsync(session, uniqueNodeIds, int.MaxValue, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
         return result;
     }
 
@@ -97,7 +89,7 @@ internal static class OpcUaSessionExtensions
             return allResults;
         }
 
-        await ReadInBatchesAsync(session, nodesToRead, 0, nodesToRead.Count, int.MaxValue, timestampsToReturn, allResults, logger, cancellationToken).ConfigureAwait(false);
+        await ReadInBatchesAsync(session, nodesToRead, int.MaxValue, timestampsToReturn, allResults, logger, cancellationToken).ConfigureAwait(false);
         return allResults;
     }
 
@@ -149,9 +141,7 @@ internal static class OpcUaSessionExtensions
 
     private static async Task BrowseInBatchesAsync(
         ISession session,
-        IReadOnlyList<NodeId> nodeIds,
-        int offset,
-        int end,
+        List<NodeId> nodeIds,
         int maxBatchSize,
         uint maxReferencesPerNode,
         int maxContinuationRounds,
@@ -159,171 +149,98 @@ internal static class OpcUaSessionExtensions
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        while (offset < end)
+        var offset = 0;
+        while (offset < nodeIds.Count)
         {
             // Read for every batch, because a rejected batch lowers the limit.
-            var count = Math.Min(end - offset, Math.Min(maxBatchSize, GetMaxNodesPerBrowse(session)));
-            await BrowseBatchAsync(session, nodeIds, offset, offset + count, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
+            var count = Math.Min(nodeIds.Count - offset, Math.Min(maxBatchSize, GetMaxNodesPerBrowse(session)));
+            var batch = nodeIds.GetRange(offset, count);
+
+            BrowseResponse response;
+            try
+            {
+                response = await session.BrowseAsync(
+                    null, null,
+                    maxReferencesPerNode,
+                    new BrowseDescriptionCollection(batch.Select(nodeId => new BrowseDescription
+                    {
+                        NodeId = nodeId,
+                        BrowseDirection = BrowseDirection.Forward,
+                        ReferenceTypeId = ReferenceTypeIds.HierarchicalReferences,
+                        IncludeSubtypes = true,
+                        NodeClassMask = NodeClassMask,
+                        ResultMask = (uint)BrowseResultMask.All
+                    })),
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (ServiceResultException ex) when (count > 1 && OpcUaStatusCodeClassifier.IsBatchTooLarge(ex))
+            {
+                logger.LogWarning(
+                    "BrowseAsync rejected batch of {Count} nodes ({StatusCode}). Splitting into smaller batches.",
+                    count, ex.StatusCode);
+
+                LowerMaxNodesPerBrowse(session, ex, count / 2);
+                await BrowseInBatchesAsync(session, batch, count / 2, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
+                offset += count;
+                continue;
+            }
+
+            // A server can cap the results without reporting a limit, so the nodes without one go into the next
+            // batch. A response without any result aborts the load below.
+            count = Math.Clamp(response.Results.Count, 1, count);
+
+            // A server without a free continuation point refuses one with BadNoContinuationPoints, or evicts its
+            // oldest ones, which fails their BrowseNext with BadContinuationPointInvalid. Those nodes are browsed
+            // again in batches of at most half this one, so the retry converges; a single node is never collected
+            // here, so its status aborts the load as transient instead.
+            var retryNodeIds = count > 1 ? new List<NodeId>() : null;
+            await CollectReferencesAsync(session, batch, response.Results, count, maxContinuationRounds, result, retryNodeIds, logger, cancellationToken).ConfigureAwait(false);
+
+            if (retryNodeIds is { Count: > 0 })
+            {
+                logger.LogWarning(
+                    "The server had no continuation points left for {RetryCount} of {Count} nodes. Browsing them again in smaller batches.",
+                    retryNodeIds.Count, count);
+
+                await BrowseInBatchesAsync(session, retryNodeIds, count / 2, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
+            }
+
             offset += count;
         }
     }
 
-    private static async Task BrowseBatchAsync(
-        ISession session,
-        IReadOnlyList<NodeId> nodeIds,
-        int offset,
-        int end,
-        uint maxReferencesPerNode,
-        int maxContinuationRounds,
-        Dictionary<NodeId, ReferenceDescriptionCollection> result,
-        ILogger logger,
-        CancellationToken cancellationToken)
-    {
-        var count = end - offset;
-        var browseDescriptions = new BrowseDescriptionCollection(count);
-        for (var i = offset; i < end; i++)
-        {
-            browseDescriptions.Add(new BrowseDescription
-            {
-                NodeId = nodeIds[i],
-                BrowseDirection = BrowseDirection.Forward,
-                ReferenceTypeId = ReferenceTypeIds.HierarchicalReferences,
-                IncludeSubtypes = true,
-                NodeClassMask = NodeClassMask,
-                ResultMask = (uint)BrowseResultMask.All
-            });
-        }
-
-        BrowseResponse response;
-        try
-        {
-            response = await session.BrowseAsync(
-                null, null,
-                maxReferencesPerNode,
-                browseDescriptions,
-                cancellationToken).ConfigureAwait(false);
-        }
-        catch (ServiceResultException ex) when (count > 1 && OpcUaStatusCodeClassifier.IsBatchTooLarge(ex))
-        {
-            logger.LogWarning(
-                "BrowseAsync rejected batch of {Count} nodes ({StatusCode}). Splitting into smaller batches.",
-                count, ex.StatusCode);
-
-            LowerMaxNodesPerBrowse(session, ex, count / 2);
-            await BrowseInBatchesAsync(session, nodeIds, offset, end, count / 2, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        // Checked before any result is merged: GetOrCreateBucket appends, so retrying a partially
-        // merged batch would duplicate references. BadNoContinuationPoints means the batch asked for
-        // more continuation points than the server's quota allows, which a same-size retry would
-        // repeat forever, so shrinking the batch is what makes it converge. Missing results are handled
-        // the same way, because a server can cap them without reporting a limit.
-        if (count > 1 && (response.Results.Count < count || HasNoContinuationPointsStatus(response.Results, count)))
-        {
-            logger.LogWarning(
-                "BrowseAsync returned {Actual} results for a batch of {Count} nodes or exhausted the server's continuation points. Splitting into smaller batches.",
-                response.Results.Count, count);
-
-            // The points the server did issue must go back before retrying, otherwise this attempt
-            // keeps holding quota that the smaller batches then fail to obtain.
-            var issuedPoints = new List<(NodeId NodeId, byte[] ContinuationPoint)>();
-            await CollectContinuationPointsAsync(session, response.Results, count, i => nodeIds[offset + i], issuedPoints, logger).ConfigureAwait(false);
-            await ReleaseContinuationPointsAsync(session, issuedPoints, logger).ConfigureAwait(false);
-
-            await BrowseInBatchesAsync(session, nodeIds, offset, end, count / 2, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        var continuationPoints = new List<(NodeId NodeId, byte[] ContinuationPoint)>();
-        try
-        {
-            await MergeBrowseResultsAsync(session, "Browse", response.Results, count, i => nodeIds[offset + i], result, continuationPoints, null, logger).ConfigureAwait(false);
-        }
-        catch
-        {
-            await ReleaseContinuationPointsAsync(session, continuationPoints, logger).ConfigureAwait(false);
-            throw;
-        }
-
-        // A server that evicts its oldest points instead of returning BadNoContinuationPoints fails
-        // their BrowseNext with BadContinuationPointInvalid. Those nodes are browsed again in batches
-        // of at most half this one, so the retry converges; a single node is never collected here, so
-        // its status aborts the load as transient instead.
-        var evictedNodeIds = count > 1 ? new List<NodeId>() : null;
-        await ProcessContinuationPointsAsync(session, continuationPoints, maxContinuationRounds, result, evictedNodeIds, logger, cancellationToken).ConfigureAwait(false);
-
-        if (evictedNodeIds is { Count: > 0 })
-        {
-            logger.LogWarning(
-                "BrowseNextAsync lost the continuation points of {EvictedCount} of {Count} nodes ({StatusCode}). Browsing them again in smaller batches.",
-                evictedNodeIds.Count, count, (StatusCode)StatusCodes.BadContinuationPointInvalid);
-
-            await BrowseInBatchesAsync(session, evictedNodeIds, 0, evictedNodeIds.Count, count / 2, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
     /// <summary>
-    /// True iff any in-range result carries <c>BadNoContinuationPoints</c>. Extras beyond
-    /// <paramref name="count"/> are ignored because they were never requested and their
-    /// continuation points are already released as orphans.
+    /// Merges the response of one batch and follows its continuation points until every node is complete. No point is
+    /// left open on the server, also when it throws.
     /// </summary>
-    private static bool HasNoContinuationPointsStatus(BrowseResultCollection results, int count)
-    {
-        var inRange = Math.Min(results.Count, count);
-        for (var index = 0; index < inRange; index++)
-        {
-            if (results[index].StatusCode.Code == StatusCodes.BadNoContinuationPoints)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static ReferenceDescriptionCollection GetOrCreateBucket(
-        Dictionary<NodeId, ReferenceDescriptionCollection> result, NodeId nodeId)
-    {
-        if (!result.TryGetValue(nodeId, out var bucket))
-        {
-            bucket = new ReferenceDescriptionCollection();
-            result[nodeId] = bucket;
-        }
-        return bucket;
-    }
-
-    private static async Task ProcessContinuationPointsAsync(
+    private static async Task CollectReferencesAsync(
         ISession session,
-        List<(NodeId NodeId, byte[] ContinuationPoint)> initialPoints,
+        List<NodeId> nodeIds,
+        BrowseResultCollection results,
+        int count,
         int maxContinuationRounds,
         Dictionary<NodeId, ReferenceDescriptionCollection> result,
-        List<NodeId>? evictedNodeIds,
+        List<NodeId>? retryNodeIds,
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        var current = initialPoints;
+        var current = new List<(NodeId NodeId, byte[] ContinuationPoint)>();
         var next = new List<(NodeId NodeId, byte[] ContinuationPoint)>();
-        var round = 0;
         try
         {
-            while (current.Count > 0)
+            await MergeBrowseResultsAsync(session, "Browse", results, count, i => nodeIds[i], result, current, retryNodeIds, logger).ConfigureAwait(false);
+
+            // One round drains every pending continuation point, possibly in several calls, so the cap
+            // bounds the pages of a node and not the number of calls.
+            for (var round = 1; current.Count > 0; round++)
             {
-                // One round drains every currently-pending continuation point, possibly
-                // in multiple BrowseNextAsync calls. The cap therefore bounds pagination *depth*,
-                // i.e. how many times the server can keep handing out fresh continuation
-                // points before we give up. It does not bound BrowseNext call count,
-                // which legitimately scales with the number of in-flight continuation
-                // points per round.
-                if (++round > maxContinuationRounds)
+                if (round > maxContinuationRounds)
                 {
                     logger.LogWarning(
                         "Aborting BrowseNext after {MaxRounds} rounds with {Remaining} continuation points still pending. Their nodes are left out; raise MaxBrowseContinuationRounds if the server needs more rounds for them.",
                         maxContinuationRounds, current.Count);
 
-                    // Those nodes are still mid-pagination, so what was collected is a prefix of
-                    // their children. Drop it: the contract is that a NodeId present in the result
-                    // was browsed completely, and a truncated child list would make positional
-                    // consumers replace a collection with a shortened one.
+                    // What was collected is a prefix of their children, and a NodeId in the result is a complete one.
                     foreach (var (nodeId, _) in current)
                     {
                         result.Remove(nodeId);
@@ -331,21 +248,17 @@ internal static class OpcUaSessionExtensions
                     break;
                 }
 
-                await BrowseNextInBatchesAsync(session, current, 0, current.Count, int.MaxValue, result, next, evictedNodeIds, logger, cancellationToken).ConfigureAwait(false);
+                await BrowseNextInBatchesAsync(session, current, int.MaxValue, result, next, retryNodeIds, logger, cancellationToken).ConfigureAwait(false);
 
                 (current, next) = (next, current);
                 next.Clear();
             }
         }
-        catch
+        finally
         {
             await ReleaseContinuationPointsAsync(session, current, logger).ConfigureAwait(false);
             await ReleaseContinuationPointsAsync(session, next, logger).ConfigureAwait(false);
-            throw;
         }
-
-        // Only non-empty when the round cap broke out of the loop early; no-op otherwise.
-        await ReleaseContinuationPointsAsync(session, current, logger).ConfigureAwait(false);
     }
 
     private static async Task ReleaseContinuationPointsAsync(
@@ -420,61 +333,41 @@ internal static class OpcUaSessionExtensions
     private static async Task BrowseNextInBatchesAsync(
         ISession session,
         List<(NodeId NodeId, byte[] ContinuationPoint)> current,
-        int offset,
-        int end,
         int maxBatchSize,
         Dictionary<NodeId, ReferenceDescriptionCollection> result,
         List<(NodeId NodeId, byte[] ContinuationPoint)> next,
-        List<NodeId>? evictedNodeIds,
+        List<NodeId>? retryNodeIds,
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        while (offset < end)
+        var offset = 0;
+        while (offset < current.Count)
         {
-            var count = Math.Min(end - offset, Math.Min(maxBatchSize, GetMaxNodesPerBrowse(session)));
-            await BrowseNextBatchAsync(session, current, offset, offset + count, result, next, evictedNodeIds, logger, cancellationToken).ConfigureAwait(false);
+            var count = Math.Min(current.Count - offset, Math.Min(maxBatchSize, GetMaxNodesPerBrowse(session)));
+            var batch = current.GetRange(offset, count);
             offset += count;
-        }
-    }
 
-    private static async Task BrowseNextBatchAsync(
-        ISession session,
-        List<(NodeId NodeId, byte[] ContinuationPoint)> current,
-        int offset,
-        int end,
-        Dictionary<NodeId, ReferenceDescriptionCollection> result,
-        List<(NodeId NodeId, byte[] ContinuationPoint)> next,
-        List<NodeId>? evictedNodeIds,
-        ILogger logger,
-        CancellationToken cancellationToken)
-    {
-        var count = end - offset;
-        var continuationPointCollection = new ByteStringCollection(count);
-        for (var i = offset; i < end; i++)
-        {
-            continuationPointCollection.Add(current[i].ContinuationPoint);
-        }
+            BrowseNextResponse nextResponse;
+            try
+            {
+                nextResponse = await session.BrowseNextAsync(
+                    null, false, new ByteStringCollection(batch.Select(entry => entry.ContinuationPoint)), cancellationToken).ConfigureAwait(false);
+            }
+            catch (ServiceResultException ex) when (count > 1 && OpcUaStatusCodeClassifier.IsBatchTooLarge(ex))
+            {
+                logger.LogWarning(
+                    "BrowseNextAsync rejected batch of {Count} continuation points ({StatusCode}). Splitting into smaller batches.",
+                    count, ex.StatusCode);
 
-        BrowseNextResponse nextResponse;
-        try
-        {
-            nextResponse = await session.BrowseNextAsync(
-                null, false, continuationPointCollection, cancellationToken).ConfigureAwait(false);
-        }
-        catch (ServiceResultException ex) when (count > 1 && OpcUaStatusCodeClassifier.IsBatchTooLarge(ex))
-        {
-            logger.LogWarning(
-                "BrowseNextAsync rejected batch of {Count} continuation points ({StatusCode}). Splitting into smaller batches.",
-                count, ex.StatusCode);
+                LowerMaxNodesPerBrowse(session, ex, count / 2);
+                await BrowseNextInBatchesAsync(session, batch, count / 2, result, next, retryNodeIds, logger, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
 
-            LowerMaxNodesPerBrowse(session, ex, count / 2);
-            await BrowseNextInBatchesAsync(session, current, offset, end, count / 2, result, next, evictedNodeIds, logger, cancellationToken).ConfigureAwait(false);
-            return;
+            // Fresh continuation points go to `next`, which the caller releases on abort together with
+            // the point still pending in `current` for a slot whose result is missing.
+            await MergeBrowseResultsAsync(session, "BrowseNext", nextResponse.Results, count, i => batch[i].NodeId, result, next, retryNodeIds, logger).ConfigureAwait(false);
         }
-
-        // Fresh continuation points go to `next`, which the caller releases on abort together with
-        // the point still pending in `current` for a slot whose result is missing.
-        await MergeBrowseResultsAsync(session, "BrowseNext", nextResponse.Results, count, i => current[offset + i].NodeId, result, next, evictedNodeIds, logger).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -484,7 +377,7 @@ internal static class OpcUaSessionExtensions
     /// continuation points of good in-range results are collected into
     /// <paramref name="continuationPoints"/> before any result is merged, so the caller can release
     /// them when the merge throws; those of bad-status and extra results are released here. When
-    /// <paramref name="evictedNodeIds"/> is non-null, a node whose continuation point the server no
+    /// <paramref name="retryNodeIds"/> is non-null, a node whose continuation point the server no
     /// longer knows is omitted and collected there for the caller to browse again, instead of thrown.
     /// </summary>
     private static async Task MergeBrowseResultsAsync(
@@ -495,7 +388,7 @@ internal static class OpcUaSessionExtensions
         Func<int, NodeId> nodeIdAt,
         Dictionary<NodeId, ReferenceDescriptionCollection> result,
         List<(NodeId NodeId, byte[] ContinuationPoint)> continuationPoints,
-        List<NodeId>? evictedNodeIds,
+        List<NodeId>? retryNodeIds,
         ILogger logger)
     {
         var actual = results.Count;
@@ -520,11 +413,11 @@ internal static class OpcUaSessionExtensions
             var browseResult = results[i];
             if (!StatusCode.IsGood(browseResult.StatusCode))
             {
-                if (evictedNodeIds is not null && browseResult.StatusCode.Code == StatusCodes.BadContinuationPointInvalid)
+                // Drops the pages collected so far, which would leave the child list truncated.
+                result.Remove(nodeId);
+                if (retryNodeIds is not null && browseResult.StatusCode.Code is StatusCodes.BadNoContinuationPoints or StatusCodes.BadContinuationPointInvalid)
                 {
-                    // The pages collected so far are a prefix; the caller browses the node from the start.
-                    result.Remove(nodeId);
-                    evictedNodeIds.Add(nodeId);
+                    retryNodeIds.Add(nodeId);
                     continue;
                 }
 
@@ -532,109 +425,61 @@ internal static class OpcUaSessionExtensions
                 logger.LogWarning(
                     "{Operation} returned permanent bad status for {NodeId} ({StatusCode}); omitting the node from this load.",
                     operation, nodeId, browseResult.StatusCode);
-
-                // Drops the pages collected so far, which would leave the child list truncated. A
-                // no-op on a first page: the result dictionary is per BrowseNodesAsync call and its
-                // inputs are deduplicated, so the node has no bucket yet.
-                result.Remove(nodeId);
                 continue;
             }
 
-            var bucket = GetOrCreateBucket(result, nodeId);
-            if (browseResult.References is { Count: > 0 })
+            if (!result.TryGetValue(nodeId, out var bucket))
             {
-                bucket.AddRange(browseResult.References);
+                result[nodeId] = bucket = [];
             }
+            bucket.AddRange(browseResult.References ?? []);
         }
     }
 
     private static async Task ReadInBatchesAsync(
         ISession session,
         ReadValueIdCollection nodesToRead,
-        int offset,
-        int end,
         int maxBatchSize,
         TimestampsToReturn timestampsToReturn,
         DataValueCollection allResults,
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        while (offset < end)
+        var offset = 0;
+        while (offset < nodesToRead.Count)
         {
-            var count = Math.Min(end - offset, Math.Min(maxBatchSize, GetMaxNodesPerRead(session)));
-            await ReadSingleBatchAsync(session, nodesToRead, offset, offset + count, timestampsToReturn, allResults, logger, cancellationToken).ConfigureAwait(false);
+            var count = Math.Min(nodesToRead.Count - offset, Math.Min(maxBatchSize, GetMaxNodesPerRead(session)));
+            var batch = count == nodesToRead.Count ? nodesToRead : new ReadValueIdCollection(nodesToRead.GetRange(offset, count));
             offset += count;
-        }
-    }
 
-    private static async Task ReadSingleBatchAsync(
-        ISession session,
-        ReadValueIdCollection nodesToRead,
-        int batchStart,
-        int batchEnd,
-        TimestampsToReturn timestampsToReturn,
-        DataValueCollection allResults,
-        ILogger logger,
-        CancellationToken cancellationToken)
-    {
-        var count = batchEnd - batchStart;
-
-        ReadValueIdCollection chunk;
-        if (count == nodesToRead.Count)
-        {
-            // Everything fits in one call, which is the common case: send the caller's collection
-            // as-is rather than copying it. ReadAsync does not mutate the request.
-            chunk = nodesToRead;
-        }
-        else
-        {
-            chunk = new ReadValueIdCollection(count);
-            for (var i = batchStart; i < batchEnd; i++)
+            ReadResponse response;
+            try
             {
-                chunk.Add(nodesToRead[i]);
+                response = await session.ReadAsync(null, 0, timestampsToReturn, batch, cancellationToken).ConfigureAwait(false);
             }
-        }
-
-        ReadResponse response;
-        try
-        {
-            response = await session.ReadAsync(null, 0, timestampsToReturn, chunk, cancellationToken).ConfigureAwait(false);
-        }
-        catch (ServiceResultException ex) when (count > 1 && OpcUaStatusCodeClassifier.IsBatchTooLarge(ex))
-        {
-            logger.LogWarning(
-                "ReadAsync rejected batch of {Count} items ({StatusCode}). Splitting into smaller batches.",
-                count, ex.StatusCode);
-
-            // A split may separate a caller's logical pair (e.g. DataType+ValueRank). That's
-            // safe: each sub-batch is independently padded to its requested length, so the
-            // flat allResults stays aligned with nodesToRead.
-            LowerMaxNodesPerRead(session, ex, count / 2);
-            await ReadInBatchesAsync(session, nodesToRead, batchStart, batchEnd, count / 2, timestampsToReturn, allResults, logger, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        var actual = response.Results.Count;
-        if (actual == count)
-        {
-            allResults.AddRange(response.Results);
-        }
-        else
-        {
-            logger.LogWarning(
-                "ReadAsync returned {Actual} results but {Expected} were requested. Padding to preserve positional alignment.",
-                actual, count);
-
-            var take = Math.Min(actual, count);
-            for (var i = 0; i < take; i++)
+            catch (ServiceResultException ex) when (count > 1 && OpcUaStatusCodeClassifier.IsBatchTooLarge(ex))
             {
-                allResults.Add(response.Results[i]);
+                logger.LogWarning(
+                    "ReadAsync rejected batch of {Count} items ({StatusCode}). Splitting into smaller batches.",
+                    count, ex.StatusCode);
+
+                LowerMaxNodesPerRead(session, ex, count / 2);
+                await ReadInBatchesAsync(session, batch, count / 2, timestampsToReturn, allResults, logger, cancellationToken).ConfigureAwait(false);
+                continue;
             }
-            // Pad missing trailing slots so allResults stays aligned with nodesToRead.
-            // This primitive never throws; callers classify the bad status themselves.
-            for (var i = take; i < count; i++)
+
+            if (response.Results.Count != count)
             {
-                allResults.Add(new DataValue { StatusCode = StatusCodes.BadUnexpectedError });
+                logger.LogWarning(
+                    "ReadAsync returned {Actual} results but {Expected} were requested. Padding to preserve positional alignment.",
+                    response.Results.Count, count);
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                allResults.Add(i < response.Results.Count
+                    ? response.Results[i]
+                    : new DataValue { StatusCode = StatusCodes.BadUnexpectedError });
             }
         }
     }
