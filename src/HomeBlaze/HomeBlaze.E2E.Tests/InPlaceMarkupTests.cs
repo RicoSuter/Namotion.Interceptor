@@ -57,7 +57,7 @@ public class InPlaceMarkupTests
         // Arrange: the value has characters that markup has to encode.
         var (_, page) = await OpenPageAsync(content, live => (live.Text, live.Level) = ("a <b> & \"c\"", 42));
         var file = (MarkdownFile)_fixture.GetDemoFolder().Children[PageName];
-        var segments = MarkdownMarkup.GetRenderSegments(file.Children.Values);
+        var segments = MarkdownMarkup.GetRenderSegments(file.Children);
         Assert.Contains(segments, segment => !segment.Frames.IsDefault);
         var markups = segments.Select(segment => segment.GetMarkup(null)!).ToArray();
 
