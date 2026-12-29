@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using HomeBlaze.Components;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
+using HomeBlaze.Storage.Pages;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Testing;
 using Xunit;
@@ -70,6 +71,32 @@ public class CalculatedValueLeakTests
         GC.KeepAlive(fixture);
     }
 
+    [Fact]
+    public async Task WhenTextIsKeptOverReloads_ThenItDoesNotKeepTheEarlierVersionsOfThePage()
+    {
+        // Arrange: a page without blocks, because a block that is kept keeps the page text it was last read from.
+        var fixture = await CreateFixtureAsync();
+        var references = new List<WeakReference>();
+        var page = await fixture.AddPageAsync("page.md", CreateText(0));
+        var firstItems = page.Children.Items;
+
+        // Act
+        for (var round = 1; round < Rounds; round++)
+        {
+            AddVersion(page, references);
+            await fixture.UpdatePageAsync(page, CreateText(round));
+        }
+
+        // Assert
+        Assert.Equal(5, firstItems.Length);
+        Assert.Equal(firstItems.Skip(1), page.Children.Items.Skip(1));
+        await AssertCollectedAsync(references);
+        GC.KeepAlive(page);
+        GC.KeepAlive(fixture);
+
+        static string CreateText(int round) => $"Changed {round}.\n\nKept **text** {{{{ /Meter/Power }}}} end.\n\n- Kept item\n";
+    }
+
     private static string CreateContent(int round) => string.Join(
         "\n",
         Calculate("double", "/Meter/Power * 2"),
@@ -89,6 +116,17 @@ public class CalculatedValueLeakTests
 
         return string.Concat(MarkdownMarkup.GetRenderSegments(page.Children).Select(segment => segment.GetMarkup(null, view)));
     }
+
+    // The text and the syntax tree of the page as last read.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void AddVersion(MarkdownFile page, List<WeakReference> references)
+    {
+        references.Add(new WeakReference(page.Content));
+        references.Add(new WeakReference(GetParseResult(page).Page));
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_parseResult")]
+    private static extern ref MarkdownParseResult GetParseResult(MarkdownFile page);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ReplaceMeter(MarkdownPageFixture fixture, int power, List<WeakReference> references)
