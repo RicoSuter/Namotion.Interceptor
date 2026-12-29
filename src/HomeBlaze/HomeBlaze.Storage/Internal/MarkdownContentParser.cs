@@ -291,7 +291,8 @@ public sealed partial class MarkdownContentParser
     /// <param name="content">The markdown content.</param>
     /// <param name="parent">The markdown file the expressions are relative to.</param>
     /// <param name="includeSourcePaths">When true, each resolved value is followed by the absolute canonical path of
-    /// its property in parentheses. An expression that is not one path, or that does not resolve to a property, renders as without it.</param>
+    /// its property in parentheses. An expression that is not one path, that does not resolve to a property, or whose property only a page can read,
+    /// renders as without it.</param>
     public string? RenderContent(string? content, MarkdownFile parent, bool includeSourcePaths = false)
     {
         if (string.IsNullOrEmpty(content))
