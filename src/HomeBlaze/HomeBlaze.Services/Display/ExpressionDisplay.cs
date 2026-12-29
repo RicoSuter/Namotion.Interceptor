@@ -34,7 +34,10 @@ public enum ExpressionUse
     /// A text argument of a widget without a <c>Path</c>, such as the title of a card: the pipes <c>display</c>,
     /// <c>raw</c>, <c>unit</c> and <c>map</c>, and no variable.
     /// </summary>
-    WidgetTextWithoutPath
+    WidgetTextWithoutPath,
+
+    /// <summary>The expression of a calculated value: no pipe, and no variable.</summary>
+    CalculatedValue
 }
 
 /// <summary>
@@ -213,6 +216,11 @@ public static class ExpressionDisplay
             return "A condition takes no pipes";
         }
 
+        if (use == ExpressionUse.CalculatedValue && expression.Pipes.Length > 0)
+        {
+            return "A calculated value takes no pipes";
+        }
+
         for (var index = 0; index < expression.Pipes.Length; index++)
         {
             var pipe = expression.Pipes[index];
@@ -246,6 +254,7 @@ public static class ExpressionDisplay
         {
             ExpressionUse.PageText => "the text of a page",
             ExpressionUse.WidgetTextWithoutPath => "a widget without a Path",
+            ExpressionUse.CalculatedValue => "a calculated value",
             _ => null
         };
 

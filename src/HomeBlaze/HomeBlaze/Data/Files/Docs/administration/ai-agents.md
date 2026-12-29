@@ -450,7 +450,7 @@ Before you allow page changes:
 Where its roles let it run `ReplaceText` or `ReplaceContent` of a page, an agent may add, change, remove and move the page's layout blocks. A new page from `create_markdown` takes text only.
 
 - **Layout blocks**: cards, tabs, flow, grid and canvas layouts, `Responsive`, expansion panels, alerts, style blocks, the value widgets `ValueTile`, `Indicator`, `Progress`, `Gauge`, `ValueList`, `SubjectTable` and `ValueMap`, `HistoryChart`, and `Widget` blocks. Their types are marked `[PageLayout]`, see [Page Layout Types](../development/building-subjects.md#page-layout-types).
-- **Not layout**: the controls `Switch`, `Slider`, `Select`, `Control` and `OperationButton`, and a card with an `Image`.
+- **Not layout**: the controls `Switch`, `Slider`, `Select`, `Control` and `OperationButton`, a card with an `Image`, and `CalculatedValue`, whose result would show values that the roles do not let the agent read.
 - **Plain values only**: a layout block holds non-secret configuration values and never a device. A card's `Href` must be relative or http, https or mailto. A new or changed block refers to a subject, such as with the `Path` of a `Widget`, the `Source` of a `SubjectTable` or a `Map`, only by a name that a layout block of the page declares, such as a `ValueMap`, because whether the roles let the agent read a subject is not decided for such a reference yet. A reference the page already has may stay. Add other references in the page editor.
 - **Everything else stays**: every other block and its subject stay as they are and in the same order, and a change that would show an error box is refused.
 - **Review**: a value widget can show any property, under any title, so a page can present a device misleadingly.

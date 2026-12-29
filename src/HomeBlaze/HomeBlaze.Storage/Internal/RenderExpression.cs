@@ -44,14 +44,15 @@ public partial class RenderExpression : ITitleProvider
     /// what it reads is recorded and a change of it renders again.
     /// </summary>
     /// <param name="timeZone">The time zone of the viewer for dates, or null for the time zone of the server.</param>
-    public string GetText(ITimeZoneDisplay? timeZone)
+    /// <param name="values">The values that the render has read so far, or null to read every value again.</param>
+    public string GetText(ITimeZoneDisplay? timeZone, MarkdownPathValues? values = null)
     {
         if (_expression is null)
         {
             return string.Empty;
         }
 
-        var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone);
+        var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone, values);
         return context.ToText(_expression.Evaluate(ref context));
     }
 }
