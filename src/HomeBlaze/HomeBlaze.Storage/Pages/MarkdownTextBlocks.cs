@@ -382,7 +382,7 @@ internal static class MarkdownTextBlocks
         return -1;
     }
 
-    private static bool IsVoidElement(ReadOnlySpan<char> name)
+    internal static bool IsVoidElement(ReadOnlySpan<char> name)
     {
         foreach (var voidElement in (ReadOnlySpan<string>)["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"])
         {

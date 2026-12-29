@@ -44,6 +44,37 @@ public class NuGetPluginLoaderTests
     }
 
     [Fact]
+    public async Task WhenThePluginJsonOfAPluginIsNoJsonObject_ThenEveryPluginOfTheCallStillLoads()
+    {
+        // Arrange
+        var directory = Directory.CreateTempSubdirectory("NuGetPluginLoaderTests_");
+        try
+        {
+            var feedDirectory = directory.CreateSubdirectory("feed").FullName;
+            TestPackageWriter.Write(feedDirectory, "HealthyPlugin", "1.0.0", null);
+            TestPackageWriter.Write(feedDirectory, "ArrayManifestPlugin", "1.0.0", null);
+            TestPackageWriter.AddFile(feedDirectory, "ArrayManifestPlugin", "1.0.0", "plugin.json", "[]");
+            using var loader = new NuGetPluginLoader(new NuGetPluginLoaderOptions
+            {
+                Feeds = [new NuGetFeed("local", feedDirectory)],
+                CacheDirectory = Path.Combine(directory.FullName, "cache")
+            });
+
+            // Act
+            var result = await loader.LoadAsync("HealthyPlugin", "ArrayManifestPlugin");
+
+            // Assert
+            result.AssertSuccess();
+            Assert.Equal(["HealthyPlugin", "ArrayManifestPlugin"], result.LoadedPlugins.Select(plugin => plugin.PackageName));
+            Assert.Null(result.LoadedPlugins[1].PluginManifest);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void WhenDisposing_ThenUnloadsAllPlugins()
     {
         // Arrange

@@ -1,6 +1,7 @@
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Components.Tests;
 
@@ -117,6 +118,20 @@ public class ValueMapTests
     }
 
     [Fact]
+    public void WhenCaseTextRoundsAValueAndGivesItAUnit_ThenTheTextShowsBoth()
+    {
+        // Arrange
+        var map = new ValueMap { Cases = [new ValueMapCase { Text = "{{ round(value) | unit:Watt }}" }] };
+        var binding = new ValueBinding(null, 242.56m, null);
+
+        // Act
+        var text = map.GetText(binding, Resolver, null);
+
+        // Assert
+        Assert.Equal("243 W", text);
+    }
+
+    [Fact]
     public void WhenCaseHasNoText_ThenTheMapGivesNoText()
     {
         // Arrange
@@ -132,6 +147,7 @@ public class ValueMapTests
     [Theory]
     [InlineData("value >", null, "When: expected a value after '>' at position 7")]
     [InlineData("value | raw", null, "When: A condition takes no pipes")]
+    [InlineData("value | unit:Watt", null, "When: A condition takes no pipes")]
     [InlineData("value/IsCharging", null, "When: 'value' has no members: write subject/... to read a property of its subject")]
     [InlineData("subject/", null, "When: expected a name after 'subject/'")]
     [InlineData("subject//IsCharging", null, "When: a path starts at the subject and cannot start with '/'")]
@@ -190,7 +206,7 @@ public class ValueMapTests
         map.FindCase(binding, Resolver);
 
         // Act
-        var allocated = MeasureMatchAllocations(map, binding);
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => map.FindCase(binding, Resolver));
 
         // Assert
         Assert.Equal(0, allocated);
@@ -208,28 +224,9 @@ public class ValueMapTests
         map.FindCase(binding, Resolver);
 
         // Act
-        var allocated = MeasureMatchAllocations(map, binding);
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => map.FindCase(binding, Resolver));
 
         // Assert
         Assert.Equal(0, allocated);
-    }
-
-    // A GC from a parallel test can make the runtime rebuild a cache it trims or holds weakly, which allocates once in
-    // whichever measurement it falls into; only an allocation in every round comes from the match.
-    private static long MeasureMatchAllocations(ValueMap map, in ValueBinding binding)
-    {
-        var allocated = long.MaxValue;
-        for (var round = 0; round < 3 && allocated > 0; round++)
-        {
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var iteration = 0; iteration < 100; iteration++)
-            {
-                map.FindCase(binding, Resolver);
-            }
-
-            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        }
-
-        return allocated;
     }
 }

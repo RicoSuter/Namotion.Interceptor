@@ -151,9 +151,9 @@ Plugin authors define their own event records for domain-specific occurrences.
 | **Property change tracking** | Different mechanism. Property changes are continuous state flowing through the interceptor pipeline. Events are discrete occurrences |
 | **Health checks** | Health state transitions publish events via the subject's observable (see [Observability](observability.md)). The health page subscribes for live updates |
 | **Alarms** | Alarm state changes (active, acknowledged, cleared) will publish events. Notification channels subscribe and route alerts (see [Alarms](alarms.md)) |
-| **AI agents** | Built-in agents can subscribe to specific event types — either directly on subjects or system-wide via the bus |
+| **AI agents** | Built-in agents can subscribe to specific event types, either directly on subjects or system-wide via the bus |
 | **Audit trail** | Events can feed the audit trail (see [Audit](audit.md)) |
-| **History** | Events are not stored in the time-series history (which tracks property values). Event history uses a dedicated event store — see below |
+| **History** | Events are not stored in the time-series history (which tracks property values). Event history uses a dedicated event store; see below |
 
 ## Cross-Instance Events [Planned]
 
@@ -161,7 +161,7 @@ The in-process event bus only covers events within a single instance. For the ce
 
 ### Why Not WebSocket (SubjectUpdate Protocol)
 
-The WebSocket sync is designed for state replication — continuous, last-writer-wins, with full snapshots on reconnect. Events have fundamentally different delivery semantics: discrete, ordered, must not be lost or deduplicated. Mixing both into one protocol would force two conflicting delivery models into one channel.
+The WebSocket sync is designed for state replication: continuous, last-writer-wins, with full snapshots on reconnect. Events have fundamentally different delivery semantics: discrete, ordered, must not be lost or deduplicated. Mixing both into one protocol would force two conflicting delivery models into one channel.
 
 ### Planned Approach: Central Message Broker
 
@@ -185,7 +185,7 @@ A shared message broker (e.g., MQTT, which is already a supported connector) ser
 - Satellites publish events from their local subjects to the broker
 - Central subscribes and feeds incoming events into its local `IEventBus`
 - The broker handles fan-out, buffering, and delivery guarantees (QoS)
-- Only the original subject (on the satellite) publishes — replicated subjects on central do not re-publish, preventing duplicates
+- Only the original subject (on the satellite) publishes; replicated subjects on central do not re-publish, preventing duplicates
 
 This keeps event transport separate from state sync, with each using the protocol best suited to its semantics.
 
@@ -211,7 +211,7 @@ An `IEventStore` interface provides write and query capabilities for persisted e
 | Write | Persist an event (type, timestamp, source subject path, payload) |
 | Query | Retrieve events by time range, event type, source subject, or combination |
 
-Like history sinks, event store implementations are subjects themselves — discoverable via the registry. Multiple stores can coexist (e.g., in-memory for recent events, a database for long-term).
+Like history sinks, event store implementations are subjects themselves: discoverable via the registry. Multiple stores can coexist (e.g., in-memory for recent events, a database for long-term).
 
 ### AI Access
 
@@ -226,8 +226,8 @@ Dedicated MCP tools in `HomeBlaze.Mcp`:
 
 | Concern | Time-Series (property history) | Events |
 |---------|-------------------------------|--------|
-| Data shape | (path, value, timestamp) — scalar values | (type, timestamp, source, payload) — structured records |
-| Semantics | Continuous state — latest value wins, downsampling is natural | Discrete occurrences — every event matters, no downsampling |
+| Data shape | (path, value, timestamp): scalar values | (type, timestamp, source, payload): structured records |
+| Semantics | Continuous state: latest value wins, downsampling is natural | Discrete occurrences: every event matters, no downsampling |
 | Query patterns | "What was temperature at 3pm?" / "Show trend for last hour" | "What alarms fired today?" / "Show all switch events for floor 2" |
 | Storage optimization | Columnar, compression-friendly (numeric time-series) | Row-oriented, indexed by type and source |
 

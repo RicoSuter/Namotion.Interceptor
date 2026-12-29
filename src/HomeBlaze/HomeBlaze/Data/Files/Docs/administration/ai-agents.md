@@ -301,7 +301,7 @@ State properties, in the property panel and readable by MCP clients: `Status`, `
 
 A background run starts when the **poll interval** elapses, when a **watched value changes**, or on **Run now**.
 
-- A watched change is any change of a `[State]` property at or below a watch path, matched by whole path segments. `/` watches the whole graph.
+- A watched change is any change of a `[State]` property at or below a watch path, matched by whole path segments. `/` watches the whole graph. A [CalculatedValue](widgets/calculated-value.md) of a page reports no changes, so watch the properties it uses or a [virtual subject](virtual-subjects.md).
 - Changes are collected for 100 milliseconds before they request a run. Properties of agents and LLM providers never trigger one, so agents cannot keep starting each other, and an agent whose watch path covers its provider is not started again by the token counters of its own turns.
 - Runs never overlap, also not with chat turns. Requests during a run combine into one follow-up run.
 - Automatic runs wait until `MinRunInterval` has passed since the previous run started, so a value that keeps changing starts at most one run per interval.
@@ -399,7 +399,7 @@ Only methods marked `[Query]` or `[Operation]` are visible to the tools, includi
 
 Pages and documents, such as these docs under `/Docs`, are the main context about an installation. The preamble, the tool descriptions and the external MCP server's instructions point to them.
 
-- `ReadEvaluatedContent` of a page, through `invoke_query`, returns the text with every `{{ path }}` replaced by its value. With `includeSourcePaths` true, each value is followed by its property path, such as `21.5 (/Devices/Kitchen/Temperature)`.
+- `ReadEvaluatedContent` of a page, through `invoke_query`, returns the text with every `{{ path }}` replaced by its value. With `includeSourcePaths` true, each value is followed by its property path, such as `21.5 (/Devices/Kitchen/Temperature)`, except that of a [CalculatedValue](widgets/calculated-value.md), which only its page can read.
 - `ReadRawContent` returns the source with the expressions unevaluated. `search_markdown` searches this view.
 - **Secrets stay hidden**: secret configuration values in blocks show as `***`, and a block that creates no subject, such as an error, hides all its values. Page expressions never show a secret or a page's raw `Content`, and `search_markdown` never matches one. [AI Integration](../architecture/design/ai.md#hidden-values) lists the rules.
 
@@ -446,7 +446,7 @@ Before you allow page changes:
 
 `edit_page_layout` ("Changes page layout" in the edit form, off by default, needs a Markdown tool) lets that agent's Markdown tools and `invoke_operation` add, change, remove and move layout blocks. The page editor, other callers and the external MCP server keep the rules above.
 
-- **Layout blocks**: cards, tabs, flow, grid and canvas layouts, `Responsive`, expansion panels, alerts, style blocks, the value widgets `ValueTile`, `Indicator`, `Progress`, `Gauge`, `ValueList`, `SubjectTable` and `ValueMap`, `HistoryChart`, and `Widget` blocks that show an existing subject. Their types are marked `[PageLayout]`, see [Page Layout Types](../development/building-subjects.md#page-layout-types).
+- **Layout blocks**: cards, tabs, flow, grid and canvas layouts, `Responsive`, expansion panels, alerts, style blocks, the value widgets `ValueTile`, `Indicator`, `Progress`, `Gauge`, `ValueList`, `SubjectTable`, `ValueMap` and `CalculatedValue`, `HistoryChart`, and `Widget` blocks that show an existing subject. Their types are marked `[PageLayout]`, see [Page Layout Types](../development/building-subjects.md#page-layout-types).
 - **Not layout**: the controls `Switch`, `Slider`, `Select`, `Control` and `OperationButton`, and a card with an `Image`.
 - **Plain values only**: a layout block holds non-secret configuration values and never a device. A card's `Href` must be relative or http, https or mailto, and a subject path in a new or changed block must lead to an existing subject.
 - **Everything else stays**: every other block and its subject stay as they are, and a change that would show an error box is refused.

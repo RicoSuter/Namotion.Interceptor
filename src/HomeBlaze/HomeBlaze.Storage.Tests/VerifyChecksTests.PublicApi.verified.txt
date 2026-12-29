@@ -112,7 +112,7 @@ namespace HomeBlaze.Storage.Files
         public System.Threading.Tasks.Task OnFileChangedAsync(System.Threading.CancellationToken cancellationToken) { }
         protected void RaisePropertyChanged(string propertyName) { }
         public System.Threading.Tasks.Task<System.IO.Stream> ReadAsync(System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Query(Description=@"Returns the markdown content with {{ path }} expressions evaluated against the current object graph. With includeSourcePaths set to true, each value is followed by the absolute path of its property in parentheses, which get_property reads when the property is exposed as state", Icon="Preview", Title="Read Evaluated Content")]
+        [HomeBlaze.Abstractions.Attributes.Query(Description=@"Returns the markdown content with {{ path }} expressions evaluated against the current object graph. With includeSourcePaths set to true, each value is followed by the absolute path of its property in parentheses, which get_property reads when the property is exposed as state. The value of a CalculatedValue has no path, because only its page can read it", Icon="Preview", Title="Read Evaluated Content")]
         public string? ReadEvaluatedContent(bool? includeSourcePaths = default) { }
         [HomeBlaze.Abstractions.Attributes.Query(Description="Returns the markdown file source, including unevaluated {{ path }} expressions. S" +
             "ecret configuration values in blocks are shown as ***", Icon="Description", Title="Read Raw Content")]
@@ -320,14 +320,22 @@ namespace HomeBlaze.Storage.Internal
     }
     public static class MarkdownMarkup
     {
-        public static System.Collections.Generic.List<HomeBlaze.Storage.Internal.MarkdownRenderSegment> GetRenderSegments(System.Collections.Generic.IEnumerable<Namotion.Interceptor.IInterceptorSubject> children, HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone, bool groupsText = false) { }
+        public static System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.MarkdownRenderSegment> GetRenderSegments(System.Collections.Generic.IDictionary<string, Namotion.Interceptor.IInterceptorSubject> children, bool groupsText = false) { }
+    }
+    public sealed class MarkdownPathValues
+    {
+        public MarkdownPathValues() { }
+        public void Clear() { }
     }
     public readonly struct MarkdownRenderSegment : System.IEquatable<HomeBlaze.Storage.Internal.MarkdownRenderSegment>
     {
-        public MarkdownRenderSegment(string? Html, Namotion.Interceptor.IInterceptorSubject? Widget, HomeBlaze.Storage.Internal.HtmlSegment? Start = null) { }
+        public MarkdownRenderSegment(string? Html, Namotion.Interceptor.IInterceptorSubject? Widget, HomeBlaze.Storage.Internal.HtmlSegment? Start = null, System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts = default, System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame> Frames = default) { }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame> Frames { get; init; }
         public string? Html { get; init; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts { get; init; }
         public HomeBlaze.Storage.Internal.HtmlSegment? Start { get; init; }
         public Namotion.Interceptor.IInterceptorSubject? Widget { get; init; }
+        public string? GetMarkup(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone, HomeBlaze.Storage.Internal.MarkdownPathValues? values = null) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Browsable(false)]
@@ -338,16 +346,41 @@ namespace HomeBlaze.Storage.Internal
         public HomeBlaze.Storage.Files.MarkdownFile Parent { get; }
         public string Text { get; }
         public string? Title { get; }
-        [Namotion.Interceptor.Attributes.Derived]
-        public object? Value { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
-        public string GetText(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone) { }
+        public string GetText(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone, HomeBlaze.Storage.Internal.MarkdownPathValues? values = null) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+    }
+}
+namespace HomeBlaze.Storage.Internal.Templates
+{
+    public readonly struct MarkupTemplateFrame : System.IEquatable<HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame>
+    {
+        public MarkupTemplateFrame(HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrameKind Kind, string? Name = null, System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts = default, object? Key = null) { }
+        public object? Key { get; init; }
+        public HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrameKind Kind { get; init; }
+        public string? Name { get; init; }
+        public System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts { get; init; }
+        public string GetText(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone, HomeBlaze.Storage.Internal.MarkdownPathValues? values = null) { }
+    }
+    public enum MarkupTemplateFrameKind
+    {
+        Markup = 0,
+        Value = 1,
+        OpenElement = 2,
+        Attribute = 3,
+        CloseElement = 4,
+    }
+    public readonly struct MarkupTemplatePart : System.IEquatable<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart>
+    {
+        public MarkupTemplatePart(string? Text, HomeBlaze.Storage.Internal.RenderExpression? Expression = null) { }
+        public HomeBlaze.Storage.Internal.RenderExpression? Expression { get; init; }
+        public string? Text { get; init; }
+        public string GetText(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone, HomeBlaze.Storage.Internal.MarkdownPathValues? values = null) { }
     }
 }
 namespace HomeBlaze.Storage.Metadata

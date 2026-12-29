@@ -278,7 +278,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// </summary>
     /// <param name="includeSourcePaths">When true, each resolved value is followed by the absolute path of its
     /// property in parentheses, for example "21.5 (/Devices/Kitchen/Temperature)". Null is treated as false.</param>
-    [Query(Title = "Read Evaluated Content", Description = "Returns the markdown content with {{ path }} expressions evaluated against the current object graph. With includeSourcePaths set to true, each value is followed by the absolute path of its property in parentheses, which get_property reads when the property is exposed as state", Icon = "Preview")]
+    [Query(Title = "Read Evaluated Content", Description = "Returns the markdown content with {{ path }} expressions evaluated against the current object graph. With includeSourcePaths set to true, each value is followed by the absolute path of its property in parentheses, which get_property reads when the property is exposed as state. The value of a CalculatedValue has no path, because only its page can read it", Icon = "Preview")]
     public string? ReadEvaluatedContent(bool? includeSourcePaths = null) =>
         _parser.RenderContent(ReadRawContent(), this, includeSourcePaths == true);
 

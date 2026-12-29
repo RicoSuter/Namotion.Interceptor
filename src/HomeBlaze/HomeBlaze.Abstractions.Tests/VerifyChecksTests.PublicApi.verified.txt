@@ -1103,6 +1103,7 @@ namespace HomeBlaze.Abstractions.Metadata
         public bool IsEstimated { get; init; }
         public bool IsHistorized { get; init; }
         public int Position { get; init; }
+        public bool PublishesChanges { get; init; }
         public string? Title { get; init; }
         public HomeBlaze.Abstractions.Attributes.StateUnit Unit { get; init; }
     }

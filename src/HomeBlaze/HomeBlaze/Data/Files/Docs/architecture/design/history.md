@@ -186,7 +186,7 @@ Retention removes complete partition files whose interval is older than `now - M
 
 `HistoryEligibility.HasHistory()` is the single predicate used by recording and UI discovery. A property is eligible when it:
 
-- has `[State]` and does not set `IsHistorized = false`;
+- has `[State]`, does not set `IsHistorized = false` and publishes its changes;
 - does not contain subjects;
 - uses a supported scalar type, or a type marked `[Historizable]`.
 

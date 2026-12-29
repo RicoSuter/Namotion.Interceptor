@@ -29,7 +29,9 @@ public class NuGetPluginLoaderOptions
     public string? CacheDirectory { get; set; }
 
     /// <summary>
-    /// Gets or sets whether pre-release package versions should be considered. Defaults to false.
+    /// Gets or sets whether a plugin package without a version loads in its latest version also when that is a pre-release.
+    /// A dependency resolves to a pre-release only when its range has a pre-release bound, as with NuGet, regardless of this option.
+    /// Defaults to false.
     /// </summary>
     public bool IncludePrerelease { get; set; }
 
@@ -40,4 +42,9 @@ public class NuGetPluginLoaderOptions
     /// matches this identifier (case-insensitive) are treated as host-shared.
     /// </summary>
     public string? HostIdentifier { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the assemblies of each plugin and its private dependencies are checked after loading: all their types must load and every type and member they reference must resolve. A plugin that fails the check is unloaded and reported in the failures.
+    /// </summary>
+    public bool VerifyReferences { get; set; }
 }

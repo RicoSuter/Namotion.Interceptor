@@ -1,11 +1,15 @@
+using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services.Lifecycle;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Registry.Attributes;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
@@ -21,6 +25,7 @@ public class HistoryEligibilityTests
     [InlineData(nameof(EligibilityTestSubject.Child), false)]
     [InlineData(nameof(EligibilityTestSubject.Marker), false)]
     [InlineData(nameof(EligibilityTestSubject.Noise), false)]
+    [InlineData(nameof(EligibilityTestSubject.Unpublished), false)]
     public void WhenPropertyIsChecked_ThenHasHistoryMatches(string propertyName, bool expected)
     {
         // Arrange
@@ -70,7 +75,7 @@ public class HistoryEligibilityTests
         Check(property);
 
         // Act
-        var allocated = MeasureCheckAllocations(property);
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => Check(property));
 
         // Assert
         Assert.Equal(0, allocated);
@@ -83,25 +88,6 @@ public class HistoryEligibilityTests
         HistoryEligibility.IsRecordedAsJson(property.Type);
         HistoryColumns.GetValueColumnFor(property.Type);
         HistoryColumns.IsUlongProperty(property.Type);
-    }
-
-    // A GC from a parallel test can make the runtime rebuild a cache it trims or holds weakly, which allocates once in
-    // whichever measurement it falls into; only an allocation in every round comes from the check.
-    private static long MeasureCheckAllocations(RegisteredSubjectProperty property)
-    {
-        var allocated = long.MaxValue;
-        for (var round = 0; round < 3 && allocated > 0; round++)
-        {
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var iteration = 0; iteration < 100; iteration++)
-            {
-                Check(property);
-            }
-
-            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        }
-
-        return allocated;
     }
 
     private static RegisteredSubjectProperty GetRegisteredProperty(string propertyName)
@@ -145,6 +131,12 @@ public partial class EligibilityTestSubject
 
     [State(IsHistorized = false)]
     public partial double Noise { get; set; }
+
+    public double Unpublished => 2;
+
+    [Derived]
+    [PropertyAttribute(nameof(Unpublished), KnownAttributes.State)]
+    public StateMetadata Unpublished_State => new() { PublishesChanges = false };
 }
 
 public enum EligibilityTestEnum

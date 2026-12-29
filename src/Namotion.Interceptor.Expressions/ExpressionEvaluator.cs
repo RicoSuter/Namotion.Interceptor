@@ -26,6 +26,10 @@ internal static class ExpressionEvaluator
                 return ExpressionValue.FromValue(
                     Evaluate(negation.Operand, ref context).Value is { } value ? ExpressionArithmetic.Negate(value) : null);
 
+            case RoundNode round:
+                return ExpressionValue.FromValue(
+                    Evaluate(round.Operand, ref context).Value is { } number ? ExpressionArithmetic.Round(number, round.Digits) : null);
+
             case CoalesceNode or FunctionNode:
                 return EvaluateOperand(node, ref context, out _);
 
