@@ -70,11 +70,15 @@ public class PluginManifestReaderTests : IDisposable
         Assert.Empty(hostDependencies);
     }
 
-    [Fact]
-    public void WhenPluginJsonIsMalformed_ThenReturnsNull()
+    [Theory]
+    [InlineData("not valid json {{{")]
+    [InlineData("[]")]
+    [InlineData("\"text\"")]
+    [InlineData("null")]
+    public void WhenPluginJsonIsNoJsonObject_ThenReturnsNull(string json)
     {
         // Arrange
-        var directory = CreateExtractedPackageWithPluginJson("not valid json {{{");
+        var directory = CreateExtractedPackageWithPluginJson(json);
 
         // Act
         var manifest = PluginManifestReader.Read(directory);

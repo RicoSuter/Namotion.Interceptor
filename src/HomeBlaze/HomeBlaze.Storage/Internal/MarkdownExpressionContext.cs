@@ -12,20 +12,34 @@ namespace HomeBlaze.Storage.Internal;
 
 /// <summary>
 /// Evaluates an expression in the text of a page: a path resolves from the page like the path of a widget, the pipes
-/// are those of <see cref="ExpressionDisplay"/>, and <c>map</c> applies a value map that the page names. Created on the stack for one evaluation.
+/// are those of <see cref="ExpressionDisplay"/>, and <c>map</c> applies a value map that the page names. A path that is in the
+/// values of the render is not read again. Created on the stack for one evaluation.
 /// </summary>
 /// <param name="pathResolver">The resolver of the paths and of the names of maps.</param>
 /// <param name="page">The page the paths resolve from.</param>
 /// <param name="timeZone">The time zone of the viewer for dates, or null for that of the server.</param>
 /// <param name="permissions">The permissions of the viewer, for whom a property it may not read, or of a subject it is not
 /// shown, resolves to missing, also in the cases of a map, and a readable one to its value as the viewer is shown it.</param>
+/// <param name="values">The values that the render has read so far for this viewer, or null to read every value again.</param>
 internal readonly struct MarkdownExpressionContext(
     SubjectPathResolver pathResolver,
     IInterceptorSubject page,
     ITimeZoneDisplay? timeZone,
-    IUserPermissions permissions) : IExpressionContext
+    IUserPermissions permissions,
+    MarkdownPathValues? values = null) : IExpressionContext
 {
     public ExpressionValue ResolvePath(string path)
+    {
+        if (values is null || !values.TryGet(path, out var value))
+        {
+            value = ReadPath(path);
+            values?.Add(path, value);
+        }
+
+        return value;
+    }
+
+    private ExpressionValue ReadPath(string path)
     {
         RegisteredSubjectProperty? property;
         try

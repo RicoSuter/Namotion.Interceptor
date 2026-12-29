@@ -47,14 +47,15 @@ public partial class RenderExpression : ITitleProvider
     /// </summary>
     /// <param name="timeZone">The time zone of the viewer for dates, or null for the time zone of the server.</param>
     /// <param name="permissions">The permissions of the viewer the text is shown to.</param>
-    public string GetText(ITimeZoneDisplay? timeZone, IUserPermissions permissions)
+    /// <param name="values">The values that the render has read so far, or null to read every value again.</param>
+    public string GetText(ITimeZoneDisplay? timeZone, IUserPermissions permissions, MarkdownPathValues? values = null)
     {
         if (_expression is null)
         {
             return string.Empty;
         }
 
-        var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone, permissions);
+        var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone, permissions, values);
         return context.ToText(_expression.Evaluate(ref context));
     }
 }
