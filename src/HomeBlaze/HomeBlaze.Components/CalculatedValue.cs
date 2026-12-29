@@ -2,6 +2,7 @@ using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Calculations;
 using HomeBlaze.Services;
@@ -27,11 +28,14 @@ namespace HomeBlaze.Components;
 public partial class CalculatedValue : IConfigurable, ITitleProvider, ICalculatedValue
 {
     private readonly SubjectPathResolver _pathResolver;
+    private readonly UnattendedReadPermissions _readPermissions;
     private ParsedCalculation? _calculation;
 
-    public CalculatedValue(SubjectPathResolver pathResolver)
+    /// <summary>Creates a calculated value; the services come from dependency injection and include the <see cref="AuthorizationService"/> that <c>AddHomeBlazeAuthorization</c> registers.</summary>
+    public CalculatedValue(SubjectPathResolver pathResolver, AuthorizationService authorizationService)
     {
         _pathResolver = pathResolver;
+        _readPermissions = UnattendedReadPermissions.For(authorizationService);
     }
 
     /// <summary>
@@ -84,8 +88,8 @@ public partial class CalculatedValue : IConfigurable, ITitleProvider, ICalculate
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-    /// <summary>Gets the permissions the operands are read with: those of the server, not of a viewer, as the value is the same for every viewer.</summary>
-    internal IUserPermissions GetReadPermissions() => FixedPermissions.Unrestricted;
+    /// <summary>Gets the permissions the operands are read with: those of virtual subjects, not of a viewer, as the value is the same for every viewer.</summary>
+    internal IUserPermissions GetReadPermissions() => _readPermissions;
 
     internal ParsedCalculation GetCalculation()
     {

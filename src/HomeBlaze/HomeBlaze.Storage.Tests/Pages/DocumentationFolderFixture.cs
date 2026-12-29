@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.History.Blazor;
@@ -71,6 +72,7 @@ public sealed class DocumentationFolderFixture : IDisposable
         services.AddSingleton<SubjectFactory>();
         services.AddSingleton<ConfigurableSubjectSerializer>();
         services.AddSingleton(_ => new SubjectPathResolver(context, () => storage));
+        services.AddSingleton(_ => new AuthorizationService(context, () => storage));
         services.AddSingleton<EventBus>();
         services.AddSingleton<RootManager>();
         services.AddSingleton<MarkdownContentParser>();

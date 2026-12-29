@@ -38,7 +38,7 @@ namespace HomeBlaze.Components
     [System.ComponentModel.DisplayName("Calculated value")]
     public class CalculatedValue : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Services.Display.ICalculatedValue, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
-        public CalculatedValue(HomeBlaze.Services.SubjectPathResolver pathResolver) { }
+        public CalculatedValue(HomeBlaze.Services.SubjectPathResolver pathResolver, HomeBlaze.Authorization.AuthorizationService authorizationService) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Expression { get; set; }
         public string? Title { get; }
