@@ -94,12 +94,14 @@ internal static class OpcUaStatusCodeClassifier
     /// True iff a request failed for a reason about the session, the connection or the server, so a load must abort.
     /// </summary>
     /// <remarks>
-    /// Wider than <see cref="ThrowIfLoadMustRetry"/>, because the client stack also throws statuses for a lost
-    /// connection that describe a single node when the server returns them in a result.
+    /// Wider than <see cref="ThrowIfLoadMustRetry"/>, because the client stack also throws other statuses for a
+    /// lost connection.
     /// </remarks>
     public static bool IsLoadRetryException(ServiceResultException exception) =>
         LoadRetryCodes.Contains(exception.StatusCode)
-        || exception.StatusCode is StatusCodes.BadNotConnected
+        // Not BadNotConnected: helpers such as ReadValueAsync throw the status of a node, and a gateway can report an
+        // offline device with it. BadSecurityChecksFailed is what a failed write to the socket throws.
+        || exception.StatusCode is StatusCodes.BadSecurityChecksFailed
             or StatusCodes.BadRequestInterrupted
             or StatusCodes.BadTcpInternalError;
 

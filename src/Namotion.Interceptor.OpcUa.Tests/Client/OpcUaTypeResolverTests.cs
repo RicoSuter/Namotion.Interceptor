@@ -415,7 +415,7 @@ public class OpcUaTypeResolverTests
     }
 
     [Theory]
-    [InlineData(StatusCodes.BadNotConnected)]
+    [InlineData(StatusCodes.BadSecurityChecksFailed)]
     [InlineData(StatusCodes.BadRequestInterrupted)]
     [InlineData(StatusCodes.BadTcpInternalError)]
     [InlineData(StatusCodes.BadSecureChannelClosed)]
@@ -438,6 +438,7 @@ public class OpcUaTypeResolverTests
     [InlineData(null)]
     [InlineData(StatusCodes.BadNodeIdUnknown)]
     [InlineData(StatusCodes.BadNoCommunication)]
+    [InlineData(StatusCodes.BadNotConnected)]
     public async Task WhenAnOverrideThrowsAnotherException_ThenTheTypeIsNotInferred(uint? statusCode)
     {
         // Arrange
