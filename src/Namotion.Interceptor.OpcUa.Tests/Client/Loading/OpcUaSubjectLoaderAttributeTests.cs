@@ -183,10 +183,9 @@ public class OpcUaSubjectLoaderAttributeTests : OpcUaSubjectLoaderTestsBase
         // VarA has a dynamic attribute "Quality" -> NodeId 999 (a leaf).
         // VarB has a dynamic attribute "Status"  -> NodeId 100 (the SAME NodeId as VarA's parent).
         //
-        // LoadAttributesAsync runs in rounds and skips an entry only when the same
-        // (property, parent NodeId) pair was processed in an earlier round:
+        // LoadAttributesAsync runs in rounds, and a node counts as visited only below the same variable:
         //   Round 1: processes (VarA, 100) and (VarB, 200) and creates VarA.Quality and VarB.Status.
-        //   Round 2: processes (VarA.Quality, 999) and (VarB.Status, 100). The second pair is new
+        //   Round 2: processes (VarA.Quality, 999) and (VarB.Status, 100). The second one is new
         //            even though NodeId 100 was browsed in round 1, and the load context's browse
         //            cache serves its children without a second browse, so VarB.Status gets its
         //            own "Quality" sub-attribute. A traversal keyed on NodeIds alone would drop

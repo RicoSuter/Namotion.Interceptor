@@ -56,26 +56,12 @@ internal sealed class OpcUaAttributeLoader
         IReadOnlyList<(RegisteredSubjectProperty Property, NodeId NodeId)> variableNodes,
         OpcUaLoadContext context)
     {
-        if (variableNodes.Count == 0)
-        {
-            return;
-        }
-
-        // Processing the same (property, parent node) pair twice would re-claim its
-        // already-monitored sub-attributes.
-        var processedEntries = new HashSet<(RegisteredSubjectProperty Property, NodeId ParentNodeId)>();
-
         // Tracks the NodeIds already traversed under each variable property. A dynamic attribute
         // pointing back at one of them would rebuild the chain from that node without end, so it
         // is skipped; MaxAttributeTraversalDepth stays as the backstop.
         var visitedNodeIds = new HashSet<(RegisteredSubjectProperty RootProperty, NodeId NodeId)>();
 
-        var currentRound = new List<TraversalEntry>(variableNodes.Count);
-        foreach (var (property, nodeId) in variableNodes)
-        {
-            currentRound.Add(new TraversalEntry(property, nodeId, property));
-        }
-
+        var currentRound = variableNodes.Select(node => new TraversalEntry(node.Property, node.NodeId, node.Property)).ToList();
         var traversal = 0;
         while (currentRound.Count > 0)
         {
@@ -91,13 +77,12 @@ internal sealed class OpcUaAttributeLoader
                 break;
             }
 
-            currentRound = await ProcessAttributeRoundAsync(currentRound, processedEntries, visitedNodeIds, context).ConfigureAwait(false);
+            currentRound = await ProcessAttributeRoundAsync(currentRound, visitedNodeIds, context).ConfigureAwait(false);
         }
     }
 
     private async Task<List<TraversalEntry>> ProcessAttributeRoundAsync(
         List<TraversalEntry> currentRound,
-        HashSet<(RegisteredSubjectProperty Property, NodeId ParentNodeId)> processedEntries,
         HashSet<(RegisteredSubjectProperty RootProperty, NodeId NodeId)> visitedNodeIds,
         OpcUaLoadContext context)
     {
@@ -109,32 +94,19 @@ internal sealed class OpcUaAttributeLoader
 
         var browseResults = await context.BrowseAsync(parentIds).ConfigureAwait(false);
 
-        // Memoize per parent so two entries sharing a parent (alias case) don't recompute.
-        var distinctChildren = new Dictionary<NodeId, List<(ReferenceDescription Reference, NodeId NodeId)>>(browseResults.Count);
-        foreach (var (parentNodeId, rawChildren) in browseResults)
-        {
-            distinctChildren[parentNodeId] = context.DistinctByResolvedNodeId(rawChildren);
-        }
-
         var dynamicAttributeNodes = new List<DynamicAttributeNode>();
         var nextRound = new List<TraversalEntry>();
 
         foreach (var entry in currentRound)
         {
-            if (!processedEntries.Add((entry.Property, entry.NodeId)))
-            {
-                continue;
-            }
-
             visitedNodeIds.Add((entry.RootProperty, entry.NodeId));
 
-            if (!distinctChildren.TryGetValue(entry.NodeId, out var childNodes) || childNodes.Count == 0)
+            if (browseResults.TryGetValue(entry.NodeId, out var rawChildren) && rawChildren.Count > 0)
             {
-                continue;
+                var childNodes = context.DistinctByResolvedNodeId(rawChildren);
+                var processedBrowseNames = MatchKnownAttributes(entry, childNodes, nextRound, context);
+                await CollectDynamicAttributesAsync(entry, childNodes, processedBrowseNames, visitedNodeIds, dynamicAttributeNodes, context).ConfigureAwait(false);
             }
-
-            var processedBrowseNames = MatchKnownAttributes(entry, childNodes, nextRound, context);
-            await CollectDynamicAttributesAsync(entry, childNodes, processedBrowseNames, visitedNodeIds, dynamicAttributeNodes, context).ConfigureAwait(false);
         }
 
         await CreateDynamicAttributesAsync(dynamicAttributeNodes, nextRound, context).ConfigureAwait(false);
@@ -248,16 +220,6 @@ internal sealed class OpcUaAttributeLoader
             {
                 _logger.LogWarning(
                     "Could not infer type for dynamic attribute '{AttributeName}' on property '{PropertyName}' (NodeId: {NodeId}). Skipping attribute.",
-                    entry.BrowseName, entry.OwnerProperty.Name, entry.ChildNode.NodeId);
-                continue;
-            }
-
-            // Sibling parents sharing a BrowseName resolve to the same owner property, so two
-            // entries of one round can stage the same attribute; AddAttribute would throw.
-            if (entry.OwnerProperty.TryGetAttribute(entry.BrowseName) is not null)
-            {
-                _logger.LogWarning(
-                    "Skipping dynamic attribute '{AttributeName}' on property '{PropertyName}' (NodeId: {NodeId}): an attribute with this name was already created by a sibling entry in this round.",
                     entry.BrowseName, entry.OwnerProperty.Name, entry.ChildNode.NodeId);
                 continue;
             }
