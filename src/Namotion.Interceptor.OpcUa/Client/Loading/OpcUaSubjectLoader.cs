@@ -92,6 +92,7 @@ internal sealed class OpcUaSubjectLoader
         // The context of a root that is attached only from here on has no services to shed its staged subjects with.
         if (!context.IsRootAttached)
         {
+            LogDetachedRoot();
             return [];
         }
 
@@ -106,8 +107,16 @@ internal sealed class OpcUaSubjectLoader
         {
             context.Commit();
         }
+        else
+        {
+            LogDetachedRoot();
+        }
+
         return context.MonitoredItems;
     }
+
+    private void LogDetachedRoot() => _logger.LogWarning(
+        "The load ends without changing the model, because its root subject is detached. Start the source again once the subject is attached, because a reconnect does not load it.");
 
     private async Task LoadSubjectsAsync(
         IReadOnlyList<(ReferenceDescription Node, IInterceptorSubject Subject)> subjects,

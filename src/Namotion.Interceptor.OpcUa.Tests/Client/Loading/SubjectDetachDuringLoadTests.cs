@@ -314,7 +314,31 @@ public class SubjectDetachDuringLoadTests
         Assert.Equal(0, client.Source.Ownership.Count);
         Assert.False(graph.Lifecycle.TryRunWhileAttached(address, () => { }));
         Assert.DoesNotContain(address, graph.Registry.KnownSubjects.Keys);
+        Assert.Contains(address, graph.Handler.DetachedSubjects);
+        Assert.Equal(!isCanceled, client.Logger.Warnings.Any(IsDetachedRootWarning));
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenTheSubjectOfTheClientItselfIsDetachedBeforeALoad_ThenTheLoadEndsWithAWarning(bool isAncestorDetached)
+    {
+        // Arrange
+        var graph = new PersonInGraph();
+        await using var client = new ConnectedClient(graph.Person, ["Machine", "People", "People[0]"]);
+        (isAncestorDetached ? (Action)graph.DetachAncestor : graph.DetachPerson)();
+
+        // Act
+        await client.LoadAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Null(graph.Person.Address);
+        Assert.Empty(graph.AttachedAddresses);
+        Assert.Equal(0, client.Source.Ownership.Count);
+        Assert.Single(client.Logger.Warnings, IsDetachedRootWarning);
+    }
+
+    private static bool IsDetachedRootWarning(string message) => message.Contains("root subject is detached", StringComparison.Ordinal);
 
     [Fact]
     public async Task WhenTheSubjectOfTheClientItselfIsAttachedAgainAfterALoad_ThenARepeatedLoadMonitorsIt()
@@ -408,7 +432,7 @@ public class SubjectDetachDuringLoadTests
 
             Source = subject is null
                 ? CreateClientSource(configuration: configuration)
-                : new OpcUaSubjectClientSource(subject, configuration, NullLogger.Instance);
+                : new OpcUaSubjectClientSource(subject, configuration, Logger);
             Channel = new FakeServerChannel(configuration.ResolvedTelemetryContext) { Browse = Browse };
             SessionManager = new SessionManager(
                 Source, new SubjectPropertyWriter(Source, NullLogger.Instance), configuration,
@@ -424,6 +448,9 @@ public class SubjectDetachDuringLoadTests
         public SessionManager SessionManager { get; }
 
         public FakeServerChannel Channel { get; }
+
+        /// <summary>Gets the logger of a source with an own subject.</summary>
+        public RecordingLogger Logger { get; } = new();
 
         public StringTypeResolver TypeResolver { get; } = new();
 
@@ -483,6 +510,7 @@ public class SubjectDetachDuringLoadTests
         {
             var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithLifecycle();
             context.AddService(WriteHook);
+            context.AddService<ILifecycleHandler>(Handler);
             Top = new DynamicSubject(context);
             object? machine = null;
             _machineProperty = Top.TryGetRegisteredSubject()!.AddProperty(
@@ -509,6 +537,8 @@ public class SubjectDetachDuringLoadTests
 
         public WriteHook WriteHook { get; } = new();
 
+        public DetachRecorder Handler { get; } = new();
+
         public ISubjectRegistry Registry { get; }
 
         public LifecycleInterceptor Lifecycle { get; }
@@ -522,6 +552,19 @@ public class SubjectDetachDuringLoadTests
         public void AttachAncestor() => _machineProperty.SetValue(Machine);
 
         public void DetachAncestor() => _machineProperty.SetValue(null);
+    }
+
+    private sealed class DetachRecorder : ILifecycleHandler
+    {
+        public List<IInterceptorSubject> DetachedSubjects { get; } = [];
+
+        public void HandleLifecycleChange(SubjectLifecycleChange change)
+        {
+            if (change.IsContextDetach)
+            {
+                DetachedSubjects.Add(change.Subject);
+            }
+        }
     }
 
     [RunsAfter(typeof(LifecycleInterceptor))]
