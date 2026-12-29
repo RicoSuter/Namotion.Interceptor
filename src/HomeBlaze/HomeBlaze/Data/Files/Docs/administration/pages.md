@@ -271,7 +271,7 @@ The reader sees "Speed: 600 RPM", and the tooltip of the text shows the target s
 
 ### How a Change Is Shown
 
-A changed value changes only its own text or attribute on the page. The elements around it stay as they are, also in HTML and SVG that you write: a CSS animation runs on, a CSS transition runs from the old value to the new one, a text selection stays, and an opened `<details>` element stays open.
+A changed value changes only its own text or attribute on the page. The elements around it stay as they are, also in HTML and SVG that you write: a CSS animation runs on, a CSS transition runs from the old value to the new one, and an opened `<details>` element stays open.
 
 ~~~~markdown
 <div style="width: {{ /Demo/Conveyor/CurrentSpeed | raw }}px; height: 8px; background: teal; transition: width 1s"></div>
@@ -279,19 +279,7 @@ A changed value changes only its own text or attribute on the page. The elements
 
 The reader sees a bar that glides to its new width whenever the speed changes.
 
-The page editor and the preview next to it build a block of text again on each change.
-
-A viewed page also does this for a block with HTML that a browser would not build as you wrote it, or that has a part of its own state. Such a block shows the same values, but its animations restart. The paragraphs of a page are blocks of their own, but from the first HTML element that you write as a block on, everything up to the next widget block is one block, so one such place affects all of it. These are the cases:
-
-- **Tags that do not match**: an element without its closing tag, such as a `<li>` without `</li>`, tags closed in another order, or a tag that ends with `/>` outside of an `<svg>`, except for elements without content such as `<br/>`.
-- **Elements in a place where a browser moves them**: such as a `<div>` in a `<p>`, or a `<tr>` directly in a `<table>` without a `<tbody>`.
-- **Names in the wrong case**: SVG names need their exact case, such as `viewBox` and `linearGradient`, and HTML elements lower case.
-- **A value where it is not text or a quoted attribute value**: such as `<div title={{ path }}>`, or in a comment or a `<style>` element.
-- **A plain `&`** in an attribute of an element with a value in it, or in the text before a value: write `&amp;`, also between the parameters of a link. In an attribute this also holds for some rare character names, such as `&check;`.
-- **A value in an `<img>`, a `<pre>`, a button or a form field**, which includes a Mermaid diagram with a value, or in an attribute with a prefix such as `xlink:href`. Use `href` in place of `xlink:href`.
-- **An element with a value in it that has a script attribute**: such as `onclick`. A `<script>` element anywhere has the same effect.
-- **An element that is not made for text and graphics**: such as `<iframe>`, `<form>`, `<dialog>` or `<math>`, also without a value. A custom element such as `<my-element>` can stand next to values, but not hold one.
-- **An expression with an error**.
+If an animation restarts with every change instead, check the HTML around it: close every element, put attribute values in quotes, and write `&` as `&amp;`. A value in a button, a form field, an `<img>` or a `<pre>` always has this effect. [Updates in Place](../architecture/design/storage.md#updates-in-place) lists all cases.
 
 ### Expression Limits
 
