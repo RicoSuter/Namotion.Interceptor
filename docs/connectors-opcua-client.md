@@ -35,7 +35,7 @@ For multiple client sources, use `AddKeyedOpcUaSubjectClientSource` with a name 
 **Parameters:**
 - `serverUrl` - The OPC UA server endpoint (e.g., `"opc.tcp://localhost:4840"`)
 - `connectorName` - The connector name used to match `[Path]` attributes (e.g., `"opc"` matches `[Path("opc", "Temperature")]`)
-- `rootPath` - Optional path segments to the root node to start browsing from under the Objects folder (e.g., `["MyMachine"]`)
+- `rootPath` - Optional path segments to the root node to start browsing from under the Objects folder (e.g., `["MyMachine"]`). While the server does not return this node the connect fails and is retried.
 
 Two DI overloads are available: the simple generic shown above and a full configuration overload (shown below).
 
@@ -497,7 +497,11 @@ builder.Services.AddOpcUaSubjectClientSource(
 - If an item keeps failing past that bound and `EnablePollingFallback` is enabled (the default), it escalates to polling rather than retrying the subscription forever.
 - With polling disabled there is nothing better to escalate to, so the item keeps being retried and recovers on its own once the node returns; it is never dropped.
 - Nodes that do not support subscriptions (`BadNotSupported`, `BadMonitoredItemFilterUnsupported`) fall back to polling immediately when enabled.
-- Skips permanent design-time errors (`BadNodeIdUnknown`, `BadAttributeIdInvalid`, `BadIndexRangeInvalid`).
+- An item that cannot be created because the server does not know its node (`BadNodeIdUnknown`) is not escalated, because polling cannot read it either. It stays subscribed and is retried until the server has the node.
+- The same applies when the server reports `BadNodeIdUnknown` for a subscribed node, for example because it deleted the node: the property keeps its last value, and the item is deleted and created again once the server has the node. A server that deletes a node without reporting it goes unnoticed until the next reconnect that creates new subscriptions.
+- While unknown nodes are the only failures of a subscription, it is retried at doubling gaps of up to 60 health checks (five minutes at the default interval). The gaps start over when a node recovers or another one becomes unknown.
+- Skips permanent design-time errors (`BadAttributeIdInvalid`, `BadIndexRangeInvalid`).
+- A request to create monitored items that fails as a whole, for example with a timeout, fails the connect instead. It is retried with a new session until it succeeds, because without the items the client would stay connected and receive nothing.
 - Reconnect re-attempts a real subscription for every item, so escalation to polling is not permanent.
 - Health checks run at configurable intervals (minimum: 1 second, default: 5 seconds).
 
@@ -707,7 +711,7 @@ Round-trip identity is preserved for the common cross-parent DAG: if the server-
 
 ## Write Error Handling
 
-When a batch write to the OPC UA server partially fails, the client throws an `OpcUaWriteException`. The exception distinguishes between transient failures (connectivity issues, timeouts that may succeed on retry) and permanent failures (invalid nodes, access denied; should not be retried). The write retry queue (see [Resilience](#write-retry-queue-during-disconnection)) handles transient failures automatically during disconnection, but writes that fail while connected surface this exception.
+When a batch write to the OPC UA server partially fails, the client throws an `OpcUaWriteException`. The exception distinguishes between transient failures (connectivity issues, timeouts and unknown nodes that may succeed on retry) and permanent failures (invalid node ids, type mismatches; should not be retried). The write retry queue (see [Resilience](#write-retry-queue-during-disconnection)) handles transient failures automatically during disconnection, but writes that fail while connected surface this exception.
 
 ## Diagnostics
 
@@ -850,7 +854,8 @@ The OPC UA client hooks into the interceptor lifecycle system (see [Subject Life
 - Polling items in `PollingManager._pollingItems` are also cleaned up
 - Property data (OPC UA node IDs) associated with the subject is cleared
 - OPC UA subscription items remain on the server until session ends
-- Cleanup is skipped during reconnection to avoid interfering with subscription transfer
+- A detach never waits for a load or a reconnect, and neither of them tracks items of a subject that was detached meanwhile
+- A subject that is detached and attached again after the client browsed the server is not monitored again
 
 See also [Lifecycle Limitations](connectors-opcua.md#lifecycle-limitations) that apply to both client and server.
 

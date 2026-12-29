@@ -274,7 +274,7 @@ foreach (var plugin in result.LoadedPlugins)
 }
 ```
 
-If the package does not contain a `plugin.json`, `PluginManifest` is `null`. If the file exists but is malformed JSON, it is silently ignored and `PluginManifest` is `null`.
+If the package does not contain a `plugin.json`, `PluginManifest` is `null`. If the file exists but does not hold a valid JSON object, it is silently ignored and `PluginManifest` is `null`.
 
 ## Feeds and Authentication
 
@@ -672,7 +672,7 @@ The library is organized into sub-namespaces by responsibility:
 | `Namotion.NuGet.Plugins.Configuration` | Options, configuration, and feed types: `NuGetPluginLoaderOptions`, `HostDependencyResolver`, `NuGetFeed`, `NuGetPluginReference` |
 | `Namotion.NuGet.Plugins.Loading` | Loader and plugin types: `NuGetPluginLoader`, `NuGetPlugin` |
 | `Namotion.NuGet.Plugins.Repository` | NuGet feed access: `INuGetPackageRepository`, `NuGetPackageRepository`, `CompositeNuGetPackageRepository`, `NuGetPackage`, `NuGetPackageDownload` |
-| `Namotion.NuGet.Plugins.Resolution` | Dependency graph resolution: `DependencyNode`, `IDependencyInfoProvider`, `NuGetDependencyInfoProvider`, `HostPackageVersionResolver` |
+| `Namotion.NuGet.Plugins.Resolution` | Internal dependency graph resolution: `DependencyGraphResolver`, `DependencyNode`, `FeedDependencyProvider`, `HostPackageProvider`, `HostPackageVersionResolver`, `TrustedPlatformAssemblies`, `ErrorRecordingLogger` |
 
 ## API Reference
 

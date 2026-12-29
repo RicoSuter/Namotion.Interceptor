@@ -14,11 +14,14 @@ internal sealed class FakeStorageContainer(byte[]? content) : IStorageContainer
     /// <summary>Thrown by a read instead of returning the content.</summary>
     public Exception? ReadException { get; init; }
 
+    /// <summary>Holds back the content of every read until it completes.</summary>
+    public Task ReadGate { get; init; } = Task.CompletedTask;
+
     public int ReadCount { get; private set; }
 
     public IReadOnlyCollection<string> ChildNames => [];
 
-    public Task<Stream> ReadBlobAsync(string path, CancellationToken cancellationToken)
+    public async Task<Stream> ReadBlobAsync(string path, CancellationToken cancellationToken)
     {
         ReadCount++;
         if (StatusWhenReadStarts is { } statusWhenReadStarts)
@@ -28,11 +31,13 @@ internal sealed class FakeStorageContainer(byte[]? content) : IStorageContainer
 
         if (ReadException is not null)
         {
-            return Task.FromException<Stream>(ReadException);
+            throw ReadException;
         }
 
+        await ReadGate;
+
         // A storage can answer a file that is gone with no stream.
-        return Task.FromResult(content is null ? null! : (Stream)new MemoryStream(content));
+        return content is null ? null! : new MemoryStream(content);
     }
 
     public Task<BlobMetadata?> GetBlobMetadataAsync(string path, CancellationToken cancellationToken) => throw new NotSupportedException();
