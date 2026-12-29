@@ -172,7 +172,7 @@ public class HueBridgeEventStreamTests
     [Theory]
     [InlineData("<html></html>")]
     [InlineData("""[{"data":null}]""")]
-    public async Task WhenALineIsUnreadable_ThenLaterEventsAreStillApplied(string line)
+    public async Task WhenEventsAreUnreadable_ThenLaterEventsAreStillApplied(string data)
     {
         // Arrange
         await using var fakeBridge = await FakeHueBridge.StartAsync();
@@ -180,7 +180,7 @@ public class HueBridgeEventStreamTests
         var light = Assert.Single(bridge.Lights.Values);
 
         // Act
-        fakeBridge.SendLine(line);
+        fakeBridge.SendData(data);
         fakeBridge.SendLightOnEvent(light);
 
         // Assert

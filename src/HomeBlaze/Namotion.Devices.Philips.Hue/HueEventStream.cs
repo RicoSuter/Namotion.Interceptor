@@ -12,6 +12,8 @@ namespace Namotion.Devices.Philips.Hue;
 internal sealed class HueEventStream(
     HueBridge bridge, Uri baseAddress, string appKey, TimeProvider timeProvider, ILogger logger)
 {
+    private const string DataPrefix = "data:";
+
     /// <summary>
     /// Creates a handler that finds a dead connection by TCP keep-alive: the event stream can be silent for hours, so
     /// without it a connection that was lost in the network looks like a bridge without changes.
@@ -60,10 +62,10 @@ internal sealed class HueEventStream(
         using var httpClient = new HttpClient(CreateHandler())
         {
             BaseAddress = baseAddress,
-            // Also for the headers: it is not known whether a bridge sends them before its first event.
             Timeout = Timeout.InfiniteTimeSpan
         };
         httpClient.DefaultRequestHeaders.Add("hue-application-key", appKey);
+        httpClient.DefaultRequestHeaders.Accept.ParseAdd("text/event-stream");
 
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -71,7 +73,6 @@ internal sealed class HueEventStream(
             Exception? failure = null;
             try
             {
-                // Without an Accept header: with text/event-stream the bridge answers in another format.
                 using var reader = new StreamReader(await httpClient.GetStreamAsync("eventstream/clip/v2", cancellationToken));
 
                 var isReconnect = bridge.EventStreamStatusMessage is not null;
@@ -83,7 +84,11 @@ internal sealed class HueEventStream(
 
                 while (await reader.ReadLineAsync(cancellationToken) is { } line)
                 {
-                    ApplyEvents(line);
+                    // The bridge sends each list of events as one line; the other lines hold no events.
+                    if (line.StartsWith(DataPrefix, StringComparison.Ordinal))
+                    {
+                        ApplyEvents(line.AsSpan(DataPrefix.Length));
+                    }
                 }
             }
             catch (Exception exception)
@@ -113,15 +118,15 @@ internal sealed class HueEventStream(
         SetState(isConnected: false, null);
     }
 
-    private void ApplyEvents(string line)
+    private void ApplyEvents(ReadOnlySpan<char> data)
     {
         try
         {
-            bridge.ApplyEvents(JsonSerializer.Deserialize<List<EventStreamResponse>>(line) ?? []);
+            bridge.ApplyEvents(JsonSerializer.Deserialize<List<EventStreamResponse>>(data) ?? []);
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "An event of the Hue bridge could not be applied.");
+            logger.LogWarning(exception, "Events of the Hue bridge could not be applied.");
         }
     }
 

@@ -174,7 +174,7 @@ Devices that don't match any recognized type (not a light, motion sensor, or but
 
 ### Event Stream (SSE)
 
-The Hue Bridge publishes real-time updates via Server-Sent Events (SSE). The `HueBridge` subscribes to this event stream and applies incremental updates to device subjects using JSON merge. Supported event types include `light`, `button`, `grouped_light`, `motion`, `temperature`, `light_level`, `device_power`, and `zigbee_connectivity`. An event that cannot be read is logged as a warning and skipped.
+The Hue Bridge publishes real-time updates via Server-Sent Events (SSE). The `HueBridge` subscribes to this event stream and applies incremental updates to device subjects using JSON merge. Supported event types include `light`, `button`, `grouped_light`, `motion`, `temperature`, `light_level`, `device_power`, and `zigbee_connectivity`. Events that cannot be read are logged as a warning and skipped, and the next poll gets their changes.
 
 The connection is checked with TCP keep-alive while no events arrive, so that a connection that died in the network, for example because a router restarted, is found after about a minute.
 
@@ -191,7 +191,7 @@ The bridge runs in a reconnect loop inside `ExecuteAsync`:
 1. If `BridgeId` or `AppKey` is missing, the bridge enters an error state and waits for configuration changes via `IConfigurable.ApplyConfigurationAsync`
 2. On successful connection, it starts the event stream and polling loop in parallel
 3. If the event stream is lost, polls and commands continue and the event stream connects again by itself, at most once per `RetryInterval`. A press of a button in the meantime can arrive late or be missed
-4. A failed poll is tolerated: the connection is kept until three consecutive polls fail. It is then torn down, and the bridge is searched again after `RetryInterval`
+4. A failed poll is tolerated: the connection is kept until three consecutive polls fail. It is then torn down, and the bridge is searched again after `RetryInterval`. A bridge that is gone or has a new address is therefore found after about three times the `PollingInterval`
 5. A configuration change ends the wait for missing configuration. It does not interrupt an existing connection or the wait for the next attempt: a changed `BridgeId`, `HostAddress` or `AppKey` is used from the next connection attempt
 
 ### Failure Modes and Recovery
