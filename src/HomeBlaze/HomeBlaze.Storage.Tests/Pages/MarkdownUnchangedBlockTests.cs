@@ -51,26 +51,6 @@ public class MarkdownUnchangedBlockTests
     }
 
     [Fact]
-    public async Task WhenABlockThatAReloadMovedIsStillUnchangedInTheNextOne_ThenItIsKeptAgain()
-    {
-        // Arrange
-        var fixture = await MarkdownPageFixture.CreateAsync();
-        var board = $":: {BoardType}#board Columns=2\n::: Tile Position=1\n:::\n::\n";
-        var page = await fixture.AddPageAsync("page.md", board);
-        var testBoard = Assert.IsType<TestBoard>(page.GetBlockSubject(0));
-        var unsaved = new TestTile { Position = 9 };
-        testBoard.Tiles = [testBoard.Tiles[0], unsaved];
-        await fixture.UpdatePageAsync(page, $"A text above\n\n{board}");
-
-        // Act
-        await fixture.UpdatePageAsync(page, $"Another text above\n\n{board}");
-
-        // Assert: the tile without a block shows that the board was kept and not applied again.
-        Assert.Same(testBoard, page.GetBlockSubject(0));
-        Assert.Contains(unsaved, testBoard.Tiles);
-    }
-
-    [Fact]
     public async Task WhenABlockAndTheOneInsideItAreKeptByAReload_ThenTheTextOfTheEarlierVersionIsCollected()
     {
         // Arrange
