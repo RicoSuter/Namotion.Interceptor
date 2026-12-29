@@ -131,6 +131,7 @@ public class OpcUaStatusCodeClassifierTests
     // Node- and device-scoped codes, including a gateway reporting an offline device: one such
     // node must not hold back the rest of the address space.
     [InlineData(StatusCodes.BadOutOfService)]
+    [InlineData(StatusCodes.BadNotConnected)]
     [InlineData(StatusCodes.BadServerNotConnected)]
     [InlineData(StatusCodes.BadNoCommunication)]
     [InlineData(StatusCodes.BadDeviceFailure)]

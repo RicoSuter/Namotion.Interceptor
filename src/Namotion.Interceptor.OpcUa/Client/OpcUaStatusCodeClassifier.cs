@@ -56,7 +56,6 @@ internal static class OpcUaStatusCodeClassifier
         StatusCodes.BadContinuationPointInvalid,
         StatusCodes.BadCommunicationError,
         StatusCodes.BadConnectionClosed,
-        StatusCodes.BadNotConnected,
         StatusCodes.BadDisconnect,
         StatusCodes.BadSecureChannelClosed,
         StatusCodes.BadSecureChannelIdInvalid,
