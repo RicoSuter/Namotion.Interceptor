@@ -285,7 +285,7 @@ internal sealed class OpcUaLoadContext : IDisposable
                 var (property, expectedValue, value) = _pendingBindings[i];
 
                 // Compared here and not once before, because an application can also react to an earlier claim or binding.
-                if (!IsSameValue(property.GetValue(), expectedValue))
+                if (!ReferenceEquals(property.GetValue(), expectedValue))
                 {
                     _logger.LogWarning(
                         "Keeping the value that the application set for {Subject}.{Property} during the load. Subjects in it that the load does not know are not monitored.",
@@ -336,10 +336,6 @@ internal sealed class OpcUaLoadContext : IDisposable
             throw;
         }
     }
-
-    // A collection of a value type, such as ImmutableArray, is boxed anew by every read.
-    private static bool IsSameValue(object? value, object? other) =>
-        ReferenceEquals(value, other) || (value is ValueType && value.Equals(other));
 
     /// <summary>
     /// Throws if a subject lost its registration with the parent that found it while another parent is to hold it too.
