@@ -15,7 +15,7 @@ public partial class PartlyPublishedThing
     [PropertyAttribute(nameof(Published), KnownAttributes.State)]
     public StateMetadata Published_State => new();
 
-    public decimal Unpublished => 2m;
+    public object? Unpublished => 2m;
 
     [Derived]
     [PropertyAttribute(nameof(Unpublished), KnownAttributes.State)]
