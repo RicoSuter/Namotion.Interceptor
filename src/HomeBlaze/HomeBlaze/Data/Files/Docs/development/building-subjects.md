@@ -1115,7 +1115,7 @@ In an Edit component of your own, use the `SubjectPathField` component for a pat
 | `Placeholder` | `string` | `"Enter path or click to browse"` | Placeholder text |
 | `Variant` | `Variant` | `Variant.Text` | MudBlazor input variant |
 | `Required` | `bool` | `false` | Whether a `MudForm` reports the empty field as invalid |
-| `LocalSubjects` | `IDictionary<string, IInterceptorSubject>?` | `null` | Additional local subjects to show in picker |
+| `LocalSubjects` | `IDictionary<string, IInterceptorSubject>?` | `null` | The blocks of the page that the path is for. When set, also when empty, the picker offers values that only a page can read |
 | `Class` | `string?` | `null` | CSS class for styling |
 | `IsPropertyVisible` | `Func<RegisteredSubjectProperty, bool>?` | `null` | Which properties the picker shows |
 | `CanSelectProperty` | `Func<RegisteredSubjectProperty, bool>?` | `null` | Which properties can be picked. An operation is listed only when this accepts it. Typed text is not checked |

@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Components;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Display;
 using HomeBlaze.Storage.Files;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
@@ -43,6 +44,35 @@ public class CalculatedValueTests
 
         // Assert
         Assert.Equal(expected, GetLastLine(page));
+    }
+
+    [Fact]
+    public async Task WhenTheTextIsReadWithSourcePaths_ThenAValueHasNoneBecauseNoReaderOutsideOfAPageFindsIt()
+    {
+        // Arrange
+        var page = await AddPageAsync(Meters, Calculate("solar", "a/Power", "Unit=Watt"), "{{ solar/Value }} of {{ a/Power }}");
+
+        // Act
+        var text = page.ReadEvaluatedContent(includeSourcePaths: true)!;
+
+        // Assert
+        Assert.EndsWith("1.2 kW of 1.2 kW (/page.md/a/Power)", text.TrimEnd());
+    }
+
+    [Fact]
+    public async Task WhenTheTextOfAWidgetReadsAValueAsMemberOfItsSubject_ThenItIsCalculated()
+    {
+        // Arrange
+        var fixture = await CreateFixtureAsync();
+        var page = await fixture.AddPageAsync("page.md", Meters + "\n" + Calculate("solar", "a/Power", "Unit=Watt"));
+        var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
+
+        // Act
+        var text = new WidgetText("Label", ExpressionUse.WidgetText)
+            .Render("{{ subject/Value }}", resolver, page, "solar", null, out _);
+
+        // Assert
+        Assert.Equal("1.2 kW", text);
     }
 
     [Fact]
