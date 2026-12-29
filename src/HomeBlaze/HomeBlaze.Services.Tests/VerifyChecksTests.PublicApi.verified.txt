@@ -621,7 +621,9 @@ namespace HomeBlaze.Services.Display
         CaseCondition = 2,
         WidgetText = 3,
         WidgetTextWithoutPath = 4,
+        CalculatedValue = 5,
     }
+    public interface ICalculatedValue { }
     public interface IValueMap
     {
         string? GetError();

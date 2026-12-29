@@ -8,7 +8,7 @@ namespace HomeBlaze.Services.Display;
 /// <summary>
 /// What a value map and the expressions of its cases see of a value: the value with the property it was read from, as the
 /// variable <c>value</c>, and its subject, as the variable <c>subject</c>. A property that holds a subject binds that
-/// subject and no value; any other property binds its value and its owner.
+/// subject and no value; any other property, also one of an <see cref="ICalculatedValue"/>, binds its value and its owner.
 /// </summary>
 /// <param name="property">The property the value was read from, or null.</param>
 /// <param name="value">The value, or null when it is missing or the binding has a subject only.</param>
@@ -29,7 +29,7 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
 
     /// <summary>Binds the value of a property, or the subject it references.</summary>
     public static ValueBinding FromProperty(RegisteredSubjectProperty property) =>
-        property.IsSubjectReference
+        ReferencesSubject(property)
             ? new ValueBinding(property, null, property.GetValue() as IInterceptorSubject)
             : new ValueBinding(property, property.GetValue(), property.Subject);
 
@@ -79,8 +79,11 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
             return new ValueBinding(null, result.IsText ? null : result.Value, null);
         }
 
-        return property.IsSubjectReference
+        return ReferencesSubject(property)
             ? new ValueBinding(property, null, result.Value as IInterceptorSubject)
             : new ValueBinding(property, result.Value, property.Subject);
     }
+
+    private static bool ReferencesSubject(RegisteredSubjectProperty property) =>
+        property.IsSubjectReference && property.Subject is not ICalculatedValue;
 }

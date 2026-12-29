@@ -7,6 +7,7 @@ using HomeBlaze.Services;
 using Microsoft.Extensions.Hosting;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Storage.Tests.Pages;
@@ -788,4 +789,99 @@ public static partial class TestNesting
 
         public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
+}
+
+/// <summary>Repeats the value at a path in a dynamic derived property that it adds when it attaches, as a virtual subject does.</summary>
+[InterceptorSubject]
+public partial class TestRelay : IConfigurable, ILifecycleHandler
+{
+    private readonly SubjectPathResolver _pathResolver;
+
+    public TestRelay(SubjectPathResolver pathResolver)
+    {
+        _pathResolver = pathResolver;
+    }
+
+    [Configuration]
+    public partial string? Path { get; set; }
+
+    public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    void ILifecycleHandler.HandleLifecycleChange(SubjectLifecycleChange change)
+    {
+        if (ReferenceEquals(change.Subject, this) && change.IsContextAttach &&
+            this.TryGetRegisteredSubject() is { } registered && registered.TryGetProperty("Output") is null)
+        {
+            registered.AddDerivedProperty("Output", typeof(decimal?), _ => _pathResolver.ResolveScopedValue(Path!, PathStyle.Canonical, this) as decimal?);
+        }
+    }
+}
+
+/// <summary>Has states for calculated values: a date, and a value with a secret member and a subject, which they must not hold.</summary>
+[InterceptorSubject]
+public partial class TestVault : IConfigurable
+{
+    public TestVault()
+    {
+        Login = new TestLogin();
+        Meter = new TestMeter();
+        Started = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    }
+
+    [State]
+    public partial DateTimeOffset Started { get; set; }
+
+    [State]
+    public partial TestLogin Login { get; set; }
+
+    [State]
+    public partial TestMeter Meter { get; set; }
+
+    public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+}
+
+/// <summary>A value with a secret member.</summary>
+public sealed class TestLogin
+{
+    [Configuration(IsSecret = true)]
+    public string Password { get; set; } = "hidden";
+}
+
+/// <summary>Counts how often the getter of a state runs.</summary>
+[InterceptorSubject]
+public partial class TestCounter : IConfigurable
+{
+    private int _readCount;
+
+    [Configuration]
+    public partial decimal Level { get; set; }
+
+    [Derived]
+    [State]
+    public decimal Reading
+    {
+        get
+        {
+            Interlocked.Increment(ref _readCount);
+            return Level;
+        }
+    }
+
+    public int GetReadCount() => Volatile.Read(ref _readCount);
+
+    public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+}
+
+/// <summary>Has a state whose getter throws while <see cref="IsFailing"/> is true.</summary>
+[InterceptorSubject]
+public partial class TestThrowing : IConfigurable
+{
+    [Configuration]
+    public partial bool IsFailing { get; set; }
+
+    [Derived]
+    [State]
+    public decimal Reading => IsFailing ? throw new TimeoutException() : 1;
+
+    public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
