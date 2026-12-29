@@ -87,7 +87,7 @@ internal static partial class MarkdownWriteRules
         "(the Cell, Node, Column, Series, Value and Case blocks of a grid, a canvas, a table, a chart, a value list and a " +
         "value map follow the same rules), links only to " +
         "http, https, mailto or relative addresses, and no picture. Control blocks such as " +
-        "Switch, Slider, Select, Control and OperationButton are no layout blocks. Every other block, and each " +
+        "Switch, Slider, Select, Control and OperationButton, and CalculatedValue, are no layout blocks. Every other block, and each " +
         "old subject(name) code block, " +
         "must stay exactly as ReadRawContent shows it, with *** where it hides a secret value, inside the same blocks and " +
         $"at the same position among the content around it, and {MarkdownFile.ActiveContent} cannot be added or changed.";

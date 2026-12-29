@@ -75,6 +75,24 @@ public class ValueBindingTests
     }
 
     [Fact]
+    public void WhenPropertyIsOfACalculatedValue_ThenItsValueIsBoundAlthoughItsTypeCouldHoldASubject()
+    {
+        // Arrange
+        var calculated = new BindingCalculatedValue(CreateContext()) { Result = 5m };
+        var property = calculated.TryGetRegisteredProperty(nameof(BindingCalculatedValue.Result))!;
+
+        // Act
+        var binding = ValueBinding.FromProperty(property, FixedPermissions.Unrestricted);
+        var fromResult = ValueBinding.FromExpressionValue(ExpressionValue.FromProperty(property, 5m));
+
+        // Assert
+        Assert.Equal(5m, binding.Value);
+        Assert.Same(calculated, binding.Subject);
+        Assert.Equal(5m, fromResult.Value);
+        Assert.Same(calculated, fromResult.Subject);
+    }
+
+    [Fact]
     public void WhenResultHasNoProperty_ThenOnlyItsValueIsBound()
     {
         // Act
@@ -114,4 +132,10 @@ public partial class BindingCharger
 public partial class BindingSession
 {
     public partial decimal Energy { get; set; }
+}
+
+[InterceptorSubject]
+public partial class BindingCalculatedValue : ICalculatedValue
+{
+    public partial object? Result { get; set; }
 }
