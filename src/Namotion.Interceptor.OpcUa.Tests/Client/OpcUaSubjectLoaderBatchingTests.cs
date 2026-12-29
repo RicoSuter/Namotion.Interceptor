@@ -12,7 +12,7 @@ public class OpcUaSubjectLoaderBatchingTests : OpcUaSubjectLoaderTestsBase
     public async Task WhenNodeCountExceedsMaxNodesPerBrowse_ThenBrowseIsChunked()
     {
         // Arrange: set MaxNodesPerBrowse = 2, tree has 4 leaf variables as dynamic properties.
-        // Phase 5 (LoadAttributesAsync) batch-browses all 4 variable nodes at once
+        // LoadAttributesAsync batch-browses all 4 variable nodes at once
         // via BrowseNodesAsync, which must chunk into multiple BrowseAsync calls.
         var rootId = new NodeId(1, 0);
         var var1Id = new NodeId(2001, 2);
@@ -71,7 +71,7 @@ public class OpcUaSubjectLoaderBatchingTests : OpcUaSubjectLoaderTestsBase
 
         // Assert: exactly one BrowseAsync call per tree level, chunked by MaxNodesPerBrowse.
         // Call 1: the root node (1 node).
-        // Calls 2 and 3: Phase 5 batch-browses the 4 variable nodes for attribute discovery,
+        // Calls 2 and 3: LoadAttributesAsync browses the 4 variable nodes for attribute discovery,
         //                split into 2 calls of 2 by the MaxNodesPerBrowse = 2 limit.
         // An exact count is what pins the batching: a loader that browsed node by node would
         // need 5 calls here and would still satisfy any lower bound.
@@ -216,20 +216,17 @@ public class OpcUaSubjectLoaderBatchingTests : OpcUaSubjectLoaderTestsBase
         // Assert: all monitored item properties are owned by the source
         Assert.Equal(5, ownership.Properties.Count());
 
-        // Assert: one browse call per level plus one per attribute round, five in total.
+        // Assert: one browse call per level plus one for the attributes, four in total.
         // Call 1: the root, Plant.
         // Call 2: the object-type browse of Plant's dynamic Object children, Sensors and Settings,
         //         which also fills the browse cache for both.
         // Call 3: the next level in one call. Sensors[0..2] and Settings are its subjects; Settings
         //         is served from the cache, so the request carries the three sensors.
-        // Call 4: the attribute browse of that level's four value variables (three Values and
-        //         Parameter1).
-        // Call 5: the attribute browse of Plant's own value variable, Status. The attribute phase is
-        //         the last phase of a level, so it runs after the recursion.
+        // Call 4: the attribute browse of the five value variables of both levels, after the last level.
         // The container browse of Sensors is a cache hit from call 2. A loader that recursed once
-        // per branch kind browsed the sensors and Settings in separate passes and needed six calls.
+        // per branch kind browsed the sensors and Settings in separate passes and needed one more call.
         var browseCallCount = mockSession.Invocations.Count(invocation => invocation.Method.Name == nameof(ISession.BrowseAsync));
-        Assert.Equal(5, browseCallCount);
+        Assert.Equal(4, browseCallCount);
     }
 
     /// <summary>
@@ -293,7 +290,7 @@ public class OpcUaSubjectLoaderBatchingTests : OpcUaSubjectLoaderTestsBase
         Assert.Equal(8, ownership.Properties.Count());
         Assert.Equal(dataTypes.Keys.ToHashSet(), monitoredItems.Select(item => item.StartNodeId).ToHashSet());
 
-        // Assert: two browse calls per container level, then two for the leaf level, eight in total.
+        // Assert: two browse calls per container level, one for the leaf level and one for the attributes, eight in total.
         // Each container level costs the browse of its subjects and the object-type browse of their
         // dynamic Object children. The object-type browse also fills the browse cache, so the
         // container browse of every Items node is a cache hit and every Child subject reference is
@@ -302,7 +299,7 @@ public class OpcUaSubjectLoaderBatchingTests : OpcUaSubjectLoaderTestsBase
         // Level 0: Root (1 node), then Items and Child (2 nodes).
         // Level 1: Item[0] (1 node), then the 4 dynamic Object children of Item[0] and Child.
         // Level 2: 2 Item[0] nodes, then 8 dynamic Object children.
-        // Level 3: 4 Item[0] nodes, then the attribute browse of the 8 Value variables.
+        // Level 3: 4 Item[0] nodes. After the last level comes the attribute browse of the 8 Value variables.
         // A loader that recursed separately below collections and below subject references browsed
         // each branch's subtree in its own pass: with C(d) the calls for an uncached subject with d
         // container levels below it and K(d) for a cached one, C(0) = 2, K(0) = 1,
@@ -599,6 +596,42 @@ public class OpcUaSubjectLoaderBatchingTests : OpcUaSubjectLoaderTestsBase
         // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(() => loader.GetRootNodeAsync(mockSession.Object, CancellationToken.None));
         Assert.Equal(3, CountBrowseNextRounds(mockSession));
+    }
+
+    [Fact]
+    public async Task WhenEveryLevelHasAVariable_ThenTheAttributesOfAllLevelsAreBrowsedInOneCall()
+    {
+        // Arrange: four subjects below each other, each with one variable, which has one attribute.
+        var browseTree = new Dictionary<NodeId, ReferenceDescription[]>();
+        var dataTypes = new Dictionary<NodeId, (NodeId DataTypeId, int ValueRank)>();
+        for (var level = 0u; level < 4; level++)
+        {
+            NodeId valueId = new(100 + level, 2), unitId = new(200 + level, 2);
+            var value = CreateTestReferenceDescription("Value", valueId);
+            browseTree[new NodeId(level, 2)] = level < 3
+                ? [value, CreateObjectReferenceDescription("Child", new NodeId(level + 1, 2))]
+                : [value];
+            browseTree[valueId] = [CreateTestReferenceDescription("Unit", unitId)];
+            dataTypes[valueId] = dataTypes[unitId] = (DataTypeIds.Int32, -1);
+        }
+
+        var mockSession = CreateMockSession();
+        SetupBrowseAsync(mockSession, browseTree);
+        SetupReadAsync(mockSession, dataTypes);
+        var (loader, _, subject) = CreateLoader(
+            shouldAddDynamicProperties: (_, _) => Task.FromResult(true),
+            shouldAddDynamicAttributes: (_, _) => Task.FromResult(true));
+
+        // Act
+        var monitoredItems = await loader.LoadSubjectAsync(
+            subject, CreateObjectReferenceDescription("Root", new NodeId(0u, 2)), mockSession.Object, CancellationToken.None);
+
+        // Assert: one call per level, which also types the child, then one per level of attributes.
+        Assert.Equal(dataTypes.Keys.ToHashSet(), monitoredItems.Select(item => item.StartNodeId).ToHashSet());
+        var nodesPerBrowseCall = mockSession.Invocations
+            .Where(invocation => invocation.Method.Name == nameof(ISession.BrowseAsync))
+            .Select(invocation => ((BrowseDescriptionCollection)invocation.Arguments[3]).Count);
+        Assert.Equal([1, 1, 1, 1, 4, 4], nodesPerBrowseCall);
     }
 
     private static int CountBrowseNextRounds(Mock<ISession> mockSession) =>

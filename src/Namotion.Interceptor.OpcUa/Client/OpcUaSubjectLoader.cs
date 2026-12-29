@@ -90,6 +90,7 @@ internal sealed class OpcUaSubjectLoader
             cancellationToken);
 
         await LoadSubjectsAsync([(node, subject)], context).ConfigureAwait(false);
+        await _attributeLoader.LoadAttributesAsync(context.Variables, context).ConfigureAwait(false);
         context.Commit();
         return context.MonitoredItems;
     }
@@ -134,7 +135,7 @@ internal sealed class OpcUaSubjectLoader
             ? await _configuration.TypeResolver!.ResolveVariableNodeTypesAsync(context.Session, allDynamicVariableNodes.Values, context.CancellationToken).ConfigureAwait(false)
             : new Dictionary<NodeId, Type?>();
 
-        // Phase 4: Dispatch properties and load children (Phase 5 attribute discovery runs at the end of LoadChildPropertiesAsync)
+        // Phase 4: Dispatch properties and load children
         await LoadChildPropertiesAsync(subjectStates, objectTypeMap, variableTypeMap, context).ConfigureAwait(false);
     }
 
@@ -298,7 +299,6 @@ internal sealed class OpcUaSubjectLoader
         IReadOnlyDictionary<NodeId, Type?> variableTypeMap,
         OpcUaLoadContext context)
     {
-        var attributeVariableNodes = new List<(RegisteredSubjectProperty Property, NodeId NodeId)>();
         var pendingVariableSubjects = new List<(RegisteredSubjectProperty Property, NodeId NodeId)>();
         var pendingContainers = new List<(RegisteredSubjectProperty Property, NodeId NodeId, string BrowseName)>();
         var children = new List<(ReferenceDescription Node, IInterceptorSubject Subject)>();
@@ -350,7 +350,7 @@ internal sealed class OpcUaSubjectLoader
                 else
                 {
                     context.QueueClaim(property.Reference, resolvedNodeId);
-                    attributeVariableNodes.Add((property, resolvedNodeId));
+                    context.Variables.Add((property, resolvedNodeId));
                 }
             }
         }
@@ -361,7 +361,6 @@ internal sealed class OpcUaSubjectLoader
         // One recursion over every child of the level, whichever branch kind led to it, so the
         // level below is browsed in one call and the round-trip count grows with depth alone.
         await LoadSubjectsAsync(children, context).ConfigureAwait(false);
-        await _attributeLoader.LoadAttributesAsync(attributeVariableNodes, context).ConfigureAwait(false);
     }
 
     private RegisteredSubjectProperty? TryCreateDynamicProperty(
@@ -405,9 +404,12 @@ internal sealed class OpcUaSubjectLoader
 
         // Added eagerly, not staged: a property left behind by a failed load is re-matched by
         // NodeId and re-monitored on the next load.
+        // The accessors share one closure with the outer lambda and live as long as the property, so
+        // neither may use the node reference.
+        var propertyName = nodeReference.BrowseName.Name;
         object? value = null;
         return context.TryAddProperty(registeredSubject.Subject, currentSubject => currentSubject.AddProperty(
-            nodeReference.BrowseName.Name,
+            propertyName,
             inferredType,
             _ => value,
             (_, o) => value = o,

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Registry;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Attributes;
@@ -513,6 +514,42 @@ public class OpcUaSubjectLoaderTests : OpcUaSubjectLoaderTestsBase
         Assert.Same(temperature, registeredSubject.TryGetProperty("Temperature"));
         var monitoredItem = Assert.Single(monitoredItems);
         Assert.Equal(temperatureId, monitoredItem.StartNodeId);
+    }
+
+    [Fact]
+    public async Task WhenDynamicMembersAreLoaded_ThenTheyDoNotKeepTheBrowsedReferencesAlive()
+    {
+        // Arrange
+        var subject = new DynamicSubject(CreateSubjectContext());
+
+        // Act
+        var references = await LoadDynamicMembersAsync(subject);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        // Assert
+        var property = subject.TryGetRegisteredSubject()!.TryGetProperty("Value");
+        Assert.NotNull(property?.TryGetAttribute("Unit"));
+        Assert.Equal(2, references.Count);
+        Assert.All(references, reference => Assert.False(reference.IsAlive));
+        GC.KeepAlive(subject);
+    }
+
+    // The session records every response, so it has to be out of scope before the collection.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private async Task<List<WeakReference>> LoadDynamicMembersAsync(DynamicSubject subject)
+    {
+        NodeId rootId = new(1, 0), valueId = new(2, 2), unitId = new(3, 2);
+        var value = CreateTestReferenceDescription("Value", valueId);
+        var unit = CreateTestReferenceDescription("Unit", unitId);
+        var mockSession = CreateMockSession();
+        SetupBrowseAsync(mockSession, new Dictionary<NodeId, ReferenceDescription[]> { [rootId] = [value], [valueId] = [unit] });
+        SetupReadAsync(mockSession, new() { [valueId] = (DataTypeIds.Int32, -1), [unitId] = (DataTypeIds.String, -1) });
+        var (loader, _, _) = CreateLoaderFor(subject, (_, _) => Task.FromResult(true), (_, _) => Task.FromResult(true));
+
+        await loader.LoadSubjectAsync(subject, CreateTestReferenceDescription("Root", rootId), mockSession.Object, CancellationToken.None);
+        return [new WeakReference(value), new WeakReference(unit)];
     }
 
     private sealed class DecoratedAttribute : Attribute;

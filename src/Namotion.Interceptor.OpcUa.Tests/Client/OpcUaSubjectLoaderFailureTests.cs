@@ -1083,7 +1083,7 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
         // while the level below the container is still being loaded. Here the collection loads
         // cleanly and its binding is queued, and only then does a later phase throw. Parent.Status
         // is a plain value property, so LoadChildPropertiesAsync queues it for LoadAttributesAsync,
-        // which is the last phase of the level and therefore runs after the container has been
+        // which is the last phase of the load and therefore runs after the container has been
         // resolved. Failing its browse transiently on the first load rolls back a load whose
         // container binding is already queued for Commit.
         var parentId = new NodeId(4301, 2);

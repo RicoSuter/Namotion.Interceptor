@@ -269,10 +269,13 @@ internal sealed class OpcUaAttributeLoader
             // Like TryCreateDynamicProperty: added eagerly, so a leftover from a failed load
             // survives, but MatchKnownAttributes re-matches it on the next load (via its
             // attached OpcUaNodeAttribute mapping) and re-monitors it.
+            // As there, the lambdas may not use the entry, which holds the node reference.
+            var ownerName = entry.OwnerProperty.Name;
+            var attributeName = entry.BrowseName;
             object? value = null;
             var dynamicAttribute = context.TryAddProperty(entry.OwnerProperty.Subject, currentSubject =>
-                currentSubject.TryGetProperty(entry.OwnerProperty.Name)?.AddAttribute(
-                    entry.BrowseName,
+                currentSubject.TryGetProperty(ownerName)?.AddAttribute(
+                    attributeName,
                     inferredType,
                     _ => value,
                     (_, o) => value = o,

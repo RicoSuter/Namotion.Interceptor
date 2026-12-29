@@ -52,13 +52,13 @@ Being attached is not enough for a staged subject. When its discovering parent i
 
 Notifications are not held back while subscriptions are being set up, because an untracked item is ignored anyway, and dropping them would lose the `BadNodeIdUnknown` report of a node that the server deletes meanwhile.
 
-## The continuation-point cap is conditional
+## Batch sizes follow the answers of the server
 
-`GetBrowseBatchSize` caps a browse batch by the server's continuation-point quota only when `MaxReferencesPerNode` is non-zero. At zero the client sets no limit, so most servers return every reference in the first response and issue no continuation point for the quota to bind on.
+A batch starts at the operation limit of the server and is browsed or read again in batches of at most half the size when the server rejects it. The continuation-point quota is not used to cap a browse batch, because most nodes fit in one page and need no point, so the cap cost more calls than the occasional split.
 
-A server may still page by a limit of its own, and then an uncapped batch can exceed the quota. The server either rejects the browse with `BadNoContinuationPoints` or evicts its oldest points, which fails their BrowseNext with `BadContinuationPointInvalid`. `BrowseBatchAsync` handles both by browsing again in batches of at most half the size, so the load converges instead of aborting. A single node is not retried that way, since one node cannot exceed a quota, and its status aborts the load as transient. Both statuses stay in the load-retry list for that case.
+A batch that needs more continuation points than the quota allows is rejected with `BadNoContinuationPoints`, or the server evicts its oldest points, which fails their BrowseNext with `BadContinuationPointInvalid`. `BrowseBatchAsync` splits in both cases, after it has released the points that it still holds. A single node is not retried that way, since one node cannot exceed a quota, and its status aborts the load as transient. Both statuses stay in the load-retry list for that case.
 
-That is not a theoretical saving. In the round-trip measurement on the 241-subject test address space, whose server reports a quota of 100 against an operation limit of 4000, capping unconditionally cost 7 of the 16 round-trips the same load then took. The measurement was taken before the loader browsed each level in one call, so the absolute numbers have moved; the reason the cap is conditional has not.
+Only `BadTooManyOperations` is about the number of nodes alone, so only then is the lower size kept, in the `OperationLimits` of the session, where value reads and the SDK use it as well. The size of a message depends on the nodes in it and says nothing about the next batch. A timeout does not shrink the batch: it aborts the load, which is retried with the same sizes.
 
 ## Two status predicates, not one
 

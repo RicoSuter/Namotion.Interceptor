@@ -11,7 +11,7 @@ public partial class RollbackLatePhaseParent
 
     /// <summary>
     /// A plain value property alongside the collection. Its node is browsed by the attribute
-    /// phase, which is the last phase of the level and so runs after the collection has bound.
+    /// phase, which is the last phase of the load and so runs after the collection was queued.
     /// </summary>
     [OpcUaNode("Status")]
     public partial double Status { get; set; }

@@ -459,49 +459,6 @@ public class OpcUaSessionExtensionsTests
     }
 
     [Fact]
-    public async Task WhenServerLimitsBrowseContinuationPoints_ThenBrowseBatchesToThatQuota()
-    {
-        // Arrange: the continuation-point quota (2) is far below the operation limit (100).
-        // Batching by the operation limit would open more continuation points than the server
-        // allows, which fails permanently and identically on every reconnect retry.
-        var nodeIds = Enumerable.Range(1, 5).Select(index => new NodeId((uint)(1000 + index), 2)).ToArray();
-        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
-        mockSession.SetupGet(s => s.OperationLimits).Returns(new OperationLimits { MaxNodesPerBrowse = 100 });
-        mockSession.SetupGet(s => s.ServerCapabilities).Returns(new ServerCapabilities { MaxBrowseContinuationPoints = 2 });
-
-        var batchSizes = new List<int>();
-        mockSession
-            .Setup(s => s.BrowseAsync(
-                It.IsAny<RequestHeader>(),
-                It.IsAny<ViewDescription>(),
-                It.IsAny<uint>(),
-                It.IsAny<BrowseDescriptionCollection>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((RequestHeader _, ViewDescription _, uint _, BrowseDescriptionCollection descriptions, CancellationToken _) =>
-            {
-                batchSizes.Add(descriptions.Count);
-                var results = new BrowseResultCollection();
-                foreach (var _ in descriptions)
-                {
-                    results.Add(new BrowseResult { References = [] });
-                }
-                return new BrowseResponse { Results = results, DiagnosticInfos = [] };
-            });
-
-        // Act
-        var result = await mockSession.Object.BrowseNodesAsync(
-            nodeIds,
-            maxReferencesPerNode: 1000,
-            maxContinuationRounds: 100,
-            NullLogger<OpcUaSessionExtensionsTests>.Instance,
-            CancellationToken.None);
-
-        // Assert
-        Assert.Equal([2, 2, 1], batchSizes);
-        Assert.Equal(5, result.Count);
-    }
-
-    [Fact]
     public async Task WhenBrowseRejectsBatchAsTooLarge_ThenSplitsAndRetriesUntilAccepted()
     {
         // Arrange: the server rejects any batch above one node with BadRequestTooLarge. Halving
@@ -805,54 +762,9 @@ public class OpcUaSessionExtensionsTests
     }
 
     [Fact]
-    public async Task WhenMaxReferencesPerNodeIsZero_ThenBrowseBatchIsNotCappedByContinuationPoints()
+    public async Task WhenTheServerReportsAContinuationPointQuota_ThenTheBrowseBatchIsNotCappedByIt()
     {
-        // Arrange: at maxReferencesPerNode 0 the server returns every reference in the first
-        // response and issues no continuation point, so the quota (100) cannot bind and the far
-        // larger operation limit (4000) governs. Capping here would turn one round-trip into ten.
-        var nodeIds = Enumerable.Range(1, 1000).Select(index => new NodeId((uint)(1000 + index), 2)).ToArray();
-        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
-        mockSession.SetupGet(s => s.OperationLimits).Returns(new OperationLimits { MaxNodesPerBrowse = 4000 });
-        mockSession.SetupGet(s => s.ServerCapabilities).Returns(new ServerCapabilities { MaxBrowseContinuationPoints = 100 });
-
-        var batchSizes = new List<int>();
-        mockSession
-            .Setup(s => s.BrowseAsync(
-                It.IsAny<RequestHeader>(),
-                It.IsAny<ViewDescription>(),
-                It.IsAny<uint>(),
-                It.IsAny<BrowseDescriptionCollection>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((RequestHeader _, ViewDescription _, uint _, BrowseDescriptionCollection descriptions, CancellationToken _) =>
-            {
-                batchSizes.Add(descriptions.Count);
-                var results = new BrowseResultCollection();
-                foreach (var _ in descriptions)
-                {
-                    results.Add(new BrowseResult { References = [] });
-                }
-                return new BrowseResponse { Results = results, DiagnosticInfos = [] };
-            });
-
-        // Act
-        var result = await mockSession.Object.BrowseNodesAsync(
-            nodeIds,
-            maxReferencesPerNode: 0,
-            maxContinuationRounds: 100,
-            NullLogger<OpcUaSessionExtensionsTests>.Instance,
-            CancellationToken.None);
-
-        // Assert
-        Assert.Equal([1000], batchSizes);
-        Assert.Equal(1000, result.Count);
-    }
-
-    [Fact]
-    public async Task WhenMaxReferencesPerNodeIsNonZero_ThenBrowseBatchIsCappedByContinuationPoints()
-    {
-        // Arrange: same server as above, but a non-zero maxReferencesPerNode means each operation
-        // can leave a continuation point open, so the quota (100) binds even though the operation
-        // limit (4000) would allow the whole load in one call.
+        // Arrange
         var nodeIds = Enumerable.Range(1, 1000).Select(index => new NodeId((uint)(1000 + index), 2)).ToArray();
         var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
         mockSession.SetupGet(s => s.OperationLimits).Returns(new OperationLimits { MaxNodesPerBrowse = 4000 });
@@ -886,8 +798,7 @@ public class OpcUaSessionExtensionsTests
             CancellationToken.None);
 
         // Assert
-        Assert.Equal(10, batchSizes.Count);
-        Assert.All(batchSizes, batchSize => Assert.Equal(100, batchSize));
+        Assert.Equal([1000], batchSizes);
         Assert.Equal(1000, result.Count);
     }
 
@@ -980,7 +891,7 @@ public class OpcUaSessionExtensionsTests
 
         // Assert: the batch halves until every operation fits inside the quota, so it converges
         // instead of repeating the rejected size.
-        Assert.Equal([5, 2, 3, 1, 2], batchSizes);
+        Assert.Equal([5, 2, 2, 1], batchSizes);
 
         // Every node is browsed, and each appears exactly once with its own single child. A
         // duplicate would mean the split ran after the result buckets were already filled.
@@ -990,9 +901,9 @@ public class OpcUaSessionExtensionsTests
             Assert.Equal(references.Count, references.Select(reference => reference.NodeId).Distinct().Count()));
         Assert.All(result.Values, references => Assert.Single(references));
 
-        // The four continuation points the server did issue for the two rejected batches are handed
-        // back before recursing, otherwise the smaller batches compete with quota this attempt holds.
-        Assert.Equal(4, releasedTokens.Count);
+        // The two continuation points the server did issue for the rejected batch are handed back
+        // before retrying, otherwise the smaller batches compete with quota this attempt holds.
+        Assert.Equal(2, releasedTokens.Count);
     }
 
     [Fact]
@@ -1113,6 +1024,7 @@ public class OpcUaSessionExtensionsTests
         Assert.Equal(5, result.Count);
         Assert.All(nodeIds, nodeId =>
             Assert.Equal(["Child1", "Child2"], result[nodeId].Select(reference => reference.BrowseName.Name)));
+        Assert.Empty(liveTokens);
     }
 
     [Fact]
@@ -1277,5 +1189,135 @@ public class OpcUaSessionExtensionsTests
         {
             Assert.Equal(valuesByRequest[(nodesToRead[i].NodeId, nodesToRead[i].AttributeId)], results[i].Value);
         }
+    }
+
+    [Fact]
+    public async Task WhenBrowseIsRejectedForTooManyNodes_ThenLaterBatchesOfTheSessionStartAtTheAcceptedSize()
+    {
+        // Arrange
+        var nodeIds = Enumerable.Range(1, 40).Select(index => new NodeId((uint)index, 2)).ToArray();
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        var rejected = SetupBrowseRejectingAbove(mockSession, 10, StatusCodes.BadTooManyOperations);
+
+        // Act
+        var first = await BrowseAsync(mockSession, nodeIds);
+        var second = await BrowseAsync(mockSession, nodeIds);
+
+        // Assert
+        Assert.Equal(nodeIds, first.Keys.Order());
+        Assert.Equal(nodeIds, second.Keys.Order());
+        Assert.Equal([40, 20], rejected);
+    }
+
+    [Fact]
+    public async Task WhenBrowseIsRejectedForItsResponseSize_ThenTheNextBrowseStartsAtTheFullSize()
+    {
+        // Arrange: the size of a response depends on the nodes, so it says nothing about other batches.
+        var nodeIds = Enumerable.Range(1, 40).Select(index => new NodeId((uint)index, 2)).ToArray();
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        var rejected = SetupBrowseRejectingAbove(mockSession, 20, StatusCodes.BadResponseTooLarge);
+
+        // Act
+        await BrowseAsync(mockSession, nodeIds);
+        await BrowseAsync(mockSession, nodeIds);
+
+        // Assert
+        Assert.Equal([40, 40], rejected);
+    }
+
+    [Fact]
+    public async Task WhenBrowseNextIsRejectedForTooManyPoints_ThenLaterRoundsStartAtTheAcceptedSize()
+    {
+        // Arrange: every node has three pages.
+        var nodeIds = Enumerable.Range(1, 40).Select(index => new NodeId((uint)index, 2)).ToArray();
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        mockSession
+            .Setup(s => s.BrowseAsync(
+                It.IsAny<RequestHeader>(), It.IsAny<ViewDescription>(), It.IsAny<uint>(), It.IsAny<BrowseDescriptionCollection>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RequestHeader _, ViewDescription _, uint _, BrowseDescriptionCollection descriptions, CancellationToken _) => new BrowseResponse
+            {
+                Results = new BrowseResultCollection(descriptions.Select(_ => new BrowseResult { References = [], ContinuationPoint = [1] }))
+            });
+        var rejected = new List<int>();
+        mockSession
+            .Setup(s => s.BrowseNextAsync(It.IsAny<RequestHeader>(), false, It.IsAny<ByteStringCollection>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RequestHeader _, bool _, ByteStringCollection points, CancellationToken _) =>
+            {
+                if (points.Count > 10)
+                {
+                    rejected.Add(points.Count);
+                    throw new ServiceResultException(StatusCodes.BadTooManyOperations);
+                }
+
+                return new BrowseNextResponse
+                {
+                    Results = new BrowseResultCollection(points.Select(point => new BrowseResult { References = [], ContinuationPoint = point[0] == 1 ? [2] : null }))
+                };
+            });
+
+        // Act
+        var result = await BrowseAsync(mockSession, nodeIds);
+
+        // Assert
+        Assert.Equal(nodeIds, result.Keys.Order());
+        Assert.Equal([40, 20], rejected);
+    }
+
+    [Fact]
+    public async Task WhenReadIsRejectedForTooManyNodes_ThenLaterBatchesOfTheSessionStartAtTheAcceptedSize()
+    {
+        // Arrange
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        var rejected = new List<int>();
+        mockSession
+            .Setup(s => s.ReadAsync(
+                It.IsAny<RequestHeader>(), It.IsAny<double>(), It.IsAny<TimestampsToReturn>(), It.IsAny<ReadValueIdCollection>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RequestHeader _, double _, TimestampsToReturn _, ReadValueIdCollection batch, CancellationToken _) =>
+            {
+                if (batch.Count > 10)
+                {
+                    rejected.Add(batch.Count);
+                    throw new ServiceResultException(StatusCodes.BadTooManyOperations);
+                }
+
+                return new ReadResponse { Results = new DataValueCollection(batch.Select(item => new DataValue { Value = item.NodeId.Identifier })) };
+            });
+        var nodesToRead = new ReadValueIdCollection(Enumerable.Range(1, 40).Select(index => new ReadValueId { NodeId = new NodeId((uint)index, 2) }));
+
+        // Act
+        var first = await mockSession.Object.ReadNodesAsync(nodesToRead, TimestampsToReturn.Neither, NullLogger.Instance, CancellationToken.None);
+        var second = await mockSession.Object.ReadNodesAsync(nodesToRead, TimestampsToReturn.Neither, NullLogger.Instance, CancellationToken.None);
+
+        // Assert
+        var expected = nodesToRead.Select(item => item.NodeId.Identifier);
+        Assert.Equal(expected, first.Select(value => value.Value));
+        Assert.Equal(expected, second.Select(value => value.Value));
+        Assert.Equal([40, 20], rejected);
+    }
+
+    private static Task<Dictionary<NodeId, ReferenceDescriptionCollection>> BrowseAsync(Mock<ISession> mockSession, NodeId[] nodeIds) =>
+        mockSession.Object.BrowseNodesAsync(
+            nodeIds, maxReferencesPerNode: 0, maxContinuationRounds: 100, NullLogger.Instance, CancellationToken.None);
+
+    /// <summary>
+    /// Sets up BrowseAsync to reject every batch of more than <paramref name="limit"/> nodes, and returns the rejected sizes.
+    /// </summary>
+    private static List<int> SetupBrowseRejectingAbove(Mock<ISession> mockSession, int limit, uint statusCode)
+    {
+        var rejected = new List<int>();
+        mockSession
+            .Setup(s => s.BrowseAsync(
+                It.IsAny<RequestHeader>(), It.IsAny<ViewDescription>(), It.IsAny<uint>(), It.IsAny<BrowseDescriptionCollection>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RequestHeader _, ViewDescription _, uint _, BrowseDescriptionCollection descriptions, CancellationToken _) =>
+            {
+                if (descriptions.Count > limit)
+                {
+                    rejected.Add(descriptions.Count);
+                    throw new ServiceResultException(statusCode);
+                }
+
+                return new BrowseResponse { Results = new BrowseResultCollection(descriptions.Select(_ => new BrowseResult { References = [] })) };
+            });
+        return rejected;
     }
 }

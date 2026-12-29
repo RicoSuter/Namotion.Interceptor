@@ -52,6 +52,11 @@ internal sealed class OpcUaLoadContext : IDisposable
     public ISession Session { get; }
     public List<MonitoredItem> MonitoredItems { get; } = new();
 
+    /// <summary>
+    /// Gets the variables of all levels, whose attributes are loaded once after the last level.
+    /// </summary>
+    public List<(RegisteredSubjectProperty Property, NodeId NodeId)> Variables { get; } = new();
+
     // Subjects are graph nodes by reference; a model with value equality would otherwise lose a sibling.
     public HashSet<IInterceptorSubject> LoadedSubjects { get; } = new(ReferenceEqualityComparer.Instance);
     public CancellationToken CancellationToken { get; }
