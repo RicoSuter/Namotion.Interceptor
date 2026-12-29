@@ -140,6 +140,7 @@ public class HueBridgeEventStreamTests
         using var bridge = CreateBridge(fakeBridge);
         await bridge.StartAsync(CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => fakeBridge.EventStreamRequestCount == 1);
+        await _timeProvider.WaitForTimerAsync(PollingInterval);
 
         // Act
         await _timeProvider.FireTimerAsync(ResponseTimeout);
