@@ -138,13 +138,21 @@ registered.AddDerivedProperty("Status", typeof(string),
 
 Derived properties automatically participate in change tracking and will update when their dependencies change.
 
+Each addition copies the properties of the subject. Use `AddProperties` to add several properties and attributes with one copy. A definition keeps nothing of a subject, so it can be created once and added to every subject of a type, which then share it. It cannot define a derived property.
+
+```csharp
+registered.AddProperties(
+    new SubjectPropertyDefinition("SerialNumber", typeof(string), s => ReadSerialNumber(s), null),
+    SubjectPropertyDefinition.CreateAttribute("Pressure", "Unit", typeof(string), s => "bar", null));
+```
+
 #### Locking
 
 Reads and writes of every dynamic property pass the interceptors. Which lock their delegates run under depends on the kind of property:
 
 | Kind | `getValue` and `setValue` run | The delegates must |
 |---|---|---|
-| With backing data: `AddProperty` without `[Derived]` | under the subject's lock, `getValue` when the property is read and `setValue` when it is written, like the field access of a generated partial property | access only the backing data. Reading or writing another subject takes its lock inside this one's, and two subjects that do so concurrently can deadlock |
+| With backing data: `AddProperties`, and `AddProperty` without `[Derived]` | under the subject's lock, `getValue` when the property is read and `setValue` when it is written, like the field access of a generated partial property | access only the backing data. Reading or writing another subject takes its lock inside this one's, and two subjects that do so concurrently can deadlock |
 | Derived: `AddDerivedProperty`, `AddDerivedAttribute`, `AddProperty` with `[Derived]` | without the subject's lock unless the caller already holds it, like a `[Derived]` property of a generated subject | synchronize state of their own, such as a captured field that the setter writes and the getter reads |
 
 - Derived properties of subjects that read or write each other cannot deadlock: each property they access takes and releases the lock of its own subject.

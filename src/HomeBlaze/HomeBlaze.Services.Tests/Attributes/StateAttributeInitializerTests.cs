@@ -179,6 +179,80 @@ public class StateAttributeInitializerTests
         Assert.NotNull(metadata);
         Assert.Equal(expected, metadata.IsHistorized);
     }
+
+    [Fact]
+    public void WhenTwoSubjectsOfATypeAttach_ThenEachHasItsOwnAttributes()
+    {
+        // Arrange
+        var context = CreateContext();
+
+        // Act
+        var first = new StateTestSubject(context);
+        var second = new StateTestSubject(context);
+
+        // Assert
+        foreach (var subject in new[] { first, second })
+        {
+            var registered = subject.TryGetRegisteredSubject()!;
+            var attribute = registered.TryGetProperty(nameof(StateTestSubject.Temperature))!.TryGetAttribute(KnownAttributes.State)!;
+            Assert.Same(subject, attribute.Subject);
+            Assert.Equal("Temp", ((StateMetadata)attribute.GetValue()!).Title);
+            Assert.Equal(2, registered.Properties.Count(property => property.IsAttribute));
+        }
+    }
+
+    [Fact]
+    public void WhenASubjectReEntersTheGraph_ThenItsAttributesAreRegisteredOnce()
+    {
+        // Arrange
+        var container = new StateTestContainer(CreateContext());
+        var subject = new StateTestSubject();
+        container.Child = subject;
+        container.Child = null;
+
+        // Act
+        container.Child = subject;
+
+        // Assert
+        Assert.Equal(2, subject.TryGetRegisteredSubject()!.Properties.Count(property => property.IsAttribute));
+    }
+
+    [Fact]
+    public void WhenAStatePropertyIsAddedToAnAttachedSubject_ThenItGetsItsMetadata()
+    {
+        // Arrange
+        var registered = new StateTestSubject(CreateContext()).TryGetRegisteredSubject()!;
+
+        // Act
+        var property = registered.AddProperty("Extra", typeof(string), _ => null, null, new StateAttribute { Title = "Added" });
+
+        // Assert
+        var metadata = property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
+        Assert.Equal("Added", metadata?.Title);
+    }
+
+    [Fact]
+    public void WhenTheInitializerIsRegisteredBeforeTheRegistry_ThenASubjectGetsItsMetadata()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create()
+            .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer())
+            .WithFullPropertyTracking()
+            .WithRegistry();
+
+        // Act
+        var subject = new StateTestSubject(context);
+
+        // Assert
+        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(StateTestSubject.Temperature))!;
+        Assert.NotNull(property.TryGetAttribute(KnownAttributes.State));
+    }
+}
+
+[InterceptorSubject]
+public partial class StateTestContainer
+{
+    public partial StateTestSubject? Child { get; set; }
 }
 
 [InterceptorSubject]

@@ -676,11 +676,16 @@ namespace HomeBlaze.Services.Lifecycle
         public MethodPropertyInitializer() { }
         public void HandleLifecycleChange(Namotion.Interceptor.Tracking.Lifecycle.SubjectLifecycleChange change) { }
     }
-    public class PropertyAttributeInitializer : Namotion.Interceptor.Tracking.Lifecycle.IPropertyLifecycleHandler
+    [Namotion.Interceptor.Attributes.RunsAfter(new System.Type[] {
+            typeof(Namotion.Interceptor.Registry.SubjectRegistry)})]
+    [Namotion.Interceptor.Attributes.RunsBefore(new System.Type[] {
+            typeof(HomeBlaze.Services.Lifecycle.MethodPropertyInitializer)})]
+    public class PropertyAttributeInitializer : Namotion.Interceptor.Tracking.Lifecycle.ILifecycleHandler, Namotion.Interceptor.Tracking.Lifecycle.IPropertyLifecycleHandler
     {
         public PropertyAttributeInitializer() { }
         public void AttachProperty(Namotion.Interceptor.Tracking.Lifecycle.SubjectPropertyLifecycleChange change) { }
         public void DetachProperty(Namotion.Interceptor.Tracking.Lifecycle.SubjectPropertyLifecycleChange change) { }
+        public void HandleLifecycleChange(Namotion.Interceptor.Tracking.Lifecycle.SubjectLifecycleChange change) { }
     }
 }
 namespace HomeBlaze.Services.Messaging

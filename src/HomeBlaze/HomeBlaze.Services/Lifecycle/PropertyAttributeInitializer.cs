@@ -1,10 +1,11 @@
 using System.ComponentModel;
-using System.Linq;
+using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking.Lifecycle;
@@ -15,14 +16,49 @@ namespace HomeBlaze.Services.Lifecycle;
 /// Lifecycle handler that registers State and Configuration registry attributes
 /// from [State] and [Configuration] C# attributes on first attach.
 /// </summary>
-public class PropertyAttributeInitializer : IPropertyLifecycleHandler
+// Before the method properties are added, so that a subject still has the properties of its type, which key the cache.
+[RunsAfter(typeof(SubjectRegistry)), RunsBefore(typeof(MethodPropertyInitializer))]
+public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycleHandler
 {
+    // Per property dictionary of a subject type, which all its instances share until a property is added. Weak, so that
+    // the types of an unloaded plugin are not kept alive.
+    private static readonly ConditionalWeakTable<IReadOnlyDictionary<string, SubjectPropertyMetadata>, SubjectPropertyDefinition[]> DefinitionsByProperties = new();
+
+    // All attributes of a subject at once, as each addition copies the properties of the subject.
+    public void HandleLifecycleChange(SubjectLifecycleChange change)
+    {
+        if (change.IsContextAttach && change.Subject.TryGetRegisteredSubject() is { } registeredSubject)
+        {
+            var properties = change.Subject.Properties;
+            if (!DefinitionsByProperties.TryGetValue(properties, out var definitions))
+            {
+                var isShared = true;
+                var createdDefinitions = new List<SubjectPropertyDefinition>();
+                foreach (var property in registeredSubject.Properties)
+                {
+                    isShared &= AddDefinitions(property, createdDefinitions) && !property.Reference.Metadata.IsDynamic;
+                }
+
+                definitions = [.. createdDefinitions];
+                if (isShared)
+                {
+                    DefinitionsByProperties.TryAdd(properties, definitions);
+                }
+            }
+
+            registeredSubject.AddProperties(definitions);
+        }
+    }
+
+    // A property that is added to an attached subject. The others have their attributes already.
     public void AttachProperty(SubjectPropertyLifecycleChange change)
     {
-        var property = change.Subject.TryGetRegisteredProperty(change.Property.Name);
-        if (property is not null)
+        if (change.Property.Metadata.IsDynamic &&
+            change.Subject.TryGetRegisteredProperty(change.Property.Name) is { } property)
         {
-            InitializePropertyAttributes(property);
+            var definitions = new List<SubjectPropertyDefinition>();
+            AddDefinitions(property, definitions);
+            property.Parent.AddProperties(definitions);
         }
     }
 
@@ -30,7 +66,8 @@ public class PropertyAttributeInitializer : IPropertyLifecycleHandler
     {
     }
 
-    private static void InitializePropertyAttributes(RegisteredSubjectProperty property)
+    // Defines the attributes that the property has not got yet. False when it logged a conflict, which each subject reports.
+    private static bool AddDefinitions(RegisteredSubjectProperty property, List<SubjectPropertyDefinition> definitions)
     {
         var hasState = false;
         ConfigurationAttribute? configurationAttribute = null;
@@ -85,8 +122,8 @@ public class PropertyAttributeInitializer : IPropertyLifecycleHandler
                     {
                         IsSecret = configAttribute.IsSecret
                     };
-                    property.AddAttribute(KnownAttributes.Configuration, typeof(ConfigurationMetadata),
-                        _ => metadata, null);
+                    definitions.Add(SubjectPropertyDefinition.CreateAttribute(
+                        property.Name, KnownAttributes.Configuration, typeof(ConfigurationMetadata), _ => metadata, null));
                 }
             }
         }
@@ -114,7 +151,7 @@ public class PropertyAttributeInitializer : IPropertyLifecycleHandler
                 // Logging is diagnostics only; never let it reintroduce the fatal attach failure.
             }
 
-            return;
+            return false;
         }
 
         if (hasState && property.TryGetAttribute(KnownAttributes.State) is null)
@@ -130,8 +167,10 @@ public class PropertyAttributeInitializer : IPropertyLifecycleHandler
                 IsHistorized = isHistorized ?? true,
                 Category = categoryAttribute.GetNormalizedCategory(),
             };
-            property.AddAttribute(KnownAttributes.State, typeof(StateMetadata),
-                _ => stateMetadata, null);
+            definitions.Add(SubjectPropertyDefinition.CreateAttribute(
+                property.Name, KnownAttributes.State, typeof(StateMetadata), _ => stateMetadata, null));
         }
+
+        return true;
     }
 }

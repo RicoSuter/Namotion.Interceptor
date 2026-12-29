@@ -4,7 +4,6 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
 using Namotion.Interceptor.Attributes;
-using Namotion.Interceptor.Interceptors;
 using Namotion.Interceptor.Tracking.Derived;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
@@ -357,68 +356,83 @@ public class RegisteredSubject
             }
         }
 
+        return AddProperties([new SubjectPropertyDefinition(name, type, getValue, readValue, writeValue, attributes)])[0];
+    }
+
+    /// <summary>
+    /// Adds several dynamic properties at once, which costs one copy of the subject's properties instead of one per property.
+    /// </summary>
+    /// <param name="definitions">The properties to add.</param>
+    /// <returns>The added properties, in the order of <paramref name="definitions"/>.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property with the name of a definition, or two definitions have the same name. No property is added then.</exception>
+    public RegisteredSubjectProperty[] AddProperties(params IReadOnlyList<SubjectPropertyDefinition> definitions)
+    {
+        if (definitions.Count == 0)
+        {
+            return [];
+        }
+
         // Under the subject's lock, which AddProperties re-enters, so two adds of one name cannot both pass the check.
         lock (Subject.SyncRoot)
         {
-            if (Subject.Properties.ContainsKey(name))
+            var names = new HashSet<string>(definitions.Count);
+            foreach (var definition in definitions)
             {
-                throw new ArgumentException($"The subject already has a property named '{name}'.", nameof(name));
+                if (Subject.Properties.ContainsKey(definition.Name) || !names.Add(definition.Name))
+                {
+                    throw new ArgumentException($"The subject already has a property named '{definition.Name}'.", nameof(definitions));
+                }
             }
 
-            Subject.AddProperties(new SubjectPropertyMetadata(
-                name,
-                type,
-                attributes,
-                readValue is not null ? s => ((IInterceptorExecutor)s.Context).GetPropertyValue(name, readValue) : null,
-                writeValue is not null ? (s, v) => ((IInterceptorExecutor)s.Context).SetPropertyValue(name, v, getValue?.Invoke(s), writeValue) : null,
-                isIntercepted: true,
-                isDynamic: true));
+            Subject.AddProperties(definitions.Select(definition => definition.Metadata));
         }
 
         var hasFailed = true;
         try
         {
-            var property = AddPropertyInternal(name, type, attributes);
+            var properties = definitions
+                .Select(definition => new RegisteredSubjectProperty(this, definition.Name, definition.Metadata.Type, definition.Metadata.Attributes))
+                .ToArray();
 
-            // Fires a null→value transition for lifecycle tracking of subject-valued initial values.
-            if (property.Reference.Metadata.IsDerived)
+            lock (_lock)
             {
-                // TODO(perf): AttachProperty has already evaluated the getter and seeded LastKnownValue, yet
-                // publishing reads it again, and once more for the change notification when one is consumed.
-                // For derived-with-setter the write also re-enters RecalculateDerivedProperty, another
-                // evaluation. Consider a dedicated lifecycle notification for derived properties.
-                property.Reference.PublishInitialDerivedPropertyValue();
+                _properties = _properties.Values
+                    .Concat(properties)
+                    .ToFrozenDictionary(property => property.Name);
             }
-            else
+
+            for (var i = 0; i < properties.Length; i++)
             {
-                property.Reference.SetPropertyValueWithInterception(getValue?.Invoke(Subject), null, delegate { });
+                AttachAddedProperty(properties[i], definitions[i].GetValue);
             }
 
             hasFailed = false;
-            return property;
+            return properties;
         }
         finally
         {
-            // Reported once the property is attached: outside the lifecycle lock, this recalculates and publishes
+            // Reported once the properties are attached: outside the lifecycle lock, this recalculates and publishes
             // the derived properties that read the registered properties, which can throw.
             DerivedGraphDependencies.Changed(Subject, hasFailed);
         }
     }
 
-    private RegisteredSubjectProperty AddPropertyInternal(string name, Type type, Attribute[] attributes)
+    private void AttachAddedProperty(RegisteredSubjectProperty property, Func<IInterceptorSubject, object?>? getValue)
     {
-        var subjectProperty = new RegisteredSubjectProperty(this, name, type, attributes);
+        Subject.AttachSubjectProperty(property.Reference);
 
-        lock (_lock)
+        // Fires a null→value transition for lifecycle tracking of subject-valued initial values.
+        if (property.Reference.Metadata.IsDerived)
         {
-            var newProperties = _properties
-                .Append(KeyValuePair.Create(subjectProperty.Name, subjectProperty))
-                .ToFrozenDictionary(p => p.Key, p => p.Value);
-
-            _properties = newProperties;
+            // TODO(perf): AttachProperty has already evaluated the getter and seeded LastKnownValue, yet
+            // publishing reads it again, and once more for the change notification when one is consumed.
+            // For derived-with-setter the write also re-enters RecalculateDerivedProperty, another
+            // evaluation. Consider a dedicated lifecycle notification for derived properties.
+            property.Reference.PublishInitialDerivedPropertyValue();
         }
-
-        Subject.AttachSubjectProperty(subjectProperty.Reference);
-        return subjectProperty;
+        else
+        {
+            property.Reference.SetPropertyValueWithInterception(getValue?.Invoke(Subject), null, delegate { });
+        }
     }
 }
