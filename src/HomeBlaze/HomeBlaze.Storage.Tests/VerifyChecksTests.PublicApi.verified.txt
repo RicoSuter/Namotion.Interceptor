@@ -322,6 +322,11 @@ namespace HomeBlaze.Storage.Internal
     {
         public static System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.MarkdownRenderSegment> GetRenderSegments(System.Collections.Generic.IDictionary<string, Namotion.Interceptor.IInterceptorSubject> children, bool groupsText = false) { }
     }
+    public sealed class MarkdownPathValues
+    {
+        public MarkdownPathValues() { }
+        public void Clear() { }
+    }
     public readonly struct MarkdownRenderSegment : System.IEquatable<HomeBlaze.Storage.Internal.MarkdownRenderSegment>
     {
         public MarkdownRenderSegment(string? Html, Namotion.Interceptor.IInterceptorSubject? Widget, HomeBlaze.Storage.Internal.HtmlSegment? Start = null, System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts = default, System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrame> Frames = default) { }
@@ -330,7 +335,7 @@ namespace HomeBlaze.Storage.Internal
         public System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts { get; init; }
         public HomeBlaze.Storage.Internal.HtmlSegment? Start { get; init; }
         public Namotion.Interceptor.IInterceptorSubject? Widget { get; init; }
-        public string? GetMarkup(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone) { }
+        public string? GetMarkup(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone, HomeBlaze.Storage.Internal.MarkdownPathValues? values = null) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Browsable(false)]
@@ -345,7 +350,7 @@ namespace HomeBlaze.Storage.Internal
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
-        public string GetText(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone) { }
+        public string GetText(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone, HomeBlaze.Storage.Internal.MarkdownPathValues? values = null) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
@@ -360,7 +365,7 @@ namespace HomeBlaze.Storage.Internal.Templates
         public HomeBlaze.Storage.Internal.Templates.MarkupTemplateFrameKind Kind { get; init; }
         public string? Name { get; init; }
         public System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.Templates.MarkupTemplatePart> Parts { get; init; }
-        public string GetText(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone) { }
+        public string GetText(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone, HomeBlaze.Storage.Internal.MarkdownPathValues? values = null) { }
     }
     public enum MarkupTemplateFrameKind
     {
@@ -375,7 +380,7 @@ namespace HomeBlaze.Storage.Internal.Templates
         public MarkupTemplatePart(string? Text, HomeBlaze.Storage.Internal.RenderExpression? Expression = null) { }
         public HomeBlaze.Storage.Internal.RenderExpression? Expression { get; init; }
         public string? Text { get; init; }
-        public string GetText(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone) { }
+        public string GetText(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone, HomeBlaze.Storage.Internal.MarkdownPathValues? values = null) { }
     }
 }
 namespace HomeBlaze.Storage.Metadata

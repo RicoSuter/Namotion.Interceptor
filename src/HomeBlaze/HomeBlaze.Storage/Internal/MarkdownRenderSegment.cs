@@ -29,7 +29,8 @@ public readonly record struct MarkdownRenderSegment(
     /// the values it reads.
     /// </summary>
     /// <param name="timeZone">The time zone of the viewer for dates, or null for the time zone of the server.</param>
-    public string? GetMarkup(ITimeZoneDisplay? timeZone)
+    /// <param name="values">The values that the render has read so far, or null to read every value again.</param>
+    public string? GetMarkup(ITimeZoneDisplay? timeZone, MarkdownPathValues? values = null)
     {
         if (Parts.IsDefault)
         {
@@ -51,7 +52,7 @@ public readonly record struct MarkdownRenderSegment(
             }
             else
             {
-                markup.Append(HttpUtility.HtmlEncode(part.GetText(timeZone)));
+                markup.Append(HttpUtility.HtmlEncode(part.GetText(timeZone, values)));
             }
         }
 

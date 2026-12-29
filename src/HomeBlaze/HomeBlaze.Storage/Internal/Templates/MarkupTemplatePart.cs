@@ -9,5 +9,7 @@ public readonly record struct MarkupTemplatePart(string? Text, RenderExpression?
 {
     /// <summary>Gets the text or the current value. Call it during the render, which records the values it reads.</summary>
     /// <param name="timeZone">The time zone of the viewer for dates, or null for the time zone of the server.</param>
-    public string GetText(ITimeZoneDisplay? timeZone) => Expression is null ? Text ?? string.Empty : Expression.GetText(timeZone);
+    /// <param name="values">The values that the render has read so far, or null to read every value again.</param>
+    public string GetText(ITimeZoneDisplay? timeZone, MarkdownPathValues? values = null) =>
+        Expression is null ? Text ?? string.Empty : Expression.GetText(timeZone, values);
 }

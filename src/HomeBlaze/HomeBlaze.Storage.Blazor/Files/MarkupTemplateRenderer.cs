@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using HomeBlaze.Components.Abstractions.TimeZones;
+using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Internal.Templates;
 using Microsoft.AspNetCore.Components.Rendering;
 
@@ -9,7 +10,8 @@ namespace HomeBlaze.Storage.Blazor.Files;
 internal static class MarkupTemplateRenderer
 {
     /// <summary>Adds the frames to a render, which records the values it reads.</summary>
-    public static void Render(RenderTreeBuilder builder, ImmutableArray<MarkupTemplateFrame> frames, ITimeZoneDisplay? timeZone)
+    public static void Render(
+        RenderTreeBuilder builder, ImmutableArray<MarkupTemplateFrame> frames, ITimeZoneDisplay? timeZone, MarkdownPathValues values)
     {
         // The frames are the same on every render, so Blazor compares each text and attribute with its own of the render before.
         foreach (var frame in frames)
@@ -21,7 +23,7 @@ internal static class MarkupTemplateRenderer
                     break;
 
                 case MarkupTemplateFrameKind.Value:
-                    builder.AddContent(1, frame.GetText(timeZone));
+                    builder.AddContent(1, frame.GetText(timeZone, values));
                     break;
 
                 case MarkupTemplateFrameKind.OpenElement:
@@ -30,7 +32,7 @@ internal static class MarkupTemplateRenderer
                     break;
 
                 case MarkupTemplateFrameKind.Attribute:
-                    builder.AddAttribute(3, frame.Name!, frame.GetText(timeZone));
+                    builder.AddAttribute(3, frame.Name!, frame.GetText(timeZone, values));
                     break;
 
                 case MarkupTemplateFrameKind.CloseElement:

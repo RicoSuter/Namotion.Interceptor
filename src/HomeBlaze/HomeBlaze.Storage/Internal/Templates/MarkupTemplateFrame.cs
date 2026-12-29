@@ -22,17 +22,18 @@ public readonly record struct MarkupTemplateFrame(
     /// Call it during the render, which records the values it reads.
     /// </summary>
     /// <param name="timeZone">The time zone of the viewer for dates, or null for the time zone of the server.</param>
-    public string GetText(ITimeZoneDisplay? timeZone)
+    /// <param name="values">The values that the render has read so far, or null to read every value again.</param>
+    public string GetText(ITimeZoneDisplay? timeZone, MarkdownPathValues? values = null)
     {
         if (Parts.Length < 2)
         {
-            return Parts.IsEmpty ? string.Empty : Parts[0].GetText(timeZone);
+            return Parts.IsEmpty ? string.Empty : Parts[0].GetText(timeZone, values);
         }
 
         var texts = new string[Parts.Length];
         for (var index = 0; index < texts.Length; index++)
         {
-            texts[index] = Parts[index].GetText(timeZone);
+            texts[index] = Parts[index].GetText(timeZone, values);
         }
 
         return string.Concat(texts);
