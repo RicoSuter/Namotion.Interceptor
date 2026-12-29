@@ -223,6 +223,10 @@ public sealed partial class MarkdownContentParser
             return false;
         }
 
+        // The same text in the page of this parse, so that a kept block does not keep the whole text of an earlier version.
+        // In place, because a record that a write removed meanwhile must stay removed.
+        applied.Source = state.Source;
+        applied.Start = start;
         state.Register(block, block.Head!.Id, existing);
         return true;
 
@@ -542,6 +546,10 @@ public sealed partial class MarkdownContentParser
         (int Offset, IInterceptorSubject Subject)[] InnerSubjects,
         (int Offset, MarkdownFragment Fragment)[] Fragments)
     {
+        public string Source { get; set; } = Source;
+
+        public int Start { get; set; } = Start;
+
         public ReadOnlySpan<char> Text => Source.AsSpan(Start, Length);
     }
 

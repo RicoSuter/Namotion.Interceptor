@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
@@ -5,6 +6,7 @@ using HomeBlaze.Storage.Pages;
 using HomeBlaze.Storage.Tests.RecreateOnChange;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Lifecycle;
 using static HomeBlaze.Storage.Tests.Pages.TestTypeNames;
 
@@ -46,6 +48,51 @@ public class MarkdownUnchangedBlockTests
         Assert.Same(inner, page.GetBlockSubject(4));
         Assert.Same(first, scope.TryGetNamedSubject("first"));
         Assert.Same(inner, scope.TryGetNamedSubject("inner"));
+    }
+
+    [Fact]
+    public async Task WhenABlockThatAReloadMovedIsStillUnchangedInTheNextOne_ThenItIsKeptAgain()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var board = $":: {BoardType}#board Columns=2\n::: Tile Position=1\n:::\n::\n";
+        var page = await fixture.AddPageAsync("page.md", board);
+        var testBoard = Assert.IsType<TestBoard>(page.GetBlockSubject(0));
+        var unsaved = new TestTile { Position = 9 };
+        testBoard.Tiles = [testBoard.Tiles[0], unsaved];
+        await fixture.UpdatePageAsync(page, $"A text above\n\n{board}");
+
+        // Act
+        await fixture.UpdatePageAsync(page, $"Another text above\n\n{board}");
+
+        // Assert: the tile without a block shows that the board was kept and not applied again.
+        Assert.Same(testBoard, page.GetBlockSubject(0));
+        Assert.Contains(unsaved, testBoard.Tiles);
+    }
+
+    [Fact]
+    public async Task WhenABlockIsKeptByAReload_ThenTheTextOfTheEarlierVersionIsCollected()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var kept = $":: {LeafType}#kept Count=1\n::\n\n";
+        var page = await fixture.AddPageAsync("page.md", $"{kept}First version\n");
+        var leaf = page.GetBlockSubject(0);
+        var earlierText = GetContentReference(page);
+
+        // Act
+        await fixture.UpdatePageAsync(page, $"{kept}Second version\n");
+
+        // Assert
+        Assert.Same(leaf, page.GetBlockSubject(0));
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+        {
+            GC.Collect();
+            return !earlierText.IsAlive;
+        });
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static WeakReference GetContentReference(MarkdownFile page) => new(page.Content);
     }
 
     [Fact]
