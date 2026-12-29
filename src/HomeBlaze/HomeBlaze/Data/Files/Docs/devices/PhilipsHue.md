@@ -21,6 +21,14 @@ The Philips Hue integration connects to a Hue Bridge on the local network and ex
 
 Both intervals accept 5 seconds to 1 hour; a value outside that range is clamped, and zero or less uses the default.
 
+The bridge shows its connection in these properties:
+
+| Property | Description |
+|----------|-------------|
+| `IsConnected` | Whether the bridge is connected. Commands need this connection |
+| `IsEventStreamConnected` | Whether the bridge accepted the request for the event stream that delivers live updates. Without it, values only change with the next poll |
+| `EventStreamStatusMessage` | Why the event stream is not connected while the bridge is |
+
 ### JSON Configuration
 
 ```json
@@ -166,11 +174,13 @@ Devices that don't match any recognized type (not a light, motion sensor, or but
 
 ### Event Stream (SSE)
 
-The Hue Bridge publishes real-time updates via Server-Sent Events (SSE). The `HueBridge` subscribes to this event stream and applies incremental updates to device subjects using JSON merge. Supported event types include `light`, `button`, `grouped_light`, `motion`, `temperature`, `light_level`, `device_power`, and `zigbee_connectivity`.
+The Hue Bridge publishes real-time updates via Server-Sent Events (SSE). The `HueBridge` subscribes to this event stream and applies incremental updates to device subjects using JSON merge. Supported event types include `light`, `button`, `grouped_light`, `motion`, `temperature`, `light_level`, `device_power`, and `zigbee_connectivity`. An event that cannot be read is logged as a warning and skipped.
+
+`IsEventStreamConnected` shows whether the event stream is connected. The connection is checked with TCP keep-alive while no events arrive, so that a connection that died in the network, for example because a router restarted, is found after about a minute. The event stream then connects again by itself.
 
 ### Polling Cycle
 
-As a backup to the event stream, a full state refresh runs every 60 seconds. This catches any updates that may have been missed by the event stream (e.g., during brief disconnections). Its eleven resource requests are issued one at a time rather than concurrently, because the bridge rate limits a burst and answers the excess with a 429 and an HTML error page. A resource the bridge returns unchanged since the previous poll is not deserialized again and, unless the event stream changed it since, raises no change. An answer with a failure status, with errors in place of data, or without a data list fails the poll rather than reading as a bridge without devices.
+As a backup to the event stream, a full state refresh runs every `PollingInterval` (default 60s), and at once when the event stream is lost or connected again. This catches any updates that may have been missed by the event stream (e.g., during brief disconnections). Its eleven resource requests are issued one at a time rather than concurrently, because the bridge rate limits a burst and answers the excess with a 429 and an HTML error page. A resource the bridge returns unchanged since the previous poll is not deserialized again and, unless the event stream changed it since, raises no change. An answer with a failure status, with errors in place of data, or without a data list fails the poll rather than reading as a bridge without devices.
 
 ## Resilience
 
@@ -180,8 +190,9 @@ The bridge runs in a reconnect loop inside `ExecuteAsync`:
 
 1. If `BridgeId` or `AppKey` is missing, the bridge enters an error state and waits for configuration changes via `IConfigurable.ApplyConfigurationAsync`
 2. On successful connection, it starts the event stream and polling loop in parallel
-3. If the event stream fails, the connection is torn down and retried after `RetryInterval`. A failed poll is tolerated: the event stream carries the state changes and the poll only reconciles the device set, so the connection is kept until three consecutive polls fail
-4. A configuration change ends the wait for missing configuration. It does not interrupt an existing connection or the wait for the next attempt: a changed `BridgeId`, `HostAddress` or `AppKey` is used from the next connection attempt
+3. If the event stream is lost, polls and commands continue and the event stream connects again by itself: at once when it had been connected for at least `RetryInterval`, otherwise after `RetryInterval`. A press of a button in the meantime can arrive late or be missed
+4. A failed poll is tolerated, and the next one follows after the shorter of `PollingInterval` and `RetryInterval`. After three consecutive failed polls, the connection is torn down and the bridge is searched again after `RetryInterval`
+5. A configuration change ends the wait for missing configuration. It does not interrupt an existing connection or the wait for the next attempt: a changed `BridgeId`, `HostAddress` or `AppKey` is used from the next connection attempt
 
 ### Failure Modes and Recovery
 
@@ -189,7 +200,7 @@ The bridge runs in a reconnect loop inside `ExecuteAsync`:
 |-----------------------------|-----------------------------------------------------------------------------------------------------------|
 | Missing configuration       | Enters error state with message "Bridge not configured. Set BridgeId and AppKey." Waits for config change |
 | Bridge not found on network | Retries discovery every `RetryInterval` (default 30s)                                                     |
-| Event stream disconnect     | Connection teardown triggers reconnect loop                                                               |
+| Event stream unavailable    | `IsEventStreamConnected` is `false` and `EventStreamStatusMessage` shows why. Polls and commands continue, and the event stream connects again by itself |
 | Poll errors                 | Logged as warning, connection kept; torn down and retried after three consecutive failures                |
 | Host shutdown               | Graceful stop via `CancellationToken`, status set to Stopped                                              |
 
@@ -223,6 +234,6 @@ If Link button registration fails:
 If lights show stale state:
 
 - Check the `IsConnected` property on the bridge and individual devices
-- Verify the event stream is running (bridge `Status` should be `Running`)
+- Check the `IsEventStreamConnected` property on the bridge. While it is `false`, changes only arrive with the next poll, and `EventStreamStatusMessage` shows why
 - Zigbee connectivity issues are reported per-device via `IConnectionState.IsConnected`
 - Devices with `Status = Error` and `StatusMessage = "Device disconnected"` have lost Zigbee communication with the bridge
