@@ -81,7 +81,7 @@ An expression with a mistake does not take a block down. The page shows the mess
 
 | Message | Cause | Fix |
 |---------|-------|-----|
-| `Unknown pipe 'rounded'` | The pipe at the end of an expression is none of `display`, `raw` and `map`, like `{{ motor/Speed \| rounded }}`. The message shows the pipe as written | Use `display`, `raw` or `map:name`, or write no pipe, see [Pipes](pages.md#pipes) |
+| `Unknown pipe 'rounded'` | The pipe at the end of an expression is none of `display`, `raw`, `unit` and `map`, like `{{ motor/Speed \| rounded }}`. The message shows the pipe as written | Use `display`, `raw`, `unit:name` or `map:name`, or write no pipe, see [Pipes](pages.md#pipes) |
 | `The pipe 'raw' takes no arguments` | A pipe with an argument after a colon, like `{{ motor/Speed \| raw:2 }}` | Remove the colon and the argument |
 | `expected ')' at position 16` | A mistake in an expression: a parenthesis, a quote, an operator or a value is missing or in the wrong place. The position counts the characters of the expression from 0 | Correct the expression at that position, see [Conditions](pages.md#conditions) |
 | `use '==' for equality at position 12` | A single `=` in a comparison | Write `==` |
@@ -89,17 +89,31 @@ An expression with a mistake does not take a block down. The page shows the mess
 | `put a space before '-' at position 1` | An operator directly after a path, like `{{ a- b }}`, which makes it part of the path `a-` | Put a space before the operator, like `a - b` |
 | `use '??' for a fallback value at position 2` | A single `?`, like `{{ a ? 0 }}` | Write `??`, like `a ?? 0` |
 | `put parentheses around the '??' fallback at position 2` | A `??` next to a comparison, `and`, `or` or `not`, like `{{ a ?? 0 > 5 }}` | Put the fallback in parentheses, like `(a ?? 0) > 5` |
-| `unknown function 'round' at position 0` | A name directly followed by `(` that is neither `min` nor `max` | Use `min` or `max`. For a path before a parenthesis, put an operator between them, like `Total * (5)`, because a space alone, as in `Total (5)`, gives `unexpected '('`. When `(` is part of a name, percent-encode it as `%28`, see [Limitations](paths.md#limitations) |
+| `unknown function 'average' at position 0` | A name directly followed by `(` that is none of `min`, `max` and `round` | Use `min`, `max` or `round`. For a path before a parenthesis, put an operator between them, like `Total * (5)`, because a space alone, as in `Total (5)`, gives `unexpected '('`. When `(` is part of a name, percent-encode it as `%28`, see [Limitations](paths.md#limitations) |
 | `'max' takes two or more arguments at position 0` | `min` or `max` with one argument or none, like `{{ max(a) }}` | Give two or more arguments divided by commas, like `max(0, a)` |
+| `'round' takes one or two arguments at position 0` | `round` without an argument or with more than two | Give the number and, if wanted, the decimals, like `round(a, 1)` |
+| `the digits of 'round' must be a whole number from 0 to 10 at position 9` | The second argument of `round` is a path, a negative number, a number with a fraction or one above 10, like `{{ round(a, 1.5) }}` | Write a whole number from 0 to 10, like `round(a, 1)` |
 | `invalid duration '5M' at position 11` | A duration with an unknown or upper-case unit, or with units that are not from the largest to the smallest | Write the units `d`, `h`, `m`, `s` and `ms` in lower case and in this order, like `1h30m` |
 | `duration out of range '10675200d' at position 11` | A duration longer than about 29,000 years. A number too large for a computer, like `1e999`, gives `number out of range` | Write a smaller value |
 | `The pipe 'map' takes the name of a value map, such as map:wallbox` | The pipe `map` without a name, or with more than one | Write `map:` and the name of the map |
+| `The pipe 'unit' takes the name of a unit, such as unit:Watt` | The pipe `unit` alone, like `{{ motor/Power \| unit }}`, or with more than one name | Write `unit:` and the name of the unit |
+| `expected an argument after ':' at position 19` | A pipe with a colon and no name directly after it, like `{{ motor/Power \| unit: }}`, or with a space after the colon, like `{{ motor/Power \| unit: Watt }}` | Write the name directly after the colon, like `unit:Watt` |
+| `Unknown unit 'kW': write Kilowatt` | The text after `unit:` is the symbol of a unit and not its name. For a text that is no symbol either, like `Knots`, a number or `Default`, the message ends with `write the name of a unit, such as Watt` | Write the name, see the list "Available units" in [State Properties](../development/building-subjects.md#state-properties) |
+| `'HexColor' is not a unit of a number` | The pipe `unit` with `HexColor`, which is the unit of a color | Remove the pipe |
 | `'value' is not available in the text of a page` | The text of a page uses `value` or `subject`, which are reserved for the values that widgets give their expressions | Write the path of the property |
 | `The pipe 'map' must be the first pipe` | The pipe `map` stands after another pipe, like `{{ motor/Status \| raw \| map:motorstate }}`. The map reads the value itself, which a pipe before it has already turned into text | Write `map` first, or remove the pipes before it |
+| `The pipe 'unit' must be the first pipe` | The pipe `unit` stands after another pipe, like `{{ motor/Speed \| raw \| unit:Hertz }}`. It reads the number itself, which a pipe before it has already turned into text | Write `unit` first, or remove the pipes before it |
 | `expression is longer than 1000 characters at position 1000` | An expression is longer than 1000 characters. In a text with expressions between double braces, the position counts inside the braces of that expression | Shorten the expression, see [Expression Limits](pages.md#expression-limits) |
 | `expression is nested too deeply at position 32` | An expression nests more than 32 levels of parentheses, `not` and negations with `-`. In a text with expressions between double braces, the position counts inside the braces of that expression | Flatten the expression, see [Expression Limits](pages.md#expression-limits) |
 
 A pipe `map` with a name that leads to no value map shows `Cannot resolve map: name` as the text of the expression, and a map with a mistake shows its message there, one of the map messages of [Value Widget Errors](#value-widget-errors).
+
+A pipe `unit` shows these messages as the text of the expression, since they depend on the value:
+
+| Message | Cause | Fix |
+|---------|-------|-----|
+| `The pipe 'unit' needs a number` | The value is no number, such as a text, a boolean, a date or a duration | Remove the pipe |
+| `The value already has the unit Watt` | The value comes from a property that has another unit than the pipe, like `{{ motor/Power \| unit:Kilowatt }}` | Remove the pipe, since the formatted value scales the unit where it can, or write the unit of the property. To always show kW, calculate the number and write the unit after the expression, like `{{ motor/Power / 1000 }} kW` |
 
 ## Value Widget Errors
 
@@ -110,7 +124,7 @@ A map that cannot be found, or an argument that a widget cannot use, does not ta
 | `Cannot resolve map: motorstat` | The `Map` of a `ValueList` row, a `ValueTile`, an `Indicator`, a `Select`, a `Switch`, a `Control`, a `Gauge` or a `Column` of a `SubjectTable` leads to no subject, or to a subject that is no `ValueMap`. The message shows the map as written | Check the name or the path in `Map`. The name is that of the block of the map, and a map on another page is reached through that page, see [ValueMap](widgets/value-map.md) |
 | `Unknown color 'purple': use a theme color like Success or Surface 30%, or a CSS color like #ffffff80` | The `Color` or the `TextColor` of a case of the `ValueMap` that the widget refers to is neither a theme color nor a CSS color of an allowed form. Every widget with this map shows it, also while no value matches that case. A `Card` shows it in its place when its `Color` or its `TextColor` is no such color. The message shows the color as written | Use a theme color name or one of the CSS color forms that [Colors](widgets/basics.md#colors) lists, in double quotes, like `Color="#ffffff80"` |
 | `Case 2, When: expected a value after '>' at position 7` | The condition of the second case of the map has a mistake; the rest of the message is that of an expression. Every widget with this map shows it | Correct the condition, see [Conditions](widgets/value-map.md#conditions) |
-| `Case 2, Text: Unknown pipe 'rounded'` | The text of the second case has an expression with a mistake, or a pipe other than `display` and `raw` | Correct the expression in the text |
+| `Case 2, Text: Unknown pipe 'rounded'` | The text of the second case has an expression with a mistake, or a pipe other than `display`, `raw` and `unit` | Correct the expression in the text |
 | `Case 2, Text: The pipe 'map' cannot be used in the text of a case` | The text of the second case has an expression with the pipe `map`, which a case cannot use so that a map cannot reach itself | Remove the pipe `map` from the text |
 | `Case 2, Text: '{{' is not closed at position 4` | The text of the second case has a `{{` without a closing `}}`. The message shows where the `{{` stands in the text | Close the expression with `}}`, or remove the `{{` |
 | `Case 2, When: A condition takes no pipes` | The condition of the second case has a pipe, like `value > 5 \| raw` | Remove the pipe |
@@ -119,7 +133,7 @@ A map that cannot be found, or an argument that a widget cannot use, does not ta
 | `Case 2, When: a path starts at the subject and cannot start with '/'` | A path in the condition or the text of the second case has two slashes after `subject`, like `subject//IsCharging` | Write one slash |
 | `Case 2, When: expression is longer than 1000 characters at position 1000` | The condition, or an expression in the text, of the second case is longer than 1000 characters, or nests more than 32 levels (`expression is nested too deeply`). The position of an expression in a text counts inside its braces | Shorten or flatten the expression, see [Expression Limits](pages.md#expression-limits) |
 | `Case 1 has no Value and no When, so it matches every value and the cases after it never match. Make it the last case.` | A default case stands before other cases | Move it to the end, or give it a `Value` or a `When` |
-| `Label: expected a value after '>' at position 7` | An expression in the `Label`, `Title` or `Subtitle` of a widget has a mistake, or a pipe other than `display`, `raw` and `map`. The message starts with the argument; the rest is that of an expression | Correct the expression, see [Text with Values](widgets/basics.md#text-with-values) |
+| `Label: expected a value after '>' at position 7` | An expression in the `Label`, `Title` or `Subtitle` of a widget has a mistake, or a pipe other than `display`, `raw`, `unit` and `map`. The message starts with the argument; the rest is that of an expression | Correct the expression, see [Text with Values](widgets/basics.md#text-with-values) |
 | `Title: 'subject' is not available in a widget without a Path` | The title or the subtitle of a card uses `value` or `subject`, which only a widget with a `Path` has | Write a path from the page, such as `../Pump/Status` |
 | `Label: 'value' has no members: write subject/... to read a property of its subject` | The text of a widget has a path into `value`, like `{{ value/IsCharging }}`. The messages about `subject/` and `subject//` above apply to the text of a widget too, with the name of the argument in front | Write `subject/` and the name of the property, like `{{ subject/IsCharging }}` |
 | `Needs an Expression: a calculation such as ../Meter/Power * 2` | A `CalculatedValue` has no `Expression` | Write the calculation, see [CalculatedValue](widgets/calculated-value.md) |

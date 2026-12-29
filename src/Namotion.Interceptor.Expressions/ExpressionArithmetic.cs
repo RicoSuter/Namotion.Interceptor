@@ -1,6 +1,9 @@
+using System.Globalization;
+using System.Numerics;
+
 namespace Namotion.Interceptor.Expressions;
 
-/// <summary>Applies arithmetic and negation to values that are not null, as docs/expressions.md#arithmetic describes; a null result is missing.</summary>
+/// <summary>Applies arithmetic, negation and rounding to values that are not null, as docs/expressions.md describes; a null result is missing.</summary>
 internal static class ExpressionArithmetic
 {
     /// <summary>Applies the operator to two values that are not null.</summary>
@@ -36,6 +39,43 @@ internal static class ExpressionArithmetic
         _ when ExpressionComparer.GetNumberKind(value) != NumberKind.None => -Normalize(ExpressionComparer.ToDecimal(value)),
         _ => null
     };
+
+    /// <summary>Rounds a value that is not null to a number of decimals, halves away from zero.</summary>
+    /// <returns>
+    /// The rounded decimal, the value itself for an integer or a number beyond the range of a decimal, or null for a value
+    /// that is no finite number.
+    /// </returns>
+    public static object? Round(object value, int digits) => value switch
+    {
+        decimal exact => RoundExact(exact, digits),
+        double number => RoundBinary(number, value, digits),
+        float single => RoundBinary(single, value, digits),
+        _ => ExpressionComparer.GetNumberKind(value) == NumberKind.Integer ? value : null
+    };
+
+    // Rounds the shortest digits that identify the number, which are the ones a reader sees: the double 2.675 is slightly
+    // less than 2.675, and a cast to decimal keeps only 15 digits, which turns 0.49999999999999994 into 0.5.
+    private static object? RoundBinary<TNumber>(TNumber number, object value, int digits)
+        where TNumber : struct, IBinaryFloatingPointIeee754<TNumber>
+    {
+        if (!TNumber.IsFinite(number))
+        {
+            return null;
+        }
+
+        Span<char> text = stackalloc char[32];
+        return number.TryFormat(text, out var length, default, CultureInfo.InvariantCulture) &&
+            decimal.TryParse(text[..length], NumberStyles.Float, CultureInfo.InvariantCulture, out var exact)
+            ? RoundExact(exact, digits)
+            : value;
+    }
+
+    // A decimal keeps the sign of a zero, which a host would write as "-0" after a conversion to double.
+    private static decimal RoundExact(decimal value, int digits)
+    {
+        var rounded = decimal.Round(value, digits, MidpointRounding.AwayFromZero);
+        return rounded == 0 ? 0 : Normalize(rounded);
+    }
 
     // Adding zero turns a negative zero into zero, which a host would otherwise write as "-0". A result that is no finite
     // number, such as that of a division by zero, is missing like a result out of range.
