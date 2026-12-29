@@ -215,6 +215,7 @@ namespace HomeBlaze.Services
         public static bool HasConfigurationProperties(this Namotion.Interceptor.IInterceptorSubject subject) { }
         public static bool IsConfigurationProperty(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static bool IsDisplayable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
+        public static bool IsRenderable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static Namotion.Interceptor.IInterceptorSubject? TryGetConfigurationOwner(this Namotion.Interceptor.IInterceptorSubject subject) { }
         public static Namotion.Interceptor.IInterceptorSubject? TryGetConfigurationOwner(this Namotion.Interceptor.IInterceptorSubject subject, System.Func<Namotion.Interceptor.IInterceptorSubject, bool> isOwner) { }
     }
@@ -623,7 +624,6 @@ namespace HomeBlaze.Services.Display
         WidgetTextWithoutPath = 4,
         CalculatedValue = 5,
     }
-    public interface ICalculatedValue { }
     public interface IValueMap
     {
         string? GetError();

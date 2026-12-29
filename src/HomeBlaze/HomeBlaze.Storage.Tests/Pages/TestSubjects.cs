@@ -791,7 +791,7 @@ public static partial class TestNesting
     }
 }
 
-/// <summary>Repeats the value at a path in a dynamic derived property that it adds when it attaches, as a virtual subject does.</summary>
+/// <summary>Follows the value at a path as the render of a page does, and publishes it as a dynamic derived property.</summary>
 [InterceptorSubject]
 public partial class TestRelay : IConfigurable, ILifecycleHandler
 {
@@ -812,7 +812,7 @@ public partial class TestRelay : IConfigurable, ILifecycleHandler
         if (ReferenceEquals(change.Subject, this) && change.IsContextAttach &&
             this.TryGetRegisteredSubject() is { } registered && registered.TryGetProperty("Output") is null)
         {
-            registered.AddDerivedProperty("Output", typeof(decimal?), _ => _pathResolver.ResolveScopedValue(Path!, PathStyle.Canonical, this) as decimal?);
+            registered.AddDerivedProperty("Output", typeof(decimal?), _ => _pathResolver.ResolveScopedDisplayableProperty(Path!, PathStyle.Canonical, this)?.GetValue() as decimal?);
         }
     }
 }
@@ -845,6 +845,23 @@ public sealed class TestLogin
 {
     [Configuration(IsSecret = true)]
     public string Password { get; set; } = "hidden";
+}
+
+/// <summary>Has a state whose getter runs an action, such as a change of the graph while a value is calculated.</summary>
+[InterceptorSubject]
+public partial class TestTrigger
+{
+    public Action? OnRead { get; set; }
+
+    [State]
+    public decimal Reading
+    {
+        get
+        {
+            OnRead?.Invoke();
+            return 1;
+        }
+    }
 }
 
 /// <summary>Counts how often the getter of a state runs.</summary>

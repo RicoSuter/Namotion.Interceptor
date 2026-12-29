@@ -16,17 +16,8 @@ internal sealed class CalculatedValueNode(CalculatedValue value, ParsedCalculati
     /// <summary>The way from the value back to itself, or null.</summary>
     public string? Circle { get; set; }
 
-    public bool HasResult { get; private set; }
+    /// <summary>Whether the evaluation has reached the value. Until it is calculated its result is missing.</summary>
+    public bool IsEvaluated { get; set; }
 
-    public object? Result { get; private set; }
-
-    /// <summary>The number of values in the longest row that the evaluation of the result took.</summary>
-    public int RowLength { get; private set; }
-
-    public void SetResult(object? result, int rowLength)
-    {
-        Result = result;
-        RowLength = rowLength;
-        HasResult = true;
-    }
+    public object? Result { get; set; }
 }

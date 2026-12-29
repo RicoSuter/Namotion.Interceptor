@@ -175,6 +175,21 @@ public class CalculatedValueTests : IAsyncLifetime
     }
 
     [Fact]
+    public void WhenACellOfATableShowsAValue_ThenItIsCalculated()
+    {
+        // Arrange
+        var card = new Card(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
+        var resolver = new SubjectPathResolver(((IInterceptorSubject)card).Context, () => card);
+        card.Content = new CalculatedValue(resolver) { Expression = "20 + 1", Unit = StateUnit.Watt };
+
+        // Act
+        var reading = ValueReader.ReadProperty(resolver, card.Content, nameof(CalculatedValue.Value), valueMap: null, timeZone: null);
+
+        // Assert
+        Assert.Equal("21 W", reading.Text);
+    }
+
+    [Fact]
     public async Task WhenTheEditedExpressionUsesTheValueItself_ThenTheEditorShowsTheCircleAndCanSave()
     {
         // Arrange

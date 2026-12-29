@@ -87,7 +87,7 @@ public static class SubjectPathResolverScopeExtensions
     /// <summary>
     /// Resolves a property for showing its value, for example in a page expression or a value widget: the same as
     /// <see cref="ResolveScopedProperty"/>, except that a property that is not
-    /// <see cref="SubjectRegistryExtensions.IsDisplayable"/>, such as a secret configuration property, resolves to null,
+    /// <see cref="SubjectRegistryExtensions.IsRenderable"/>, such as a secret configuration property, resolves to null,
     /// as if it did not exist.
     /// </summary>
     public static RegisteredSubjectProperty? ResolveScopedDisplayableProperty(
@@ -96,17 +96,17 @@ public static class SubjectPathResolverScopeExtensions
         PathStyle style,
         IInterceptorSubject from)
     {
-        return resolver.ResolveScopedProperty(path, style, from).AsDisplayable();
+        return resolver.ResolveScopedProperty(path, style, from).AsRenderable();
     }
 
     /// <summary>
-    /// Resolves the value for display of the property that <see cref="ResolveScopedDisplayableProperty"/> finds for the
-    /// path, so the value of a property that is not displayable is never returned.
+    /// Resolves the value of the property that <see cref="ResolveScopedProperty"/> finds for the path, for a subject that takes
+    /// the path from its configuration. A property that is not <see cref="SubjectRegistryExtensions.IsDisplayable"/> gives null.
     /// </summary>
     public static object? ResolveScopedValue(
         this SubjectPathResolver resolver,
         string path,
         PathStyle style,
         IInterceptorSubject from) =>
-        resolver.ResolveScopedDisplayableProperty(path, style, from)?.GetValue();
+        resolver.ResolveScopedProperty(path, style, from).AsDisplayable()?.GetValue();
 }

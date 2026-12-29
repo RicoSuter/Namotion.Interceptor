@@ -5,9 +5,6 @@ namespace HomeBlaze.Components.Calculations;
 /// times is calculated once. It follows every path of the expressions from one value to the next, also one in a branch that is not
 /// evaluated right now, so that the same expressions always give the same error.
 /// </summary>
-/// <remarks>
-/// For one evaluation and the ones it starts itself. A value that another subject reads starts a graph of its own.
-/// </remarks>
 internal sealed class CalculatedValueGraph
 {
     /// <summary>The number of calculated values that can use each other in a row, which bounds the stack of an evaluation.</summary>
@@ -24,7 +21,7 @@ internal sealed class CalculatedValueGraph
     /// <param name="calculation">Its calculation, which can be another one than the value has.</param>
     public CalculatedValueGraph(CalculatedValue value, ParsedCalculation calculation)
     {
-        _root = new CalculatedValueNode(value, calculation);
+        _root = new CalculatedValueNode(value, calculation) { IsEvaluated = true };
         _nodes.Add(value, _root);
     }
 
@@ -44,27 +41,21 @@ internal sealed class CalculatedValueGraph
     }
 
     /// <summary>Gets the result of a value that an evaluation of this graph uses, or null when it is missing.</summary>
-    public object? GetResult(CalculatedValue value, CalculatedValueEvaluation reader)
+    public object? GetResult(CalculatedValue value)
     {
         var node = GetNode(value);
-        if (node.HasResult)
+        if (!node.IsEvaluated)
         {
-            return reader.Enter(value, node.RowLength) is null ? node.Result : null;
+            // Set first: a path can lead somewhere else than in the search for circles when another thread changes the page
+            // meanwhile, and an evaluation that comes back to a value would never end.
+            node.IsEvaluated = true;
+            if (node.Calculation.Expression is { } expression && FindCircle(node) is null)
+            {
+                node.Result = value.Evaluate(expression, this);
+            }
         }
 
-        if (node.Calculation.Expression is not { } expression || FindCircle(node) is not null)
-        {
-            return null;
-        }
-
-        // Not kept with an error: each value that reads it must evaluate it again to find that it is on the same circle.
-        var result = value.Evaluate(expression, this, out var rowLength, out var error);
-        if (error is null)
-        {
-            node.SetResult(result, rowLength);
-        }
-
-        return result;
+        return node.Result;
     }
 
     private CalculatedValueNode GetNode(CalculatedValue value)

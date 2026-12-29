@@ -47,4 +47,10 @@ public class StateMetadata
     /// Whether history records the value, when its type can be recorded.
     /// </summary>
     public bool IsHistorized { get; init; } = true;
+
+    /// <summary>
+    /// Whether a change of the value is published. Set to false for a value that is calculated on each read: only pages, which
+    /// follow the sources of what they show, can then read it, and for every other reader the property does not exist.
+    /// </summary>
+    public bool PublishesChanges { get; init; } = true;
 }

@@ -80,6 +80,7 @@ public class CalculatedValueLeakTests
         "\n",
         Calculate("double", "/Meter/Power * 2"),
         Calculate("sum", $"double/Value + {round}"),
+        Relay("reader", "sum/Value"),
         "<p>[{{ sum/Value }}] {{ /Meter/Power }}</p>");
 
     // Not inlined, like the others below, so that no local of the caller keeps an instance alive.
@@ -90,7 +91,8 @@ public class CalculatedValueLeakTests
         references?.AddRange([
             new WeakReference(page.Children),
             new WeakReference(FindValue(page, "double")),
-            new WeakReference(FindValue(page, "sum"))]);
+            new WeakReference(FindValue(page, "sum")),
+            new WeakReference(Find<TestRelay>(page, "reader"))]);
 
         return string.Concat(MarkdownMarkup.GetRenderSegments(page.Children).Select(segment => segment.GetMarkup(null, view)));
     }

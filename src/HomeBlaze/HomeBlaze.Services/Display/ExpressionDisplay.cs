@@ -211,14 +211,9 @@ public static class ExpressionDisplay
     /// <summary>Gets what is wrong with the pipes and variables of an expression where it stands, or null.</summary>
     public static string? Check(ParsedExpression expression, ExpressionUse use)
     {
-        if (use == ExpressionUse.CaseCondition && expression.Pipes.Length > 0)
+        if (expression.Pipes.Length > 0 && use is (ExpressionUse.CaseCondition or ExpressionUse.CalculatedValue))
         {
-            return "A condition takes no pipes";
-        }
-
-        if (use == ExpressionUse.CalculatedValue && expression.Pipes.Length > 0)
-        {
-            return "A calculated value takes no pipes";
+            return use == ExpressionUse.CaseCondition ? "A condition takes no pipes" : "A calculated value takes no pipes";
         }
 
         for (var index = 0; index < expression.Pipes.Length; index++)

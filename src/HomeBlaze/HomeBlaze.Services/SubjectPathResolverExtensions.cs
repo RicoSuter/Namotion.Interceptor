@@ -31,7 +31,7 @@ public static class SubjectPathResolverExtensions
     /// <summary>
     /// Resolves a property for showing its value, relative to a subject itself and not to the page that holds it: the last
     /// segment of the path is the property name, and the part before it is resolved from <paramref name="from"/>. A property
-    /// that is not <see cref="SubjectRegistryExtensions.IsDisplayable"/> resolves to null.
+    /// that is not <see cref="SubjectRegistryExtensions.IsRenderable"/> resolves to null.
     /// </summary>
     public static RegisteredSubjectProperty? ResolveDisplayablePropertyFrom(
         this SubjectPathResolver resolver,
@@ -47,7 +47,7 @@ public static class SubjectPathResolverExtensions
         }
 
         var owner = lastSlash < 0 ? from : resolver.ResolveSubject(lastSlash == 0 ? "/" : path[..lastSlash], style, from);
-        return owner?.TryGetRegisteredProperty(name).AsDisplayable();
+        return owner?.TryGetRegisteredProperty(name).AsRenderable();
     }
 
     /// <summary>
