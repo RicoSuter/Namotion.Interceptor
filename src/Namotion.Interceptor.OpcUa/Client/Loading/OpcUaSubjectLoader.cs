@@ -426,7 +426,7 @@ internal sealed class OpcUaSubjectLoader
 
     /// <returns>
     /// The subject the level below loads for this reference, or null when another path in this
-    /// load already produced the node's subject and loads it.
+    /// load already produced the node's subject and loads it, or the application changes the property.
     /// </returns>
     private async Task<IInterceptorSubject?> PrepareSubjectReferenceAsync(
         RegisteredSubjectProperty property,
@@ -437,11 +437,6 @@ internal sealed class OpcUaSubjectLoader
     {
         // Read before the children, so that a write in between shows up as a changed value.
         var currentValue = property.GetValue();
-        if (context.TryGetSharedSubject(resolvedNodeId, property.Reference) is { } reusedSubject)
-        {
-            context.QueueBinding(property, currentValue, reusedSubject);
-            return null;
-        }
 
         // Read from the current registration: a detach clears the children of this one for good.
         if (property.Reference.TryGetRegisteredProperty()?.Children is not { } existingChildren)
@@ -449,7 +444,23 @@ internal sealed class OpcUaSubjectLoader
             return null;
         }
 
+        // A write stores its value before it takes the lifecycle lock to update the children. A binding queued now
+        // would take the value of the application for the one to replace.
         var existingSubject = existingChildren.IsEmpty ? null : existingChildren[0].Subject;
+        if (!ReferenceEquals(currentValue, existingSubject))
+        {
+            _logger.LogWarning(
+                "Skipping OPC UA child '{BrowseName}' (NodeId: {NodeId}): the application is setting {Subject}.{Property}. Its subject is not monitored.",
+                nodeReference.BrowseName.Name, nodeReference.NodeId, property.Subject.GetType().Name, property.Name);
+            return null;
+        }
+
+        if (context.TryGetSharedSubject(resolvedNodeId, property.Reference) is { } reusedSubject)
+        {
+            context.QueueBinding(property, currentValue, reusedSubject);
+            return null;
+        }
+
         var subjectToLoad = existingSubject
             ?? await _configuration.SubjectFactory.CreateSubjectAsync(property, nodeReference, context.Session, context.CancellationToken).ConfigureAwait(false);
 

@@ -1,7 +1,9 @@
 using System.Reflection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.Dynamic;
+using Namotion.Interceptor.Interceptors;
 using Namotion.Interceptor.OpcUa.Client;
 using Namotion.Interceptor.OpcUa.Client.Connection;
 using Namotion.Interceptor.OpcUa.Tests.Integration.Testing;
@@ -271,6 +273,36 @@ public class SubjectDetachDuringLoadTests
     }
 
     [Fact]
+    public async Task WhenAWriteOfTheApplicationIsStoredButNotAttachedYetDuringALoad_ThenItsSubjectIsKept()
+    {
+        // Arrange: the write is stopped after it stored the address and before the lifecycle attaches it.
+        var graph = new PersonInGraph();
+        await using var client = new ConnectedClient(graph.Person, ["Machine", "People", "People[0]"]);
+        var address = new TestAddress();
+        var stored = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        graph.WriteHook.AfterStore = value =>
+        {
+            if (ReferenceEquals(value, address))
+            {
+                stored.TrySetResult();
+                loaded.Task.Wait(TestTimeouts.Default);
+            }
+        };
+        var write = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => graph.Person.Address = address);
+        await stored.Task.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        await client.LoadAsync().WaitAsync(TestTimeouts.Default);
+        loaded.TrySetResult();
+        await write.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Same(address, graph.Person.Address);
+        Assert.Same(address, Assert.Single(graph.Registry.KnownSubjects.Keys.OfType<TestAddress>()));
+    }
+
+    [Fact]
     public async Task WhenABrowseFailsAndTheLoadIsRetried_ThenOnlyTheRetryAssignsTheNewChild()
     {
         // Arrange
@@ -379,6 +411,7 @@ public class SubjectDetachDuringLoadTests
         public PersonInGraph()
         {
             var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithLifecycle();
+            context.AddService(WriteHook);
             _top = new DynamicSubject(context);
             object? machine = null;
             _machineProperty = _top.TryGetRegisteredSubject()!.AddProperty(
@@ -399,6 +432,8 @@ public class SubjectDetachDuringLoadTests
 
         public TestPerson Person { get; } = new() { Address = null };
 
+        public WriteHook WriteHook { get; } = new();
+
         public ISubjectRegistry Registry { get; }
 
         public LifecycleInterceptor Lifecycle { get; }
@@ -410,6 +445,19 @@ public class SubjectDetachDuringLoadTests
         public void DetachPerson() => _machine.People = [];
 
         public void DetachAncestor() => _machineProperty.SetValue(null);
+    }
+
+    [RunsAfter(typeof(LifecycleInterceptor))]
+    private sealed class WriteHook : IWriteInterceptor
+    {
+        /// <summary>Called with a value that is stored and that the lifecycle has not processed yet.</summary>
+        public Action<object?>? AfterStore { get; set; }
+
+        public void WriteProperty<TProperty>(ref PropertyWriteContext<TProperty> context, WriteInterceptionDelegate<TProperty> next)
+        {
+            next(ref context);
+            AfterStore?.Invoke(context.NewValue);
+        }
     }
 
     private sealed class RequestHold
