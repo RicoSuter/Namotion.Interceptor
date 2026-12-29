@@ -1,0 +1,11 @@
+using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.OpcUa.Attributes;
+
+namespace Namotion.Interceptor.OpcUa.Tests.Client.Models;
+
+[InterceptorSubject]
+public partial class RollbackReferenceParent
+{
+    [OpcUaNode("Child")]
+    public partial RollbackCollectionItem? Child { get; set; }
+}

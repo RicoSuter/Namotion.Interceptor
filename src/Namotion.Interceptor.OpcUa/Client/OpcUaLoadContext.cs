@@ -312,7 +312,7 @@ internal sealed class OpcUaLoadContext : IDisposable
                 if (!IsSameValue(property.GetValue(), expectedValue))
                 {
                     _logger.LogWarning(
-                        "Keeping the value that the application set for {Subject}.{Property} during the load. Its subjects are loaded with the next load.",
+                        "Keeping the value that the application set for {Subject}.{Property} during the load. Subjects in it that the load does not know are not monitored.",
                         property.Subject.GetType().Name, property.Name);
                     continue;
                 }

@@ -159,7 +159,7 @@ internal sealed class OpcUaSubjectLoader
             if (resolved is null)
             {
                 _logger.LogWarning(
-                    "Skipping subject '{Subject}' (NodeId: {NodeId}): the namespace URI is not registered in the session's NamespaceTable. Its properties keep their current values and the next load reloads it.",
+                    "Skipping subject '{Subject}' (NodeId: {NodeId}): the namespace URI is not registered in the session's NamespaceTable. Its properties keep their current values and are not monitored.",
                     subject.GetType().Name, node.NodeId);
                 continue;
             }
@@ -177,7 +177,7 @@ internal sealed class OpcUaSubjectLoader
             if (!browseResults.ContainsKey(nodeId))
             {
                 _logger.LogWarning(
-                    "Skipping subject '{Subject}' (NodeId: {NodeId}): its browse did not complete this load. Its properties keep their current values and the next load reloads it.",
+                    "Skipping subject '{Subject}' (NodeId: {NodeId}): its browse did not complete. Its properties keep their current values and are not monitored.",
                     subject.GetType().Name, nodeId);
             }
             // Read after the browse, because a detach and attach meanwhile replaces the registration.
@@ -280,7 +280,7 @@ internal sealed class OpcUaSubjectLoader
         {
             // Missing entry = browse returned a bad status (BrowseNodesAsync deliberately
             // omits failed NodeIds so they aren't cached). Leave unset; TryCreateDynamicProperty
-            // logs "Could not infer type" and skips, and the next load gets to retry.
+            // logs "Could not infer type" and skips.
             if (objectBrowseResults.TryGetValue(nodeId, out var children))
             {
                 objectTypeMap[nodeId] = await _configuration.TypeResolver!
@@ -572,9 +572,9 @@ internal sealed class OpcUaSubjectLoader
             {
                 // Missing entry = the browse failed with a permanent bad status (transient
                 // failures abort the whole load). Keep the property's current items rather
-                // than overwriting them with an empty container; the next load retries.
+                // than overwriting them with an empty container.
                 _logger.LogWarning(
-                    "Skipping OPC UA collection or dictionary '{Subject}.{Property}' (NodeId: {NodeId}): browse failed this load; existing items are preserved.",
+                    "Skipping OPC UA collection or dictionary '{Subject}.{Property}' (NodeId: {NodeId}): its browse did not complete. Its existing items are kept and not monitored.",
                     property.Subject.GetType().Name, property.Name, nodeId);
                 continue;
             }

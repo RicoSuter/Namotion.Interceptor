@@ -42,6 +42,7 @@ public static class SubjectFactoryExtensions
     /// <summary>
     /// Gets the key and value types of a dictionary property type.
     /// </summary>
+    /// <exception cref="NotSupportedException"><paramref name="propertyType"/> is not a dictionary, or it does not name exactly one pair of key and value types.</exception>
     public static (Type Key, Type Value) GetDictionaryKeyAndValueTypes(this Type propertyType)
     {
         // The dictionary shape returns a key or throws, so the shared lookup's nullable key is never null here.

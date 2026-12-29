@@ -255,8 +255,8 @@ public abstract class SubjectSourceBase : SubjectConnectorBase, ISubjectSource
                     // Caps the window's memory at the retry queue's size; the subscription itself is
                     // unbounded. Starts only after StartListeningAsync, because ownership is established in
                     // there and the drain discards what it cannot attribute, which leaves the longer leg
-                    // unguarded rather than the shorter one: for OPC UA the browse runs inside that call and
-                    // takes minutes, while the load this wraps is a batched read. Covering it needs an
+                    // unguarded rather than the shorter one: for OPC UA the browse of the address
+                    // space runs inside that call, while the load this wraps is a batched read. Covering it needs an
                     // ownership-neutral accumulator and an eviction contract to go with it.
                     using (var windowDrain = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken))
                     {

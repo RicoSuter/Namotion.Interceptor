@@ -32,7 +32,8 @@ public class OpcUaSubjectFactory
 
     /// <summary>
     /// Creates a subject for an element of a collection or dictionary property.
-    /// <paramref name="index"/> is the integer index for collections or the string key for dictionaries.
+    /// <paramref name="index"/> is the integer index for collections, or for dictionaries
+    /// the key converted to the key type of the dictionary.
     /// </summary>
     public virtual Task<IInterceptorSubject> CreateCollectionSubjectAsync(
         RegisteredSubjectProperty collectionProperty, ReferenceDescription node, object? index,

@@ -539,4 +539,69 @@ public class OpcUaSubjectLoaderBatchingTests : OpcUaSubjectLoaderTestsBase
         Assert.Contains(attr2bId, monitoredNodeIds);
         Assert.Equal(6, monitoredItems.Count);
     }
+
+    [Fact]
+    public async Task WhenMaxReferencesPerNodeIsConfigured_ThenEveryBrowseOfTheConnectRequestsIt()
+    {
+        // Arrange
+        var machineId = new NodeId("Machine", 2);
+        var mockSession = CreateMockSession();
+        SetupBrowseAsync(mockSession, new Dictionary<NodeId, ReferenceDescription[]>
+        {
+            [ObjectIds.ObjectsFolder] = [CreateObjectReferenceDescription("Machine", machineId)]
+        });
+        var subject = new DynamicSubject(CreateSubjectContext());
+        var (loader, _, _) = CreateLoaderFor(subject, maxReferencesPerNode: 7, rootPath: ["Machine"]);
+
+        // Act
+        var rootNode = await loader.GetRootNodeAsync(mockSession.Object, CancellationToken.None);
+        await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
+
+        // Assert: one browse looks the root node up, one loads it.
+        var requested = mockSession.Invocations
+            .Where(invocation => invocation.Method.Name == nameof(ISession.BrowseAsync))
+            .Select(invocation => (uint)invocation.Arguments[2]);
+        Assert.Equal([7u, 7u], requested);
+    }
+
+    [Fact]
+    public async Task WhenMaxBrowseContinuationRoundsIsConfigured_ThenTheLoadStopsPagingAfterThatManyRounds()
+    {
+        // Arrange
+        var rootId = new NodeId(1, 0);
+        var mockSession = CreateMockSession();
+        SetupBrowseAsyncPagingForever(mockSession, [], rootId);
+        var subject = new DynamicSubject(CreateSubjectContext());
+        var (loader, _, _) = CreateLoaderFor(subject, maxBrowseContinuationRounds: 3);
+
+        // Act
+        await loader.LoadSubjectAsync(subject, CreateTestReferenceDescription("Root", rootId), mockSession.Object, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(3, CountBrowseNextRounds(mockSession));
+    }
+
+    [Fact]
+    public async Task WhenANodeOfTheRootPathReachesTheRoundLimit_ThenTheConnectFails()
+    {
+        // Arrange
+        var mockSession = CreateMockSession();
+        SetupBrowseAsyncPagingForever(
+            mockSession,
+            new Dictionary<NodeId, ReferenceDescription[]>
+            {
+                [ObjectIds.ObjectsFolder] = [CreateObjectReferenceDescription("Machine", new NodeId("Machine", 2))]
+            },
+            ObjectIds.ObjectsFolder);
+        var subject = new DynamicSubject(CreateSubjectContext());
+        var (loader, _, _) = CreateLoaderFor(subject, maxBrowseContinuationRounds: 3, rootPath: ["Machine"]);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => loader.GetRootNodeAsync(mockSession.Object, CancellationToken.None));
+        Assert.Equal(3, CountBrowseNextRounds(mockSession));
+    }
+
+    private static int CountBrowseNextRounds(Mock<ISession> mockSession) =>
+        mockSession.Invocations.Count(invocation =>
+            invocation.Method.Name == nameof(ISession.BrowseNextAsync) && invocation.Arguments[1] is false);
 }

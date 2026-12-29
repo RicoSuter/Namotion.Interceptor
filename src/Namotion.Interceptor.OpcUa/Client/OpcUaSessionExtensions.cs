@@ -329,7 +329,7 @@ internal static class OpcUaSessionExtensions
                 if (++round > maxContinuationRounds)
                 {
                     logger.LogWarning(
-                        "Aborting BrowseNext after {MaxRounds} rounds with {Remaining} continuation points still pending. Possible server bug.",
+                        "Aborting BrowseNext after {MaxRounds} rounds with {Remaining} continuation points still pending. Their nodes are left out; raise MaxBrowseContinuationRounds if the server needs more rounds for them.",
                         maxContinuationRounds, current.Count);
 
                     // Those nodes are still mid-pagination, so what was collected is a prefix of

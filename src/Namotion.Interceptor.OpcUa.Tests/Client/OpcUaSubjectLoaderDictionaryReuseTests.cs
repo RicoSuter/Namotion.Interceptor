@@ -1,6 +1,5 @@
 using Moq;
-using Namotion.Interceptor.Attributes;
-using Namotion.Interceptor.OpcUa.Attributes;
+using Namotion.Interceptor.OpcUa.Tests.Client.Models;
 using Namotion.Interceptor.Registry.Abstractions;
 using Opc.Ua;
 
@@ -234,24 +233,4 @@ public class OpcUaSubjectLoaderDictionaryReuseTests : OpcUaSubjectLoaderTestsBas
         Assert.NotNull(container.Items);
         Assert.Equal(["Pump[1]", "Valve[1]", "a"], container.Items.Keys.Order(StringComparer.Ordinal));
     }
-}
-
-[InterceptorSubject]
-public partial class StringKeyDictionaryContainer
-{
-    [OpcUaNode("Items")]
-    public partial IReadOnlyDictionary<string, DictionaryReuseItem>? Items { get; set; }
-}
-
-[InterceptorSubject]
-public partial class DictionaryReuseContainer
-{
-    [OpcUaNode("Items")]
-    public partial IReadOnlyDictionary<int, DictionaryReuseItem> Items { get; set; }
-}
-
-[InterceptorSubject]
-public partial class DictionaryReuseItem
-{
-    public partial string Name { get; set; }
 }

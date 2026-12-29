@@ -1,10 +1,10 @@
 using System.Reactive.Concurrency;
 using Microsoft.Extensions.Logging.Abstractions;
-using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.Dynamic;
 using Namotion.Interceptor.OpcUa.Attributes;
 using Namotion.Interceptor.OpcUa.Client;
+using Namotion.Interceptor.OpcUa.Tests.Client.Models;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Testing;
@@ -1299,81 +1299,4 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
             return base.CreateCollectionSubjectAsync(collectionProperty, node, index, session, cancellationToken);
         }
     }
-}
-
-[InterceptorSubject]
-public partial class RollbackCollectionRoot
-{
-    [OpcUaNode("Parent")]
-    public partial RollbackCollectionParent? Parent { get; set; }
-}
-
-[InterceptorSubject]
-public partial class RollbackCollectionParent
-{
-    [OpcUaNode("Items")]
-    public partial RollbackCollectionItem[]? Items { get; set; }
-}
-
-[InterceptorSubject]
-public partial class RollbackCollectionItem
-{
-    [OpcUaNode("Value")]
-    public partial double Value { get; set; }
-}
-
-[InterceptorSubject]
-public partial class RollbackReferenceRoot
-{
-    [OpcUaNode("Parent")]
-    public partial RollbackReferenceParent? Parent { get; set; }
-}
-
-[InterceptorSubject]
-public partial class RollbackReferenceParent
-{
-    [OpcUaNode("Child")]
-    public partial RollbackCollectionItem? Child { get; set; }
-}
-
-[InterceptorSubject]
-public partial class RollbackLatePhaseRoot
-{
-    [OpcUaNode("Parent")]
-    public partial RollbackLatePhaseParent? Parent { get; set; }
-}
-
-[InterceptorSubject]
-public partial class RollbackLatePhaseParent
-{
-    [OpcUaNode("Items")]
-    public partial RollbackCollectionItem[]? Items { get; set; }
-
-    /// <summary>
-    /// A plain value property alongside the collection. Its node is browsed by the attribute
-    /// phase, which is the last phase of the level and so runs after the collection has bound.
-    /// </summary>
-    [OpcUaNode("Status")]
-    public partial double Status { get; set; }
-}
-
-[InterceptorSubject]
-public partial class RollbackDictionaryRoot
-{
-    [OpcUaNode("Parent")]
-    public partial RollbackDictionaryParent? Parent { get; set; }
-}
-
-[InterceptorSubject]
-public partial class RollbackDictionaryParent
-{
-    [OpcUaNode("Entries")]
-    public partial IReadOnlyDictionary<string, RollbackCollectionItem>? Entries { get; set; }
-}
-
-[InterceptorSubject]
-public partial class BindingOrderRoot
-{
-    [OpcUaNode("Items")]
-    public partial RollbackReferenceParent[]? Items { get; set; }
 }

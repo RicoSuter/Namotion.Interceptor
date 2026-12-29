@@ -86,7 +86,7 @@ internal sealed class OpcUaAttributeLoader
             if (++traversal > _configuration.MaxAttributeTraversalDepth)
             {
                 _logger.LogWarning(
-                    "Aborting attribute traversal after {MaxTraversals} levels with {Remaining} entries still pending. Possible cycle in address space or attribute registration.",
+                    "Aborting attribute traversal after {MaxTraversals} levels with {Remaining} entries still pending, which are left out. Raise MaxAttributeTraversalDepth unless the address space has a cycle.",
                     _configuration.MaxAttributeTraversalDepth, currentRound.Count);
                 break;
             }

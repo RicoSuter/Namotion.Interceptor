@@ -65,7 +65,9 @@ public class OpcUaSubjectLoaderTestsBase
         OpcUaTypeResolver? typeResolver = null,
         int? maxAttributeTraversalDepth = null,
         OpcUaSubjectFactory? subjectFactory = null,
-        int? maxBrowseContinuationRounds = null)
+        int? maxBrowseContinuationRounds = null,
+        uint? maxReferencesPerNode = null,
+        string[]? rootPath = null)
     {
         var config = new OpcUaClientConfiguration
         {
@@ -77,7 +79,9 @@ public class OpcUaSubjectLoaderTestsBase
             ShouldAddDynamicAttribute = shouldAddDynamicAttributes,
             DefaultNamespaceUri = BaseConfiguration.DefaultNamespaceUri,
             MaxAttributeTraversalDepth = maxAttributeTraversalDepth ?? BaseConfiguration.MaxAttributeTraversalDepth,
-            MaxBrowseContinuationRounds = maxBrowseContinuationRounds ?? BaseConfiguration.MaxBrowseContinuationRounds
+            MaxBrowseContinuationRounds = maxBrowseContinuationRounds ?? BaseConfiguration.MaxBrowseContinuationRounds,
+            MaxReferencesPerNode = maxReferencesPerNode ?? BaseConfiguration.MaxReferencesPerNode,
+            RootPath = rootPath
         };
 
         var source = new OpcUaSubjectClientSource(subject, config, NullLogger<OpcUaSubjectClientSource>.Instance);

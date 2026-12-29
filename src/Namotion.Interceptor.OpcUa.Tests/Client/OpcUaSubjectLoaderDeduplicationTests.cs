@@ -1,7 +1,7 @@
-using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Dynamic;
 using Namotion.Interceptor.OpcUa.Attributes;
+using Namotion.Interceptor.OpcUa.Tests.Client.Models;
+using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Opc.Ua;
 using Opc.Ua.Client;
@@ -724,28 +724,4 @@ public class OpcUaSubjectLoaderDeduplicationTests : OpcUaSubjectLoaderTestsBase
         var newSubjects = registry.KnownSubjects.Keys.Except(preLoadKeys).ToArray();
         Assert.Single(newSubjects);
     }
-}
-
-[InterceptorSubject]
-public partial class DuplicateSubjectReferenceContainer
-{
-    [OpcUaNode("Device")]
-    public partial DictionaryReuseItem? Device { get; set; }
-}
-
-[InterceptorSubject]
-public partial class IdentifiedNodeContainer
-{
-    [OpcUaNode("State", NodeIdentifier = "5002")]
-    public partial double State { get; set; }
-
-    [OpcUaNode("Device", NodeIdentifier = "6002")]
-    public partial DictionaryReuseItem? Device { get; set; }
-}
-
-[InterceptorSubject]
-public partial class DuplicateCollectionContainer
-{
-    [OpcUaNode("Items")]
-    public partial DictionaryReuseItem[]? Items { get; set; }
 }
