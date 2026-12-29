@@ -27,8 +27,7 @@ internal sealed class OpcUaLoadContext : IDisposable
     private readonly LifecycleInterceptor _lifecycle;
     private readonly ILogger _logger;
     private readonly Dictionary<NodeId, IReadOnlyList<ReferenceDescription>> _browseCache = new();
-    private readonly List<(PropertyReference Property, NodeId NodeId)> _pendingClaims = new();
-    private readonly Dictionary<PropertyReference, int> _pendingClaimIndices = new(PropertyReference.Comparer);
+    private readonly OrderedDictionary<PropertyReference, NodeId> _pendingClaims = new(PropertyReference.Comparer);
     private readonly List<(RegisteredSubjectProperty Property, object? ExpectedValue, object? Value)> _pendingBindings = new();
     private readonly List<(IInterceptorSubject Subject, IInterceptorSubjectContext ParentContext)> _stagedSubjects = new();
     private readonly Dictionary<NodeId, IInterceptorSubject> _subjectsByNodeId = new();
@@ -72,45 +71,25 @@ internal sealed class OpcUaLoadContext : IDisposable
         return Session.DistinctByResolvedNodeId(references, _logger);
     }
 
-    public async Task<Dictionary<NodeId, IReadOnlyList<ReferenceDescription>>> BrowseAsync(
-        IReadOnlyCollection<NodeId> nodeIds)
+    /// <summary>
+    /// Browses the nodes that this load has not browsed yet, and returns the children of every node browsed so far.
+    /// A node whose browse did not complete is missing.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<NodeId, IReadOnlyList<ReferenceDescription>>> BrowseAsync(IEnumerable<NodeId> nodeIds)
     {
-        var view = new Dictionary<NodeId, IReadOnlyList<ReferenceDescription>>(nodeIds.Count);
-        List<NodeId>? missing = null;
-        foreach (var nodeId in nodeIds)
-        {
-            if (view.ContainsKey(nodeId))
-            {
-                continue;
-            }
+        var results = await Session.BrowseNodesAsync(
+            nodeIds.Where(nodeId => !_browseCache.ContainsKey(nodeId)),
+            _configuration.MaxReferencesPerNode,
+            _configuration.MaxBrowseContinuationRounds,
+            _logger,
+            CancellationToken).ConfigureAwait(false);
 
-            if (_browseCache.TryGetValue(nodeId, out var cached))
-            {
-                view[nodeId] = cached;
-            }
-            else
-            {
-                (missing ??= new List<NodeId>(nodeIds.Count)).Add(nodeId);
-            }
+        foreach (var (nodeId, references) in results)
+        {
+            _browseCache[nodeId] = references;
         }
 
-        if (missing is { Count: > 0 })
-        {
-            var results = await Session.BrowseNodesAsync(
-                missing,
-                _configuration.MaxReferencesPerNode,
-                _configuration.MaxBrowseContinuationRounds,
-                _logger,
-                CancellationToken).ConfigureAwait(false);
-
-            foreach (var (nodeId, refs) in results)
-            {
-                _browseCache[nodeId] = refs;
-                view[nodeId] = refs;
-            }
-        }
-
-        return view;
+        return _browseCache;
     }
 
     /// <summary>
@@ -175,22 +154,14 @@ internal sealed class OpcUaLoadContext : IDisposable
     /// </summary>
     public void QueueClaim(PropertyReference property, NodeId nodeId)
     {
-        if (!_pendingClaimIndices.TryGetValue(property, out var index))
-        {
-            _pendingClaimIndices[property] = _pendingClaims.Count;
-            _pendingClaims.Add((property, nodeId));
-            return;
-        }
-
-        var existingNodeId = _pendingClaims[index].NodeId;
-        if (existingNodeId != nodeId)
+        if (!_pendingClaims.TryAdd(property, nodeId) && _pendingClaims[property] is var existingNodeId && existingNodeId != nodeId)
         {
             _logger.LogWarning(
                 "Duplicate claim for {Subject}.{Property} with different NodeId (existing: {ExistingNodeId}, new: {NewNodeId}). Keeping the one with the node identifier of the property, or else the smaller NodeId.",
                 property.Subject.GetType().Name, property.Name, existingNodeId, nodeId);
             if (IsPreferredNode(property.TryGetRegisteredProperty(), nodeId, existingNodeId, nodeId.CompareTo(existingNodeId) < 0))
             {
-                _pendingClaims[index] = (property, nodeId);
+                _pendingClaims[property] = nodeId;
             }
         }
     }

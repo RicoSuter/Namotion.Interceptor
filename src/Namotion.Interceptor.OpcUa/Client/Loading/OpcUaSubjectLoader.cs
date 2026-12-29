@@ -141,13 +141,12 @@ internal sealed class OpcUaSubjectLoader
 
     private async Task<(
         List<(IInterceptorSubject Subject, RegisteredSubject RegisteredSubject, NodeId NodeId)> ValidSubjects,
-        Dictionary<NodeId, IReadOnlyList<ReferenceDescription>> BrowseResults)>
+        IReadOnlyDictionary<NodeId, IReadOnlyList<ReferenceDescription>> BrowseResults)>
         FilterAndBrowseSubjectsAsync(
             IReadOnlyList<(ReferenceDescription Node, IInterceptorSubject Subject)> subjects,
             OpcUaLoadContext context)
     {
         var browsedSubjects = new List<(IInterceptorSubject Subject, NodeId NodeId)>(subjects.Count);
-        var subjectNodeIds = new List<NodeId>(subjects.Count);
 
         foreach (var (node, subject) in subjects)
         {
@@ -166,10 +165,9 @@ internal sealed class OpcUaSubjectLoader
             }
 
             browsedSubjects.Add((subject, resolved));
-            subjectNodeIds.Add(resolved);
         }
 
-        var browseResults = await context.BrowseAsync(subjectNodeIds).ConfigureAwait(false);
+        var browseResults = await context.BrowseAsync(browsedSubjects.Select(entry => entry.NodeId)).ConfigureAwait(false);
 
         var validSubjects = new List<(IInterceptorSubject Subject, RegisteredSubject RegisteredSubject, NodeId NodeId)>(browsedSubjects.Count);
         foreach (var (subject, nodeId) in browsedSubjects)
@@ -490,13 +488,8 @@ internal sealed class OpcUaSubjectLoader
             }
         }
 
-        if (nodeByChildSubject.Count == 0)
-        {
-            return;
-        }
+        var browseResults = await context.BrowseAsync(nodeByChildSubject.Values).ConfigureAwait(false);
 
-        var nodesToBrowse = new List<(NodeId NodeId, RegisteredSubject ChildSubject, RegisteredSubjectProperty? ValueProperty)>(nodeByChildSubject.Count);
-        var nodeIds = new HashSet<NodeId>(nodeByChildSubject.Count);
         foreach (var (childSubject, nodeId) in nodeByChildSubject)
         {
             var valueProperty = childSubject.TryGetValueProperty(_configuration.Mapper, _subject)?.Property;
@@ -504,14 +497,7 @@ internal sealed class OpcUaSubjectLoader
             {
                 context.QueueClaim(valueProperty.Reference, nodeId);
             }
-            nodesToBrowse.Add((nodeId, childSubject, valueProperty));
-            nodeIds.Add(nodeId);
-        }
 
-        var browseResults = await context.BrowseAsync(nodeIds).ConfigureAwait(false);
-
-        foreach (var (nodeId, childSubject, valueProperty) in nodesToBrowse)
-        {
             if (!browseResults.TryGetValue(nodeId, out var rawChildren))
             {
                 continue;
@@ -560,13 +546,7 @@ internal sealed class OpcUaSubjectLoader
             return;
         }
 
-        var nodeIds = new List<NodeId>(pendingContainers.Count);
-        foreach (var (_, nodeId, _) in pendingContainers)
-        {
-            nodeIds.Add(nodeId);
-        }
-
-        var browseResults = await context.BrowseAsync(nodeIds).ConfigureAwait(false);
+        var browseResults = await context.BrowseAsync(pendingContainers.Select(container => container.NodeId)).ConfigureAwait(false);
 
         foreach (var (property, nodeId, browseName) in pendingContainers)
         {

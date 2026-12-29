@@ -86,13 +86,7 @@ internal sealed class OpcUaAttributeLoader
         HashSet<(RegisteredSubjectProperty RootProperty, NodeId NodeId)> visitedNodeIds,
         OpcUaLoadContext context)
     {
-        var parentIds = new HashSet<NodeId>(currentRound.Count);
-        foreach (var entry in currentRound)
-        {
-            parentIds.Add(entry.NodeId);
-        }
-
-        var browseResults = await context.BrowseAsync(parentIds).ConfigureAwait(false);
+        var browseResults = await context.BrowseAsync(currentRound.Select(entry => entry.NodeId)).ConfigureAwait(false);
 
         var dynamicAttributeNodes = new List<DynamicAttributeNode>();
         var nextRound = new List<TraversalEntry>();

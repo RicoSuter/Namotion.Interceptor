@@ -50,20 +50,14 @@ internal static class OpcUaSessionExtensions
     /// </summary>
     public static async Task<Dictionary<NodeId, ReferenceDescriptionCollection>> BrowseNodesAsync(
         this ISession session,
-        IReadOnlyCollection<NodeId> nodeIds,
+        IEnumerable<NodeId> nodeIds,
         uint maxReferencesPerNode,
         int maxContinuationRounds,
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        var result = new Dictionary<NodeId, ReferenceDescriptionCollection>(nodeIds.Count);
-        if (nodeIds.Count == 0)
-        {
-            return result;
-        }
-
-        var uniqueNodeIds = new List<NodeId>(nodeIds.Count);
-        uniqueNodeIds.AddRange(nodeIds.Distinct());
+        var uniqueNodeIds = nodeIds.Distinct().ToList();
+        var result = new Dictionary<NodeId, ReferenceDescriptionCollection>(uniqueNodeIds.Count);
         await BrowseInBatchesAsync(session, uniqueNodeIds, int.MaxValue, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
         return result;
     }
