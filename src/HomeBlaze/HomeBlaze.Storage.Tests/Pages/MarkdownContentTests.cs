@@ -88,4 +88,26 @@ public class MarkdownContentTests
         // Assert
         Assert.Equal([false, true, true, true, true], page.Children.Items.Select((item, index) => ReferenceEquals(item, before[index])));
     }
+
+    // A lone carriage return anywhere makes every text of the page one that cannot be edited. A style block renders the same
+    // markup as the raw HTML it replaces.
+    [Theory]
+    [InlineData("First.\n\nSecond.", "First.\n\nSecond.\rThird.", HtmlSegmentStart.Source, null)]
+    [InlineData("<div class=\"note\"><p>First.</p>\n</div>", ":: {.note}\nFirst.\n::", HtmlSegmentStart.Source, "Style")]
+    public async Task WhenOnlyWhatATextStartsChanges_ThenItsSegmentIsReplacedAlthoughItsHtmlIsTheSame(
+        string before, string after, HtmlSegmentStart expectedStart, string? expectedKind)
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var page = await fixture.AddPageAsync("page.md", before);
+        var segment = Assert.IsType<HtmlSegment>(page.Children.Items[0]);
+
+        // Act
+        await fixture.UpdatePageAsync(page, after);
+
+        // Assert
+        var replaced = Assert.IsType<HtmlSegment>(page.Children.Items[0]);
+        Assert.Equal(segment.Html, replaced.Html);
+        Assert.Equal((expectedStart, expectedKind), (replaced.Start, replaced.Kind));
+    }
 }

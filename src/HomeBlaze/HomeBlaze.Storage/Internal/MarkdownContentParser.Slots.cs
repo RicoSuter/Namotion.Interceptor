@@ -319,6 +319,8 @@ public sealed partial class MarkdownContentParser
         return fragment;
     }
 
+    // No edit is known that keeps every item but changes a key. The keys are compared because the items alone do not tell: a
+    // key comes from the name or the position of a block, and a subject can be carried over by its block (see ReusableSubjects).
     private static bool HasSameChildren(MarkdownContent first, MarkdownContent second) =>
         first.Items.SequenceEqual(second.Items, ReferenceEqualityComparer.Instance) && first.Keys.SequenceEqual(second.Keys);
 
