@@ -456,9 +456,11 @@ public sealed partial class MarkdownContentParser
             : HtmlSegmentStart.Source;
         var kind = textBlock is null ? null : GetKind(textBlock);
 
-        var segment = existing is HtmlSegment reused && reused.IsCreatedFrom(html, blockStarts, start, kind)
-            ? reused
-            : new HtmlSegment(html, blockStarts, start, kind);
+        var segment = new HtmlSegment(html, blockStarts, start, kind);
+        if (existing is HtmlSegment reused && reused.HasSameContent(segment))
+        {
+            segment = reused;
+        }
 
         if (textBlock is not null)
         {

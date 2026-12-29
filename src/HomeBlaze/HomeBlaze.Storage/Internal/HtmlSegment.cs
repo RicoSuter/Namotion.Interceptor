@@ -15,8 +15,6 @@ namespace HomeBlaze.Storage.Internal;
 [DisplayName("Text")]
 public partial class HtmlSegment
 {
-    private readonly ImmutableArray<int> _blockStarts;
-
     /// <summary>Gets the HTML of the segment, joined from <see cref="Blocks"/>.</summary>
     public string Html => Blocks.Length == 1 ? Blocks[0] : string.Concat((IEnumerable<string>)Blocks);
 
@@ -46,7 +44,6 @@ public partial class HtmlSegment
     {
         Start = start;
         Kind = kind;
-        _blockStarts = blockStarts;
         if (blockStarts.IsDefaultOrEmpty)
         {
             Blocks = [html];
@@ -73,12 +70,12 @@ public partial class HtmlSegment
         Blocks = blocks.ToImmutable();
     }
 
-    /// <summary>Gets whether the constructor would create an equal segment with these arguments.</summary>
-    internal bool IsCreatedFrom(string html, ImmutableArray<int> blockStarts, HtmlSegmentStart start, string? kind) =>
-        Start == start &&
-        Kind == kind &&
-        _blockStarts.AsSpan().SequenceEqual(blockStarts.AsSpan()) &&
-        Html == html;
+    internal bool HasSameContent(HtmlSegment other) =>
+        Start == other.Start &&
+        Kind == other.Kind &&
+        StartsWithBlock == other.StartsWithBlock &&
+        EndsWithBlock == other.EndsWithBlock &&
+        Blocks.SequenceEqual(other.Blocks);
 }
 
 /// <summary>What an <see cref="HtmlSegment"/> starts among the top-level content of its page or block.</summary>
