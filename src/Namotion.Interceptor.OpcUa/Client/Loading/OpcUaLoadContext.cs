@@ -356,12 +356,10 @@ internal sealed class OpcUaLoadContext : IDisposable
     public void Dispose()
     {
         // Only a staged subject that nothing references is shed: every one after a failure, and after a commit the ones
-        // that the application kept from being bound. Deepest first; a subject bound to one that is shed is detached
-        // with it. The reasoning is in docs/design/opcua-client-loader.md.
-        for (var i = _stagedSubjects.Count - 1; i >= 0; i--)
+        // that the application kept from being bound. A subject bound to one that is shed is detached with it. The
+        // reasoning is in docs/design/opcua-client-loader.md.
+        foreach (var (subject, parentContext) in _stagedSubjects)
         {
-            var (subject, parentContext) = _stagedSubjects[i];
-
             // Under the lifecycle lock, since the application can attach the subject at any time.
             var isAttached = _lifecycle.TryRunWhileAttached(subject, () =>
             {

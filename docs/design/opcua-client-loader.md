@@ -34,13 +34,11 @@ The one mutation that cannot be deferred is the creation of dynamic properties a
 
 `OpcUaLoadContext.Dispose` keeps a reference count guard even though deferring the bindings means a staged subject normally has no references left on the failure path. Removing the link from a subject that a property still points at would break a graph invariant rather than restore one: the subject would be evicted from the registry while the model still referenced it, the next load would reuse it from `RegisteredSubjectProperty.Children` without re-staging it, and the loader would then skip it as unregistered, leaving the subtree unmonitored for good.
 
-The same applies after a commit, which leaves a staged subject unreferenced when the application detached its discovering parent or set the property it was meant for during the load. A subject of a detached parent no longer reaches the registry through that parent, so removing the link would leave it registered for good. `Dispose` links it to the root context first and detaches it through that.
+The same applies after a commit, which leaves a staged subject unreferenced when the application detached its discovering parent or set the property it was meant for during the load. A subject whose discovering parent was detached, by the application or by `Dispose` itself, no longer reaches the registry through that parent, so removing the link would leave it registered for good. `Dispose` links it to the root context first and detaches it through that, so the order in which it walks the staged subjects does not matter.
 
 A staged subject of a detached parent must not be bound to another parent that refers to the same node either: it is still attached through the dead link, so the binding would not attach it, and it would stay unregistered in the model. `Commit` throws in that case, and the repeated load no longer sees the detached parent.
 
 The reference count is checked under the lifecycle lock that also covers the removal, since the application can attach a staged subject again at any time once it was bound.
-
-`Dispose` walks the staged subjects deepest first because a nested one reaches the lifecycle interceptor through its parent's fallback chain, so removing the parent's link first would cut the child off from the handler that has to see its detach.
 
 ## A detach never waits for a load
 
