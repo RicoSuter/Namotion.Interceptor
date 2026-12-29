@@ -58,13 +58,17 @@ public class LinkDiagnosticsReaderTests
         await WaitForConnectReadsAsync(controller);
         var node = controller.Nodes[2];
         var events = new List<ZWaveLinkStatisticsChangedEventArgs>();
-        controller.LinkStatisticsChanged += (_, args) => events.Add(args);
+        var routes = new List<ZWaveRoute?>();
+        controller.LinkStatisticsChanged += (_, args) =>
+        {
+            events.Add(args);
+            routes.Add(args.Node.LinkStatistics!.Value.Route);
+        };
         simulator.Time.Advance(TimeSpan.FromMinutes(5));
         simulator.PriorityRoutes[2] = [2, 0x01, 3, 0x00, 0x00, 0x00, 0x03];
 
         // Act
         await node.ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
-        await controller.Network.InvokeAsync(() => { }).WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Equal(2, DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 2)));
@@ -72,7 +76,8 @@ public class LinkDiagnosticsReaderTests
         var statistics = node.LinkStatistics!.Value;
         Assert.Equal<byte>([3], statistics.Route!.Repeaters);
         Assert.Equal(simulator.Time.GetUtcNow(), statistics.LastReadTime);
-        Assert.NotEmpty(events);
+        // The event of the reads was raised before the read completed.
+        Assert.Equal<byte>([3], routes[^1]!.Repeaters);
         Assert.All(events, args => Assert.Same(node, args.Node));
     }
 
@@ -151,6 +156,52 @@ public class LinkDiagnosticsReaderTests
     }
 
     [Fact]
+    public async Task WhenGetPriorityRouteIsRefused_ThenItIsDisabledAndLoggedOnceAndTheNeighborsAreStillRead()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5)) { PriorityRouteAnswer = SimulatedAnswer.Refused };
+
+        // Act
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        await simulator.PassRetransmissionsAsync();
+        await WaitForConnectReadsAsync(controller);
+        await controller.Nodes[5].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var routeFrames = DiagnosticFrames(simulator).Where(frame => frame.Function == FunctionId.GetPriorityRoute).ToArray();
+        Assert.Equal(new ZWaveControllerOptions().MaximumSendAttempts, routeFrames.Length);
+        Assert.All(routeFrames, frame => Assert.Equal(2, frame.NodeId));
+        Assert.Equal(3, DiagnosticFrames(simulator).Count(frame => frame.Function == FunctionId.GetRoutingInfo));
+        Assert.Null(controller.Nodes[2].LinkStatistics!.Value.Route);
+        Assert.Single(DiagnosticLogs(logger, FunctionId.GetPriorityRoute));
+    }
+
+    [Fact]
+    public async Task WhenGetRoutingInfoIsRefused_ThenItIsDisabledAndLoggedOnceAndTheRoutesAreStillRead()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5)) { RoutingInfoAnswer = SimulatedAnswer.Refused };
+        simulator.PriorityRoutes[5] = [5, 0x01, 2, 0x00, 0x00, 0x00, 0x03];
+
+        // Act
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        await simulator.PassRetransmissionsAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[5].LinkStatistics is { Route: not null });
+        await controller.Nodes[5].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var neighborFrames = DiagnosticFrames(simulator).Where(frame => frame.Function == FunctionId.GetRoutingInfo).ToArray();
+        Assert.Equal(new ZWaveControllerOptions().MaximumSendAttempts, neighborFrames.Length);
+        Assert.All(neighborFrames, frame => Assert.Equal(2, frame.NodeId));
+        Assert.Equal(3, DiagnosticFrames(simulator).Count(frame => frame.Function == FunctionId.GetPriorityRoute));
+        Assert.Equal<byte>([2], controller.Nodes[5].LinkStatistics!.Value.Route!.Repeaters);
+        Assert.Null(controller.Nodes[2].LinkStatistics!.Value.Neighbors);
+        Assert.Single(DiagnosticLogs(logger, FunctionId.GetRoutingInfo));
+    }
+
+    [Fact]
     public async Task WhenGetRoutingInfoIsNotAnswered_ThenItIsDisabledAfterOneSecondAndASendDataIsWrittenBeforeADiagnosticRequestQueuedEarlier()
     {
         // Arrange
@@ -194,6 +245,7 @@ public class LinkDiagnosticsReaderTests
         await controller.Nodes[21].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
 
         // Assert
+        Assert.Equal(2, DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 21)));
         Assert.NotNull(controller.Nodes[21].LinkStatistics!.Value.Route);
         Assert.Equal(ZWaveNodeStatus.Asleep, controller.Nodes[21].Status);
         Assert.DoesNotContain(simulator.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.SendData);

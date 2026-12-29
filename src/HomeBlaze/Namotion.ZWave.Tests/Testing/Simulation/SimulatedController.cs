@@ -30,6 +30,7 @@ internal sealed class SimulatedController : IZWaveTransport
     private readonly byte[] _functionBitmask = Enumerable.Repeat((byte)0xFF, 32).ToArray();
     private SimulatedAnswer _priorityRouteAnswer;
     private SimulatedAnswer _routingInfoAnswer;
+    private SimulatedAnswer _setupAnswer;
     private byte[]? _transmitReport;
     private int _invalidNodeLists;
     private int _rejectedSendData;
@@ -39,7 +40,7 @@ internal sealed class SimulatedController : IZWaveTransport
     {
         _nodes = new ConcurrentDictionary<byte, SimulatedNode>(nodes.ToDictionary(node => node.NodeId));
         _networkNodeIds = [OwnNodeId, .. nodes.Select(node => node.NodeId)];
-        Stick = new FakeZWaveStick { RequestHandler = HandleRequest };
+        Stick = new FakeZWaveStick { RequestHandler = HandleRequest, AcknowledgementHandler = Acknowledge };
         Management = new SimulatedNetworkManagement(Stick);
         Stick.SetResponse(FunctionId.GetControllerVersion, [.. "Z-Wave 4.54"u8, 0x00, 0x01]);
         Stick.SetResponse(FunctionId.GetControllerId, 0xC0, 0xFF, 0xEE, 0x01, OwnNodeId);
@@ -108,6 +109,13 @@ internal sealed class SimulatedController : IZWaveTransport
     {
         get { lock (_lock) { return _routingInfoAnswer; } }
         set { lock (_lock) { _routingInfoAnswer = value; } }
+    }
+
+    /// <summary>How the controller answers SerialApiSetup.</summary>
+    public SimulatedAnswer SetupAnswer
+    {
+        get { lock (_lock) { return _setupAnswer; } }
+        set { lock (_lock) { _setupAnswer = value; } }
     }
 
     /// <summary>
@@ -243,11 +251,29 @@ internal sealed class SimulatedController : IZWaveTransport
         FunctionId.RequestNodeInfo => HandleRequestNodeInfo(request.Payload[0]),
         FunctionId.SendDataAbort => [],
         FunctionId.GetSerialApiInitData => [Response(FunctionId.GetSerialApiInitData, GetNodeList())],
-        FunctionId.SerialApiSetup => [Response(FunctionId.SerialApiSetup, AnswerSetup(request.Payload[0]))],
+        FunctionId.SerialApiSetup => SetupAnswer switch
+        {
+            SimulatedAnswer.Silent => [],
+            SimulatedAnswer.Garbage => [Response(FunctionId.SerialApiSetup, [0xFF])],
+            _ => [Response(FunctionId.SerialApiSetup, AnswerSetup(request.Payload[0]))]
+        },
         FunctionId.GetPriorityRoute => Answer(FunctionId.GetPriorityRoute, PriorityRouteAnswer, request.Payload[0]),
         FunctionId.GetRoutingInfo => Answer(FunctionId.GetRoutingInfo, RoutingInfoAnswer, request.Payload[0]),
         _ => Management.Handle(request)
     };
+
+    // Called under the stick's lock; a test that sets its own acknowledgement handler replaces this one.
+    private FakeAcknowledgement? Acknowledge(DataFrame request)
+    {
+        var answer = request.Function switch
+        {
+            FunctionId.SerialApiSetup => SetupAnswer,
+            FunctionId.GetPriorityRoute => PriorityRouteAnswer,
+            FunctionId.GetRoutingInfo => RoutingInfoAnswer,
+            _ => SimulatedAnswer.Answer
+        };
+        return answer == SimulatedAnswer.Refused ? FakeAcknowledgement.Nak : null;
+    }
 
     // Called under the lock or from the constructor.
     private byte[] GetCapabilities() => [0x01, 0x01, 0x00, 0x86, 0x00, 0x01, 0x00, 0x5A, .. _functionBitmask];

@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor.Testing;
+using Namotion.ZWave.Diagnostics;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Tests.Testing;
+using Namotion.ZWave.Tests.Testing.Simulation;
 
 namespace Namotion.ZWave.Tests.Diagnostics;
 
@@ -131,6 +133,24 @@ public class TransmitReportSetupTests
         await using var controller = await connect.WaitAsync(TestTimeouts.Default);
 
         // Assert
+        Assert.False(controller.Network.Info.HasTransmitReports);
+        Assert.Single(SetupLogs(logger));
+    }
+
+    [Fact]
+    public async Task WhenTheStickRefusesTheSetup_ThenTheConnectCompletesWithOneInformation()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2)) { TransmitReport = new byte[TransmitReport.MinimumLength], SetupAnswer = SimulatedAnswer.Refused };
+
+        // Act
+        var connect = simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger));
+        await simulator.PassRetransmissionsAsync();
+        await using var controller = await connect.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal([[0x01], [0x01], [0x01]], SetupFrames(simulator.Stick));
         Assert.False(controller.Network.Info.HasTransmitReports);
         Assert.Single(SetupLogs(logger));
     }
