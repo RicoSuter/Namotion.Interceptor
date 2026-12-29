@@ -191,54 +191,72 @@ public class CalculatedValueTests : IAsyncLifetime
         Assert.Equal("21 W", reading.Text);
     }
 
-    [Fact]
-    public void WhenThePathOfAValueOnThePageIsTyped_ThenThePickerPreviewsIt()
+    [Theory]
+    [InlineData("solar/Value")]
+    [InlineData("/Content/Value")]
+    public void WhenThePathOfAValueIsTypedForAPage_ThenThePickerPreviewsIt(string path)
     {
         // Arrange
-        var card = new Card(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
-        var resolver = new SubjectPathResolver(((IInterceptorSubject)card).Context, () => card);
-        card.Content = new CalculatedValue(resolver) { Expression = "20 + 1" };
-        _context.Services.AddSingleton(resolver);
         using var graph = new PersistenceTestGraph();
-        _context.Services.AddSingleton(graph.RootManager);
-        _context.Render<MudPopoverProvider>();
+        var card = CreateCardWithValue(graph);
 
         // Act
         var picker = _context.Render<SubjectPathPicker>(parameters => parameters
-            .Add(component => component.Value, "solar/Value")
-            .Add(component => component.LocalSubjects, new Dictionary<string, IInterceptorSubject> { ["solar"] = card.Content }));
+            .Add(component => component.Value, path)
+            .Add(component => component.LocalSubjects, new Dictionary<string, IInterceptorSubject> { ["solar"] = card.Content! }));
 
         // Assert
         Assert.Contains("Preview: 21", picker.Markup);
     }
 
-    [Fact]
-    public async Task WhenASubjectIsExpanded_ThenThePickerDoesNotOfferAValueThatIsNotPublished()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenTheTreeIsExpanded_ThenThePickerOffersAValueThatIsNotPublishedOnlyForAPage(bool isForPage)
     {
         // Arrange
-        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
-        var card = new Card(context);
-        var resolver = new SubjectPathResolver(context, () => card);
-        card.Content = new CalculatedValue(resolver) { Expression = "20 + 1" };
-        _context.Services.AddSingleton(resolver);
         using var graph = new PersistenceTestGraph();
-        _context.Services.AddSingleton(graph.RootManager);
-        _context.Render<MudPopoverProvider>();
+        CreateCardWithValue(graph);
+        graph.RootManager.Root = new PartlyPublishedSubject(graph.Context);
         var picker = _context.Render<SubjectPathPicker>(parameters => parameters
-            .Add(component => component.LocalSubjects, new Dictionary<string, IInterceptorSubject>
-            {
-                ["solar"] = card.Content,
-                ["mixed"] = new PartlyPublishedSubject(context)
-            }));
+            .Add(component => component.LocalSubjects, isForPage ? new Dictionary<string, IInterceptorSubject>() : null));
 
         // Act
-        var arrows = picker.FindAll(".mud-treeview-item-arrow button");
-        await arrows[0].ClickAsync(new MouseEventArgs());
+        await picker.Find(".mud-treeview-item-arrow button").ClickAsync(new MouseEventArgs());
 
         // Assert
         Assert.Contains(nameof(PartlyPublishedSubject.Power), picker.Markup);
-        Assert.DoesNotContain(nameof(PartlyPublishedSubject.Unpublished), picker.Markup);
-        Assert.DoesNotContain(picker.FindAll(".mud-treeview-item-label"), label => label.TextContent.Trim() == nameof(CalculatedValue.Value));
+        Assert.Equal(isForPage, picker.Markup.Contains(nameof(PartlyPublishedSubject.Unpublished)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenASubjectHasOnlyAValueThatIsNotPublished_ThenItCanBeExpandedOnlyForAPage(bool isForPage)
+    {
+        // Arrange
+        using var graph = new PersistenceTestGraph();
+        var card = CreateCardWithValue(graph);
+        graph.RootManager.Root = card.Content;
+
+        // Act
+        var picker = _context.Render<SubjectPathPicker>(parameters => parameters
+            .Add(component => component.LocalSubjects, isForPage ? new Dictionary<string, IInterceptorSubject>() : null));
+
+        // Assert
+        Assert.Equal(isForPage ? 1 : 0, picker.FindAll(".mud-treeview-item-arrow button").Count);
+    }
+
+    // Creates a card with the value 21 as the root of the paths, and registers what the path picker needs.
+    private Card CreateCardWithValue(PersistenceTestGraph graph)
+    {
+        var card = new Card(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
+        var resolver = new SubjectPathResolver(((IInterceptorSubject)card).Context, () => card);
+        card.Content = new CalculatedValue(resolver) { Expression = "20 + 1" };
+        _context.Services.AddSingleton(resolver);
+        _context.Services.AddSingleton(graph.RootManager);
+        _context.Render<MudPopoverProvider>();
+        return card;
     }
 
     [Fact]
