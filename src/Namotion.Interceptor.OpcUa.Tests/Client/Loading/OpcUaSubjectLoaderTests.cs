@@ -2,11 +2,11 @@ using System.Runtime.CompilerServices;
 using Namotion.Interceptor.OpcUa.Client.Loading;
 using Namotion.Interceptor.Registry;
 using Microsoft.Extensions.Logging.Abstractions;
-using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Dynamic;
 using Namotion.Interceptor.OpcUa.Attributes;
 using Namotion.Interceptor.OpcUa.Client;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.OpcUa.Tests.Client.Loading.Models;
 using Opc.Ua;
 
 namespace Namotion.Interceptor.OpcUa.Tests.Client.Loading;
@@ -573,28 +573,4 @@ public class OpcUaSubjectLoaderTests : OpcUaSubjectLoaderTestsBase
             return [..base.GetAttributesForDynamicAttribute(attribute), new DecoratedAttribute()];
         }
     }
-}
-
-[InterceptorSubject]
-public partial class ValueEqualityContainer
-{
-    [OpcUaNode("Items")]
-    public partial ValueEqualityItem[]? Items { get; set; }
-}
-
-/// <summary>
-/// A subject whose <see cref="object.Equals(object?)"/> and <see cref="object.GetHashCode"/> compare by value,
-/// which is legal for a hand-written subject and must not merge distinct graph nodes.
-/// </summary>
-[InterceptorSubject]
-public partial class ValueEqualityItem
-{
-    [OpcUaNode("Value")]
-    public partial double Value { get; set; }
-
-    public string Key { get; init; } = "";
-
-    public override bool Equals(object? obj) => obj is ValueEqualityItem other && other.Key == Key;
-
-    public override int GetHashCode() => Key.GetHashCode();
 }

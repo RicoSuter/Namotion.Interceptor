@@ -1,7 +1,5 @@
-using Namotion.Interceptor.Attributes;
-using Namotion.Interceptor.OpcUa.Attributes;
 using Namotion.Interceptor.OpcUa.Client;
-using Namotion.Interceptor.OpcUa.Mapping;
+using Namotion.Interceptor.OpcUa.Tests.Client.Loading.Models;
 using Opc.Ua;
 using Opc.Ua.Client;
 
@@ -98,31 +96,4 @@ public class OpcUaSubjectLoaderVariableSubjectTests : OpcUaSubjectLoaderTestsBas
             root, CreateObjectReferenceDescription("Root", RootId), mockSession.Object, CancellationToken.None);
         return (source, monitoredItems);
     }
-}
-
-[InterceptorSubject]
-public partial class VariableSubjectRoot
-{
-    public VariableSubjectRoot()
-    {
-        Temperature = new VariableSubject();
-    }
-
-    [OpcUaNode("Temperature")]
-    public partial VariableSubject Temperature { get; set; }
-
-    [OpcUaNode("Alias")]
-    public partial VariableSubject? Alias { get; set; }
-}
-
-[InterceptorSubject]
-[OpcUaNode("VariableSubject", NodeClass = OpcUaNodeClass.Variable)]
-public partial class VariableSubject
-{
-    [OpcUaNode("Value")]
-    [OpcUaValue]
-    public partial double Value { get; set; }
-
-    [OpcUaNode("Unit")]
-    public partial string? Unit { get; set; }
 }
