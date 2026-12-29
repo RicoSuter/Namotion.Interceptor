@@ -234,6 +234,6 @@ If Link button registration fails:
 If lights show stale state:
 
 - Check the `IsConnected` property on the bridge and individual devices
-- Check the `IsEventStreamConnected` property on the bridge. While it is `false`, `EventStreamStatusMessage` shows why
+- Check the `IsEventStreamConnected` property on the bridge. While it is `false` and the bridge is connected, `EventStreamStatusMessage` shows why
 - Zigbee connectivity issues are reported per-device via `IConnectionState.IsConnected`
 - Devices with `Status = Error` and `StatusMessage = "Device disconnected"` have lost Zigbee communication with the bridge

@@ -167,6 +167,7 @@ public class HueBridgeEventStreamTests
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(
             () => fakeBridge.EventStreamRequestCount == 2 && bridge.IsEventStreamConnected);
+        Assert.Equal(2, fakeBridge.EventStreamConnectionIds.Distinct().Count());
     }
 
     [Theory]

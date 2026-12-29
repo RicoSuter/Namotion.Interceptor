@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Http;
 
@@ -30,6 +31,9 @@ internal sealed class FakeHueBridge : IAsyncDisposable
     public string? EventStreamAppKey => _server.Requests.Last(request => request.Path == EventStreamPath).AppKey;
 
     public int EventStreamRequestCount => CountRequests(EventStreamPath);
+
+    /// <summary>The connection of each request for the event stream.</summary>
+    public ConcurrentQueue<string> EventStreamConnectionIds { get; } = new();
 
     /// <summary>The number of polls started.</summary>
     public int PollCount => CountRequests("/clip/v2/resource/zigbee_connectivity");
@@ -85,6 +89,8 @@ internal sealed class FakeHueBridge : IAsyncDisposable
 
     private async Task AnswerEventStreamAsync(HttpContext context)
     {
+        EventStreamConnectionIds.Enqueue(context.Connection.Id);
+
         // What a bridge answers without this header is not documented.
         if (RefusesEventStream || context.Request.Headers.Accept != "text/event-stream")
         {
