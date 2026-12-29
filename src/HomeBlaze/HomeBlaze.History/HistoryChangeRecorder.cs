@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.History.Abstractions;
+using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.Registry;
@@ -16,9 +18,10 @@ namespace HomeBlaze.History;
 /// were identical in intent but had to stay in lockstep by hand, and move detection is the subtle
 /// part: it decides which samples a later query can still reach.
 /// </summary>
-public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathResolver resolver)
+public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathResolver resolver, ILogger logger)
 {
-    // Last canonical subject path seen per subject and property. Comparing the path the resolver
+    // Last canonical subject path seen per subject and property, with the history path joined from it so an
+    // unmoved property does not build a new path string per change. Comparing the path the resolver
     // returns against the stored one detects a move without this class subscribing to anything; it
     // inherits whatever freshness the resolver's own cache has (that cache is invalidated from
     // lifecycle changes, so a reordering that attaches and detaches nothing can leave it stale). The
@@ -28,8 +31,11 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
     // Weak keys: a detached subject's entry disappears when it becomes unreachable. Lifecycle detach is
     // dispatched through the detaching subject's own context, which never reaches a sibling store, so
     // this cannot rely on being told when a subject goes away.
-    private readonly ConditionalWeakTable<IInterceptorSubject, Dictionary<string, string>> _lastSubjectPath = new();
+    private readonly ConditionalWeakTable<IInterceptorSubject, Dictionary<string, (string SubjectPath, string FullPath)>> _lastSubjectPath = new();
     private readonly Lock _pathCacheLock = new();
+
+    // Paths whose values could not be serialized, so the warning is logged once per path. Guarded by _pathCacheLock.
+    private readonly HashSet<string> _unserializablePaths = new(StringComparer.Ordinal);
 
     private readonly ThroughputCounter _incomingThroughput = new();
     private readonly ThroughputCounter _recordedThroughput = new();
@@ -41,7 +47,7 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
     public double RecordedChangesPerSecond => _recordedThroughput.CurrentRate;
 
     /// <summary>
-    /// The change-queue filter: only recordable scalar [State] properties are worth queueing.
+    /// The change-queue filter: only properties with history (<see cref="HistoryEligibility.HasHistory"/>) are worth queueing.
     /// </summary>
     public static bool IsEligible(PropertyReference propertyReference) =>
         propertyReference.TryGetRegisteredProperty() is { } registered && registered.HasHistory();
@@ -73,32 +79,76 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
             }
 
             var propertyName = change.Property.Name;
-            var fullPath = HistoryPaths.Join(subjectPath, propertyName);
+            string fullPath;
 
             lock (_pathCacheLock)
             {
                 var pathsByProperty = _lastSubjectPath.GetValue(
-                    subject, _ => new Dictionary<string, string>(StringComparer.Ordinal));
+                    subject, _ => new Dictionary<string, (string SubjectPath, string FullPath)>(StringComparer.Ordinal));
 
-                if (pathsByProperty.TryGetValue(propertyName, out var previousSubjectPath) &&
-                    !string.Equals(previousSubjectPath, subjectPath, StringComparison.Ordinal))
+                var seen = pathsByProperty.TryGetValue(propertyName, out var previous);
+                if (seen && string.Equals(previous.SubjectPath, subjectPath, StringComparison.Ordinal))
                 {
-                    engine.RecordMove(
-                        change.ChangedTimestamp,
-                        HistoryPaths.Join(previousSubjectPath, propertyName),
-                        fullPath);
+                    fullPath = previous.FullPath;
                 }
+                else
+                {
+                    fullPath = HistoryPaths.Join(subjectPath, propertyName);
+                    if (seen)
+                    {
+                        engine.RecordMove(change.ChangedTimestamp, previous.FullPath, fullPath);
+                    }
 
-                pathsByProperty[propertyName] = subjectPath;
+                    pathsByProperty[propertyName] = (subjectPath, fullPath);
+                }
             }
 
-            if (engine.TryRecord(fullPath, change.ChangedTimestamp, change.GetNewValue<object>(), registered.Type))
+            // A null keeps typeof(JsonElement) so the engine routes it into the same JSON column as the property's
+            // other values. An unserializable value is recorded as null rather than skipped, so history stops carrying
+            // the previous value forward as current.
+            var value = change.GetNewValue<object>();
+            var valueType = registered.Type;
+            if (HistoryEligibility.IsRecordedAsJson(valueType))
+            {
+                valueType = typeof(JsonElement);
+                if (value is not null)
+                {
+                    value = SerializeOrNull(fullPath, value, registered.Type);
+                }
+            }
+
+            if (engine.TryRecord(fullPath, change.ChangedTimestamp, value, valueType))
             {
                 _recordedThroughput.Add(1);
             }
         }
 
         return ValueTask.CompletedTask;
+    }
+
+    private object? SerializeOrNull(string path, object value, Type declaredType)
+    {
+        try
+        {
+            return HistoryJson.Serialize(value, declaredType);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            bool isFirstFailure;
+            lock (_pathCacheLock)
+            {
+                isFirstFailure = _unserializablePaths.Add(path);
+            }
+
+            if (isFirstFailure)
+            {
+                logger.LogWarning(exception,
+                    "History records null for a value of '{Path}' ({Type}) because it cannot be serialized to JSON; further failures of this path are not logged.",
+                    path, value.GetType());
+            }
+
+            return null;
+        }
     }
 
     /// <summary>

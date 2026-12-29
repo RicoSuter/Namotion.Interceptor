@@ -168,6 +168,7 @@ The speakers do not report `SubnetMask`, `Gateway`, `SignalStrength` or `Availab
 | `GroupCoordinatorUuid`, `IsGroupCoordinator` | | Group membership |
 | `IsHomeTheater`, `HasLineIn` | | Device description lists `HTControl` (the `HomeTheater` child exists) or `AudioIn` |
 | `BatteryLevel` | 0..1 | Portables only, from the topology |
+| `IsBatteryLow` | | Portables only. Derived from `BatteryLevel`: whether the level is at most 10 %; `null` when the level is unknown |
 | `IsCharging` | | Portables only |
 | `Model`, `ProductCode`, `SerialNumber`, `MacAddress`, `HardwareRevision`, `SoftwareVersion` | | From the device description and `GetZoneInfo`; `SoftwareVersion` is the version the Sonos app shows |
 | `IpAddress`, `IsWireless` | | From the topology |

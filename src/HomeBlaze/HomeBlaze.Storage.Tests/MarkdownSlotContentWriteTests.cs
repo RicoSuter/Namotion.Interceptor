@@ -1,5 +1,6 @@
 using HomeBlaze.Components;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Messaging;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Pages;
@@ -408,6 +409,7 @@ public class MarkdownSlotContentWriteTests : IAsyncLifetime
         services.AddSingleton(context);
         services.AddSingleton<SubjectFactory>();
         services.AddSingleton<ConfigurableSubjectSerializer>();
+        services.AddSingleton<EventBus>();
         services.AddSingleton<RootManager>();
         services.AddSingleton(provider => new SubjectPathResolver(context, () => provider.GetRequiredService<RootManager>().Root));
         services.AddSingleton<MarkdownContentParser>();

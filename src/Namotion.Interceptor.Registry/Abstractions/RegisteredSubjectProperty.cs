@@ -188,7 +188,8 @@ public class RegisteredSubjectProperty
     /// <summary>
     /// Gets whether this is the [InlinePaths] property of its subject's type.
     /// </summary>
-    internal bool IsInlinePathsProperty
+    /// <exception cref="InvalidOperationException">The subject's type has more than one [InlinePaths] property.</exception>
+    public bool IsInlinePathsProperty
     {
         get
         {
@@ -251,6 +252,7 @@ public class RegisteredSubjectProperty
     /// <param name="setValue">The value setter action.</param>
     /// <param name="attributes">The .NET reflection attributes of the attribute.</param>
     /// <returns>The created attribute property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <c>{Name}@{name}</c>, which can also be a plain dynamic property.</exception>
     public RegisteredSubjectProperty AddAttribute<TProperty>(
         string name,
         Func<IInterceptorSubject, TProperty?>? getValue,
@@ -271,6 +273,7 @@ public class RegisteredSubjectProperty
     /// <param name="setValue">The value setter action.</param>
     /// <param name="attributes">The .NET reflection attributes of the attribute.</param>
     /// <returns>The created attribute property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <c>{Name}@{name}</c>, which can also be a plain dynamic property.</exception>
     public RegisteredSubjectProperty AddAttribute<TProperty>(
         string name,
         Func<IInterceptorSubject, object?>? getValue,
@@ -289,6 +292,8 @@ public class RegisteredSubjectProperty
     /// <param name="setValue">The value setter action.</param>
     /// <param name="attributes">The .NET reflection attributes of the attribute.</param>
     /// <returns>The created attribute property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <c>{Name}@{name}</c>, which can also be a plain dynamic property.</exception>
+    /// <remarks>Without a <c>[Derived]</c> attribute, the delegates run under the subject's lock and must access only the backing data. See docs/registry.md, Locking.</remarks>
     public RegisteredSubjectProperty AddAttribute(
         string name, Type type, 
         Func<IInterceptorSubject, object?>? getValue, 
@@ -316,6 +321,8 @@ public class RegisteredSubjectProperty
     /// <param name="setValue">The value setter action.</param>
     /// <param name="attributes">The .NET reflection attributes of the attribute.</param>
     /// <returns>The created attribute property.</returns>
+    /// <exception cref="ArgumentException">The subject already has a property named <c>{Name}@{name}</c>, which can also be a plain dynamic property.</exception>
+    /// <remarks>The getter and setter run without the subject's lock unless the caller already holds it, and a read during the getter's own evaluation gets <c>default</c>. See docs/registry.md, Locking and Cycles.</remarks>
     public RegisteredSubjectProperty AddDerivedAttribute(
         string name, Type type, 
         Func<IInterceptorSubject, object?>? getValue, 
@@ -393,12 +400,22 @@ public class RegisteredSubjectProperty
         return property.Reference;
     }
 
-    internal void ClearChildren()
+    /// <summary>
+    /// Removes all children and returns them, without recording a derived graph read.
+    /// </summary>
+    internal ImmutableArray<SubjectPropertyChild> TakeChildren()
     {
         lock (_children)
         {
+            if (_children.Count == 0)
+            {
+                return ImmutableArray<SubjectPropertyChild>.Empty;
+            }
+
+            ImmutableArray<SubjectPropertyChild> children = _childrenCache.IsDefault ? [.. _children] : _childrenCache;
             _children.Clear();
             _childrenCache = default;
+            return children;
         }
     }
 

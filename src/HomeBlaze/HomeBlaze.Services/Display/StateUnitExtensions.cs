@@ -25,6 +25,7 @@ public static class StateUnitExtensions
         [(StateUnit.Milliampere, "mA", 1m), (StateUnit.Ampere, "A", 1000m)],
         [(StateUnit.Byte, "B", 1m), (StateUnit.Kilobyte, "kB", 1000m), (default, "MB", 1_000_000m), (default, "GB", 1_000_000_000m)],
         [(StateUnit.KilobytePerSecond, "kB/s", 1m), (default, "MB/s", 1000m)],
+        [(default, "bit/s", 1m), (default, "kbit/s", 1000m), (StateUnit.MegabitPerSecond, "Mbit/s", 1_000_000m), (default, "Gbit/s", 1_000_000_000m)],
     ];
 
     private static readonly Dictionary<StateUnit, (int FamilyIndex, int UnitIndex)> UnitFamilyLookup = BuildLookup();
@@ -67,38 +68,37 @@ public static class StateUnitExtensions
         }
 
         // Apply unit formatting if specified
-        var stateMetadata = property.GetStateMetadata();
-        if (stateMetadata != null && stateMetadata.Unit != StateUnit.Default)
+        return property.GetStateMetadata()?.Unit is { } unit and not StateUnit.Default
+            ? FormatDisplayValue(value, unit, timeZone)
+            : FormatDisplayValue(value, timeZone);
+    }
+
+    /// <summary>
+    /// Formats a value as <see cref="GetPropertyDisplayValue"/> does for a property with the unit, which is not
+    /// <see cref="StateUnit.Default"/>. A value that is no number a decimal can hold is formatted without the unit.
+    /// </summary>
+    internal static string FormatDisplayValue(object value, StateUnit unit, ITimeZoneDisplay? timeZone = null)
+    {
+        if (unit == StateUnit.HexColor)
         {
-            var unit = stateMetadata.Unit;
+            return value.ToString() ?? "";
+        }
 
-            // Currency and HexColor use special formatting, not auto-scaling
-            if (unit == StateUnit.Currency)
+        // A decimal rounds a half away from zero in every format, while a double or a float with "C" rounds it to even
+        try
+        {
+            var decimalValue = Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+            if (unit == StateUnit.Percent)
             {
-                return $"{value:C}";
+                return FormatPercent(decimalValue);
             }
 
-            if (unit == StateUnit.HexColor)
-            {
-                return value.ToString() ?? "";
-            }
-
-            // Try to convert to decimal for the percent form and for auto-scaling
-            try
-            {
-                var decimalValue = Convert.ToDecimal(value, CultureInfo.InvariantCulture);
-                if (unit == StateUnit.Percent)
-                {
-                    return FormatPercent(decimalValue);
-                }
-
-                return FormatWithUnit(decimalValue, unit);
-            }
-            catch
-            {
-                // Fall through to default formatting for a value that is no number a decimal can hold,
-                // such as a text, NaN or an infinity
-            }
+            return unit == StateUnit.Currency ? $"{decimalValue:C}" : FormatWithUnit(decimalValue, unit);
+        }
+        catch
+        {
+            // Fall through to default formatting for a value that is no number a decimal can hold,
+            // such as a text, NaN or an infinity
         }
 
         return FormatDisplayValue(value, timeZone);
@@ -143,17 +143,19 @@ public static class StateUnitExtensions
         SecretValueTypes.HoldsSecret(value) ? string.Empty : value.ToString() ?? "";
 
     /// <summary>
-    /// Formats a fraction as a percentage rounded to one decimal place, for example 0.756 as "75.6%".
+    /// Formats a fraction as a percentage rounded to one decimal place, for example 0.756 as "75.6%". A half rounds away
+    /// from zero.
     /// </summary>
     /// <exception cref="OverflowException">The fraction times 100 exceeds the range of <see cref="decimal"/>.</exception>
     public static string FormatPercent(decimal fraction)
     {
-        var percent = Math.Round(fraction * 100m, 1);
-        return $"{percent.ToString("0.##", CultureInfo.InvariantCulture)}%";
+        var percent = fraction * 100m;
+        return $"{percent.ToString("0.#", CultureInfo.InvariantCulture)}%";
     }
 
     /// <summary>
-    /// Formats a decimal value with auto-scaling within its unit family.
+    /// Formats a decimal value with auto-scaling within its unit family, rounded to two decimal places. A half rounds away
+    /// from zero.
     /// </summary>
     public static string FormatWithUnit(decimal value, StateUnit unit)
     {
@@ -166,8 +168,7 @@ public static class StateUnitExtensions
         var unitInfo = GetUnitInfo(unit);
         if (unitInfo != null)
         {
-            var rounded = Math.Round(value, 2);
-            var formatted = rounded.ToString("0.##", CultureInfo.InvariantCulture);
+            var formatted = value.ToString("0.##", CultureInfo.InvariantCulture);
             var separator = unitInfo.Value.NeedsSpace ? " " : "";
             return $"{formatted}{separator}{unitInfo.Value.Suffix}";
         }
@@ -225,13 +226,8 @@ public static class StateUnitExtensions
         return true;
     }
 
-    private static string FormatDecimalValue(decimal value, string suffix)
-    {
-        // Round to 2 decimal places, strip trailing zeros
-        var rounded = Math.Round(value, 2);
-        var formatted = rounded.ToString("0.##", CultureInfo.InvariantCulture);
-        return $"{formatted} {suffix}";
-    }
+    private static string FormatDecimalValue(decimal value, string suffix) =>
+        $"{value.ToString("0.##", CultureInfo.InvariantCulture)} {suffix}";
 
     /// <summary>
     /// Gets the unit suffix and whether it needs a space separator.
@@ -276,6 +272,9 @@ public static class StateUnitExtensions
         StateUnit.DecibelMilliwatt => ("dBm", true),
         StateUnit.KilometerPerHour => ("km/h", true),
         StateUnit.Bar => ("bar", true),
+        StateUnit.PartsPerMillion => ("ppm", true),
+        StateUnit.MicrogramPerCubicMeter => ("µg/m³", true),
+        StateUnit.Megahertz => ("MHz", true),
         _ => null
     };
 

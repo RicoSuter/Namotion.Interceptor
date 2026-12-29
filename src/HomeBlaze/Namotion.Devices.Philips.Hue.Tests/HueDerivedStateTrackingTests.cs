@@ -53,6 +53,51 @@ public class HueDerivedStateTrackingTests
     }
 
     [Fact]
+    public void WhenTheMismatchingLightOfAGroupChangesToTheOthersColor_ThenColorRaisesPropertyChanged()
+    {
+        // Arrange - the aggregate stops reading at the first mismatch, so it must still see a change of that light.
+        var light1 = Track(TestHelpers.CreateColorLightbulb(x: 0.6, y: 0.3));
+        var light2 = Track(TestHelpers.CreateColorLightbulb(x: 0.2, y: 0.1));
+        var light3 = Track(TestHelpers.CreateColorLightbulb(x: 0.6, y: 0.3));
+        var group = Track(new HueGroup(TestHelpers.CreateRoom(), null, [light1, light2, light3], null!));
+        Assert.Null(group.Color);
+        var firedEvents = TrackPropertyChanged(group);
+
+        // Act
+        light2.Update(
+            TestHelpers.CreateDevice("LCT001"),
+            TestHelpers.CreateZigbeeConnectivity(ConnectivityStatus.connected),
+            TestHelpers.CreateColorLight(x: 0.6, y: 0.3));
+
+        // Assert
+        Assert.Equal(light1.Color, group.Color);
+        Assert.NotNull(group.Color);
+        Assert.Contains(nameof(HueGroup.Color), firedEvents);
+    }
+
+    [Fact]
+    public void WhenGroupKeptItsLightsAndALightChanges_ThenTheAggregatesAreRecalculated()
+    {
+        // Arrange
+        var light = Track(TestHelpers.CreateLightbulb("LCT001", isOn: true, brightness: 50.0));
+        var room = TestHelpers.CreateRoom();
+        var group = Track(new HueGroup(room, null, [light], null!));
+        Assert.Equal(0.5m, group.Brightness);
+        group.Update(room, null, [light]);
+        var firedEvents = TrackPropertyChanged(group);
+
+        // Act
+        light.Update(
+            TestHelpers.CreateDevice("LCT001"),
+            TestHelpers.CreateZigbeeConnectivity(ConnectivityStatus.connected),
+            TestHelpers.CreateLight(isOn: true, brightness: 80.0));
+
+        // Assert
+        Assert.Equal(0.8m, group.Brightness);
+        Assert.Contains(nameof(HueGroup.Brightness), firedEvents);
+    }
+
+    [Fact]
     public void WhenLightResourceIsReplaced_ThenIsOnRaisesPropertyChanged()
     {
         // Arrange
@@ -148,12 +193,12 @@ public class HueDerivedStateTrackingTests
     {
         // Arrange
         var buttonDevice = Track(TestHelpers.CreateButtonDevice([TestHelpers.CreateButtonResource(null)]));
-        buttonDevice.DevicePowerResource = CreateDevicePower(80);
+        buttonDevice.DevicePowerResource = TestHelpers.CreateDevicePower(80);
         Assert.Equal(0.8m, buttonDevice.BatteryLevel);
         var firedEvents = TrackPropertyChanged(buttonDevice);
 
         // Act
-        buttonDevice.DevicePowerResource = CreateDevicePower(40);
+        buttonDevice.DevicePowerResource = TestHelpers.CreateDevicePower(40);
 
         // Assert
         Assert.Equal(0.4m, buttonDevice.BatteryLevel);
@@ -189,13 +234,6 @@ public class HueDerivedStateTrackingTests
                 TemperatureValid = true,
                 TemperatureReport = new HueApi.Models.Sensors.TemperatureReport { Temperature = celsius }
             }
-        };
-
-    private static DevicePower CreateDevicePower(int batteryPercent) =>
-        new()
-        {
-            Id = Guid.NewGuid(),
-            PowerState = new PowerState { BatteryLevel = batteryPercent }
         };
 
     private static Device CreateDeviceWithVersion(string softwareVersion)

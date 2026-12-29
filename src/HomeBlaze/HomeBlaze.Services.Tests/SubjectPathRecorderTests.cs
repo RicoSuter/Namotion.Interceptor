@@ -4,6 +4,7 @@ using HomeBlaze.Services.Tests.Models;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Services.Tests;
 
@@ -388,10 +389,13 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
         Resolver.GetPath(child, PathStyle.Canonical);
 
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var subject = Resolver.ResolveSubject("/Child", PathStyle.Canonical);
-        var path = Resolver.GetPath(child, PathStyle.Canonical);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        IInterceptorSubject? subject = null;
+        string? path = null;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
+        {
+            subject = Resolver.ResolveSubject("/Child", PathStyle.Canonical);
+            path = Resolver.GetPath(child, PathStyle.Canonical);
+        });
 
         // Assert
         Assert.Same(child, subject);
@@ -412,21 +416,27 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
         var unrecorded = new SubjectPathResolver(Context, () => root);
         var recorder = new DiscardingRecorder();
         long withRecorder = 0;
-        long withoutRecorder = 0;
+        long withoutRecorder = 1;
 
-        // Act
-        for (var index = 0; index < 120; index++)
+        // Act: a GC of a parallel test can add bytes to one of the measurements (see AllocationTestHelpers), while
+        // an allocation of the recorder makes the sums differ in every round.
+        for (var round = 0; round < 3 && withRecorder != withoutRecorder; round++)
         {
-            child.Child = index % 2 == 0 ? other : null;
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            recorded.ResolveSubject("/Child/Child", PathStyle.Canonical, null, recorder);
-            var between = GC.GetAllocatedBytesForCurrentThread();
-            unrecorded.ResolveSubject("/Child/Child", PathStyle.Canonical);
-            var after = GC.GetAllocatedBytesForCurrentThread();
-            if (index >= 20)
+            withRecorder = 0;
+            withoutRecorder = 0;
+            for (var index = 0; index < 120; index++)
             {
-                withRecorder += between - before;
-                withoutRecorder += after - between;
+                child.Child = index % 2 == 0 ? other : null;
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                recorded.ResolveSubject("/Child/Child", PathStyle.Canonical, null, recorder);
+                var between = GC.GetAllocatedBytesForCurrentThread();
+                unrecorded.ResolveSubject("/Child/Child", PathStyle.Canonical);
+                var after = GC.GetAllocatedBytesForCurrentThread();
+                if (index >= 20)
+                {
+                    withRecorder += between - before;
+                    withoutRecorder += after - between;
+                }
             }
         }
 
@@ -502,7 +512,7 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
     }
 
     [Fact]
-    public void WhenAnAncestorHasNoParent_ThenTheRouteOfThePathIsUnbounded()
+    public void WhenAnAncestorWithoutParentsIsNotTheRoot_ThenTheSubjectHasNoPathAndTheRouteIsUnbounded()
     {
         // Arrange
         var child = new TestContainer(Context) { Name = "Child" };
@@ -514,8 +524,77 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
         var (path, route) = GetPath(child);
 
         // Assert
-        Assert.Equal("/Child", path);
+        Assert.Null(path);
         Assert.Equal([Property(detached, nameof(TestContainer.Child))], route.Properties);
+        Assert.True(route.IsUnbounded);
+    }
+
+    // A subject in the cycle may gain a parent that leads to the root, which no property on the route tells.
+    [Fact]
+    public void WhenThePathFollowsTheNextParentOfAnAncestorInACycle_ThenTheRouteIsUnbounded()
+    {
+        // Arrange
+        var (cycleEntry, sharedInCycle, _, root) = CreateCycleMovedUnderAnotherParent();
+
+        // Act
+        var (path, route) = GetPath(cycleEntry);
+
+        // Assert
+        Assert.Equal("/Children[B]/Child", path);
+        Assert.Equal(
+            [Property(sharedInCycle, nameof(TestContainer.Child)), Property(cycleEntry, nameof(TestContainer.Child)), Property(root, nameof(TestContainer.Children))],
+            route.Properties);
+        Assert.True(route.IsUnbounded);
+    }
+
+    // An appended parent changes no chain through an earlier parent, so a path through first parents only is bounded.
+    [Fact]
+    public void WhenTheFirstParentOfAnAncestorWithTwoParentsReachesTheRoot_ThenTheRouteIsBoundedAndHasOnlyItsChain()
+    {
+        // Arrange
+        var (shared, leaf, intermediate, root) = CreateSharedSubjectHeldDeeperFirst();
+
+        // Act
+        var (path, route) = GetPath(leaf);
+
+        // Assert
+        Assert.Equal("/Child/Child/Child", path);
+        Assert.Equal(
+            [Property(shared, nameof(TestContainer.Child)), Property(intermediate, nameof(TestContainer.Child)), Property(root, nameof(TestContainer.Child))],
+            route.Properties);
+        Assert.False(route.IsUnbounded);
+    }
+
+    // Every level holds the level below twice, so that 2^16 chains lead from the subject to a top outside the root. The
+    // route has the holder of every edge the search follows, so its length tells whether a subject is searched once.
+    [Fact]
+    public void WhenManyChainsThroughSharedSubjectsEndOutsideTheRoot_ThenEachSubjectIsSearchedOnce()
+    {
+        // Arrange
+        const int levels = 16;
+        var root = new TestContainer(Context) { Name = "Root" };
+        RootManager.Root = root;
+        var subject = new TestContainer(Context) { Name = "Subject" };
+        var level = new TestContainer(Context) { Name = "Level0", Child = subject };
+        for (var depth = 1; depth <= levels; depth++)
+        {
+            var left = new TestContainer(Context) { Name = "Left", Child = level };
+            var right = new TestContainer(Context) { Name = "Right", Child = level };
+            level = new TestContainer(Context)
+            {
+                Name = $"Level{depth}",
+                Children = new Dictionary<string, TestContainer> { ["Left"] = left, ["Right"] = right }
+            };
+        }
+
+        root.Children = new Dictionary<string, TestContainer> { ["Subject"] = subject };
+
+        // Act
+        var (path, route) = GetPath(subject);
+
+        // Assert
+        Assert.Equal("/Children[Subject]", path);
+        Assert.InRange(route.Properties.Count, 1, 4 * levels + 4);
         Assert.True(route.IsUnbounded);
     }
 

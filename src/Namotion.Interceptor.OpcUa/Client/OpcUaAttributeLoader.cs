@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.Registry.Abstractions;
 using Opc.Ua;
 
@@ -9,24 +8,19 @@ namespace Namotion.Interceptor.OpcUa.Client;
 /// Loads OPC UA attribute nodes (both attributes declared on the C# model and dynamic attributes
 /// discovered at runtime) for a batch of variable nodes. Drives the multi-round traversal that
 /// walks attributes of attributes until no new nodes appear or the configured limit is reached.
-/// Holds a back-reference to the owning <see cref="OpcUaSubjectLoader"/> so monitored-item
-/// claims go through the same ownership path as the rest of the loader.
 /// </summary>
 internal sealed class OpcUaAttributeLoader
 {
     private readonly IInterceptorSubject _subject;
-    private readonly OpcUaSubjectLoader _loader;
     private readonly OpcUaClientConfiguration _configuration;
     private readonly ILogger _logger;
 
     public OpcUaAttributeLoader(
         IInterceptorSubject subject,
-        OpcUaSubjectLoader loader,
         OpcUaClientConfiguration configuration,
         ILogger logger)
     {
         _subject = subject;
-        _loader = loader;
         _configuration = configuration;
         _logger = logger;
     }
@@ -175,7 +169,7 @@ internal sealed class OpcUaAttributeLoader
             }
 
             processedBrowseNames.Add(attributeBrowseName);
-            _loader.MonitorValueNode(matchingNodeId, attribute, context);
+            context.QueueClaim(attribute.Reference, matchingNodeId);
             nextRound.Add(new TraversalEntry(attribute, matchingNodeId, entry.RootProperty));
         }
         return processedBrowseNames;
@@ -268,20 +262,28 @@ internal sealed class OpcUaAttributeLoader
                 continue;
             }
 
-            object? value = null;
+            var attributes = _configuration.TypeResolver!.GetAttributesForDynamicAttribute(
+                new OpcUaDynamicAttributeContext(
+                    context.Session, entry.ChildNode, entry.ChildNodeId, inferredType, entry.OwnerProperty, entry.BrowseName));
+
             // Like TryCreateDynamicProperty: added eagerly, so a leftover from a failed load
             // survives, but MatchKnownAttributes re-matches it on the next load (via its
             // attached OpcUaNodeAttribute mapping) and re-monitors it.
-            var dynamicAttribute = entry.OwnerProperty.AddAttribute(
-                entry.BrowseName,
-                inferredType,
-                _ => value,
-                (_, o) => value = o,
-                _configuration.TypeResolver!.GetAttributesForDynamicAttribute(
-                    new OpcUaDynamicAttributeContext(
-                        context.Session, entry.ChildNode, entry.ChildNodeId, inferredType, entry.OwnerProperty, entry.BrowseName)));
+            object? value = null;
+            var dynamicAttribute = context.TryAddProperty(entry.OwnerProperty.Subject, currentSubject =>
+                currentSubject.TryGetProperty(entry.OwnerProperty.Name)?.AddAttribute(
+                    entry.BrowseName,
+                    inferredType,
+                    _ => value,
+                    (_, o) => value = o,
+                    attributes));
 
-            _loader.MonitorValueNode(entry.ChildNodeId, dynamicAttribute, context);
+            if (dynamicAttribute is null)
+            {
+                continue;
+            }
+
+            context.QueueClaim(dynamicAttribute.Reference, entry.ChildNodeId);
             nextRound.Add(new TraversalEntry(dynamicAttribute, entry.ChildNodeId, entry.RootProperty));
         }
     }

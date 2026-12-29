@@ -111,4 +111,40 @@ public class SunSpecDefinitionsTests
         // Assert
         Assert.Equal(4, definition.Group.Points.Count);
     }
+
+    [Theory]
+    [InlineData("""{ "name": "W", "type": "int16", "size": 1, "sf": "Missing" }""", "")]
+    [InlineData("""{ "name": "W", "type": "int16", "size": 1, "sf": "Count" }, { "name": "Count", "type": "uint16", "size": 1 }""", "")]
+    [InlineData("""{ "name": "W_SF", "type": "sunssf", "size": 1 }""", """{ "name": "channel", "points": [ { "name": "A", "type": "int16", "size": 1, "sf": "W_SF" }, { "name": "W_SF", "type": "uint16", "size": 1 } ] }""")]
+    public void WhenAPointNamesAScaleFactorThatIsNotASunSsfPoint_ThenParsingFailsNamingIt(string points, string group)
+    {
+        // Arrange
+        var json = CreateVendorModel(points, group);
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => SunSpecDefinitions.Parse(new MemoryStream(Encoding.UTF8.GetBytes(json))));
+        Assert.Contains("which is not a sunssf point of the group or an enclosing group", exception.Message);
+    }
+
+    [Fact]
+    public void WhenAPointNamesAScaleFactorOfAnEnclosingGroup_ThenParsingSucceeds()
+    {
+        // Arrange
+        var json = CreateVendorModel(
+            """{ "name": "A_SF", "type": "sunssf", "size": 1 }""",
+            """{ "name": "channel", "points": [ { "name": "A", "type": "int16", "size": 1, "sf": "A_SF" } ] }""");
+
+        // Act
+        var definition = SunSpecDefinitions.Parse(new MemoryStream(Encoding.UTF8.GetBytes(json)));
+
+        // Assert
+        Assert.Equal("A_SF", Assert.Single(definition.Group.Groups).Points.Single().ScaleFactor.PointName);
+    }
+
+    private static string CreateVendorModel(string points, string group)
+        => $$"""
+            { "id": 64999, "group": { "name": "vendor", "points": [
+                { "name": "ID", "type": "uint16", "size": 1 }, { "name": "L", "type": "uint16", "size": 1 }{{(points.Length > 0 ? ", " + points : "")}} ],
+              "groups": [ {{group}} ] } }
+            """;
 }

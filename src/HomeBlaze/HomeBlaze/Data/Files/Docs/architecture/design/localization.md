@@ -28,7 +28,7 @@ Resolution and formatting are split between a pure, framework-free core in `Home
 |---|---|---|
 | `ITimeZoneDisplay` / `TimeZoneDisplayService` | `HomeBlaze.Components.Abstractions` | Scoped (per circuit) holder of the resolved zone. Formats `DateTimeOffset` and `DateTime`, converts an instant to wall-clock (`ToZoned`), parses picker input back to UTC (`ToUtc`), and raises `Changed`. Returns a placeholder while unresolved. |
 | `TimeZonePreference` | `HomeBlaze.Components.Abstractions` | The choice: Automatic (follow browser) or a specific IANA id. Round-trips to a cookie value. |
-| `TimeZoneResolver` | `HomeBlaze.Components.Abstractions` | Resolves an IANA (or Windows) id to a `TimeZoneInfo`, never throwing (IANA to Windows fallback, then UTC). |
+| `TimeZoneResolver` | `HomeBlaze.Components.Abstractions` | Resolves an IANA (or Windows) id to a `TimeZoneInfo`, never throwing (then the current name of a renamed zone, such as `Asia/Kolkata` for `Asia/Calcutta`, then an IANA to Windows fallback, then UTC). |
 | `TimeZoneCatalog` | `HomeBlaze.Components.Abstractions` | Builds the selectable IANA zone list from the OS zones, dropping zones that have no IANA mapping. |
 | `TimeZoneInterop` + `timezone.js` (`HomeBlaze.Host` `wwwroot`) | `HomeBlaze.Host` | Reads the browser zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`). |
 | `BrowserPreferences` | `HomeBlaze.Host` | Scoped store of the preferences a browser remembers, one `homeblaze.<key>` cookie per key. Hands the cookies of the prerender over to the circuit and writes them through `cookies.js`. |

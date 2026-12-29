@@ -127,7 +127,7 @@ public static class HistoryStoreMerger
     ///
     /// Two threading orders are at play. The budget rule wants the newest segments served first
     /// (those nearest <c>To</c>), so a budget shortfall drops the oldest data, not the live edge.
-    /// Carry-dependent aggregations (<c>Last</c> / <c>TimeWeightedAverage</c>) instead need the held
+    /// Carry-dependent aggregations (<see cref="HistoryAggregations.IsCarryDependent"/>) instead need the held
     /// value threaded oldest-to-newest, so each segment's leftmost bucket continues the value the
     /// previous (older) segment left held.
     ///
@@ -151,8 +151,7 @@ public static class HistoryStoreMerger
             return ExecuteDeltaThreaded(ordered, segments, query, cancellationToken);
         }
 
-        var carryDependent = query.Bucket is not null &&
-            query.Aggregation is HistoryAggregations.Last or HistoryAggregations.TimeWeightedAverage;
+        var carryDependent = query.Bucket is not null && HistoryAggregations.IsCarryDependent(query.Aggregation);
 
         return carryDependent
             ? ExecuteCarryThreaded(ordered, segments, query, cancellationToken)
@@ -188,7 +187,7 @@ public static class HistoryStoreMerger
     }
 
     /// <summary>
-    /// Carry-threaded execution for bucketed <c>Last</c> / <c>TimeWeightedAverage</c>: serves every
+    /// Carry-threaded execution for bucketed carry-dependent aggregations: serves every
     /// planned segment oldest-to-newest and threads the held value into the next segment only while
     /// the owner's coverage reaches the boundary (the carry rules are in the history design doc,
     /// history.md). <see cref="ExecuteWithBudget"/> explains why the plan cannot exceed the budget.

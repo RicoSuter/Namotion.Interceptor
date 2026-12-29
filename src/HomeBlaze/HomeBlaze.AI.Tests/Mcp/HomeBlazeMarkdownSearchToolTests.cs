@@ -424,11 +424,11 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenNotesBelongToASubjectOfATypeHiddenFromAgents_ThenTheyAreNotSearched()
+    public async Task WhenNotesBelongToASubjectOfATypeThatIsNotBrowsable_ThenTheyAreNotSearched()
     {
         // Arrange
         var tool = await CreateToolAsync(
-            ("Docs/Hidden.json", $$"""{ "$type": "{{typeof(AgentExcludedDevice).FullName}}" }"""),
+            ("Docs/Hidden.json", $$"""{ "$type": "{{typeof(NonBrowsableDevice).FullName}}" }"""),
             ("Docs/Hidden.metadata.json", """{ "notes": "The freezer key hangs here." }"""));
 
         // Act
@@ -445,7 +445,7 @@ public sealed class HomeBlazeMarkdownSearchToolTests : IDisposable
     {
         // Arrange
         var (root, services) = await CreateGraphAsync([]);
-        var agent = new FakeAgent(AgentTestContext.CreateServices(root));
+        var agent = AgentTestContext.CreateAgent(AgentTestContext.CreateServices(root));
         root.Children = new Dictionary<string, IInterceptorSubject>(root.Children) { ["Agent"] = agent };
         var metadata = ImmutableDictionary<string, JsonElement>.Empty.Add("notes", JsonElement.Parse("\"The freezer list of the agent.\""));
         agent.TryGetRegisteredSubject()!.AddProperty(KnownAttributes.Metadata, metadata.GetType(), _ => metadata, null);

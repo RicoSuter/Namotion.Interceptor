@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Connectors.Tests.Models;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Change;
 
@@ -339,21 +340,12 @@ public class ChangeMergerTests
                 property, ChangeOrigin.Local, DateTimeOffset.UtcNow, null, 0, index, revision);
         }
 
-        // Warm up: the JIT, the property index capacity, the pooled buffer and the sticky written-out
-        // mark are all one-time costs that would otherwise land inside the measurement.
-        for (var warmup = 0; warmup < AllocationWarmupRounds; warmup++)
-        {
-            merger.Merge(changes, ChangeDeliveryRule.SourceValuesMayBeStale);
-            merger.Reset();
-        }
-
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var merged = merger.Merge(changes, ChangeDeliveryRule.SourceValuesMayBeStale);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var (allocated, survivorCount) = MeasureMergeAllocations(
+            merger, changes, ChangeDeliveryRule.SourceValuesMayBeStale);
 
         // Assert
-        Assert.Equal(changes.Length, merged.Length);
+        Assert.Equal(changes.Length, survivorCount);
         Assert.Equal(0, allocated);
     }
 
@@ -574,28 +566,38 @@ public class ChangeMergerTests
         using var merger = new ChangeMerger();
         var changes = CreateWideBatch(changeCount: 4096, distinctProperties: 8);
 
-        for (var warmup = 0; warmup < AllocationWarmupRounds; warmup++)
-        {
-            merger.Merge(changes);
-            merger.Reset();
-        }
-
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        merger.Merge(changes);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
-        merger.Reset();
+        var (allocated, survivorCount) = MeasureMergeAllocations(merger, changes, deliveryRule: null);
 
         // Assert
+        Assert.Equal(8, survivorCount);
         Assert.Equal(0, allocated);
     }
 
-    // Deep enough that the measured call runs fully promoted code. Tier-0 has runtime work billed to
-    // the calling thread, and a five round warmup left the single measured call still in tier-0, which
-    // is what made these tests report a few thousand stray bytes under CI load. The count is kept
-    // congruent to the old one modulo the buffer's four batch trim cycle, so the measured call still
-    // lands off a re-rent exactly as it did at five rounds.
+    // One-time costs (the property index capacity, the pooled buffer, the sticky written-out mark) land
+    // in the warmup. A batch that leaves the buffer oversized returns it on every fourth reset and rents
+    // it again on the next merge, which allocates when the pool was trimmed. The warmup count is one above
+    // a multiple of four and at most three measured rounds follow it, so none of them rents a buffer.
     private const int AllocationWarmupRounds = 101;
+
+    private static (long Allocated, int SurvivorCount) MeasureMergeAllocations(
+        ChangeMerger merger, SubjectPropertyChange[] changes, ChangeDeliveryRule? deliveryRule)
+    {
+        for (var warmup = 0; warmup < AllocationWarmupRounds; warmup++)
+        {
+            merger.Reset();
+            merger.Merge(changes, deliveryRule);
+        }
+
+        var survivorCount = 0;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
+        {
+            merger.Reset();
+            survivorCount = merger.Merge(changes, deliveryRule).Length;
+        }, iterations: 1);
+
+        return (allocated, survivorCount);
+    }
 
     private const int PropertyIndexMaximum = 1024;
 

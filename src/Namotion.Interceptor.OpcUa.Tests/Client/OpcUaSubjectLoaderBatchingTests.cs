@@ -1,8 +1,6 @@
 using Namotion.Interceptor.Registry;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Namotion.Interceptor.Dynamic;
-using Namotion.Interceptor.OpcUa.Client;
 using Opc.Ua;
 using Opc.Ua.Client;
 

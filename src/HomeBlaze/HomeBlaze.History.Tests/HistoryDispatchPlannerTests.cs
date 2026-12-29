@@ -114,6 +114,7 @@ public sealed class HistoryDispatchPlannerTests
     [InlineData(HistoryAggregations.SampleAverage, false)]
     [InlineData(HistoryAggregations.Last, true)]
     [InlineData(HistoryAggregations.TimeWeightedAverage, true)]
+    [InlineData(HistoryAggregations.Integral, true)]
     public void WhenOnlyTheSmallerPartialCoversTheBucketStart_ThenOnlyCarryDependentAggregationsPreferIt(
         string aggregation, bool expectStartCovering)
     {

@@ -3,6 +3,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Messaging;
 using HomeBlaze.Storage.Abstractions;
 using HomeBlaze.Storage.Abstractions.Attributes;
 using HomeBlaze.Storage.Files;
@@ -1030,6 +1031,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.SubjectTable Source=motor\n::: Column Property=CurrentSpeed Label=Speed\n:::\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.History.Blazor.HistoryChart Range=6h\n::: Series Path=motor/CurrentSpeed Label=Speed\n:::\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.History.Blazor.HistoryChart\n::: Series Path=motor/CurrentSpeed Color=\"#E4572E\"\n:::\n::")]
+    [InlineData("Some text.", "Speed {{ fast/Value }}.\n\n:: HomeBlaze.Components.CalculatedValue#fast Expression=\"motor/CurrentSpeed * 2\" Unit=Hertz\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.ValueMap#online\n::: Case Value=True Text=online\n:::\n::\n\n:: HomeBlaze.Components.ValueTile Path=motor/IsPowered Map=online\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.ValueTile Path=motor/IsPowered Map=online\n::\n\n:: HomeBlaze.Components.ValueMap#online\n::: Case Value=True Text=online\n:::\n::")]
     public async Task WhenAnAgentMayEditPageLayoutAndChangesLayoutBlocks_ThenThePageIsWritten(string oldText, string newText)
@@ -1598,6 +1600,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         services.AddSingleton(context);
         services.AddSingleton<SubjectFactory>();
         services.AddSingleton<ConfigurableSubjectSerializer>();
+        services.AddSingleton<EventBus>();
         services.AddSingleton<RootManager>();
         services.AddSingleton(sp => new SubjectPathResolver(sp.GetRequiredService<IInterceptorSubjectContext>(), () => sp.GetRequiredService<RootManager>().Root));
         services.AddSingleton<MarkdownContentParser>();

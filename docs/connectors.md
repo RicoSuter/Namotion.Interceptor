@@ -702,6 +702,14 @@ Each individual read is internally consistent, but two property reads are two se
 
 `Total` marks a counter that only rises within a run, measured from `StartTime`. A count member without it is a gauge that can go both ways, such as `Depth`, `ClaimedPropertyCount` or the OPC UA server's `ConsecutiveFailures`. Members that count nothing are neither: `Reconnects.LastConnectionTime` records when a past event happened, and the WebSocket server's `CurrentSequence` is a position in the message stream that only moves forward. A restart resets the `Total` counters along with `StartTime` and `LastError`; a transport-level reconnect does not.
 
+#### Change Notification
+
+`ConnectorDiagnostics.Changed` is raised after `IsOperational` changed, an error was reported or a new run started, so an application that mirrors these values into its own properties does not need to poll them. It means the same for every connector: gauges and counters, such as throughput rates and queue depths, and the members a connector adds on its own diagnostics type do not raise it and still have to be sampled, unless the connector has an event of its own for them.
+
+The event carries no data, so let the handler only wake the code that reads the values, for example by releasing a semaphore. Signals of different threads can overlap, so mirroring values inside the handler could store an older value last. Unsubscribe when the connector is replaced. The rules for subscribing and for handlers (order, threads, locks, exceptions) are documented on `ConnectorDiagnostics.Changed`.
+
+A connector author has nothing to raise: the `Mark` methods and `ReportError` of `ConnectorMetrics` do it. Something else that consumers have to follow gets an event of its own on the connector, such as `PollCompleted` of the [Modbus client source](connectors-modbus.md#diagnostics).
+
 ### Property Mappers
 
 Connectors translate subject properties to external-system representations through the `IPropertyMapper<TMapping>` abstraction, defined in `Namotion.Interceptor.Connectors.Mapping`. Each connector defines its own `TMapping` record (e.g., `MqttPropertyMapping`, `OpcUaPropertyMapping`) that carries protocol-specific metadata such as topics, QoS levels, or OPC UA browse names.

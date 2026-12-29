@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Connectors;
@@ -13,7 +14,6 @@ internal sealed class OpcUaSubjectLoader
 {
     private readonly IInterceptorSubject _subject;
     private readonly OpcUaClientConfiguration _configuration;
-    private readonly SourceOwnershipManager _ownership;
     private readonly OpcUaSubjectClientSource _source;
     private readonly ILogger _logger;
     private readonly OpcUaAttributeLoader _attributeLoader;
@@ -21,31 +21,14 @@ internal sealed class OpcUaSubjectLoader
     public OpcUaSubjectLoader(
         IInterceptorSubject subject,
         OpcUaClientConfiguration configuration,
-        SourceOwnershipManager ownership,
         OpcUaSubjectClientSource source,
         ILogger logger)
     {
         _subject = subject;
         _configuration = configuration;
-        _ownership = ownership;
         _source = source;
         _logger = logger;
-        _attributeLoader = new OpcUaAttributeLoader(subject, this, configuration, logger);
-    }
-
-    internal void MonitorValueNode(NodeId nodeId, RegisteredSubjectProperty property, OpcUaLoadContext context)
-    {
-        // Early exit only; the authoritative claim is made by Commit.
-        if (property.Reference.TryGetSource(out var existing) && existing != _source)
-        {
-            _logger.LogError(
-                "Property {Subject}.{Property} already owned by another source. Skipping OPC UA monitoring.",
-                property.Subject.GetType().Name, property.Name);
-            return;
-        }
-
-        var monitoredItem = MonitoredItemFactory.Create(_configuration, nodeId, property, _subject);
-        context.QueueClaim(property.Reference, nodeId, monitoredItem);
+        _attributeLoader = new OpcUaAttributeLoader(subject, configuration, logger);
     }
 
     private readonly record struct ChildEntry(
@@ -58,6 +41,41 @@ internal sealed class OpcUaSubjectLoader
         RegisteredSubject Registered,
         List<ChildEntry> ChildEntries);
 
+    /// <summary>
+    /// Finds the node at the configured root path below the Objects folder, or the Objects folder without a path.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The server did not return a node of the path.</exception>
+    public async Task<ReferenceDescription> GetRootNodeAsync(ISession session, CancellationToken cancellationToken)
+    {
+        var node = new ReferenceDescription
+        {
+            NodeId = new ExpandedNodeId(ObjectIds.ObjectsFolder),
+            BrowseName = new QualifiedName("Objects", 0)
+        };
+
+        foreach (var name in _configuration.RootPath ?? [])
+        {
+            var nodeId = ExpandedNodeId.ToNodeId(node.NodeId, session.NamespaceUris);
+            var browseResults = await session.BrowseNodesAsync(
+                [nodeId],
+                _configuration.MaxReferencesPerNode,
+                _configuration.MaxBrowseContinuationRounds,
+                _logger,
+                cancellationToken).ConfigureAwait(false);
+
+            // Fails the connect, which is retried with a full load: a reconnect only restores what the first load found.
+            // A node whose browse did not complete is missing in the results, and one in a namespace that the session
+            // does not know cannot be browsed.
+            node = browseResults.GetValueOrDefault(nodeId)?.FirstOrDefault(reference =>
+                    reference.BrowseName?.Name == name &&
+                    ExpandedNodeId.ToNodeId(reference.NodeId, session.NamespaceUris) is not null) ??
+                throw new InvalidOperationException(
+                    $"The OPC UA server returned no node '{name}' of the root path '{string.Join('/', _configuration.RootPath!)}'.");
+        }
+
+        return node;
+    }
+
     public async Task<IReadOnlyList<MonitoredItem>> LoadSubjectAsync(
         IInterceptorSubject subject,
         ReferenceDescription node,
@@ -66,10 +84,8 @@ internal sealed class OpcUaSubjectLoader
     {
         using var context = new OpcUaLoadContext(
             session,
-            _ownership,
             _source,
-            _configuration.MaxReferencesPerNode,
-            _configuration.MaxBrowseContinuationRounds,
+            _configuration,
             _logger,
             cancellationToken);
 
@@ -129,18 +145,12 @@ internal sealed class OpcUaSubjectLoader
             IReadOnlyList<(ReferenceDescription Node, IInterceptorSubject Subject)> subjects,
             OpcUaLoadContext context)
     {
-        var validSubjects = new List<(IInterceptorSubject Subject, RegisteredSubject RegisteredSubject, NodeId NodeId)>(subjects.Count);
+        var browsedSubjects = new List<(IInterceptorSubject Subject, NodeId NodeId)>(subjects.Count);
         var subjectNodeIds = new List<NodeId>(subjects.Count);
 
         foreach (var (node, subject) in subjects)
         {
-            if (!context.LoadedSubjects.Add(subject))
-            {
-                continue;
-            }
-
-            var registeredSubject = subject.TryGetRegisteredSubject();
-            if (registeredSubject is null)
+            if (subject.TryGetRegisteredSubject() is null || !context.LoadedSubjects.Add(subject))
             {
                 continue;
             }
@@ -154,25 +164,27 @@ internal sealed class OpcUaSubjectLoader
                 continue;
             }
 
-            validSubjects.Add((subject, registeredSubject, resolved));
+            browsedSubjects.Add((subject, resolved));
             subjectNodeIds.Add(resolved);
         }
 
         var browseResults = await context.BrowseAsync(subjectNodeIds).ConfigureAwait(false);
 
-        // A NodeId absent from the result was not browsed to completion.
-        for (var i = validSubjects.Count - 1; i >= 0; i--)
+        var validSubjects = new List<(IInterceptorSubject Subject, RegisteredSubject RegisteredSubject, NodeId NodeId)>(browsedSubjects.Count);
+        foreach (var (subject, nodeId) in browsedSubjects)
         {
-            var (subject, _, nodeId) = validSubjects[i];
-            if (browseResults.ContainsKey(nodeId))
+            // A NodeId absent from the result was not browsed to completion.
+            if (!browseResults.ContainsKey(nodeId))
             {
-                continue;
+                _logger.LogWarning(
+                    "Skipping subject '{Subject}' (NodeId: {NodeId}): its browse did not complete this load. Its properties keep their current values and the next load reloads it.",
+                    subject.GetType().Name, nodeId);
             }
-
-            _logger.LogWarning(
-                "Skipping subject '{Subject}' (NodeId: {NodeId}): its browse did not complete this load. Its properties keep their current values and the next load reloads it.",
-                subject.GetType().Name, nodeId);
-            validSubjects.RemoveAt(i);
+            // Read after the browse, because a detach and attach meanwhile replaces the registration.
+            else if (subject.TryGetRegisteredSubject() is { } registeredSubject)
+            {
+                validSubjects.Add((subject, registeredSubject, nodeId));
+            }
         }
 
         return (validSubjects, browseResults);
@@ -345,7 +357,7 @@ internal sealed class OpcUaSubjectLoader
                 }
                 else
                 {
-                    MonitorValueNode(resolvedNodeId, property, context);
+                    context.QueueClaim(property.Reference, resolvedNodeId);
                     attributeVariableNodes.Add((property, resolvedNodeId));
                 }
             }
@@ -386,16 +398,18 @@ internal sealed class OpcUaSubjectLoader
             return null;
         }
 
-        object? value = null;
+        var attributes = _configuration.TypeResolver!.GetAttributesForDynamicProperty(
+            new OpcUaDynamicPropertyContext(context.Session, nodeReference, resolvedNodeId, inferredType, registeredSubject, nodeReference.BrowseName.Name));
+
         // Added eagerly, not staged: a property left behind by a failed load is re-matched by
         // NodeId and re-monitored on the next load.
-        return registeredSubject.AddProperty(
+        object? value = null;
+        return context.TryAddProperty(registeredSubject.Subject, currentSubject => currentSubject.AddProperty(
             nodeReference.BrowseName.Name,
             inferredType,
             _ => value,
             (_, o) => value = o,
-            _configuration.TypeResolver!.GetAttributesForDynamicProperty(
-                new OpcUaDynamicPropertyContext(context.Session, nodeReference, resolvedNodeId, inferredType, registeredSubject, nodeReference.BrowseName.Name)));
+            attributes));
     }
 
     /// <returns>
@@ -409,13 +423,18 @@ internal sealed class OpcUaSubjectLoader
         IInterceptorSubject parentSubject,
         OpcUaLoadContext context)
     {
-        if (context.SubjectsByNodeId.TryGetValue(resolvedNodeId, out var reusedSubject))
+        if (context.TryGetSharedSubject(resolvedNodeId, property.Reference) is { } reusedSubject)
         {
             context.QueueBinding(property, reusedSubject);
             return null;
         }
 
-        var existingChildren = property.Children;
+        // Read from the current registration: a detach clears the children of this one for good.
+        if (property.Reference.TryGetRegisteredProperty()?.Children is not { } existingChildren)
+        {
+            return null;
+        }
+
         var existingSubject = existingChildren.IsEmpty ? null : existingChildren[0].Subject;
         var subjectToLoad = existingSubject
             ?? await _configuration.SubjectFactory.CreateSubjectAsync(property, nodeReference, context.Session, context.CancellationToken).ConfigureAwait(false);
@@ -426,7 +445,7 @@ internal sealed class OpcUaSubjectLoader
             context.QueueBinding(property, subjectToLoad);
         }
 
-        context.SubjectsByNodeId.TryAdd(resolvedNodeId, subjectToLoad);
+        context.AddSubject(resolvedNodeId, subjectToLoad);
         return subjectToLoad;
     }
 
@@ -449,7 +468,7 @@ internal sealed class OpcUaSubjectLoader
 
         foreach (var (property, nodeId) in variableNodes)
         {
-            var children = property.Children;
+            var children = property.Reference.TryGetRegisteredProperty()?.Children ?? [];
             var childSubject = (children.IsEmpty ? null : (IInterceptorSubject?)children[0].Subject)?.TryGetRegisteredSubject();
             if (childSubject is null)
             {
@@ -477,7 +496,7 @@ internal sealed class OpcUaSubjectLoader
             var valueProperty = childSubject.TryGetValueProperty(_configuration.Mapper, _subject)?.Property;
             if (valueProperty is not null)
             {
-                MonitorValueNode(nodeId, valueProperty, context);
+                context.QueueClaim(valueProperty.Reference, nodeId);
             }
             nodesToBrowse.Add((nodeId, childSubject, valueProperty));
             nodeIds.Add(nodeId);
@@ -519,7 +538,7 @@ internal sealed class OpcUaSubjectLoader
             {
                 if (propertiesByName.TryGetValue(childNode.BrowseName.Name, out var match))
                 {
-                    MonitorValueNode(childNodeId, match, context);
+                    context.QueueClaim(match.Reference, childNodeId);
                 }
             }
         }
@@ -556,18 +575,24 @@ internal sealed class OpcUaSubjectLoader
                 continue;
             }
 
+            // Read from the current registration: a detach clears the children of this one for good.
+            if (property.Reference.TryGetRegisteredProperty()?.Children is not { } existingChildren)
+            {
+                continue;
+            }
+
             var childNodes = context.DistinctByResolvedNodeId(rawChildren);
             object container;
             List<(ReferenceDescription Node, IInterceptorSubject Subject)> containerChildren;
             if (property.IsSubjectDictionary)
             {
                 var entries = new Dictionary<object, IInterceptorSubject>(childNodes.Count);
-                containerChildren = await ResolveChildSubjectsAsync(property, childNodes, browseName, entries, context).ConfigureAwait(false);
+                containerChildren = await ResolveChildSubjectsAsync(property, existingChildren, childNodes, browseName, entries, context).ConfigureAwait(false);
                 container = DefaultSubjectFactory.Instance.CreateSubjectDictionary(property.Type, entries);
             }
             else
             {
-                containerChildren = await ResolveChildSubjectsAsync(property, childNodes, browseName, null, context).ConfigureAwait(false);
+                containerChildren = await ResolveChildSubjectsAsync(property, existingChildren, childNodes, browseName, null, context).ConfigureAwait(false);
                 container = DefaultSubjectFactory.Instance.CreateSubjectCollection(property.Type, containerChildren.Select(child => child.Subject));
             }
 
@@ -582,13 +607,13 @@ internal sealed class OpcUaSubjectLoader
     // dictionary and receives each kept child under its converted key.
     private async Task<List<(ReferenceDescription Node, IInterceptorSubject Subject)>> ResolveChildSubjectsAsync(
         RegisteredSubjectProperty property,
+        ImmutableArray<SubjectPropertyChild> existingChildren,
         List<(ReferenceDescription Reference, NodeId NodeId)> childNodes,
         string containerBrowseName,
         Dictionary<object, IInterceptorSubject>? dictionaryEntries,
         OpcUaLoadContext context)
     {
         var isDictionary = dictionaryEntries is not null;
-        var existingChildren = property.Children;
         var keyType = isDictionary ? property.Type.GetDictionaryKeyAndValueTypes().Key : null;
         var existingByKey = new Dictionary<object, IInterceptorSubject?>(isDictionary ? existingChildren.Length : 0);
         if (isDictionary)
@@ -643,10 +668,7 @@ internal sealed class OpcUaSubjectLoader
                 factoryIndex = i;
             }
 
-            if (childSubject is null)
-            {
-                context.SubjectsByNodeId.TryGetValue(nodeId, out childSubject);
-            }
+            childSubject ??= context.TryGetSharedSubject(nodeId, property.Reference);
 
             var isFreshlyCreated = childSubject is null;
             childSubject ??= await _configuration.SubjectFactory.CreateCollectionSubjectAsync(
@@ -657,7 +679,7 @@ internal sealed class OpcUaSubjectLoader
                 context.RegisterStagedSubject(childSubject, property.Subject.Context);
             }
 
-            context.SubjectsByNodeId.TryAdd(nodeId, childSubject);
+            context.AddSubject(nodeId, childSubject);
             children.Add((childNode, childSubject));
             dictionaryEntries?.Add(factoryIndex, childSubject);
         }

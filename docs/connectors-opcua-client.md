@@ -35,7 +35,7 @@ For multiple client sources, use `AddKeyedOpcUaSubjectClientSource` with a name 
 **Parameters:**
 - `serverUrl` - The OPC UA server endpoint (e.g., `"opc.tcp://localhost:4840"`)
 - `connectorName` - The connector name used to match `[Path]` attributes (e.g., `"opc"` matches `[Path("opc", "Temperature")]`)
-- `rootPath` - Optional path segments to the root node to start browsing from under the Objects folder (e.g., `["MyMachine"]`)
+- `rootPath` - Optional path segments to the root node to start browsing from under the Objects folder (e.g., `["MyMachine"]`). While the server does not return this node the connect fails and is retried.
 
 Two DI overloads are available: the simple generic shown above and a full configuration overload (shown below).
 
@@ -439,8 +439,6 @@ Configure monitored item behavior at global or per-property level:
 
 All settings can be overridden per-property using `[OpcUaNode]` attribute.
 
-**Notification gating during setup.** Incoming data change notifications are dropped while subscriptions and monitored items are being created, and start being applied only once setup finishes, so no notification reaches a subject whose items are still being registered. A subject that detaches while setup runs is recorded and its items are dropped by a sweep at the end of setup, before read-after-write registration. Nothing is lost by the gate: the initial state read that follows supplies the current value of every owned property, and notifications arriving after the gate opens but before that read are buffered and replayed. Disposal closes the gate permanently, so a reconnect that races disposal never resumes callbacks; the next connect builds a fresh subscription manager instead.
-
 ## Resilience
 
 ### Write Retry Queue During Disconnection
@@ -503,7 +501,11 @@ builder.Services.AddOpcUaSubjectClientSource(
 - If an item keeps failing past that bound and `EnablePollingFallback` is enabled (the default), it escalates to polling rather than retrying the subscription forever.
 - With polling disabled there is nothing better to escalate to, so the item keeps being retried and recovers on its own once the node returns; it is never dropped.
 - Nodes that do not support subscriptions (`BadNotSupported`, `BadMonitoredItemFilterUnsupported`) fall back to polling immediately when enabled.
-- Skips permanent design-time errors (`BadNodeIdUnknown`, `BadAttributeIdInvalid`, `BadIndexRangeInvalid`).
+- An item that cannot be created because the server does not know its node (`BadNodeIdUnknown`) is not escalated, because polling cannot read it either. It stays subscribed and is retried until the server has the node.
+- The same applies when the server reports `BadNodeIdUnknown` for a subscribed node, for example because it deleted the node: the property keeps its last value, and the item is deleted and created again once the server has the node. A server that deletes a node without reporting it goes unnoticed until the next reconnect that creates new subscriptions.
+- While unknown nodes are the only failures of a subscription, it is retried at doubling gaps of up to 60 health checks (five minutes at the default interval). The gaps start over when a node recovers or another one becomes unknown.
+- Skips permanent design-time errors (`BadAttributeIdInvalid`, `BadIndexRangeInvalid`).
+- A request to create monitored items that fails as a whole, for example with a timeout, fails the connect instead. It is retried with a new session until it succeeds, because without the items the client would stay connected and receive nothing.
 - Reconnect re-attempts a real subscription for every item, so escalation to polling is not permanent.
 - Health checks run at configurable intervals (minimum: 1 second, default: 5 seconds).
 
@@ -747,7 +749,7 @@ Round-trip identity is preserved for the common cross-parent DAG: if the server-
 
 ## Write Error Handling
 
-When a batch write to the OPC UA server partially fails, the client throws an `OpcUaWriteException`. The exception distinguishes between transient failures (connectivity issues, timeouts that may succeed on retry) and permanent failures (invalid nodes, access denied; should not be retried). The write retry queue (see [Resilience](#write-retry-queue-during-disconnection)) handles transient failures automatically during disconnection, but writes that fail while connected surface this exception.
+When a batch write to the OPC UA server partially fails, the client throws an `OpcUaWriteException`. The exception distinguishes between transient failures (connectivity issues, timeouts and unknown nodes that may succeed on retry) and permanent failures (invalid node ids, type mismatches; should not be retried). The write retry queue (see [Resilience](#write-retry-queue-during-disconnection)) handles transient failures automatically during disconnection, but writes that fail while connected surface this exception.
 
 ## Diagnostics
 
@@ -890,8 +892,8 @@ The OPC UA client hooks into the interceptor lifecycle system (see [Subject Life
 - Polling items in `PollingManager._pollingItems` are also cleaned up
 - Property data (OPC UA node IDs) associated with the subject is cleared
 - OPC UA subscription items remain on the server until session ends
-- Cleanup runs lock-free from the synchronous detach callback, so it cannot deadlock against a load in progress
-- A subject that detaches while subscriptions are being created is recorded, and its items are dropped by a sweep at the end of setup
+- A detach never waits for a load or a reconnect, and neither of them tracks items of a subject that was detached meanwhile
+- A subject that is detached and attached again after the client browsed the server is not monitored again
 
 See also [Lifecycle Limitations](connectors-opcua.md#lifecycle-limitations) that apply to both client and server.
 
@@ -911,7 +913,7 @@ OpcUaSubjectClientSource (SubjectSourceBase: BackgroundService + ISubjectSource)
  ├── owns OutgoingThroughput               (standalone, ThroughputCounter)
  ├── owns SubscriptionHealthMonitor        (standalone)
  ├── owns OpcUaSubjectLoader               (back-ref to source)
- │    ├── owns OpcUaAttributeLoader        (back-ref to the loader)
+ │    ├── owns OpcUaAttributeLoader        (browses through the load context)
  │    └── creates OpcUaLoadContext         (one per load, disposed when the load ends)
  ├── owns OpcUaClientDiagnostics           (back-ref to source, read-only facade over SourceMetrics)
  ├── creates SessionManager                (back-ref to source)
@@ -957,13 +959,10 @@ OpcUaSubjectClientSource (SubjectSourceBase: BackgroundService + ISubjectSource)
 
 A load discovers the address space first and changes the model only at the end. Ownership claims and property bindings are queued while browsing and applied by a single commit, claims first, then the bindings deepest level first. A failure before that commit therefore leaves the model at its pre-load state, with one exception: dynamic properties and dynamic attributes are added eagerly during discovery and survive a failed load. They are transient rather than torn state, because the next load re-matches each of them through the OPC UA node attribute it carries and monitors it again.
 
-A failure inside the commit undoes what that commit did: the ownership claims it established are released, while ownership from a previous successful load is kept, and the bindings it applied are restored in reverse order, except where the application has since written the property itself, in which case the newer value wins. A binding that replaced an existing child detached that child, which released its ownership, so the restored child comes back without ownership or monitoring. The source retries the failed load right away, and that load claims and monitors it again.
+A failure inside the commit undoes what that commit did: the ownership claims it established are released, while ownership from a previous successful load is kept, and the bindings it applied are restored in reverse order, except where the application has since written the property itself, in which case the newer value wins. A binding that replaced an existing child detached that child, which released its ownership, so the restored child comes back without ownership or monitoring. The source reconnects after its retry delay, and the load of that connect claims and monitors it again.
+
+A subject that the application detaches during a load is neither claimed nor monitored, and the rest of the load goes on. The one exception is a node that two parents refer to: when the application detaches the parent that the load found it below, the load fails and is repeated, because the subject created for the node belongs to the detached parent.
 
 A subject whose browse did not complete this load is skipped rather than loaded from a truncated child list. Its properties keep their current values and the next load reloads it.
 
 A browse or read that fails for a reason about the session, the connection or the server as a whole, such as a timeout, a busy or halted server or a closed session, aborts the load, and the source retries it. Any other failure describes the node or a device behind it, for example a gateway reporting an offline device with `BadNoCommunication`, so the loader logs it and skips that node while the rest of the address space loads.
-
-### Known Limitations
-
-- A subject the application detaches at the moment a failing monitored item of it is escalated to polling can have that item polled until the next reconnect.
-- A subject the application detaches at the moment subscription setup starts can keep its monitored items until the next reconnect.

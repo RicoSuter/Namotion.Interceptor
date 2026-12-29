@@ -1,13 +1,11 @@
 using Namotion.Interceptor.Registry;
 using Microsoft.Extensions.Logging.Abstractions;
-using Moq;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Dynamic;
 using Namotion.Interceptor.OpcUa.Attributes;
 using Namotion.Interceptor.OpcUa.Client;
 using Namotion.Interceptor.Registry.Abstractions;
 using Opc.Ua;
-using Opc.Ua.Client;
 
 namespace Namotion.Interceptor.OpcUa.Tests.Client;
 

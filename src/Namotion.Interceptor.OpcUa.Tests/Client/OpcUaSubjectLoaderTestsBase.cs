@@ -84,7 +84,6 @@ public class OpcUaSubjectLoaderTestsBase
         var loader = new OpcUaSubjectLoader(
             subject,
             config,
-            source.Ownership,
             source,
             NullLogger<OpcUaSubjectClientSource>.Instance);
         return (loader, source.Ownership, source);

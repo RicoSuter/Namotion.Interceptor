@@ -53,15 +53,15 @@ public sealed class HistoryChartQueryReuseTests : IDisposable
         RecordCounters(recorder, Day(0), Day(4).AddHours(10));
         _now = Day(4).AddHours(10);
         await flush();
-        var previous = await HistoryChartQuery.QueryAsync([recording], Requests, Day(1), _now, Bucket, CancellationToken.None);
+        var previous = await HistoryChartQuery.QueryAsync([recording], Requests, Day(1), _now, Bucket, isBars: true, CancellationToken.None);
         RecordCounters(recorder, Day(4).AddHours(10), Day(4).AddHours(11));
         _now = Day(4).AddHours(11);
         await flush();
         recording.Clear();
 
         // Act
-        var reused = await HistoryChartQuery.QueryAsync([recording], Requests, Day(1), _now, Bucket, previous.ReuseState, CancellationToken.None);
-        var full = await HistoryChartQuery.QueryAsync([store], Requests, Day(1), _now, Bucket, CancellationToken.None);
+        var reused = await HistoryChartQuery.QueryAsync([recording], Requests, Day(1), _now, Bucket, isBars: true, previous.ReuseState, CancellationToken.None);
+        var full = await HistoryChartQuery.QueryAsync([store], Requests, Day(1), _now, Bucket, isBars: true, CancellationToken.None);
 
         // Assert
         AssertQueriedFrom(recording, Day(4));
@@ -80,15 +80,15 @@ public sealed class HistoryChartQueryReuseTests : IDisposable
         await flush();
         RecordCounters(recorder, Day(4).AddMinutes(-15), Day(4));
         _now = Day(4).AddMinutes(5);
-        var previous = await HistoryChartQuery.QueryAsync([recording], Requests, Day(1), _now, Bucket, CancellationToken.None);
+        var previous = await HistoryChartQuery.QueryAsync([recording], Requests, Day(1), _now, Bucket, isBars: true, CancellationToken.None);
         RecordCounters(recorder, Day(4), Day(4).AddMinutes(30));
         _now = Day(4).AddMinutes(30);
         await flush();
         recording.Clear();
 
         // Act
-        var reused = await HistoryChartQuery.QueryAsync([recording], Requests, Day(1), _now, Bucket, previous.ReuseState, CancellationToken.None);
-        var full = await HistoryChartQuery.QueryAsync([store], Requests, Day(1), _now, Bucket, CancellationToken.None);
+        var reused = await HistoryChartQuery.QueryAsync([recording], Requests, Day(1), _now, Bucket, isBars: true, previous.ReuseState, CancellationToken.None);
+        var full = await HistoryChartQuery.QueryAsync([store], Requests, Day(1), _now, Bucket, isBars: true, CancellationToken.None);
 
         // Assert
         AssertQueriedFrom(recording, Day(3));
@@ -115,14 +115,14 @@ public sealed class HistoryChartQueryReuseTests : IDisposable
         RecordCounters(inMemory, Day(4).AddMinutes(-15), Day(4).AddMinutes(30));
         RecordCounters(sqlite, Day(4).AddMinutes(-15), Day(4).AddMinutes(30));
         _now = Day(4).AddMinutes(20);
-        var previous = await HistoryChartQuery.QueryAsync(stores, Requests, Day(1), _now, Bucket, CancellationToken.None);
+        var previous = await HistoryChartQuery.QueryAsync(stores, Requests, Day(1), _now, Bucket, isBars: true, CancellationToken.None);
         _now = Day(4).AddMinutes(30);
         await sqlite.FlushAsync(CancellationToken.None);
         recording.Clear();
 
         // Act
-        var reused = await HistoryChartQuery.QueryAsync(stores, Requests, Day(1), _now, Bucket, previous.ReuseState, CancellationToken.None);
-        var full = await HistoryChartQuery.QueryAsync([inMemory, sqlite], Requests, Day(1), _now, Bucket, CancellationToken.None);
+        var reused = await HistoryChartQuery.QueryAsync(stores, Requests, Day(1), _now, Bucket, isBars: true, previous.ReuseState, CancellationToken.None);
+        var full = await HistoryChartQuery.QueryAsync([inMemory, sqlite], Requests, Day(1), _now, Bucket, isBars: true, CancellationToken.None);
 
         // Assert
         AssertQueriedFrom(recording, Day(3));
@@ -139,7 +139,7 @@ public sealed class HistoryChartQueryReuseTests : IDisposable
         RecordCounters(recorder, Day(0), Day(4).AddMinutes(1));
         _now = Day(4).AddMinutes(2);
         await flush();
-        var previous = await HistoryChartQuery.QueryAsync([recording], Requests, Day(1), _now, Bucket, CancellationToken.None);
+        var previous = await HistoryChartQuery.QueryAsync([recording], Requests, Day(1), _now, Bucket, isBars: true, CancellationToken.None);
         RecordReading(recorder, Day(4).AddMinutes(-1));
         RecordCounters(recorder, Day(4).AddMinutes(15), Day(4).AddMinutes(30));
         _now = Day(4).AddMinutes(30);
@@ -147,8 +147,8 @@ public sealed class HistoryChartQueryReuseTests : IDisposable
         recording.Clear();
 
         // Act
-        var reused = await HistoryChartQuery.QueryAsync([recording], Requests, Day(1), _now, Bucket, previous.ReuseState, CancellationToken.None);
-        var full = await HistoryChartQuery.QueryAsync([store], Requests, Day(1), _now, Bucket, CancellationToken.None);
+        var reused = await HistoryChartQuery.QueryAsync([recording], Requests, Day(1), _now, Bucket, isBars: true, previous.ReuseState, CancellationToken.None);
+        var full = await HistoryChartQuery.QueryAsync([store], Requests, Day(1), _now, Bucket, isBars: true, CancellationToken.None);
 
         // Assert
         AssertQueriedFrom(recording, Day(3));
@@ -174,11 +174,11 @@ public sealed class HistoryChartQueryReuseTests : IDisposable
     {
         // Arrange - the window moves with the day, by one day.
         var store = CreateTestStore();
-        var previous = await HistoryChartQuery.QueryAsync([store], Requests, Day(1), Day(4).AddMinutes(-30), Bucket, CancellationToken.None);
+        var previous = await HistoryChartQuery.QueryAsync([store], Requests, Day(1), Day(4).AddMinutes(-30), Bucket, isBars: true, CancellationToken.None);
         var count = store.ReceivedQueries.Count;
 
         // Act
-        await HistoryChartQuery.QueryAsync([store], Requests, Day(2), Day(4).AddMinutes(30), Bucket, previous.ReuseState, CancellationToken.None);
+        await HistoryChartQuery.QueryAsync([store], Requests, Day(2), Day(4).AddMinutes(30), Bucket, isBars: true, previous.ReuseState, CancellationToken.None);
 
         // Assert
         var refreshed = store.ReceivedQueries.Skip(count).ToArray();
@@ -193,12 +193,12 @@ public sealed class HistoryChartQueryReuseTests : IDisposable
         var store = CreateTestStore();
         HistoryBucket bucket = TimeSpan.FromHours(1);
         var previous = await HistoryChartQuery.QueryAsync(
-            [store], Requests, Day(1), Day(3).AddMinutes(10), bucket, CancellationToken.None);
+            [store], Requests, Day(1), Day(3).AddMinutes(10), bucket, isBars: true, CancellationToken.None);
         var count = store.ReceivedQueries.Count;
 
         // Act
         await HistoryChartQuery.QueryAsync(
-            [store], Requests, Day(1), Day(3).AddMinutes(40), bucket, previous.ReuseState, CancellationToken.None);
+            [store], Requests, Day(1), Day(3).AddMinutes(40), bucket, isBars: true, previous.ReuseState, CancellationToken.None);
 
         // Assert
         var refreshed = store.ReceivedQueries.Skip(count).ToArray();
@@ -303,10 +303,10 @@ public sealed class HistoryChartQueryReuseTests : IDisposable
         var store = CreateTestStore();
         HistoryChartSeriesRequest[] requests =
             [new(Imported, "Imported", typeof(double), IsBand: false, HistoryAggregations.Maximum)];
-        var previous = await QueryFirstAsync(store, requests);
+        var previous = await QueryFirstAsync(store, requests, isBars: false);
 
         // Act
-        var refreshed = await RefreshAsync(store, previous, requests: requests);
+        var refreshed = await RefreshAsync(store, previous, requests: requests, isBars: false);
 
         // Assert
         Assert.All(refreshed, query => Assert.Equal(Day(1), query.From));
@@ -342,8 +342,8 @@ public sealed class HistoryChartQueryReuseTests : IDisposable
 
     // The first query of a test store, which ends at 01:00 of day 3.
     private static Task<HistoryChartResult> QueryFirstAsync(
-        TestHistoryStore store, IReadOnlyList<HistoryChartSeriesRequest>? requests = null) =>
-        HistoryChartQuery.QueryAsync([store], requests ?? Requests, Day(1), Day(3).AddHours(1), Bucket, CancellationToken.None);
+        TestHistoryStore store, IReadOnlyList<HistoryChartSeriesRequest>? requests = null, bool isBars = true) =>
+        HistoryChartQuery.QueryAsync([store], requests ?? Requests, Day(1), Day(3).AddHours(1), Bucket, isBars, CancellationToken.None);
 
     // The queries a test store gets for a refresh an hour after the first query.
     private static async Task<HistoryQuery[]> RefreshAsync(
@@ -352,11 +352,12 @@ public sealed class HistoryChartQueryReuseTests : IDisposable
         IReadOnlyList<HistoryChartSeriesRequest>? requests = null,
         DateTimeOffset? from = null,
         HistoryBucket? bucket = null,
-        IReadOnlyList<IHistoryStore>? stores = null)
+        IReadOnlyList<IHistoryStore>? stores = null,
+        bool isBars = true)
     {
         var count = store.ReceivedQueries.Count;
         await HistoryChartQuery.QueryAsync(
-            stores ?? [store], requests ?? Requests, from ?? Day(1), Day(3).AddHours(2), bucket ?? Bucket, previous.ReuseState, CancellationToken.None);
+            stores ?? [store], requests ?? Requests, from ?? Day(1), Day(3).AddHours(2), bucket ?? Bucket, isBars, previous.ReuseState, CancellationToken.None);
         var refreshed = store.ReceivedQueries.Skip(count).ToArray();
         Assert.NotEmpty(refreshed);
         return refreshed;

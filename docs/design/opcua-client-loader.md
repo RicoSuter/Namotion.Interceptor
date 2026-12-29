@@ -28,19 +28,23 @@ Re-keying the link to the parent that finally binds the subject was implemented 
 
 ## Rollback sheds what nothing references
 
-Rollback keeps a reference count guard even though deferring the bindings means a staged subject normally has no references left on the failure path. Removing the link from a subject that a property still points at would break a graph invariant rather than restore one: the subject would be evicted from the registry while the model still referenced it, the next load would reuse it from `RegisteredSubjectProperty.Children` without re-staging it, and the loader would then skip it as unregistered, leaving the subtree unmonitored for good.
+`OpcUaLoadContext.Dispose` keeps a reference count guard even though deferring the bindings means a staged subject normally has no references left on the failure path. Removing the link from a subject that a property still points at would break a graph invariant rather than restore one: the subject would be evicted from the registry while the model still referenced it, the next load would reuse it from `RegisteredSubjectProperty.Children` without re-staging it, and the loader would then skip it as unregistered, leaving the subtree unmonitored for good.
 
-It walks the staged subjects deepest first because a nested one reaches the lifecycle interceptor through its parent's fallback chain, so removing the parent's link first would cut the child off from the handler that has to see its detach.
+The same applies after a commit, which leaves a staged subject unreferenced when the application detached its discovering parent during the load. Such a subject no longer reaches the registry through that parent, so removing the link would leave it registered for good. `Dispose` links it to the root context first and detaches it through that.
 
-## The detach path takes no lock
+A staged subject of a detached parent must not be bound to another parent that refers to the same node either: it is still attached through the dead link, so the binding would not attach it, and it would stay unregistered in the model. `Commit` throws in that case, and the repeated load no longer sees the detached parent.
 
-`OpcUaSubjectClientSource.RemoveItemsForSubject` runs from the synchronous subject-detach callback, which the lifecycle interceptor raises while holding its attached-subject lock. Taking the source's structure lock there deadlocks in two different ways.
+`Dispose` walks the staged subjects deepest first because a nested one reaches the lifecycle interceptor through its parent's fallback chain, so removing the parent's link first would cut the child off from the handler that has to see its detach.
 
-Same-thread: the initial load holds the structure lock across the whole load, and a failed load's rollback detaches its staged subjects inline, so the callback re-enters a `SemaphoreSlim` that is not reentrant.
+## A detach never waits for a load
 
-Cross-thread: an external detach holds the lifecycle lock while waiting on the structure lock, which inverts against the load thread holding the structure lock and needing the lifecycle lock to write properties.
+`OpcUaSubjectClientSource.RemoveItemsForSubject` runs from the subject-detach callback, which the lifecycle interceptor raises while holding its lock. A load needs that lock for every write to the model, so a detach that waited for a load would deadlock: with the load on another thread, or with itself when a load's own binding or rollback detaches a subject. While blocked it would also stall every other attach and detach in the process.
 
-Either way the block happens while the lifecycle lock is held, so it stalls every attach and detach in the process, not only this connector's. The removals themselves are safe unsynchronised: both tracking dictionaries are concurrent and the removals are idempotent, and nothing needs the two of them to be atomic together. Ordering against a subscription setup that is running concurrently is not this method's job either, and is covered by the sweep at the end of setup and by a reconnect rebuilding the monitored items from the owned properties.
+Instead the load takes the lifecycle lock for each short step a detach must not interleave with. Claiming a property (`OpcUaLoadContext.Commit`), adding a dynamic property or attribute (`OpcUaLoadContext.TryAddProperty`) and tracking a monitored item (`OpcUaSubjectClientSource.RunWhileClaimed`) each check under that lock that the subject is still attached, or the property still claimed. A detach therefore either comes first, and the step does nothing, or comes second, and undoes the step.
+
+Being attached is not enough for a staged subject. When its discovering parent is detached, it stays attached itself but reaches the registry no more, so the first two also require the registration.
+
+Notifications are not held back while subscriptions are being set up, because an untracked item is ignored anyway, and dropping them would lose the `BadNodeIdUnknown` report of a node that the server deletes meanwhile.
 
 ## The continuation-point cap is conditional
 

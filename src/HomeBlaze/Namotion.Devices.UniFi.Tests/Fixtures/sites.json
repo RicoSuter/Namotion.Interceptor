@@ -1,0 +1,13 @@
+{
+  "offset": 0,
+  "limit": 200,
+  "count": 1,
+  "totalCount": 1,
+  "data": [
+    {
+      "id": "60caffc5-2542-4812-b702-48ee654c6ed2",
+      "internalReference": "default",
+      "name": "Site 01"
+    }
+  ]
+}

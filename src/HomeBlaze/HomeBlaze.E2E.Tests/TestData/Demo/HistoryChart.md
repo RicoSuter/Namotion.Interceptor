@@ -7,7 +7,7 @@ title: History Chart Demo
 :: HomeBlaze.Samples.Motor#chartmotor Name=ChartMotor TargetSpeed=900 SimulationInterval=00:00:01
 ::
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=1h
+:: HomeBlaze.History.Blazor.HistoryChart Range=1h ShowLegendValues=true
 ::: Series Path=chartmotor/CurrentSpeed Label="Chart speed"
 ::: Series Path=chartmotor/Status Label="Chart status"
 ::

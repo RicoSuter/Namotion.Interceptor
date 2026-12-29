@@ -155,6 +155,7 @@ else
         if (BridgeSubject != null && _selectedBridge != null && _appKey != null)
         {
             BridgeSubject.BridgeId = _selectedBridge.BridgeId;
+            BridgeSubject.HostAddress = _selectedBridge.IpAddress;
             BridgeSubject.AppKey = _appKey;
         }
 

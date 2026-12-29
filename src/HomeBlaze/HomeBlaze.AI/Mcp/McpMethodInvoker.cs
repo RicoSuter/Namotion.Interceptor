@@ -100,8 +100,7 @@ internal sealed class McpMethodInvoker
         RegisteredSubject subject, string methodName, MethodKind allowedKind, JsonElement argumentsElement, CancellationToken cancellationToken)
     {
         var methodProperty = subject.TryGetProperty(methodName);
-        // Reported as not found, not as excluded.
-        if (methodProperty?.TryGetMethodMetadata() is not { } method || method.IsExcludedFrom(ExclusionTarget.Agents))
+        if (methodProperty?.TryGetMethodMetadata() is not { } method)
         {
             return new { error = $"Method not found: {methodName}" };
         }
@@ -155,6 +154,11 @@ internal sealed class McpMethodInvoker
         if (method.RequiresConfirmation)
         {
             return $"'{methodName}' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI.";
+        }
+
+        if (method.RequiresUserInterface)
+        {
+            return $"'{methodName}' can only be completed by a person in the HomeBlaze UI and cannot be called through MCP.";
         }
 
         return null;

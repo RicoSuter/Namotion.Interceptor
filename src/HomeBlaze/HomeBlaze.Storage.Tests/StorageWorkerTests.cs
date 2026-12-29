@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using HomeBlaze.Storage.Internal;
+using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Storage.Tests;
 
@@ -411,6 +413,38 @@ public class StorageWorkerTests
         // Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued.WaitAsync(Timeout));
         Assert.False(wasRun);
+    }
+
+    [Fact]
+    public async Task WhenItemHasRun_ThenWhatItCapturedIsReleasedBeforeTheNextItem()
+    {
+        // Arrange
+        using var worker = new StorageWorker();
+
+        // Act
+        var captured = await RunItemThatCapturesAsync(worker);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            return !captured.IsAlive;
+        }, message: "The worker kept the last item alive");
+    }
+
+    // Not inlined, so that no local of the caller keeps the captured object alive.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task<WeakReference> RunItemThatCapturesAsync(StorageWorker worker)
+    {
+        var value = new object();
+        await worker.RunAsync(_ =>
+        {
+            GC.KeepAlive(value);
+            return Task.CompletedTask;
+        }, CancellationToken.None).WaitAsync(Timeout);
+        return new WeakReference(value);
     }
 
     private static TaskCompletionSource NewSignal()

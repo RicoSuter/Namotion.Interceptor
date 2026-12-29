@@ -170,8 +170,10 @@ graph LR
 
 The navigation follows pages that are added, removed or changed while a browser tab is open:
 
-- **Sidebar.** The menu re-reads its items every 5 seconds, including the contents of every expanded folder. A folder appears once it contains a page for the sidebar, at any depth.
-- **Top bar.** The top bar re-reads its items, including the entries of its menu, from every folder every 5 seconds and on navigation: the pages with `location: AppBar` and the subjects whose metadata sets `location` to `AppBar`.
+- **Sidebar.** The menu updates right after a page is added, removed or changed, including the contents of every expanded folder. A folder appears once it contains a page for the sidebar, at any depth.
+- **Top bar.** The top bar, including the entries of its menu, updates right after a page is added, removed or changed. It shows the pages with `location: AppBar` and the subjects whose metadata sets `location` to `AppBar`, from every folder.
+
+How the navigation follows changes, how quickly, and what it does not follow is described in [Navigation](../architecture/design/navigation.md).
 
 ---
 
@@ -213,14 +215,18 @@ An expression shows the formatted value by default. A pipe after a `|` at the en
 | `{{ mymotor/Temperature }}` | The formatted value | `21.5°C` |
 | `{{ mymotor/Temperature \| display }}` | The formatted value, with the pipe written out | `21.5°C` |
 | `{{ mymotor/Temperature \| raw }}` | The raw value | `21.5` |
+| `{{ mymotor/Temperature + 0.5 \| unit:DegreeCelsius }}` | A calculated number with a unit | `22°C` |
 
 Inside a markdown table an expression needs no escaping: its `|` belongs to the expression. A `\|` still works, as older pages write it, and the table above uses it.
 
-- **Formatted value**: The text that the property panel shows for the property. It has the unit of the property, scaled where the unit allows it: 1234 W shows as `1.23 kW`. A number has at most two decimals, a boolean shows `Yes` or `No`, and a date is written in the time zone of the viewer.
+- **Formatted value**: The text that the property panel shows for the property. It has the unit of the property, scaled where the unit allows it: 1234 W shows as `1.23 kW`. A number has at most two decimals and a percentage at most one, where a half rounds away from zero like in [`round`](#conditions): 21.125 °C shows as `21.13°C`. A boolean shows `Yes` or `No`, and a date is written in the time zone of the viewer.
 - **Raw value**: The plain value with a dot as the decimal separator on every system, and a date as ISO 8601. It has no unit, no scaling and no rounding, which makes it the form for an HTML attribute and for CSS, where a unit or a `Yes` would be wrong.
-- **Missing value**: A value that is not set shows nothing in both forms. With the pipe `map` it shows the text of a case that matches without the value, and otherwise nothing.
+- **Unit**: `unit:name` shows a number as a property with that unit is shown, scaled where the unit allows it. A calculated number has no unit, so `{{ solar/Power - house/Power | unit:Watt }}` shows `242.56 W` for 242.56 and `1.02 kW` for 1023.6. The name is one of the list "Available units" in [State Properties](../development/building-subjects.md#state-properties) except `Default` and `HexColor`, such as `Watt` or `KilowattHour`, without regard to upper and lower case. A unit that is not in the list is written after the expression, as in `{{ round(motor/Speed) }} RPM`. The pipe `unit` must be the first pipe, and `display` and `raw` after it change nothing.
+- **Unit and value**: The unit says what the number is and converts nothing. A property without a unit works too, but a property that has another unit shows `The value already has the unit Watt`, and a value that is no number shows `The pipe 'unit' needs a number`. A calculated number has lost the unit of its properties, so the pipe cannot notice a wrong unit there. `min`, `max` and `??` give one of their values as it is, with its unit, so write the unit of the property: `{{ max(0, motor/Power) | unit:Watt }}`.
+- **Unit and `round`**: [`round`](#conditions) works on the number before it gets the unit. `{{ round(solar/Power - house/Power) | unit:Watt }}` shows `243 W` for 242.56 but still `1.02 kW` for 1023.6, because the scaling happens after `round` and keeps up to two decimals. A percentage is a fraction, so whole percents need two digits: for 0.514, `{{ round(battery/Level, 2) | unit:Percent }}` shows `51%`, while `round` without digits would give `0%` or `100%`.
+- **Missing value**: A value that is not set shows nothing in all these forms. With the pipe `map` it shows the text of a case that matches without the value, and otherwise nothing.
 - **Map**: `map:name` gives the text of the first case of the value map with the name that matches the value, such as `{{ mymotor/Status | map:motorstate }}`, which shows `Running` for a motor that runs. It gives the formatted value when no case matches or the case has no text. The name resolves like the `Map` of a widget. In the text of a page and in the text of a widget, a path that leads nowhere is matched like a missing value, so a default case shows for it, such as for `{{ subject | map:x }}` in a widget whose `Path` leads nowhere. A path to a subject, such as the name of a block, gives no value in the text of a page, so write the path of a property: `{{ wallbox/IsCharging | map:x }}`. The pipe `map` must be the first pipe, so `{{ wallbox/IsCharging | raw | map:x }}` shows `The pipe 'map' must be the first pipe`. A name that leads to no map shows `Cannot resolve map: name`.
-- **Unknown pipe**: A pipe other than `display`, `raw` and `map` shows `Unknown pipe 'name'` in place of the value. [Page Errors](page-errors.md#expression-errors) has the message.
+- **Unknown pipe**: A pipe other than `display`, `raw`, `unit` and `map` shows `Unknown pipe 'name'` in place of the value. [Page Errors](page-errors.md#expression-errors) has the message.
 
 A `style` attribute needs the raw value. In this sample the width of the bar is the speed of the conveyor in RPM divided by ten, in pixels:
 
@@ -238,11 +244,14 @@ The conveyor runs fast: {{ /Demo/Conveyor/CurrentSpeed > 500 }}.
 
 With the pipe `map` a condition shows the text of a case instead, such as `{{ /Demo/Conveyor/CurrentSpeed > 500 | map:fastslow }}` with a map whose cases have `Value=True` and `Value=False`.
 
-- **Comparisons**: `==`, `!=`, `<`, `<=`, `>` and `>=` compare a value with a number, `true`, `false`, `null`, a text in quotes, or another path. A word after an operator is a path when it holds a slash or an index in brackets, such as `mymotor/Speed`, `../Pump/Speed`, `/Demo/Pump/Speed` or `/Devices[0]`. Any other word is a text, such as the name of an enum value: `{{ mymotor/Status == Running }}`. A word in arithmetic is a path, so `mymotor/Speed > Limit + 5` reads `Limit` as a path.
+- **Comparisons**: `==`, `!=`, `<`, `<=`, `>` and `>=` compare a value with a number, `true`, `false`, `null`, a text in quotes, or another path. A word after an operator is a path when it holds a slash or an index in brackets, such as `mymotor/Speed`, `../Pump/Speed`, `/Demo/Pump/Speed` or `/Devices[0]`. Any other word is a text, such as the name of an enum value: `{{ mymotor/Status == Running }}`. A word in arithmetic is a path, so `mymotor/Speed > Limit + 5` reads `Limit` as a path, and so is a word in the parentheses after the operator or in the arguments of `min`, `max` and `round`, as in `mymotor/Speed > (Limit ?? 5)` or `mymotor/Speed > max(Limit, 5)`.
 - **Missing values and `null`**: `== null` is true for a missing value and `!= null` is false, so neither is ever unknown. Any other operator with `null` is unknown.
 - **Logic**: `and` (`&&`), `or` (`||`), `not` (`!`) and parentheses combine comparisons. A missing value makes a comparison unknown, and an unknown part makes the whole unknown unless the rest decides it: `false and unknown` is `false`.
 - **Texts and enums** compare without regard to upper and lower case. A date compares with a text in ISO 8601, such as `'2026-10-01'`.
-- **Arithmetic**: `+`, `-`, `*` and `/` compute with numbers, dates and durations, with a space before and after the operator: `{{ /Demo/Meter/Import - /Demo/Meter/Export }}`. A `-` directly before a path or a parenthesis negates it, as in `{{ -/Demo/Meter/Export }}`, and directly before a digit it is the sign of a number, as in `-5`. A duration is written like `90s`, `15m` or `1h30m`, with lower-case units from the largest to the smallest; a date minus a date is a duration, and a date plus or minus a duration is a date. A computed value is shown without the unit of a property.
+- **Arithmetic**: `+`, `-`, `*` and `/` compute with numbers, dates and durations, with a space before and after the operator: `{{ /Demo/Meter/Import - /Demo/Meter/Export }}`. A `-` directly before a path or a parenthesis negates it, as in `{{ -/Demo/Meter/Export }}`, and directly before a digit it is the sign of a number, as in `-5`. A duration is written like `90s`, `15m` or `1h30m`, with lower-case units from the largest to the smallest; a date minus a date is a duration, and a date plus or minus a duration is a date. A computed value is shown without the unit of a property; the [pipe `unit`](#pipes) gives it one, and a [CalculatedValue](widgets/calculated-value.md) gives it a unit and a name for use in several places.
+- **Fallback values**: `??` takes the value on its right while the value on its left is missing, as in `{{ /Demo/Battery/Power ?? 0 }}`. A `false` or a `0` is a value and is kept. `??` binds looser than `+` and `-`, so put it in parentheses inside a sum: `{{ /Demo/Inverter/Power + (/Demo/Battery/Power ?? 0) }}`. Next to a comparison, `and`, `or` or `not` it needs parentheses too: `{{ (/Demo/Battery/Power ?? 0) > 100 }}`.
+- **`min` and `max`**: `min(a, b, ...)` and `max(a, b, ...)` give the smallest and the largest of two or more values, such as `{{ max(0, /Demo/Meter/Power) }}` for the import only. The name is directly followed by `(`. A missing value, or two values that do not compare, makes the result missing.
+- **`round`**: `round(x)` rounds a number to a whole number, and `round(x, digits)` to at most as many decimals, from 0 to 10, such as `{{ round(/Demo/Meter/Power / 1000, 1) }} kW`. A half rounds away from zero, so 2.5 gives 3 and -0.5 gives -1. The result is a computed value without the unit of its property. The formatted value and the pipe `unit` show at most two decimals, so more decimals need the pipe `raw`, as in `{{ round(/Demo/Meter/Power / 1000, 3) | raw }} kW`. A missing value or one that is no number, such as a text, a date or a duration, makes the result missing.
 - **Exact numbers**: Whole numbers and numbers with a decimal point, such as `0.1`, compute exactly as long as the result is exact, so `0.1 + 0.2 == 0.3` is true. A division by zero, or any missing operand, is missing.
 - **Errors**: A mistake shows its message and where it is, such as `expected ')' at position 16`, in place of the value. See [Page Errors](page-errors.md#expression-errors).
 
@@ -261,14 +270,26 @@ The reader sees "Speed: 600 RPM", and the tooltip of the text shows the target s
 ### Where an Expression Is Not Evaluated
 
 - **In markdown code**: An expression in inline code, in an indented code block or in a fenced code block is shown as written, with its braces. A fenced code block is markdown's way to show code: a line of three or more backticks or tildes, the lines of code, and a line of the same characters. This page shows all its samples that way.
-- **On the head line of a block and in its `json` block**: The value of an argument is taken as written. The exceptions are the arguments that are text with values, such as the `Label` of a `ValueTile` and the `Title` of a `Card`, see [Text with Values](widgets/basics.md#text-with-values), and the `Text` and the `When` of a `Case` of a value map, see [ValueMap](widgets/value-map.md#conditions). The page itself does not evaluate them: the widget does, when it renders.
+- **On the head line of a block and in its `json` block**: The value of an argument is taken as written. The exceptions are the arguments that are text with values, such as the `Label` of a `ValueTile` and the `Title` of a `Card`, see [Text with Values](widgets/basics.md#text-with-values), the `Text` and the `When` of a `Case` of a value map, see [ValueMap](widgets/value-map.md#conditions), and the `Expression` of a [CalculatedValue](widgets/calculated-value.md). The page itself does not evaluate them: the widget does, when it renders.
 - **In the frontmatter**.
 - **In the address of a markdown link**: `[text](https://example.com/{{ path }})` gives a broken link. Write the link as an HTML `<a>` element, where an expression works inside the `href` attribute.
+
+### How a Change Is Shown
+
+A changed value changes only its own text or attribute on the page. The elements around it stay as they are, also in HTML and SVG that you write: a CSS animation runs on, a CSS transition runs from the old value to the new one, and an opened `<details>` element stays open.
+
+~~~~markdown
+<div style="width: {{ /Demo/Conveyor/CurrentSpeed | raw }}px; height: 8px; background: teal; transition: width 1s"></div>
+~~~~
+
+The reader sees a bar that glides to its new width whenever the speed changes.
+
+If an animation restarts with every change instead, check the HTML around it: close every element, put attribute values in quotes, and write `&` as `&amp;`. A value in a button, a form field, an `<img>` or a `<pre>` always has this effect. [Updates in Place](../architecture/design/storage.md#updates-in-place) lists all cases.
 
 ### Expression Limits
 
 - **Length and depth**: An expression is at most 1000 characters long and nests at most 32 levels. Each parenthesis counts as a level, and so does each `not` or `!`, so a chain of them reaches the limit. A longer or deeper expression shows an error in place of the value.
-- **Pipes**: An expression has the pipes `display`, `raw` and `map`. Another unit and another number of decimals are not supported.
+- **Pipes**: An expression has the pipes `display`, `raw`, `unit` and `map`. No pipe converts a value to another unit or sets the number of decimals. The function `round` of [Conditions](#conditions) limits the decimals.
 - **Single values**: An expression is made for text, numbers, yes or no, durations and times. For a property that holds a subject or a list of subjects, it shows a technical type name. A list of plain values is shown on one line with a space between the values. The form `raw` shows a technical type name for every list.
 - **No error for a wrong path**: An expression whose path leads to nothing shows nothing. Check the spelling of the path when a value is missing.
 - **Special characters in a name are percent-encoded**: A name with an operator character, a quote, a brace or a space is written percent-encoded in an expression. [Paths](paths.md) has the characters and examples. Inside HTML that you write, write `<` as `&lt;`.
@@ -457,7 +478,7 @@ The body of the card.
 ~~~~
 
 ~~~~text
-Line 1: Card has no configuration property 'title'. Did you mean 'Title'? Available: AspectRatio, Elevation, Height, Href, Icon, IconColor, Image, Outlined, Subtitle, Title.
+Line 1: Card has no configuration property 'title'. Did you mean 'Title'? Available: AspectRatio, Color, Elevation, Height, Href, Icon, IconColor, Image, Outlined, Subtitle, TextColor, Title.
 ~~~~
 
 ### Closing and Nesting
@@ -970,7 +991,7 @@ A block that cannot be shown is replaced by a red box with the line number of th
 
 ## What an Edit of the Page Keeps
 
-When the text of a page changes, the page is read again. A subject that is still on the page is not created again, it is updated in place. This is what keeps a running motor running while you edit the text around it. A subject that is created again starts from its configuration, the same as after a restart of HomeBlaze.
+When the text of a page changes, the page is read again. A subject that is still on the page is not created again, it is updated in place. This is what keeps a running motor running while you edit the text around it. A subject that is created again starts from its configuration, the same as after a restart of HomeBlaze. [Updating in place or recreating](../development/configurable-subject.md#updating-in-place-or-recreating) lists when a subject is created again.
 
 ~~~~markdown
 :: HomeBlaze.Samples.Motor#keptmotor Name="Named Motor" TargetSpeed=2000
@@ -982,7 +1003,7 @@ When the text of a page changes, the page is read again. A subject that is still
 
 Add a block above both motors and save the page: the named motor keeps its speed, and the unnamed motor starts again at zero, because its position among the blocks changed. Text and expressions above it change nothing.
 
-The page knows a block by its key. The key is the `#name` of the block. A block without a name has its type and its position as key. The rule: a block keeps its subject when its key and its type are unchanged, no argument was removed, and the block around it kept its subject.
+The page knows a block by its key. The key is the `#name` of the block. A block without a name has its type and its position as key. The rule: a block keeps its subject when its key and its type are unchanged, no argument was removed, no argument of a property marked [`RecreateOnChange`](../development/configurable-subject.md#updating-in-place-or-recreating) changed, and the block around it kept its subject.
 
 - **With a name**: A subject with a `#name` is kept as long as its block keeps its name and its type and stays directly inside the same block, or directly on the page. Changing or adding an argument updates it.
 - **Without a name**: The position counts the blocks before the block at the same level, which is the page or the block around it. Adding or removing a block before it creates its subject again. Text and expressions do not count. A block that is moved, inserted or deleted in Inline mode leaves every other subject in place, see [Editing the blocks of a page inline](#editing-the-blocks-of-a-page-inline).
@@ -1041,7 +1062,7 @@ Use these buttons in "Inline" mode. The page next to the editor in "Split" mode 
 
 In "Inline" mode a page is edited on the page itself:
 
-- **Widgets**: A click selects a widget. Its bar moves it up or down, deletes it, opens its edit dialog, which a double click also opens, and adds widgets, text or items to its slots with "+". The rows of a `ValueList` and the cases of a `ValueMap` are blocks of their own once the list or map is selected. A widget that shows nothing, such as a `ValueMap`, or a `Responsive` block hidden at the current width, is a chip where its block stands.
+- **Widgets**: A click selects a widget. Its bar moves it up or down, deletes it, opens its edit dialog, which a double click also opens, and adds widgets, text or items to its slots with "+". The rows of a `ValueList` and the cases of a `ValueMap` are blocks of their own once the list or map is selected. A widget that shows nothing, such as a `ValueMap` or a `CalculatedValue`, or a `Responsive` block hidden at the current width, is a chip where its block stands.
 - **Text**: Every paragraph, heading, list, table, quote and code block is a block of its own, with a green outline. It moves and deletes like a widget, and "Edit" opens its Markdown in a dialog, where "Create" also adds new widgets to the text.
 - **Insert**: The plus lines between blocks insert a new widget or new text there.
 - **Content edited in the page editor**: Raw HTML and the text inside an element that it opens, style blocks, errors, the footnotes, a list or a quote with a block in it, and the text in a cell of a `GridLayout` or a node of a `CanvasLayout`. Its bar has "Edit in Source", which opens its lines in "Split" mode.
@@ -1064,8 +1085,8 @@ Known limits:
 
 ## Not Supported
 
-- More pipes for expressions than `display`, `raw` and `map`, like another unit or another number of decimals.
-- Expressions in arguments. The value of an argument is fixed text, except the `Text` and the `When` of a `Case` of a value map, see [ValueMap](widgets/value-map.md#conditions).
+- More pipes for expressions, see [Expression Limits](#expression-limits).
+- Expressions in arguments. The value of an argument is fixed text, except the ones that [Where an Expression Is Not Evaluated](#where-an-expression-is-not-evaluated) names.
 - Short names for types. A block always has the full type name.
 - A name for an `Item` of a `FlowLayout`, and with it a subject inside an item that survives a change of the items before it.
 - A check of the names below the top level of a `json` block.

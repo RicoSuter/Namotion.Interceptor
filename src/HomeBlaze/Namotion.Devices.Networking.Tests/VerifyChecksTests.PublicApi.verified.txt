@@ -1,0 +1,28 @@
+﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Namotion.Devices.Networking.Tests")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace Namotion.Devices.Networking
+{
+    public sealed class CertificateInfo : System.IEquatable<Namotion.Devices.Networking.CertificateInfo>
+    {
+        public CertificateInfo(string Pin, string Fingerprint) { }
+        public string Fingerprint { get; init; }
+        public string Pin { get; init; }
+        public static Namotion.Devices.Networking.CertificateInfo Create(System.Security.Cryptography.X509Certificates.X509Certificate certificate) { }
+    }
+    public sealed class NetworkDeviceMatcher<TClient>
+        where TClient :  class, HomeBlaze.Abstractions.Networking.INetworkClient, HomeBlaze.Abstractions.Sensors.IPresenceSensor
+    {
+        public NetworkDeviceMatcher(System.Func<TClient, string?> getHostName, System.Func<Namotion.Interceptor.IInterceptorSubject, bool> isRouterSubject, System.Action<TClient, string?> setDevicePath) { }
+        public void ApplyDevicePaths(Namotion.Interceptor.IInterceptorSubjectContext context, System.Collections.Generic.IReadOnlyCollection<TClient> clients) { }
+        public System.Collections.Generic.IReadOnlyDictionary<TClient, Namotion.Interceptor.IInterceptorSubject> Match(System.Collections.Generic.IEnumerable<Namotion.Interceptor.IInterceptorSubject> subjects, System.Collections.Generic.IReadOnlyCollection<TClient> clients) { }
+    }
+    public sealed class PinnedCertificateValidator
+    {
+        public PinnedCertificateValidator(string? pin) { }
+        public Namotion.Devices.Networking.CertificateInfo? Presented { get; }
+        public Namotion.Devices.Networking.CertificateInfo? Rejected { get; }
+        public string? TrustedPin { get; }
+        public bool Validate(object sender, System.Security.Cryptography.X509Certificates.X509Certificate? certificate, System.Security.Cryptography.X509Certificates.X509Chain? chain, System.Net.Security.SslPolicyErrors errors) { }
+    }
+}

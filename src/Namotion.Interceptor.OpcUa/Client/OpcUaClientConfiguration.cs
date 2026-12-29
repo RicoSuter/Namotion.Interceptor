@@ -55,7 +55,7 @@ public class OpcUaClientConfiguration
 
     /// <summary>
     /// Gets or sets the interval for subscription health checks and auto-healing attempts. Default is 5 seconds.
-    /// Failed monitored items (excluding design-time errors like BadNodeIdUnknown) are retried at this interval.
+    /// Failed monitored items (excluding design-time errors like BadAttributeIdInvalid) are retried at this interval, and less often while only unknown nodes fail.
     /// This also determines how quickly the health check loop picks up work deferred from SDK reconnection.
     /// </summary>
     public TimeSpan SubscriptionHealthCheckInterval { get; set; } = TimeSpan.FromSeconds(5);

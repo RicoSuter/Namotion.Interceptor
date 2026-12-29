@@ -1,5 +1,4 @@
 using Namotion.Interceptor.Registry;
-using Moq;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Dynamic;
 using Namotion.Interceptor.OpcUa.Attributes;

@@ -13,7 +13,6 @@ namespace Namotion.Interceptor.OpcUa.Tests.Client;
 public class OpcUaStatusCodeClassifierTests
 {
     [Theory]
-    [InlineData(StatusCodes.BadNodeIdUnknown)]
     [InlineData(StatusCodes.BadNodeIdInvalid)]
     [InlineData(StatusCodes.BadAttributeIdInvalid)]
     [InlineData(StatusCodes.BadIndexRangeInvalid)]
@@ -47,6 +46,7 @@ public class OpcUaStatusCodeClassifierTests
     [InlineData(StatusCodes.BadSecureChannelClosed)]
     [InlineData(StatusCodes.BadDeviceFailure)]
     [InlineData(StatusCodes.BadSensorFailure)]
+    [InlineData(StatusCodes.BadNodeIdUnknown)]
     [InlineData(StatusCodes.BadTooManyMonitoredItems)]
     public void WhenStatusIsTransientBadCode_ThenIsRecoverableWithinSessionReturnsTrue(uint statusCode)
     {

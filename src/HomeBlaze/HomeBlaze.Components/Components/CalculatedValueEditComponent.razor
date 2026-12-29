@@ -1,0 +1,130 @@
+@using System.Collections.Immutable
+@using HomeBlaze.Abstractions.Attributes
+@using HomeBlaze.Components.Calculations
+@using HomeBlaze.Components.Inputs
+@using Namotion.Interceptor.Expressions
+
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(CalculatedValue))]
+@implements ISubjectEditComponent
+@implements IDisposable
+@inject ITimeZoneDisplay TimeZone
+
+<MudForm>
+    <ExpressionField Kind="ExpressionFieldKind.Value" Label="Expression" Value="@_expression" ValueChanged="@OnExpressionChanged"
+                     Validate="@ValidateExpression" Preview="@PreparePreview" ErrorText="@GetCircularError()"
+                     Variables="@(ImmutableArray<string>.Empty)" TestId="calculated-value-expression" />
+
+    <MudSelect T="StateUnit?" Label="Unit" Variant="Variant.Outlined" Class="mt-4" Clearable="true" Value="@_unit" ValueChanged="@OnUnitChanged"
+               HelperText="The unit of the result; without one the value is shown without a unit" data-testid="calculated-value-unit">
+        @foreach (var unit in Enum.GetValues<StateUnit>())
+        {
+            if (unit != StateUnit.Default)
+            {
+                <MudSelectItem T="StateUnit?" Value="@unit">@unit</MudSelectItem>
+            }
+        }
+    </MudSelect>
+</MudForm>
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    private CalculatedValue? CalculatedValue => Subject as CalculatedValue;
+
+    private ParsedCalculation _calculation = ParsedCalculation.Parse(null);
+    private string? _expression;
+    private string? _originalExpression;
+    private StateUnit? _unit;
+    private StateUnit? _originalUnit;
+
+    public bool IsValid => _calculation.Expression is not null;
+    public bool IsDirty => _expression != _originalExpression || _unit != _originalUnit;
+
+    public event Action<bool>? IsValidChanged;
+    public event Action<bool>? IsDirtyChanged;
+
+    protected override void OnInitialized()
+    {
+        if (CalculatedValue is { } calculatedValue)
+        {
+            _expression = _originalExpression = calculatedValue.Expression;
+            _unit = _originalUnit = calculatedValue.Unit == StateUnit.Default ? null : calculatedValue.Unit;
+            _calculation = ParsedCalculation.Parse(_expression);
+        }
+    }
+
+    private void OnExpressionChanged(string? expression)
+    {
+        _expression = expression;
+        _calculation = ParsedCalculation.Parse(expression);
+        OnFieldChanged();
+    }
+
+    private void OnUnitChanged(StateUnit? unit)
+    {
+        _unit = unit;
+        OnFieldChanged();
+    }
+
+    private void OnFieldChanged()
+    {
+        IsValidChanged?.Invoke(IsValid);
+        IsDirtyChanged?.Invoke(IsDirty);
+    }
+
+    private static string? ValidateExpression(string text) => ParsedCalculation.Parse(text).Error;
+
+    // Shown and not a reason to block saving, as a circle is also opened at another block.
+    private string? GetCircularError()
+    {
+        if (CalculatedValue is not { } calculatedValue || !CanEvaluate(_calculation))
+        {
+            return null;
+        }
+
+        calculatedValue.Calculate(_calculation, out var error);
+        return error;
+    }
+
+    private Func<ExpressionPreview>? PreparePreview(string text)
+    {
+        var calculation = ParsedCalculation.Parse(text);
+        if (CalculatedValue is not { } calculatedValue || !CanEvaluate(calculation))
+        {
+            return null;
+        }
+
+        // As a value without a property, because the result does not keep the unit of its operand.
+        Func<ExpressionValue> evaluate = () => ExpressionValue.FromValue(calculatedValue.Calculate(calculation, out _));
+        return () => ExpressionDisplay.ToPreview(evaluate, TimeZone);
+    }
+
+    // A value that is being created is not in the graph yet, where only an absolute path resolves.
+    private bool CanEvaluate(ParsedCalculation calculation) =>
+        calculation.Expression is { } expression &&
+        (!IsCreating || expression.Paths.All(path => path.StartsWith(ExpressionDisplay.PathSeparator)));
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (CalculatedValue is { } calculatedValue && IsValid)
+        {
+            calculatedValue.Expression = _originalExpression = _expression;
+            calculatedValue.Unit = _unit ?? StateUnit.Default;
+            _originalUnit = _unit;
+
+            IsDirtyChanged?.Invoke(false);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+        IsValidChanged = null;
+        IsDirtyChanged = null;
+    }
+}

@@ -12,6 +12,5 @@ public class EcowittOutdoorData
     public decimal? WindDirection { get; set; }
     public decimal? Illuminance { get; set; }
     public decimal? UvIndex { get; set; }
-    public decimal? SolarRadiation { get; set; }
     public decimal? VaporPressureDeficit { get; set; }
 }

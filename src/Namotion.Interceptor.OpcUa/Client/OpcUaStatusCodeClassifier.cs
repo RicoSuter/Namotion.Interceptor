@@ -27,7 +27,7 @@ internal static class OpcUaStatusCodeClassifier
     /// </summary>
     private static readonly HashSet<uint> SessionPermanentCodes =
     [
-        StatusCodes.BadNodeIdUnknown,
+        // Not BadNodeIdUnknown: a server that is starting or was reconfigured can add the node within the session.
         StatusCodes.BadNodeIdInvalid,
         StatusCodes.BadAttributeIdInvalid,
         StatusCodes.BadIndexRangeInvalid,

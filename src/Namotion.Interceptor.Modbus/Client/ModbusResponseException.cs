@@ -6,8 +6,8 @@ namespace Namotion.Interceptor.Modbus.Client;
 /// </summary>
 public sealed class ModbusResponseException : Exception
 {
-    internal ModbusResponseException(int exceptionCode, string message, Exception innerException)
-        : base(message, innerException)
+    internal ModbusResponseException(int exceptionCode, string message)
+        : base(message)
     {
         ExceptionCode = exceptionCode;
     }

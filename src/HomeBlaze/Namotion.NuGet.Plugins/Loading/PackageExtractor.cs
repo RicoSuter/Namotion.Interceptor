@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using NuGet.Frameworks;
 
 namespace Namotion.NuGet.Plugins.Loading;
 
@@ -7,9 +8,11 @@ namespace Namotion.NuGet.Plugins.Loading;
 /// </summary>
 internal class PackageExtractor
 {
-    private static readonly global::NuGet.Frameworks.NuGetFramework CurrentFramework =
-        global::NuGet.Frameworks.NuGetFramework.Parse(
-            $"net{Environment.Version.Major}.{Environment.Version.Minor}");
+    /// <summary>
+    /// Gets the target framework of the running runtime, for which packages are resolved and loaded.
+    /// </summary>
+    internal static NuGetFramework CurrentFramework { get; } =
+        NuGetFramework.Parse($"net{Environment.Version.Major}.{Environment.Version.Minor}");
 
     private const int MoveAttempts = 5;
 
@@ -41,26 +44,30 @@ internal class PackageExtractor
             return [];
         }
 
-        var availableFrameworks = Directory.GetDirectories(libPath)
-            .Select(directory => (
-                Path: directory,
-                Framework: global::NuGet.Frameworks.NuGetFramework.Parse(
-                    Path.GetFileName(directory))))
-            .ToList();
+        var nearestFolder = GetNearestFrameworkFolder(Directory.GetDirectories(libPath).Select(directory => Path.GetFileName(directory)));
+        return nearestFolder != null ? Directory.GetFiles(Path.Combine(libPath, nearestFolder), "*.dll") : [];
+    }
 
-        var reducer = new global::NuGet.Frameworks.FrameworkReducer();
-        var nearest = reducer.GetNearest(
-            CurrentFramework,
-            availableFrameworks.Select(entry => entry.Framework));
+    /// <summary>
+    /// Gets whether a package supports the current framework: each of its lib and ref folders that has framework
+    /// folders has one for the current framework or a compatible one. A package without them supports every framework.
+    /// </summary>
+    /// <param name="packageStream">A seekable stream of the package, which stays open.</param>
+    internal static bool SupportsCurrentFramework(Stream packageStream)
+    {
+        using var archive = new ZipArchive(packageStream, ZipArchiveMode.Read, leaveOpen: true);
+        return archive.Entries
+            .Select(entry => entry.FullName.Split('/'))
+            .Where(segments => segments is ["lib" or "ref", _, _, ..])
+            .GroupBy(segments => segments[0], segments => segments[1])
+            .All(folders => GetNearestFrameworkFolder(folders.Distinct()) != null);
+    }
 
-        if (nearest != null)
-        {
-            var matchingFolder = availableFrameworks.First(
-                entry => entry.Framework.Equals(nearest));
-            return Directory.GetFiles(matchingFolder.Path, "*.dll");
-        }
-
-        return [];
+    private static string? GetNearestFrameworkFolder(IEnumerable<string> folderNames)
+    {
+        var folders = folderNames.Select(folderName => (Name: folderName, Framework: NuGetFramework.Parse(folderName))).ToList();
+        var nearest = new FrameworkReducer().GetNearest(CurrentFramework, folders.Select(folder => folder.Framework));
+        return nearest != null ? folders.First(folder => folder.Framework.Equals(nearest)).Name : null;
     }
 
     /// <summary>
@@ -68,13 +75,18 @@ internal class PackageExtractor
     /// </summary>
     public string? GetCachedPackagePath(string packageName, string packageVersion)
     {
-        var packagePath = Path.Combine(_cacheDirectory, packageName, packageVersion);
+        var packagePath = GetPackagePath(packageName, packageVersion);
         return Directory.Exists(packagePath) ? packagePath : null;
     }
 
+    // Lower case like NuGet's global packages folder, because a package is named in the casing of the request, of a
+    // dependency declaration or of its nuspec, and file systems can be case-sensitive.
+    private string GetPackagePath(string packageName, string packageVersion)
+        => Path.Combine(_cacheDirectory, packageName.ToLowerInvariant(), packageVersion.ToLowerInvariant());
+
     private string ExtractToCache(string packageName, string packageVersion, Stream stream)
     {
-        var packagePath = Path.Combine(_cacheDirectory, packageName, packageVersion);
+        var packagePath = GetPackagePath(packageName, packageVersion);
         if (Directory.Exists(packagePath))
         {
             return packagePath;

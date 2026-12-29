@@ -106,6 +106,8 @@ public class ParsedExpressionParseTests
     [InlineData('+')]
     [InlineData('-')]
     [InlineData('*')]
+    [InlineData('?')]
+    [InlineData(',')]
     public void WhenSeparatorCannotBeUsed_ThenParsingThrows(char separator)
     {
         // Act & Assert
@@ -531,8 +533,8 @@ public class ParsedExpressionParseTests
 
         // Assert
         var comparison = Assert.IsType<ComparisonNode>(expression.Body);
-        Assert.Equal(expectedLeft, comparison.LeftLiteral.Number);
-        Assert.Equal(expectedRight, comparison.RightLiteral.Number);
+        Assert.Equal(expectedLeft, (comparison.Left as LiteralNode)?.Converted.Number);
+        Assert.Equal(expectedRight, (comparison.Right as LiteralNode)?.Converted.Number);
     }
 
     [Fact]

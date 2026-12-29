@@ -1,10 +1,8 @@
 using Moq;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.OpcUa.Attributes;
-using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Opc.Ua;
-using Opc.Ua.Client;
 
 namespace Namotion.Interceptor.OpcUa.Tests.Client;
 

@@ -5,13 +5,11 @@ using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.OpcUa.Client.ReadAfterWrite;
 using Namotion.Interceptor.OpcUa.Client.Polling;
 using Namotion.Interceptor.OpcUa.Client.Resilience;
-using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking.Performance;
 using Namotion.Interceptor.Tracking.Change;
 using Opc.Ua;
 using Opc.Ua.Client;
-using ReferenceEqualityComparer = System.Collections.Generic.ReferenceEqualityComparer;
 
 namespace Namotion.Interceptor.OpcUa.Client.Connection;
 
@@ -57,22 +55,14 @@ internal class SubscriptionManager : IAsyncDisposable
     private int _subscriptionCount;
     private int _monitoredItemCount;
 
-    // Subjects whose detach ran while setup was still tracking items; drained by the sweep in
-    // CompleteSetup. Used as a set; the value is ignored.
-    private readonly ConcurrentDictionary<IInterceptorSubject, byte> _detachedDuringSetup = new(ReferenceEqualityComparer.Instance);
-
-    // True from BeginSetup until CompleteSetup starts; see RemoveItemsForSubject.
-    private volatile bool _setupInProgress;
-
     // Consecutive failed heal ticks a retryable item tolerates before it is escalated to polling
     // instead of being retried forever. With polling disabled there is no escalation target, so the
     // item keeps being retried and self-heals once the node recovers.
     internal const int MaxHealAttemptsBeforeEscalation = 3;
 
-    // Set once by DisposeAsync and never cleared, because disposal is terminal. Do not reset it in
-    // setup: a reconnect racing a disposal would resume callbacks on a disposed manager.
+    // Set once by DisposeAsync and never cleared: a setup that resets it would resume the callbacks of a disposed
+    // manager when a reconnect races the disposal.
     private volatile bool _shuttingDown;
-    private volatile bool _callbacksEnabled; // Gated to false until subscription setup completes
 
     /// <summary>
     /// Gets the current list of subscriptions (thread-safe collection).
@@ -135,86 +125,62 @@ internal class SubscriptionManager : IAsyncDisposable
         Session session,
         CancellationToken cancellationToken)
     {
-        BeginSetup();
-
-        try
-        {
-            var itemCount = monitoredItems.Count;
-            var maxItemsPerSubscription = _configuration.MaxItemsPerSubscription;
-            for (var i = 0; i < itemCount; i += maxItemsPerSubscription)
-            {
-                var subscription = new Subscription(session.DefaultSubscription)
-                {
-                    PublishingEnabled = true,
-                    PublishingInterval = _configuration.DefaultPublishingInterval,
-                    DisableMonitoredItemCache = true, // not needed as we use fast data change callback
-                    MinLifetimeInterval = 60_000,
-                    KeepAliveCount = _configuration.SubscriptionKeepAliveCount,
-                    LifetimeCount = _configuration.SubscriptionLifetimeCount,
-                    Priority = _configuration.SubscriptionPriority,
-                    MaxNotificationsPerPublish = _configuration.SubscriptionMaxNotificationsPerPublish,
-                    RepublishAfterTransfer = true, // Enable SDK's automatic republish of missed messages after transfer
-                    SequentialPublishing = _configuration.SubscriptionSequentialPublishing,
-                };
-
-                if (!session.AddSubscription(subscription))
-                {
-                    throw new InvalidOperationException("Failed to add OPC UA subscription.");
-                }
-
-                subscription.FastDataChangeCallback += OnFastDataChange;
-                await subscription.CreateAsync(cancellationToken).ConfigureAwait(false);
-
-                var batchEnd = Math.Min(i + maxItemsPerSubscription, itemCount);
-                for (var j = i; j < batchEnd; j++)
-                {
-                    var item = monitoredItems[j];
-                    subscription.AddItem(item);
-
-                    TrackMonitoredItem(item);
-                }
-
-                await ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, cancellationToken).ConfigureAwait(false);
-
-                // Add to collection AFTER initialization (temporal separation - health monitor never sees partial state)
-                TryAddSubscription(subscription);
-            }
-
-            CompleteSetup(_subscriptions.Keys);
-        }
-        finally
-        {
-            // A setup that throws before CompleteSetup must still stop recording, or every later
-            // detach accumulates in _detachedDuringSetup with nothing to drain it.
-            _setupInProgress = false;
-        }
-    }
-
-    /// <summary>
-    /// Enters the state subscription setup runs in: closes the callback gate, forgets the previous
-    /// session's subscriptions and monitored items, and records detaches until
-    /// <see cref="CompleteSetup"/> sweeps them.
-    /// </summary>
-    internal void BeginSetup()
-    {
-        // Closed first so a reconnection re-setup cannot let an in-flight or newly-entering
-        // notification pass on the previous setup's stale-true flag.
-        _callbacksEnabled = false;
-
-        // Old subscriptions belong to the dead session, so only the references are dropped.
+        // Clear any existing subscriptions and monitored items from previous session (reconnection scenario).
+        // Old subscriptions are orphaned (belong to dead session), so we just need to remove our references.
         foreach (var oldSubscription in _subscriptions.Keys)
         {
             oldSubscription.FastDataChangeCallback -= OnFastDataChange;
         }
         ClearTrackedCollections();
         _healAttempts.Clear();
-        // Entries a setup that threw left behind would make this cycle's sweep drop items for a
-        // subject that has since re-attached.
-        _detachedDuringSetup.Clear();
-        _setupInProgress = true;
         // On reconnect, re-attempt every owned property as a real subscription; failed nodes are
         // re-added to polling. Prevents double delivery of an escalated item that later recovers.
         _pollingManager?.Clear();
+
+        var itemCount = monitoredItems.Count;
+        var maxItemsPerSubscription = _configuration.MaxItemsPerSubscription;
+        for (var i = 0; i < itemCount; i += maxItemsPerSubscription)
+        {
+            var subscription = new Subscription(session.DefaultSubscription)
+            {
+                PublishingEnabled = true,
+                PublishingInterval = _configuration.DefaultPublishingInterval,
+                DisableMonitoredItemCache = true, // not needed as we use fast data change callback
+                MinLifetimeInterval = 60_000,
+                KeepAliveCount = _configuration.SubscriptionKeepAliveCount,
+                LifetimeCount = _configuration.SubscriptionLifetimeCount,
+                Priority = _configuration.SubscriptionPriority,
+                MaxNotificationsPerPublish = _configuration.SubscriptionMaxNotificationsPerPublish,
+                RepublishAfterTransfer = true, // Enable SDK's automatic republish of missed messages after transfer
+                SequentialPublishing = _configuration.SubscriptionSequentialPublishing,
+            };
+
+            if (!session.AddSubscription(subscription))
+            {
+                throw new InvalidOperationException("Failed to add OPC UA subscription.");
+            }
+
+            subscription.FastDataChangeCallback += OnFastDataChange;
+            await subscription.CreateAsync(cancellationToken).ConfigureAwait(false);
+
+            var batchEnd = Math.Min(i + maxItemsPerSubscription, itemCount);
+            for (var j = i; j < batchEnd; j++)
+            {
+                var item = monitoredItems[j];
+                subscription.AddItem(item);
+
+                // Under the lifecycle lock, so that a detach either released the claim before or untracks the item after.
+                _source.RunWhileClaimed(((RegisteredSubjectProperty)item.Handle!).Reference, () => TrackMonitoredItem(item));
+            }
+
+            await ApplyChangesAndFilterFailedMonitoredItemsAsync(subscription, cancellationToken).ConfigureAwait(false);
+
+            // Register properties with ReadAfterWriteManager now that we know revised sampling intervals
+            RegisterPropertiesWithReadAfterWriteManager(subscription);
+
+            // Add to collection AFTER initialization (temporal separation - health monitor never sees partial state)
+            TryAddSubscription(subscription);
+        }
     }
 
     internal void TrackMonitoredItem(MonitoredItem item)
@@ -225,39 +191,9 @@ internal class SubscriptionManager : IAsyncDisposable
         }
     }
 
-    /// <summary>
-    /// Finishes subscription setup: stops recording detaches, drops monitored items whose subject
-    /// detached while the subscriptions were being created, registers what survived for
-    /// read-after-write tracking, then opens the callback gate.
-    /// </summary>
-    /// <remarks>
-    /// Sweeping first is what keeps a detached subject out of the read-after-write index, and the
-    /// gate stays closed across both steps so no notification can reach a subject mid-setup.
-    /// Notifications arriving after the gate opens but before the initial state load are not lost:
-    /// the caller starts the property writer's buffering before setup and replays it afterwards.
-    /// </remarks>
-    internal void CompleteSetup(IEnumerable<Subscription> subscriptions)
-    {
-        // Every TrackMonitoredItem call precedes this method, so from here a detach finds its own
-        // items and needs no recording, and the sweep can remove through the same entry point.
-        _setupInProgress = false;
-
-        SweepDetachedSubjects();
-        foreach (var subscription in subscriptions)
-        {
-            RegisterPropertiesWithReadAfterWriteManager(subscription);
-        }
-
-        // Never re-open a gate that DisposeAsync closed: it may have run concurrently with setup.
-        _callbacksEnabled = !_shuttingDown;
-    }
-
-    // Inbound notifications are dropped while shutting down or before the setup gate opens.
-    private bool AreCallbacksSuppressed => _shuttingDown || !_callbacksEnabled;
-
     internal void OnFastDataChange(Subscription subscription, DataChangeNotification notification, IList<string> stringTable)
     {
-        if (AreCallbacksSuppressed)
+        if (_shuttingDown)
         {
             return;
         }
@@ -278,6 +214,14 @@ internal class SubscriptionManager : IAsyncDisposable
                 var item = notification.MonitoredItems[i];
                 if (_monitoredItems.TryGetValue(item.ClientHandle, out var monitoredItem))
                 {
+                    if (item.Value.StatusCode.CodeBits == StatusCodes.BadNodeIdUnknown)
+                    {
+                        // Keeps the last value, like a failed read. The item may stay silent even after the node
+                        // returned, so it is marked as failed for the health monitor to create it again.
+                        subscription.FindItemByClientHandle(item.ClientHandle)?.SetError(new ServiceResult(StatusCodes.BadNodeIdUnknown));
+                        continue;
+                    }
+
                     changes.Add(new NotificationUpdate(
                         monitoredItem,
                         _configuration.ValueConverter.ConvertToPropertyValue(item.Value.Value, monitoredItem.Property),
@@ -434,20 +378,17 @@ internal class SubscriptionManager : IAsyncDisposable
             transferredSubscriptions.Count, removedCount);
     }
 
+    /// <summary>
+    /// Creates the items of a new subscription and sorts out the ones the server rejected one by one.
+    /// </summary>
+    /// <exception cref="ServiceResultException">A request itself failed.</exception>
     internal async Task ApplyChangesAndFilterFailedMonitoredItemsAsync(
         Subscription subscription,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            await _applyChangesAsync(subscription, cancellationToken).ConfigureAwait(false);
-        }
-        catch (ServiceResultException error)
-        {
-            ReportErrorIfRunning(error, cancellationToken);
-            _logger.LogWarning(error, "ApplyChanges failed for a batch; attempting to keep valid OPC UA monitored items by removing failed ones.");
-        }
-
+        // A failure of the request fails the connect, which is retried with a new session. The server may have created
+        // items before the response was lost, and repeating the request in this session would create them twice.
+        await _applyChangesAsync(subscription, cancellationToken).ConfigureAwait(false);
         await FilterOutFailedMonitoredItemsAsync(subscription, cancellationToken).ConfigureAwait(false);
     }
 
@@ -481,7 +422,6 @@ internal class SubscriptionManager : IAsyncDisposable
                 case FailedMonitoredItemDisposition.FallbackToPolling:
                     removedItems ??= [];
                     removedItems.Add(monitoredItem);
-                    TryRemoveMonitoredItem(monitoredItem.ClientHandle);
                     polledItems ??= [];
                     polledItems.Add(monitoredItem);
                     _logger.LogWarning("Monitored item {DisplayName} does not support subscriptions ({Status}), falling back to polling",
@@ -500,7 +440,9 @@ internal class SubscriptionManager : IAsyncDisposable
 
         if (removedItems is { Count: > 0 })
         {
-            await RemoveAndFallBackToPollingAsync(subscription, removedItems, polledItems ?? [], cancellationToken).ConfigureAwait(false);
+            // Applying the removal also creates the items kept for retry, so its failure fails the connect as well.
+            await RemoveAndFallBackToPollingAsync(
+                subscription, removedItems, polledItems ?? [], cancellationToken, throwOnFailure: true).ConfigureAwait(false);
         }
 
         if (removedItems?.Count > 0 || keptForRetry > 0)
@@ -554,14 +496,15 @@ internal class SubscriptionManager : IAsyncDisposable
     }
 
     /// <summary>
-    /// Removes the given items from the SDK subscription and applies the change (tolerating an
-    /// ApplyChanges failure), then hands the polled items to the polling manager.
+    /// Removes the given items from the SDK subscription and applies the change (tolerating an ApplyChanges
+    /// failure unless <paramref name="throwOnFailure"/> is set), then hands the polled items to the polling manager.
     /// </summary>
     internal async Task RemoveAndFallBackToPollingAsync(
         Subscription subscription,
         IReadOnlyList<MonitoredItem> toRemove,
         IReadOnlyList<MonitoredItem> toPoll,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool throwOnFailure = false)
     {
         foreach (var monitoredItem in toRemove)
         {
@@ -575,7 +518,7 @@ internal class SubscriptionManager : IAsyncDisposable
         {
             await _applyChangesAsync(subscription, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!throwOnFailure)
         {
             ReportErrorIfRunning(ex, cancellationToken);
             _logger.LogWarning(ex, "ApplyChanges after removing failed OPC UA monitored items failed. Continuing with the remaining items.");
@@ -585,7 +528,16 @@ internal class SubscriptionManager : IAsyncDisposable
         {
             foreach (var monitoredItem in toPoll)
             {
-                _pollingManager.AddItem(monitoredItem);
+                // Polled before it is untracked, and only if a detach has not untracked it meanwhile. A detach clears
+                // the tracked items first and the polled items second, so it finds the item in at least one of them.
+                lock (_trackingMutationLock)
+                {
+                    if (_monitoredItems.ContainsKey(monitoredItem.ClientHandle))
+                    {
+                        _pollingManager.AddItem(monitoredItem);
+                        TryRemoveMonitoredItem(monitoredItem.ClientHandle);
+                    }
+                }
             }
         }
     }
@@ -608,13 +560,6 @@ internal class SubscriptionManager : IAsyncDisposable
 
             foreach (var monitoredItem in subscription.MonitoredItems)
             {
-                if (!_monitoredItems.ContainsKey(monitoredItem.ClientHandle))
-                {
-                    // Swept because its subject detached, but the SDK subscription still holds it.
-                    // Escalating would resurrect it into polling under a subject nobody tracks.
-                    continue;
-                }
-
                 if (!SubscriptionHealthMonitor.IsUnhealthy(monitoredItem))
                 {
                     if (!_healAttempts.IsEmpty)
@@ -624,10 +569,12 @@ internal class SubscriptionManager : IAsyncDisposable
                     continue;
                 }
 
-                if (!SubscriptionHealthMonitor.IsRetryable(monitoredItem))
+                // An unknown node cannot be polled either, so it stays subscribed until the server has it.
+                if (!SubscriptionHealthMonitor.IsRetryable(monitoredItem) ||
+                    SubscriptionHealthMonitor.IsNodeUnknown(monitoredItem))
                 {
                     // A runtime transition to permanent-bad is left in the subscription until reconnect,
-                    // but drop any heal counter so the map only tracks currently-retryable failing items.
+                    // but drop any heal counter so the map only tracks items that can be escalated.
                     if (!_healAttempts.IsEmpty)
                     {
                         _healAttempts.TryRemove(monitoredItem.ClientHandle, out _);
@@ -650,7 +597,6 @@ internal class SubscriptionManager : IAsyncDisposable
 
             foreach (var monitoredItem in toEscalate)
             {
-                TryRemoveMonitoredItem(monitoredItem.ClientHandle);
                 _healAttempts.TryRemove(monitoredItem.ClientHandle, out _);
             }
 
@@ -669,15 +615,6 @@ internal class SubscriptionManager : IAsyncDisposable
     /// </summary>
     public void RemoveItemsForSubject(IInterceptorSubject subject)
     {
-        // A detach that lands while items are still being tracked is recorded for the sweep in
-        // CompleteSetup, whose registry check cannot see it: the lifecycle interceptor raises
-        // SubjectDetaching before the registry handler runs. Recording stops once CompleteSetup
-        // starts because nothing drains the set outside a setup cycle.
-        if (_setupInProgress)
-        {
-            _detachedDuringSetup[subject] = 0;
-        }
-
         foreach (var kvp in _monitoredItems)
         {
             if (kvp.Value.Property.Reference.Subject == subject)
@@ -706,46 +643,8 @@ internal class SubscriptionManager : IAsyncDisposable
     }
 
     /// <summary>
-    /// Removes monitored items for every subject that is no longer in the registry.
-    /// </summary>
-    private void SweepDetachedSubjects()
-    {
-        // Drop anything that detached while setup was running, before the registry check below,
-        // which cannot see those subjects (see RemoveItemsForSubject).
-        if (!_detachedDuringSetup.IsEmpty)
-        {
-            foreach (var entry in _detachedDuringSetup)
-            {
-                RemoveItemsForSubject(entry.Key);
-                _pollingManager?.RemoveItemsForSubject(entry.Key);
-            }
-
-            _detachedDuringSetup.Clear();
-        }
-
-        if (_monitoredItems.IsEmpty)
-        {
-            return;
-        }
-
-        // Enumerate the dictionary rather than its Values property, which takes every bucket lock
-        // and copies. Testing the seen-set first also keeps the registry lookup to one per distinct
-        // subject instead of one per monitored item.
-        var seen = new HashSet<IInterceptorSubject>(ReferenceEqualityComparer.Instance);
-        foreach (var entry in _monitoredItems)
-        {
-            var subject = entry.Value.Property.Reference.Subject;
-            if (seen.Add(subject) && subject.TryGetRegisteredSubject() is null)
-            {
-                RemoveItemsForSubject(subject);
-                _pollingManager?.RemoveItemsForSubject(subject);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Registers the created monitored items of <paramref name="subscription"/> that are still tracked with
-    /// ReadAfterWriteManager. Called once the revised sampling intervals are known.
+    /// Registers all successfully created monitored items with ReadAfterWriteManager.
+    /// Called once the revised sampling intervals are known.
     /// </summary>
     private void RegisterPropertiesWithReadAfterWriteManager(Subscription subscription)
     {
@@ -754,26 +653,30 @@ internal class SubscriptionManager : IAsyncDisposable
             return;
         }
 
-        var applyLock = GetApplyLock(subscription);
-        foreach (var item in subscription.MonitoredItems)
+        // Under the tracking lock, so that a detach, which untracks first, unregisters what is registered here.
+        lock (_trackingMutationLock)
         {
-            // A released property's SDK item stays in the subscription; only the tracked ones are registered.
-            if (item.Handle is not RegisteredSubjectProperty property || !_monitoredItems.ContainsKey(item.ClientHandle))
+            var applyLock = GetApplyLock(subscription);
+            foreach (var item in subscription.MonitoredItems)
             {
-                continue;
-            }
+                // A released property's SDK item stays in the subscription; only the tracked ones are registered.
+                if (item.Handle is not RegisteredSubjectProperty property || !_monitoredItems.ContainsKey(item.ClientHandle))
+                {
+                    continue;
+                }
 
-            if (item.Status?.Created == true)
-            {
-                var requestedInterval = GetRequestedSamplingInterval(property);
-                var revisedInterval = TimeSpan.FromMilliseconds(item.Status.SamplingInterval);
-                _readAfterWriteManager.RegisterProperty(item.StartNodeId, property, requestedInterval, revisedInterval, applyLock);
-            }
-            else
-            {
-                // Not created yet: an earlier registration moves to the lock this item's notifications will use
-                // rather than being dropped. The health monitor registers it again once it heals the item.
-                _readAfterWriteManager.UpdateApplyLock(item.StartNodeId, applyLock);
+                if (item.Status?.Created == true)
+                {
+                    var requestedInterval = GetRequestedSamplingInterval(property);
+                    var revisedInterval = TimeSpan.FromMilliseconds(item.Status.SamplingInterval);
+                    _readAfterWriteManager.RegisterProperty(item.StartNodeId, property, requestedInterval, revisedInterval, applyLock);
+                }
+                else
+                {
+                    // Not created yet: an earlier registration moves to the lock this item's notifications will use
+                    // rather than being dropped. The health monitor registers it again once it heals the item.
+                    _readAfterWriteManager.UpdateApplyLock(item.StartNodeId, applyLock);
+                }
             }
         }
     }
@@ -792,15 +695,7 @@ internal class SubscriptionManager : IAsyncDisposable
         return _configuration.DefaultSamplingInterval;
     }
 
-    /// <summary>
-    /// Number of subjects recorded as having detached during the current setup cycle. Lets tests
-    /// assert the set is drained rather than growing without bound.
-    /// </summary>
-    internal int DetachedDuringSetupCountForTesting => _detachedDuringSetup.Count;
-
-    internal bool IsTrackingForTesting(uint clientHandle) => _monitoredItems.ContainsKey(clientHandle);
-
-    private bool TryAddSubscription(Subscription subscription)
+    internal bool TryAddSubscription(Subscription subscription)
     {
         lock (_trackingMutationLock)
         {

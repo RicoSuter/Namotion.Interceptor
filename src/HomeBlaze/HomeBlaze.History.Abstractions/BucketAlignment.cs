@@ -127,6 +127,16 @@ public static class BucketAlignment
     }
 
     /// <summary>
+    /// Returns the part of the bucket starting at <paramref name="bucketStart"/> that a query ending at <paramref name="to"/>
+    /// measures: up to the next bucket start, or up to <paramref name="to"/> for the newest bucket.
+    /// </summary>
+    public static HistoryCoverage MeasuredWindow(DateTimeOffset bucketStart, HistoryBucket bucket, DateTimeOffset to)
+    {
+        var bucketEnd = Next(bucketStart, bucket);
+        return new HistoryCoverage(bucketStart, bucketEnd < to ? bucketEnd : to);
+    }
+
+    /// <summary>
     /// Returns the first bucket that can contribute to the newest <paramref name="maxBuckets"/> buckets in
     /// <paramref name="from"/>..<paramref name="to"/>, for a fixed or calendar bucket.
     /// </summary>

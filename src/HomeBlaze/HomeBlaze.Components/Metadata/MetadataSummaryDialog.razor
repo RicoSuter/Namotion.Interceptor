@@ -7,7 +7,7 @@
 @inject IDialogService DialogService
 @inject NavigationManager NavigationManager
 
-<MudDialog data-testid="metadata-summary-dialog">
+<MudDialog Class="full-screen-on-phone" data-testid="metadata-summary-dialog">
     <DialogContent>
         <MetadataSummary Metadata="@Metadata" OnTagClick="@OpenTagFilterAsync" Class="py-2" />
     </DialogContent>

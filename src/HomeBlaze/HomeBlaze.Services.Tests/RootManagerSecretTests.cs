@@ -170,7 +170,7 @@ public class RootManagerSecretTests : IDisposable
         RootManager? rootManager = null;
         var pathResolver = new SubjectPathResolver(context, () => rootManager!.Root);
         rootManager = new RootManager(
-            new SubjectTypeRegistry(typeProvider), serializer, context, pathResolver, configuration.Object, logger.Object);
+            new SubjectTypeRegistry(typeProvider), serializer, context, pathResolver, new HomeBlaze.Services.Messaging.EventBus(), configuration.Object, logger.Object);
 
         _disposables.Add(serviceProvider);
         _disposables.Add(rootManager);

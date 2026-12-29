@@ -1,6 +1,6 @@
 @using HomeBlaze.Services.Clients
 
-@inject ClientConnectionService ClientConnections
+@inject ClientCircuitService ClientCircuits
 
 <MudDialog data-testid="client-name-dialog">
     <DialogContent>
@@ -21,14 +21,14 @@
 @code {
     [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
 
-    /// <summary>The connection of this tab.</summary>
-    [Parameter, EditorRequired] public ClientConnection Connection { get; set; } = null!;
+    /// <summary>The circuit of this tab.</summary>
+    [Parameter, EditorRequired] public ClientCircuit Circuit { get; set; } = null!;
 
     private string? _name;
     private string? _error;
     private bool _isSaving;
 
-    protected override void OnInitialized() => _name = Connection.ClientName;
+    protected override void OnInitialized() => _name = Circuit.ClientName;
 
     private void Cancel() => MudDialog?.Cancel();
 
@@ -38,7 +38,7 @@
         _error = null;
         try
         {
-            await ClientConnections.RenameAsync(Connection, _name ?? string.Empty, CancellationToken.None);
+            await ClientCircuits.RenameAsync(Circuit, _name ?? string.Empty, CancellationToken.None);
             MudDialog?.Close();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -51,10 +51,10 @@
         }
     }
 
-    /// <summary>Asks for the name of the browser of the connection and names its client.</summary>
-    public static Task<IDialogReference> ShowAsync(IDialogService dialogService, ClientConnection connection)
+    /// <summary>Asks for the name of the browser of the circuit and names its client.</summary>
+    public static Task<IDialogReference> ShowAsync(IDialogService dialogService, ClientCircuit circuit)
     {
-        var parameters = new DialogParameters<ClientNameDialog> { { x => x.Connection, connection } };
+        var parameters = new DialogParameters<ClientNameDialog> { { x => x.Circuit, circuit } };
         var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseButton = true };
         return dialogService.ShowAsync<ClientNameDialog>("Name this browser", parameters, options);
     }

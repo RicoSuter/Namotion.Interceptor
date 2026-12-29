@@ -74,6 +74,45 @@ public class PropertyReadSynchronizationTests
             "the read terminal did not synchronize on the subject's SyncRoot while the write terminal did.");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenPropertyValueIsRead_ThenReadValueRunsUnderTheSubjectLock(bool hasReadInterceptor)
+    {
+        // Arrange
+        var interceptor = new CountingReadInterceptor();
+        var executor = CreateExecutor(hasReadInterceptor ? interceptor : null);
+
+        // Act
+        var isLocked = executor.GetPropertyValue(nameof(WideValueSubject.Value), subject => Monitor.IsEntered(subject.SyncRoot));
+
+        // Assert
+        Assert.True(isLocked);
+        Assert.Equal(hasReadInterceptor ? 1 : 0, interceptor.Reads);
+    }
+
+    private static IInterceptorExecutor CreateExecutor(IReadInterceptor? readInterceptor)
+    {
+        var context = InterceptorSubjectContext.Create();
+        if (readInterceptor is not null)
+        {
+            context.WithService(() => readInterceptor, _ => false);
+        }
+
+        return (IInterceptorExecutor)((IInterceptorSubject)new WideValueSubject(context)).Context;
+    }
+
+    private sealed class CountingReadInterceptor : IReadInterceptor
+    {
+        public int Reads { get; private set; }
+
+        public TProperty ReadProperty<TProperty>(ref PropertyReadContext<TProperty> context, ReadInterceptionDelegate<TProperty> next)
+        {
+            Reads++;
+            return next(ref context);
+        }
+    }
+
     private sealed class PassThroughWriteInterceptor : IWriteInterceptor
     {
         public void WriteProperty<TProperty>(ref PropertyWriteContext<TProperty> context, WriteInterceptionDelegate<TProperty> next)

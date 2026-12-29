@@ -121,6 +121,8 @@ public class HistoryColumnsTests
     [InlineData(typeof(object))]
     [InlineData(typeof(Guid))]
     [InlineData(typeof(List<int>))]
+    [InlineData(typeof(KeyValuePair<int, int>))]
+    [InlineData(typeof(Nullable<>))]
     [InlineData(typeof(HistoryColumnsTests))]
     public void WhenTypeMapsToNoValueColumn_ThenItIsNotRecordable(Type type)
     {

@@ -2,9 +2,9 @@ namespace HomeBlaze.AI.Agents;
 
 /// <summary>
 /// A tool the model's backend runs itself instead of HomeBlaze, enabled through its name in
-/// <see cref="LlmAgentBase.AllowedTools"/> for agent types that list it in <see cref="LlmAgentBase.SupportedBackendTools"/>.
+/// <see cref="LlmAgent.AllowedTools"/> for providers that list it in <see cref="ILlmProvider.SupportedBackendTools"/>.
 /// </summary>
-/// <param name="Name">The name in <see cref="LlmAgentBase.AllowedTools"/>.</param>
+/// <param name="Name">The name in <see cref="LlmAgent.AllowedTools"/>.</param>
 /// <param name="Summary">A short operator-facing description.</param>
 /// <param name="LoadsWebContent">Whether the tool brings untrusted content from the web into the turn.</param>
 public sealed record AgentBackendTool(string Name, string Summary, bool LoadsWebContent)

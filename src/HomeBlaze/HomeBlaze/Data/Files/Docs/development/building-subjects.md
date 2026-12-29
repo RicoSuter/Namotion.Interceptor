@@ -106,6 +106,9 @@ public partial class Motor
 | `IsCumulative` | Counter that only grows, see [Naming Cumulative Properties](#naming-cumulative-properties) | `true` for energy meters, rain totals |
 | `IsDiscrete` | Discrete variable (binary on/off, every transition matters) vs analog (sensor readings) | `true` for commands, flags |
 | `IsEstimated` | Calculated/estimated value | `true` for predictions |
+| `IsHistorized` | Whether history records the property, `true` by default, see [History](../architecture/design/history.md#recording) | `false` for a noisy diagnostic value |
+
+A `[State]` property of a type other than a number, `bool`, `string` or enum is recorded only when its type is marked `[Historizable]`, see [Recording](../architecture/design/history.md#recording) for the stored shape and its rules.
 
 **Available units:**
 
@@ -127,10 +130,10 @@ public enum StateUnit
     Kilometer,              // 12.3 km
     Millimeter,             // 10 mm
     MillimeterPerHour,      // 5 mm/h
-    Kilobyte,               // 1024 KB
-    KilobytePerSecond,      // 100 KB/s
-    MegabitPerSecond,       // 100 Mbps
-    LiterPerHour,           // 50 L/h
+    Kilobyte,               // 1024 kB
+    KilobytePerSecond,      // 100 kB/s
+    MegabitPerSecond,       // 100 Mbit/s
+    LiterPerHour,           // 50 l/h
     KilowattHour,           // 500 kWh
     Milliampere,            // 100 mA
     Currency,               // $10.00
@@ -151,7 +154,10 @@ public enum StateUnit
     WattPerSquareMeter,     // 850 W/m² (irradiance)
     DecibelMilliwatt,       // -75 dBm (received signal strength)
     KilometerPerHour,       // 87 km/h (vehicle speed)
-    Bar                     // 2.9 bar (tire pressure)
+    Bar,                    // 2.9 bar (tire pressure)
+    PartsPerMillion,        // 612 ppm (carbon dioxide)
+    MicrogramPerCubicMeter, // 12.5 µg/m³ (particulate matter)
+    Megahertz               // 80 MHz (Wi-Fi channel width)
 }
 ```
 
@@ -282,7 +288,7 @@ Good key sources: API resource IDs (GUIDs), hardware serial numbers, MAC address
 
 A subject may be held by several collections, for example a light in a bridge's `Lights` and in a room's `Lights`, or a network client in a router's `Clients` and in an access point's `Clients`. Rules:
 
-- **The owning collection adds the subject first and sits at the shallowest level, because the canonical path is the shallowest, then earliest attached.** It creates the subject and adds it to its own collection before any other collection refers to it. A subject with several parents has one path per parent; paths are ordered by depth, with attach order deciding between equally deep ones, and history records values under the first. The other collections only refer to it and are replaced when their members change.
+- **The owning collection adds the subject first and sits at the shallowest level, because the canonical path is the shallowest, then earliest attached.** It creates the subject and adds it to its own collection before any other collection refers to it. A subject with several parents has one path per parent; paths are ordered by depth, with attach order deciding between equally deep ones, and history records values under the first. Above its parent, a path goes through the first parent of each subject, and through a later one only where the first does not lead to the root without passing a subject already on the path, as for a cycle or a parent outside the root. The other collections only refer to it and are replaced when their members change.
 - **The subject stays attached until the last collection drops it,** not the first: a subject with several parents detaches only once every collection holding it has dropped it. When the owner drops it, drop it from every other collection in the same update, or it stays attached, referenced by them but orphaned from its owner.
 - **Relative paths from a shared subject do not resolve.** A `../` path starting at a subject with several parents resolves to nothing, because its parent is ambiguous.
 - **Do not reference a parent through an intercepted property.** An intercepted (partial) property holding a subject reference attaches the referenced subject under the referencing one; only such a property attaches anything. The parent would become a child of its own child, and the two keep each other attached. Keep a back-reference to an owner in a field.
@@ -517,6 +523,7 @@ public partial class Motor
 | `Icon` | MudBlazor icon name | `"Speed"`, `"Stop"` |
 | `Position` | Sort position in operations list | `1`, `2`, `3` |
 | `RequiresConfirmation` | Show confirmation dialog before executing | `true` |
+| `RequiresUserInterface` | Only a person at a user interface can complete the operation, for example because it opens a dialog | `true` |
 | `Purpose` | What the operation is for. `OperationPurpose.Delete` makes it the subject's Delete button in the browser instead of an operation button | `OperationPurpose.Delete` |
 
 **Key points:**
@@ -528,11 +535,15 @@ public partial class Motor
 - Operations with `RequiresConfirmation = true` show a confirmation dialog first and cannot be called through MCP, see [AI Agents](../administration/ai-agents.md#tools-and-permissions). Use it for operations a person must decide on, such as unlocking, rebooting or installing code
 - Confirmation is inherited: an implementation of an interface operation or an override of a base class operation that requires confirmation requires it too, also with its own `[Operation]`, and a `[Query]` in its place becomes an operation that requires confirmation
 - Do not require confirmation for safety actions such as an emergency stop; agents must be able to call them
-- An operation with `Purpose = OperationPurpose.Delete` deletes or removes the subject. The subject browser shows it as the Delete button of the subject's pane, asks for confirmation before it runs it, whether or not it sets `RequiresConfirmation`, and leaves it out of the operation buttons. The button is disabled while the operation's `IsEnabled` attribute is false. Agents see it as an ordinary operation, so `RequiresConfirmation` still decides whether they may call it. It must take no parameter that requires input, otherwise the purpose is ignored. `Purpose` comes from the `[Operation]` attribute of the method itself and, unlike `RequiresConfirmation`, is not inherited: an override or implementation with its own `[Operation]` has only the purpose it sets itself. A subject stored in a file of a storage gets a `Delete` operation from the storage, which requires confirmation, unless it has a delete operation of its own, and so does a folder of a storage, which is enabled only while the folder is empty
+- Operations with `RequiresUserInterface = true` run from the UI as usual, but MCP and agents neither list nor call them, and automations neither offer nor call them, such as **Create** of a storage and its folders, which opens the create dialog. The requirement is inherited like confirmation
+- An operation with `Purpose = OperationPurpose.Delete` deletes or removes the subject. The subject browser shows it as the Delete button of the subject's pane, asks for confirmation before it runs it, whether or not it sets `RequiresConfirmation`, and leaves it out of the operation buttons. The button is disabled while the operation's `IsEnabled` attribute is false. Agents see it as an ordinary operation, so `RequiresConfirmation` and `RequiresUserInterface` still decide whether they may call it. It must take no parameter that requires input, otherwise the purpose is ignored. `Purpose` comes from the `[Operation]` attribute of the method itself and, unlike `RequiresConfirmation`, is not inherited: an override or implementation with its own `[Operation]` has only the purpose it sets itself. A subject stored in a file of a storage gets a `Delete` operation from the storage, which requires confirmation, unless it has a delete operation of its own, and so does a folder of a storage, which is enabled only while the folder is empty
 
-**Where a method is offered:**
+**Browsable:**
 
-A method is offered everywhere by default; `[ExcludeFrom]` keeps it out of the user interface or away from agents, see [Excluding Subjects and Methods](#excluding-subjects-and-methods).
+`[Browsable(false)]` from `System.ComponentModel` keeps a method or a subject type out of the lists of user interfaces, and is no access control:
+
+- On an `[Operation]` or `[Query]`, also on an interface method it implements or a method it overrides, the method is not shown as a button and not offered by the path picker, the widget pickers or the operation picker of automations. It stays part of the subject's API: agents list and call it, and a typed path still runs it. Use it for a method that gives an agent what a person does through other controls, such as `GetOrder` and `SetOrder` of a folder, whose order people change by dragging. Only `RequiresConfirmation` and `RequiresUserInterface` keep an operation from agents
+- On a subject class, the subjects of that type and of the types derived from it are internal parts of another subject, such as the parsed segments of a page. They are not listed or counted as children in the browser, not offered by the pickers, not walked by the navigation, and not listed by MCP `browse`, `search` and `list_types`, but are still reached by their path
 
 **Supported parameter types:**
 - `string`, `int`, `long`, `double`, `float`, `decimal`, `bool`
@@ -609,7 +620,7 @@ public void SetTargetSpeed(int speed) { /* ... */ }
 ```
 
 - Categories are ordered by the lowest `Position` of their state properties. Categories with only methods come last, and names break ties.
-- A `[Category]` on an interface member applies to the class member that implements it. One on the class member wins, and `[Category("")]` there removes the category. The shared interfaces in `HomeBlaze.Abstractions` carry "Device", "Network", "Light", "Playback", "Volume", "Track", "Lock", "Door", "Charging", "Climate" and "Vehicle" this way.
+- A `[Category]` on an interface member applies to the class member that implements it. One on the class member wins, and `[Category("")]` there removes the category. The shared interfaces in `HomeBlaze.Abstractions` carry "Device", "Network", "Light", "Playback", "Volume", "Track", "Lock", "Door", "Charging", "Climate", "Vehicle" and "Pairing" this way.
 - Names are case-sensitive. .NET shows "Default" as "Misc", "Config" as "Configurations", "DragDrop" as "Drag Drop" and "WindowStyle" as "Window Style".
 
 ## Background Services
@@ -931,11 +942,11 @@ Core platform interfaces and attributes:
 | Attributes | `[Configuration]`, `[State]`, `[Operation]`, `[Query]`, `[Slot]`, `[SubjectPath]`, `[SubjectIcon]`, `[ExcludeFromCreation]`, `[SingleInstance]`, `StateUnit` |
 | Display | `ITitleProvider`, `IIconProvider` |
 | Lifecycle | `IConfigurable`, `IMonitoredService`, `IServerSubject` |
-| Messaging | `IEvent`, `ICommand`, `IMessageBus`, `INotificationPublisher` |
+| Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
 | Security | `IAuthenticatedSubject` |
-| Networking | `IConnectionState` |
-| Devices | Switches, lighting, covers, locks, energy, media, input devices, vehicles |
-| Sensors | Temperature, humidity, presence, light, door, rain, soil, power, camera |
+| Networking | `IConnectionState`, `INetworkAdapter`, `INetworkHost`, `INetworkClient`, `MacAddresses`, `MacAddressComparison` |
+| Devices | Switches, lighting, covers, locks, energy, media, input devices, vehicles, pairing |
+| Sensors | Temperature, humidity, presence, light, door, rain, soil, power, camera, air quality, water leak, smoke, carbon monoxide, tamper |
 
 Subjects implement these interfaces to declare their capabilities. For example, a Zigbee temperature sensor plugin would implement `ITemperatureSensor`, and a Philips Hue light plugin would implement `ILightbulb` (which composes `ISwitchDevice`, `IBrightnessController`, `IColorController`).
 
@@ -996,6 +1007,7 @@ public partial class Widget : IConfigurable
 | `IHttpClientFactory` | HTTP client management |
 | `ILogger<T>` | Logging |
 | `IInterceptorSubjectContext` | Interceptor context for property tracking |
+| `IEventBus` | Subscribe to the events of all subjects, see [Publishing Events](#publishing-events) |
 
 ### Referencing Other Subjects
 
@@ -1027,6 +1039,8 @@ private IInterceptorSubject? ResolveSubject()
 ```
 
 `ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Services`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` and `ResolveValue` with the subject as the third argument.
+
+In a `[Derived]` getter, a resolution depends on what its path passes through: the property is computed again when a subject or property on the path changes, or when a target appears where the path stopped resolving, such as a property added at run time, but not when subjects are attached, moved or detached elsewhere in the graph, unless the search for a path meets a cycle, a subject outside the root or a property that is not intercepted, or an absolute path or a subject's path is resolved while no root is set, where it is computed again on every such change. A resolution in a component's render depends on `PathsVersion` instead, which changes on every such change.
 
 ### Path Properties
 
@@ -1109,39 +1123,6 @@ In an Edit component of your own, use the `SubjectPathField` component for a pat
 
 ---
 
-### Excluding Subjects and Methods
-
-`[ExcludeFrom(ExclusionTarget)]` on a subject class keeps the subjects of that type, and of the types derived from it, out of the given targets, and on an `[Operation]` or `[Query]` it does the same for the method:
-
-```csharp
-using HomeBlaze.Abstractions.Attributes;
-
-[InterceptorSubject]
-[ExcludeFrom(ExclusionTarget.All)]
-public partial class HtmlSegment
-{
-    // Internal implementation detail, not user-facing
-}
-```
-
-Use this for internal subjects that are part of a parent subject's implementation but have no meaning to end users or AI agents (e.g., parsed HTML segments, render expressions).
-
-| Target | A subject type is not | A method is not |
-|--------|-----------------------|-----------------|
-| `UserInterface` | listed or counted as a child in the browser, offered by the path picker, or walked by the navigation | shown as a button, or offered by the path picker and the widget pickers |
-| `Agents` | listed by MCP `browse`, `search` and `list_types` and by the built-in agents | listed by `list_methods` and `$methods`, or run by `invoke_query`, `invoke_operation`, the Markdown tools and the built-in agents |
-| `All` | any of the above, also for targets added later | any of the above, also for targets added later |
-
-Exclusion decides where a subject or a method is offered, and is no access control: an agent still reaches a subject of a type excluded from agents by its explicit path and calls its methods, and a path to a method excluded from the user interface that a person types into a widget, such as an operation button, still runs it. Code checks a subject with the extension `IsExcludedFrom(target)`, a type with `ExcludeFromAttribute.IsExcluded(type, target)`, and lists the methods for a target with `GetAllMethods(target)`.
-
-Use `UserInterface` on a method that gives an agent what a person does through other controls, as a folder does for the order that people change by dragging:
-
-```csharp
-[Query(Title = "Get Order", Description = "Gets the names of the children in the order in which they are shown.")]
-[ExcludeFrom(ExclusionTarget.UserInterface)]
-public string[] GetOrder() => ChildOrdering.GetShownNames(this);
-```
-
 ### Page Layout Types
 
 A type whose blocks only lay out a page, such as a card or a tab layout, is marked with `[PageLayout]`. Its blocks act on nothing and hold no secret, so an AI agent with the permission to edit page layout may add, change, remove and move them, see [AI Agents](../administration/ai-agents.md#editing-page-layout). The attributes of its properties decide what such a block may hold:
@@ -1181,6 +1162,29 @@ Every other configuration value of any subject is shown by design, also to an AI
 public partial string? Content { get; private set; }
 ```
 
+### Publishing Events
+
+A subject publishes events by implementing `IObservable<TEvent>` for each event type `TEvent` that implements `IEvent`. Events are discrete occurrences, such as a doorbell press, as opposed to state, which is a property. `IEventBus` relays the events of all subjects in the object graph, each with its source subject, and the Host system keeps the recent ones (see [Recent events](../administration/monitoring.md#recent-events)).
+
+```csharp
+public record DoorbellEvent : IEvent
+{
+    public required DateTimeOffset Timestamp { get; init; }
+}
+
+[InterceptorSubject]
+public partial class Doorbell : IObservable<DoorbellEvent>
+{
+    private readonly Subject<DoorbellEvent> _events = new();
+
+    public IDisposable Subscribe(IObserver<DoorbellEvent> observer) => _events.Subscribe(observer);
+
+    private void OnPressed() => _events.OnNext(new DoorbellEvent { Timestamp = DateTimeOffset.UtcNow });
+}
+```
+
+Event source rule: the bus calls `Subscribe` while the object graph is being changed, so `Subscribe` must not block, must not take a lock that the subject also holds while it changes the graph, and must not publish synchronously. An Rx `Subject<T>` meets this. See [Messages](../architecture/design/messages.md) for the bus and its contract.
+
 ---
 
 ## Building Subject Components
@@ -1208,6 +1212,13 @@ Register components with the `[SubjectComponent]` attribute:
     private Motor? MotorSubject => Subject as Motor;
 }
 ```
+
+### One Instance per Subject
+
+The host keys every subject component by its subject. When `Subject` changes to another subject instance, for example when the reader navigates from one page to another page of the same type or the subject is loaded again, the host disposes the component and creates a new one. `OnParametersSet` still runs when other parameters change for the same subject.
+
+- **State per subject**: Keep the UI state of a subject, such as a pending send, the typed text, subscriptions and JavaScript listeners, in the component. It must not outlive a change of the subject, and the new instance starts without it.
+- **Late work**: An awaited call can complete after the component was disposed, such as a chat reply that arrives after the reader moved on. Such a continuation must not touch the state of another subject, and it calls neither `StateHasChanged` nor JavaScript on a disposed component.
 
 ### Widget Components
 
@@ -1285,7 +1296,7 @@ Three cases ask for a few lines:
 
 | Case | What to do | Example |
 |------|------------|---------|
-| The widget shows nothing on a viewed page | Render a `WidgetChip` while the page is edited inline, so that the widget has an area to click | `ValueMapWidget`, a `Responsive` whose content the screen hides |
+| The widget shows nothing on a viewed page | Render a `WidgetChip` while the page is edited inline, so that the widget has an area to click | `ValueMapWidget`, `CalculatedValueWidget`, a `Responsive` whose content the screen hides |
 | Parts of the widget become blocks of their own once it is selected | Derive from `SelectionContainingWidgetBase` and render those parts only while `ContainsSelection` is true | The rows of a `ValueList`, the cases of a `ValueMap` |
 | The widget has controls that act, such as a button or a switch | Disable them while `IsEditing` is true. The host takes the pointer from the content of a widget while the page is edited, but the keyboard still reaches a control | `DoorLockWidget` |
 

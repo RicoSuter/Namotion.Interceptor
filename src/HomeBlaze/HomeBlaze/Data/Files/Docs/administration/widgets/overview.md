@@ -32,6 +32,7 @@ Every other type that can be configured works as a block as well, see [Widgets](
 
 | Widget | Type name | What it does |
 |--------|-----------|--------------|
+| [CalculatedValue](calculated-value.md) | `HomeBlaze.Components.CalculatedValue` | The result of a calculation, for the text and the widgets of a page |
 | [ValueMap](value-map.md) | `HomeBlaze.Components.ValueMap` | The text, color and icon that a value gets in other widgets |
 | [ValueList](value-list.md) | `HomeBlaze.Components.ValueList` | Rows with an icon, a label, optional content and a value |
 | [ValueTile](value-tile.md) | `HomeBlaze.Components.ValueTile` | A box or a tile with a label and one large value |
@@ -55,7 +56,7 @@ Every other type that can be configured works as a block as well, see [Widgets](
 
 | Widget | Type name | What it does |
 |--------|-----------|--------------|
-| [HistoryChart](history-chart.md) | `HomeBlaze.History.Blazor.HistoryChart` | The recorded history of numbers as lines, of counters as bars per day, week or month, and of states as bands |
+| [HistoryChart](history-chart.md) | `HomeBlaze.History.Blazor.HistoryChart` | The recorded history of numbers as lines, areas or bars (side by side or stacked), and of states as bands |
 
 ## Related
 

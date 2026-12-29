@@ -25,9 +25,11 @@ namespace Namotion.Devices.MyStrom
     [System.ComponentModel.DisplayName("myStrom switch")]
     public class MyStromSwitch : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Common.ILastUpdatedProvider, HomeBlaze.Abstractions.Common.IUptimeState, HomeBlaze.Abstractions.Devices.IPowerRelay, HomeBlaze.Abstractions.Devices.ISwitchController, HomeBlaze.Abstractions.Devices.ISwitchDevice, HomeBlaze.Abstractions.Devices.ISwitchState, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, HomeBlaze.Abstractions.Networking.INetworkAdapter, HomeBlaze.Abstractions.Networking.INetworkHost, HomeBlaze.Abstractions.Sensors.IPowerMeter, HomeBlaze.Abstractions.Sensors.ITemperatureSensor, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
-        public MyStromSwitch(System.Net.Http.IHttpClientFactory httpClientFactory, Microsoft.Extensions.Logging.ILogger<Namotion.Devices.MyStrom.MyStromSwitch> logger) { }
+        public MyStromSwitch(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.MyStrom.MyStromSwitch> logger) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public bool AllowTurnOff { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
+        public string? ApiToken { get; set; }
         [HomeBlaze.Abstractions.Attributes.State(Position=401)]
         [Namotion.Interceptor.Attributes.Derived]
         [System.ComponentModel.Category("Device")]
@@ -103,6 +105,7 @@ namespace Namotion.Devices.MyStrom
         public System.Threading.Tasks.Task TurnOffAsync(System.Threading.CancellationToken cancellationToken) { }
         [HomeBlaze.Abstractions.Attributes.Operation(Icon="PowerSettingsNew", Position=1, Title="Turn On")]
         public System.Threading.Tasks.Task TurnOnAsync(System.Threading.CancellationToken cancellationToken) { }
+        public static System.Uri? GetWebInterfaceAddress(string? hostAddress) { }
     }
     public sealed class MyStromSwitchDiscovery : HomeBlaze.Abstractions.Discovery.SubjectDiscovery<Namotion.Devices.MyStrom.MyStromSwitch, Namotion.Devices.MyStrom.MyStromDiscoveredSwitch>
     {

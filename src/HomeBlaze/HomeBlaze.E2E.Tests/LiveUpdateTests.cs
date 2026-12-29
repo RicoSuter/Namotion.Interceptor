@@ -47,7 +47,7 @@ public class LiveUpdateTests
         { "ExpansionPanels", ":: HomeBlaze.Components.ExpansionPanels\n::: Panel Title=\"Open\" Expanded=true\n:::: HomeBlaze.Components.ValueTile Path=$P/Text Label=\"Live\"\n::\n" },
         { "Widget reference", ":: HomeBlaze.Components.ValueTile#livetile Path=$P/Text Label=\"Live\"\n::\n\n:: HomeBlaze.Components.Widget Path=livetile\n::\n" },
         { "SubjectTable", ":: HomeBlaze.Components.SubjectTable Source=\"/\" Type=HomeBlaze.E2E.Tests.Models.LiveValuesSubject\n::: Column Property=Text Label=\"Text\"\n::\n" },
-        { "HistoryChart legend", ":: HomeBlaze.History.Blazor.HistoryChart Range=1h Height=200\n::: Series Path=$P/Text Label=\"Live\"\n::\n" },
+        { "HistoryChart legend", ":: HomeBlaze.History.Blazor.HistoryChart Range=1h Height=200 ShowLegendValues=true\n::: Series Path=$P/Text Label=\"Live\"\n::\n" },
     };
 
     [Theory]

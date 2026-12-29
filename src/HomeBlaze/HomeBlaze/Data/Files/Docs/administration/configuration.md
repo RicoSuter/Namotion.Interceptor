@@ -34,9 +34,9 @@ Standard ASP.NET Core logging configuration:
 
 Category-level overrides use the fully qualified type name (or prefix) as the key.
 
-`System.Net.Http.HttpClient` is set to `Warning` because devices are polled over HTTP every few seconds, and at `Information` every request writes four log entries. To see the requests of a device while troubleshooting, set it to `Information`, for example with the environment variable `Logging__LogLevel__System.Net.Http.HttpClient=Information`.
+`System.Net.Http.HttpClient` is set to `Warning` because devices are polled over HTTP every few seconds, and at `Information` every request writes four log entries. To see the requests of a device that uses the shared HTTP clients (see below) while troubleshooting, set it to `Information`, for example with the environment variable `Logging__LogLevel__System.Net.Http.HttpClient=Information`.
 
-The shared HTTP clients of HomeBlaze give up connecting after 10 seconds, so an unreachable device is detected quickly. Ecowitt, MyStrom, Shelly, Sonos, Wallbox, Pushover and the update check use them; FritzBox, Hue and Nuki create their own connections. A request that is connected has no further limit unless the device sets one.
+The shared HTTP clients of HomeBlaze give up connecting after 10 seconds, so an unreachable device is detected quickly. Ecowitt, Sonos, Wallbox, Pushover and the update check use them, and Shelly does when it polls a device without a password; FritzBox, Hue, MyStrom, Nuki and all other Shelly requests create their own connections. A request that is connected has no further limit unless the device sets one.
 
 ---
 
@@ -184,7 +184,7 @@ Override example:
 }
 ```
 
-Relative feed URLs and the cache directory inside `Plugins.json` resolve against the application directory, not the data folder.
+Relative feed URLs and the cache directory inside `Plugins.json` resolve against the application directory, not the data folder. In a container, use absolute paths below `/data`, as in the example in [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin).
 
 For plugin loading details (build-time vs. runtime, dependency resolution), see [Plugin System Design](../architecture/design/plugins.md).
 

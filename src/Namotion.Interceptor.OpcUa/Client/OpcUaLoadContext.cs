@@ -13,40 +13,37 @@ namespace Namotion.Interceptor.OpcUa.Client;
 /// Per-load staged context. All ownership claims and property bindings are queued during
 /// discovery and applied by <see cref="Commit"/>. A failure before <see cref="Commit"/> leaves the
 /// model at its pre-load state, except for the dynamic properties and attributes that discovery
-/// adds eagerly, and <see cref="Dispose"/> then detaches the staged subjects so the registry sheds
-/// them. A failure inside <see cref="Commit"/> releases the claims it established and restores the
-/// bindings it applied.
+/// adds eagerly. A failure inside <see cref="Commit"/> releases the claims it established and
+/// restores the bindings it applied. <see cref="Dispose"/> detaches every staged subject that
+/// nothing references, after a failure as well as after a commit, so the registry sheds it.
 /// Unrelated to <c>Namotion.Interceptor.Tracking.Transactions.SubjectTransaction</c>,
 /// which captures property-change scopes for the tracking layer.
 /// </summary>
 internal sealed class OpcUaLoadContext : IDisposable
 {
-    private readonly SourceOwnershipManager _ownership;
     private readonly OpcUaSubjectClientSource _source;
-    private readonly uint _maxReferencesPerNode;
-    private readonly int _maxBrowseContinuationRounds;
+    private readonly OpcUaClientConfiguration _configuration;
+    private readonly LifecycleInterceptor _lifecycle;
     private readonly ILogger _logger;
     private readonly Dictionary<NodeId, IReadOnlyList<ReferenceDescription>> _browseCache = new();
-    private readonly List<(PropertyReference Property, NodeId NodeId, MonitoredItem MonitoredItem)> _pendingClaims = new();
+    private readonly List<(PropertyReference Property, NodeId NodeId)> _pendingClaims = new();
     private readonly Dictionary<PropertyReference, int> _pendingClaimIndices = new(PropertyReference.Comparer);
     private readonly List<(RegisteredSubjectProperty Property, object? Value)> _pendingBindings = new();
     private readonly List<(IInterceptorSubject Subject, IInterceptorSubjectContext ParentContext)> _stagedSubjects = new();
-    private bool _committed;
+    private readonly Dictionary<NodeId, IInterceptorSubject> _subjectsByNodeId = new();
+    private readonly List<(IInterceptorSubject Subject, PropertyReference Property)> _sharedSubjects = new();
 
     public OpcUaLoadContext(
         ISession session,
-        SourceOwnershipManager ownership,
         OpcUaSubjectClientSource source,
-        uint maxReferencesPerNode,
-        int maxBrowseContinuationRounds,
+        OpcUaClientConfiguration configuration,
         ILogger logger,
         CancellationToken cancellationToken)
     {
         Session = session;
-        _ownership = ownership;
         _source = source;
-        _maxReferencesPerNode = maxReferencesPerNode;
-        _maxBrowseContinuationRounds = maxBrowseContinuationRounds;
+        _configuration = configuration;
+        _lifecycle = source.RootSubject.Context.TryGetLifecycleInterceptor()!; // Required by the ownership manager.
         _logger = logger;
         CancellationToken = cancellationToken;
     }
@@ -56,7 +53,6 @@ internal sealed class OpcUaLoadContext : IDisposable
 
     // Subjects are graph nodes by reference; a model with value equality would otherwise lose a sibling.
     public HashSet<IInterceptorSubject> LoadedSubjects { get; } = new(ReferenceEqualityComparer.Instance);
-    public Dictionary<NodeId, IInterceptorSubject> SubjectsByNodeId { get; } = new();
     public CancellationToken CancellationToken { get; }
 
     public NodeId? ResolveNodeId(ExpandedNodeId expandedNodeId)
@@ -96,8 +92,8 @@ internal sealed class OpcUaLoadContext : IDisposable
         {
             var results = await Session.BrowseNodesAsync(
                 missing,
-                _maxReferencesPerNode,
-                _maxBrowseContinuationRounds,
+                _configuration.MaxReferencesPerNode,
+                _configuration.MaxBrowseContinuationRounds,
                 _logger,
                 CancellationToken).ConfigureAwait(false);
 
@@ -112,35 +108,84 @@ internal sealed class OpcUaLoadContext : IDisposable
     }
 
     /// <summary>
-    /// Queues a source-ownership claim and its associated monitored item. Both are
-    /// applied atomically during <see cref="Commit"/>: the monitored item is only added
-    /// to <see cref="MonitoredItems"/> on successful claim, so a property that's owned
-    /// by a different source by the time Commit runs never gets monitored. Duplicate
-    /// claims for the same property (graph-shaped address spaces where the same
-    /// PropertyReference is reached via multiple paths) are deduped so a property
-    /// never gets monitored twice; when the duplicate carries a different NodeId,
-    /// the smaller NodeId wins so the outcome is reproducible across loads regardless
-    /// of browse order. On rollback, the entry is discarded.
+    /// Records the subject of a node, unless the load already found one for it.
     /// </summary>
-    public void QueueClaim(PropertyReference property, NodeId nodeId, MonitoredItem monitoredItem)
+    public void AddSubject(NodeId nodeId, IInterceptorSubject subject)
     {
-        if (_pendingClaimIndices.TryGetValue(property, out var index))
+        _subjectsByNodeId.TryAdd(nodeId, subject);
+    }
+
+    /// <summary>
+    /// Returns the subject that this load already found for the node, which <paramref name="property"/> then shares,
+    /// or null if there is none.
+    /// </summary>
+    public IInterceptorSubject? TryGetSharedSubject(NodeId nodeId, PropertyReference property)
+    {
+        if (!_subjectsByNodeId.TryGetValue(nodeId, out var subject))
         {
-            var existing = _pendingClaims[index];
-            if (existing.NodeId != nodeId)
+            return null;
+        }
+
+        _sharedSubjects.Add((subject, property));
+        return subject;
+    }
+
+    /// <summary>
+    /// Adds a property to the current registration of the subject, or returns null if the subject is detached.
+    /// </summary>
+    public RegisteredSubjectProperty? TryAddProperty(
+        IInterceptorSubject subject, Func<RegisteredSubject, RegisteredSubjectProperty?> addProperty)
+    {
+        // Added to a registration that a detach and attach replaced meanwhile, the property would stay unregistered on
+        // the subject, and every later load would fail to add it again.
+        RegisteredSubjectProperty? property = null;
+        TryRunWhileRegistered(subject, registeredSubject => property = addProperty(registeredSubject));
+        return property;
+    }
+
+    /// <summary>
+    /// Runs the action while no detach can change the registration of the subject, and reports whether it ran.
+    /// </summary>
+    private bool TryRunWhileRegistered(IInterceptorSubject subject, Action<RegisteredSubject> action)
+    {
+        var isRegistered = false;
+        _lifecycle.TryRunWhileAttached(subject, () =>
+        {
+            // A staged subject stays attached when its discovering parent is detached, but reaches the registry no more.
+            if (subject.TryGetRegisteredSubject() is { } registeredSubject)
             {
-                _logger.LogWarning(
-                    "Duplicate claim for {Subject}.{Property} with different NodeId (existing: {ExistingNodeId}, new: {NewNodeId}). Keeping the smaller NodeId for deterministic outcome.",
-                    property.Subject.GetType().Name, property.Name, existing.NodeId, nodeId);
-                if (nodeId.CompareTo(existing.NodeId) < 0)
-                {
-                    _pendingClaims[index] = (property, nodeId, monitoredItem);
-                }
+                isRegistered = true;
+                action(registeredSubject);
             }
+        });
+
+        return isRegistered;
+    }
+
+    /// <summary>
+    /// Queues the claim of a property that <see cref="Commit"/> makes and monitors. For a property that is reached
+    /// through several nodes the smallest NodeId wins, so that the outcome does not depend on the browse order.
+    /// </summary>
+    public void QueueClaim(PropertyReference property, NodeId nodeId)
+    {
+        if (!_pendingClaimIndices.TryGetValue(property, out var index))
+        {
+            _pendingClaimIndices[property] = _pendingClaims.Count;
+            _pendingClaims.Add((property, nodeId));
             return;
         }
-        _pendingClaimIndices[property] = _pendingClaims.Count;
-        _pendingClaims.Add((property, nodeId, monitoredItem));
+
+        var existingNodeId = _pendingClaims[index].NodeId;
+        if (existingNodeId != nodeId)
+        {
+            _logger.LogWarning(
+                "Duplicate claim for {Subject}.{Property} with different NodeId (existing: {ExistingNodeId}, new: {NewNodeId}). Keeping the smaller NodeId for deterministic outcome.",
+                property.Subject.GetType().Name, property.Name, existingNodeId, nodeId);
+            if (nodeId.CompareTo(existingNodeId) < 0)
+            {
+                _pendingClaims[index] = (property, nodeId);
+            }
+        }
     }
 
     /// <summary>
@@ -184,49 +229,49 @@ internal sealed class OpcUaLoadContext : IDisposable
     /// the property has been re-set since, and <see cref="MonitoredItems"/> is cleared before the
     /// exception is rethrown.
     /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// The application detached a parent of a subject that another parent shares, so the load has to be repeated.
+    /// </exception>
     public void Commit()
     {
         var committedClaims = new List<PropertyReference>(_pendingClaims.Count);
         var appliedBindings = new List<(RegisteredSubjectProperty Property, object? PreviousValue, object? AssignedValue)>(_pendingBindings.Count);
         try
         {
-            foreach (var (property, nodeId, monitoredItem) in _pendingClaims)
+            ThrowIfASharedSubjectWasDetached();
+
+            foreach (var (property, nodeId) in _pendingClaims)
             {
-                if (property.Subject.TryGetRegisteredSubject() is null)
+                // A detach releases the claims of its subject under the same lock, so none is made after that.
+                var isAlreadyOwned = false;
+                var isClaimed = false;
+                var isRegistered = TryRunWhileRegistered(property.Subject, _ =>
                 {
-                    _logger.LogDebug(
-                        "Skipping claim for {Subject}.{Property}: the subject was detached during the load.",
-                        property.Subject.GetType().Name, property.Name);
-                    continue;
+                    isAlreadyOwned = property.TryGetSource(out var existingSource) && ReferenceEquals(existingSource, _source);
+                    isClaimed = _source.Ownership.ClaimSource(property);
+                    if (isClaimed)
+                    {
+                        property.SetPropertyData(_source.OpcUaNodeIdKey, nodeId);
+                    }
+                });
+
+                if (isClaimed && !isAlreadyOwned)
+                {
+                    // Ownership of an earlier load must survive the rollback below.
+                    committedClaims.Add(property);
                 }
 
-                // A reload re-claims properties this source already owns from a previous
-                // successful load (ClaimSource is idempotent-true for the same source).
-                // Track only claims newly established by THIS Commit so the rollback below
-                // cannot strip pre-existing ownership it never created, which would leave
-                // application writes unrouted until the next successful retry.
-                var alreadyOwned = property.TryGetSource(out var existingSource) &&
-                    ReferenceEquals(existingSource, _source);
-
-                if (!_ownership.ClaimSource(property))
+                if (isClaimed && property.TryGetRegisteredProperty() is { } registeredProperty)
                 {
-                    // A disposal cancels before it disposes the ownership, which then rejects every claim.
-                    if (CancellationToken.IsCancellationRequested)
-                    {
-                        continue;
-                    }
-
+                    MonitoredItems.Add(MonitoredItemFactory.Create(_configuration, nodeId, registeredProperty, _source.RootSubject));
+                }
+                else if (isRegistered && !isClaimed && !CancellationToken.IsCancellationRequested)
+                {
+                    // Not logged on a disposal, which cancels before it disposes the ownership, which then rejects every claim.
                     _logger.LogError(
                         "Property {Subject}.{Property} already owned by another source. Skipping OPC UA monitoring.",
                         property.Subject.GetType().Name, property.Name);
-                    continue;
                 }
-                if (!alreadyOwned)
-                {
-                    committedClaims.Add(property);
-                }
-                property.SetPropertyData(_source.OpcUaNodeIdKey, nodeId);
-                MonitoredItems.Add(monitoredItem);
             }
 
             // Bindings are queued top-down as levels are discovered. Applying deepest first keeps a
@@ -238,13 +283,14 @@ internal sealed class OpcUaLoadContext : IDisposable
                 property.SetValueFromSource(_source, null, null, value);
             }
 
-            _committed = true;
+            // Again, for a detach during the commit.
+            ThrowIfASharedSubjectWasDetached();
         }
         catch
         {
             foreach (var property in committedClaims)
             {
-                try { _ownership.ReleaseSource(property); }
+                try { _source.Ownership.ReleaseSource(property); }
                 catch (Exception releaseException)
                 {
                     _logger.LogWarning(releaseException,
@@ -277,37 +323,64 @@ internal sealed class OpcUaLoadContext : IDisposable
         }
     }
 
+    /// <summary>
+    /// Throws if a subject lost its registration with the parent that found it while another parent is to hold it too.
+    /// </summary>
+    private void ThrowIfASharedSubjectWasDetached()
+    {
+        // Bound anyway it would stay unregistered below the other parent, and every later load would skip it.
+        foreach (var (subject, property) in _sharedSubjects)
+        {
+            if (subject.TryGetRegisteredSubject() is null && property.Subject.TryGetRegisteredSubject() is not null)
+            {
+                throw new InvalidOperationException(
+                    $"The subject for '{property.Subject.GetType().Name}.{property.Name}' was detached with another parent during the load, which has to be repeated.");
+            }
+        }
+    }
+
     public void Dispose()
     {
-        if (_committed) return;
-
-        // Only a staged subject that nothing references is shed, deepest first, and the sweep
-        // repeats because one removal can drop another staged subject to zero. Each detach is
-        // guarded so one failure neither strands the rest nor masks the load's own exception.
-        // The reasoning is in docs/design/opcua-client-loader.md.
+        // Only a staged subject that nothing references is shed: every one after a failure, and after a commit the ones
+        // whose discovering parent was detached meanwhile. Deepest first, and repeated because one removal can drop
+        // another staged subject to zero. The reasoning is in docs/design/opcua-client-loader.md.
         bool removedAny;
         do
         {
             removedAny = false;
             for (var i = _stagedSubjects.Count - 1; i >= 0; i--)
             {
-                var (staged, parentContext) = _stagedSubjects[i];
-                if (staged.GetReferenceCount() != 0)
+                var (subject, parentContext) = _stagedSubjects[i];
+                if (subject.GetReferenceCount() == 0)
                 {
-                    continue;
-                }
-
-                try
-                {
-                    removedAny |= staged.Context.RemoveFallbackContext(parentContext);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex,
-                        "Failed to detach staged subject {Subject} from parent context during rollback.",
-                        staged.GetType().Name);
+                    _stagedSubjects.RemoveAt(i);
+                    DetachStagedSubject(subject, parentContext);
+                    removedAny = true;
                 }
             }
         } while (removedAny);
+    }
+
+    private void DetachStagedSubject(IInterceptorSubject subject, IInterceptorSubjectContext parentContext)
+    {
+        try
+        {
+            // A parent that was detached reaches the registry no more, so its staged child would stay registered.
+            if (subject.TryGetRegisteredSubject() is null)
+            {
+                var rootContext = _source.RootSubject.Context;
+                subject.Context.AddFallbackContext(rootContext);
+                subject.Context.RemoveFallbackContext(rootContext);
+            }
+
+            subject.Context.RemoveFallbackContext(parentContext);
+        }
+        catch (Exception exception)
+        {
+            // Neither strands the other staged subjects nor hides the exception of the load.
+            _logger.LogWarning(exception,
+                "Failed to detach staged subject {Subject} from its parent context.",
+                subject.GetType().Name);
+        }
     }
 }

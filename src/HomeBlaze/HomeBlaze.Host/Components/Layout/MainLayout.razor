@@ -9,7 +9,9 @@
 
 @implements IDisposable
 
-<MudThemeProvider Theme="@_theme" IsDarkMode="_isDarkMode"/>
+@* By default the provider follows the light/dark mode of the system and overrides IsDarkMode without a notification, so the
+   theme and the dark mode switch of the menu would disagree from the next render on. *@
+<MudThemeProvider Theme="@_theme" IsDarkMode="_isDarkMode" ObserveSystemDarkModeChange="false"/>
 
 @* MudBlazor marks no element with the mode, so styles that differ by mode beyond the palette (MainLayout.razor.css) scope to
    this class. It wraps the providers too, because dialogs, popovers and snackbars render there and not inside the layout. *@
@@ -21,7 +23,7 @@
     <CascadingValue Value="@_isDarkMode" Name="IsDarkMode">
         <MudLayout>
             <TimeZoneInitializer />
-            <ClientConnectionInitializer />
+            <ClientCircuitInitializer />
             <MudAppBar Elevation="1">
                 <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
                                OnClick="@DrawerToggleAsync" title="Toggle Navigation"/>

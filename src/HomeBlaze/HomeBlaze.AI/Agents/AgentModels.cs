@@ -27,7 +27,7 @@ public enum AgentEffort
 /// <param name="Kind">Background or chat.</param>
 /// <param name="SystemPrompt">The complete system prompt (preamble, instructions, memory).</param>
 /// <param name="UserMessage">The user message of this turn.</param>
-/// <param name="Model">Model id or alias, null for the backend default.</param>
+/// <param name="Model">The model the agent sets for this kind of turn, null when it sets none; the backend then uses its provider's default.</param>
 /// <param name="Effort">Effort, null for the model default.</param>
 /// <param name="Tools">The tools this turn may call, already scoped and budgeted.</param>
 public sealed record AgentTurnRequest(

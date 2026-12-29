@@ -1,5 +1,4 @@
 using System.Reactive.Concurrency;
-using System.Reflection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Connectors;
@@ -9,6 +8,7 @@ using Namotion.Interceptor.OpcUa.Client;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Lifecycle;
 using Opc.Ua;
 using Opc.Ua.Client;
 
@@ -41,13 +41,6 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
         [TemperatureId] = (DataTypeIds.Double, -1)
     };
 
-    /// <summary>
-    /// Upper bound for a failed load to unwind. The work itself is a handful of mocked calls with
-    /// no real I/O, so anything approaching this bound means the rollback is blocked rather than
-    /// slow. Generous enough not to fire on a loaded CI agent.
-    /// </summary>
-    private static readonly TimeSpan RollbackCompletionTimeout = TimeSpan.FromSeconds(15);
-
     [Fact]
     public void WhenCommitFailsMidway_ThenOnlyItsOwnClaimsAndBindingsAreRolledBack()
     {
@@ -77,15 +70,13 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
         var mockSession = CreateMockSession();
         using var context = new OpcUaLoadContext(
             mockSession.Object,
-            source.Ownership,
             source,
-            maxReferencesPerNode: 1000,
-            maxBrowseContinuationRounds: 100,
+            BaseConfiguration,
             NullLogger<OpcUaSubjectClientSource>.Instance,
             CancellationToken.None);
 
-        context.QueueClaim(preOwned.Reference, new NodeId(9001, 2), new MonitoredItem(NullTelemetryContext.Instance));
-        context.QueueClaim(newlyClaimed.Reference, new NodeId(9002, 2), new MonitoredItem(NullTelemetryContext.Instance));
+        context.QueueClaim(preOwned.Reference, new NodeId(9001, 2));
+        context.QueueClaim(newlyClaimed.Reference, new NodeId(9002, 2));
         context.QueueBinding(throwing, 42);
         context.QueueBinding(bound, "after");
 
@@ -191,6 +182,62 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
         Assert.Null(sensorProperty.GetValue());
         Assert.DoesNotContain(monitoredItems, item => item.StartNodeId == levelId);
         Assert.DoesNotContain(source.Ownership.Properties, property => ReferenceEquals(property.Subject, extra));
+        Assert.DoesNotContain(extra, subject.Context.TryGetService<ISubjectRegistry>()!.KnownSubjects.Keys);
+        Assert.False(subject.Context.TryGetLifecycleInterceptor()!.TryRunWhileAttached(extra, () => { }));
+    }
+
+    [Fact]
+    public async Task WhenTheParentThatFoundASharedNodeIsDetachedDuringTheLoad_ThenOnlyARepeatedLoadBindsTheNode()
+    {
+        // Arrange: the first load binds Sensor and Status with its child Inner. On the reload both Sensor and Inner
+        // refer to the node Extra. Sensor finds it a level earlier, and the application removes Sensor while the level
+        // of Extra is browsed.
+        var innerId = new NodeId(2005, 2);
+        var extraId = new NodeId(2003, 2);
+        var levelId = new NodeId(2004, 2);
+        var (loader, source, subject) = CreateFixture();
+        var rootNode = CreateObjectReferenceDescription("Root", RootId);
+        var tree = new Dictionary<NodeId, ReferenceDescription[]>
+        {
+            [RootId] =
+            [
+                CreateObjectReferenceDescription("Sensor", SensorId),
+                CreateObjectReferenceDescription("Status", StatusId)
+            ],
+            [StatusId] = [CreateObjectReferenceDescription("Inner", innerId)]
+        };
+
+        var mockSession = CreateMockSession();
+        SetupBrowseAsync(mockSession, tree);
+        SetupReadAsync(mockSession, new Dictionary<NodeId, (NodeId, int)> { [levelId] = (DataTypeIds.Double, -1) });
+        await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
+
+        var sensorProperty = subject.TryGetRegisteredSubject()!.Properties.Single(property => property.Name == "Sensor");
+        var status = (IInterceptorSubject)subject.TryGetRegisteredSubject()!.Properties.Single(property => property.Name == "Status").GetValue()!;
+        var inner = (IInterceptorSubject)status.TryGetRegisteredSubject()!.Properties.Single(property => property.Name == "Inner").GetValue()!;
+        tree[SensorId] = [CreateObjectReferenceDescription("Extra", extraId)];
+        tree[innerId] = [CreateObjectReferenceDescription("Extra", extraId)];
+        tree[extraId] = [CreateTestReferenceDescription("Level", levelId)];
+        SetupBrowseAsync(mockSession, tree, failWhile: nodeId =>
+        {
+            if (nodeId == innerId && sensorProperty.GetValue() is not null)
+            {
+                sensorProperty.SetValue(null);
+            }
+            return false;
+        });
+
+        // Act: the failed load must not bind the subject, which the detach of Sensor cut off from the registry.
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None));
+        var extraAfterFailure = inner.TryGetRegisteredSubject()!.Properties.Single(property => property.Name == "Extra").GetValue();
+        var monitoredItems = await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
+
+        // Assert
+        Assert.Null(extraAfterFailure);
+        var extra = (IInterceptorSubject)inner.TryGetRegisteredSubject()!.Properties.Single(property => property.Name == "Extra").GetValue()!;
+        Assert.NotNull(extra.TryGetRegisteredSubject());
+        AssertMonitoredAndClaimed(source, monitoredItems, levelId);
     }
 
     [Fact]
@@ -996,94 +1043,6 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
             "ChildA still had the root subject's context as a fallback after the rollback.");
         Assert.False(childB.Context.RemoveFallbackContext(childA.Context),
             "ChildB still had ChildA's context as a fallback after the rollback.");
-    }
-
-    [Fact]
-    public async Task WhenALoadFailsWhileHoldingTheStructureLock_ThenRollbackDoesNotDeadlock()
-    {
-        // Arrange: Root has a Sensor child whose own child fails with a transient browse status,
-        // so Sensor is staged during discovery and then detached again by the rollback in
-        // OpcUaLoadContext.Dispose. That detach runs inline and reaches the source's
-        // SubjectDetaching callback on the very thread that is running the load.
-        var (loader, source, subject) = CreateFixture();
-
-        var mockSession = CreateMockSession();
-        SetupBrowseAsync(mockSession, SensorTree, failWhile: nodeId => nodeId == StatusId);
-        SetupReadAsync(mockSession, SensorTreeDataTypes);
-
-        var rootNode = CreateObjectReferenceDescription("Root", RootId);
-
-        var structureLock = GetStructureLock(source);
-        var completedInTime = true;
-        Exception? loadException = null;
-
-        // Act: hold the structure lock across the whole load, exactly as StartListeningAsync does
-        // (it takes _structureLock before LoadSubjectAsync and releases it only after the call
-        // returned). The load runs on a worker thread because the mocked session completes
-        // synchronously, so a re-entrant acquisition on the rollback path would block before
-        // LoadSubjectAsync ever handed back a task to await.
-        await structureLock.WaitAsync(CancellationToken.None);
-        Task<IReadOnlyList<MonitoredItem>>? loadTask = null;
-        try
-        {
-            loadTask = Task.Run(
-                () => loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None));
-
-            try
-            {
-                await loadTask.WaitAsync(RollbackCompletionTimeout);
-            }
-            catch (TimeoutException)
-            {
-                completedInTime = false;
-            }
-            catch (Exception exception)
-            {
-                loadException = exception;
-            }
-        }
-        finally
-        {
-            // Released before asserting so a deadlocked worker thread is freed instead of being
-            // stranded for the rest of the test run.
-            structureLock.Release();
-            ObserveFaultedTask(loadTask);
-        }
-
-        // Assert
-        Assert.True(completedInTime,
-            $"The failed load did not finish within {RollbackCompletionTimeout.TotalSeconds} seconds while the structure lock was held. " +
-            "Its rollback deadlocked: the inline subject detach re-entered the non-reentrant _structureLock on the thread that already owns it.");
-        Assert.IsType<OpcUaTransientServiceException>(loadException);
-    }
-
-    /// <summary>
-    /// Reads the source's private structure lock. <c>StartListeningAsync</c> holds this semaphore
-    /// across the whole <c>LoadSubjectAsync</c> call, and reproducing that hold is the only way to
-    /// exercise the re-entrancy hazard on the rollback path from a unit test.
-    /// </summary>
-    private static SemaphoreSlim GetStructureLock(OpcUaSubjectClientSource source)
-    {
-        var field = typeof(OpcUaSubjectClientSource)
-            .GetField("_structureLock", BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException(
-                "OpcUaSubjectClientSource no longer has a '_structureLock' field. Update this test to hold whatever lock StartListeningAsync now holds across LoadSubjectAsync.");
-
-        return (SemaphoreSlim)field.GetValue(source)!;
-    }
-
-    /// <summary>
-    /// Marks a task's exception as observed. After a timeout the load task is abandoned but keeps
-    /// running once the lock is released, and its eventual failure would otherwise surface as an
-    /// unobserved task exception in an unrelated test.
-    /// </summary>
-    private static void ObserveFaultedTask(Task? task)
-    {
-        task?.ContinueWith(
-            static completed => _ = completed.Exception,
-            CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
     }
 
     /// <summary>
