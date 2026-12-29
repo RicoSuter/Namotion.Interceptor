@@ -89,9 +89,19 @@ internal sealed class OpcUaSubjectLoader
             _logger,
             cancellationToken);
 
+        // A detached root is not an error, which would be retried for as long as it stays detached.
+        if (!context.IsRootAttached)
+        {
+            return [];
+        }
+
         await LoadSubjectsAsync([(node, subject)], context).ConfigureAwait(false);
         await _attributeLoader.LoadAttributesAsync(context.Variables, context).ConfigureAwait(false);
-        context.Commit();
+
+        if (context.IsRootAttached)
+        {
+            context.Commit();
+        }
         return context.MonitoredItems;
     }
 

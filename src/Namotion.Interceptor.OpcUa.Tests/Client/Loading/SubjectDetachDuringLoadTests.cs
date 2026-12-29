@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Interceptor.Connectors;
+using Namotion.Interceptor.Dynamic;
 using Namotion.Interceptor.OpcUa.Client;
 using Namotion.Interceptor.OpcUa.Client.Connection;
 using Namotion.Interceptor.OpcUa.Tests.Integration.Testing;
@@ -8,6 +9,7 @@ using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Lifecycle;
 using Opc.Ua;
 using Opc.Ua.Client;
 using static Namotion.Interceptor.OpcUa.Tests.Client.ClientSourceTestFactory;
@@ -210,6 +212,64 @@ public class SubjectDetachDuringLoadTests
         Assert.Equal(0, client.SessionManager.SubscriptionManager.MonitoredItemCount);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task WhenTheSubjectOfTheClientItselfIsDetachedDuringALoad_ThenNoNewSubjectStaysAttached(bool isAncestorDetached, bool isCanceled)
+    {
+        // Arrange: the load has created the address below the person when the person leaves the graph.
+        var graph = new PersonInGraph();
+        await using var client = new ConnectedClient(graph.Person, ["Machine", "People", "People[0]"]);
+        using var cancellation = new CancellationTokenSource();
+        var hold = client.HoldBrowse(AddressNode);
+        var load = client.LoadAsync(cancellation.Token);
+        await hold.Reached.WaitAsync(TestTimeouts.Default);
+        var address = Assert.Single(graph.AttachedAddresses);
+
+        // Act
+        await Task.Run(isAncestorDetached ? graph.DetachAncestor : graph.DetachPerson).WaitAsync(TestTimeouts.Default);
+        if (isCanceled)
+        {
+            await cancellation.CancelAsync();
+        }
+        hold.Release();
+        var exception = await Record.ExceptionAsync(() => load.WaitAsync(TestTimeouts.Default));
+
+        // Assert: a load that failed would be retried for as long as the person stays detached.
+        Assert.Equal(isCanceled, exception is OperationCanceledException);
+        Assert.Equal(isCanceled, exception is not null);
+        Assert.Null(graph.Person.Address);
+        Assert.Equal(0, client.Source.Ownership.Count);
+        Assert.False(graph.Lifecycle.TryRunWhileAttached(address, () => { }));
+        Assert.DoesNotContain(address, graph.Registry.KnownSubjects.Keys);
+    }
+
+    [Fact]
+    public async Task WhenTheSubjectOfTheClientItselfIsAttachedAgainAfterALoad_ThenARepeatedLoadMonitorsIt()
+    {
+        // Arrange
+        var graph = new PersonInGraph();
+        await using var client = new ConnectedClient(graph.Person, ["Machine", "People", "People[0]"]);
+        var hold = client.HoldBrowse(AddressNode);
+        var load = client.LoadAsync();
+        await hold.Reached.WaitAsync(TestTimeouts.Default);
+        await Task.Run(graph.DetachPerson).WaitAsync(TestTimeouts.Default);
+        hold.Release();
+        await load.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        graph.AttachPerson();
+        await client.LoadAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var address = graph.Person.Address;
+        Assert.NotNull(address?.TryGetRegisteredSubject());
+        Assert.Equal(address, Assert.Single(graph.Registry.KnownSubjects.Keys.OfType<TestAddress>()));
+        Assert.Contains(new PropertyReference(address, "City"), client.Source.Ownership.Properties);
+    }
+
     [Fact]
     public async Task WhenABrowseFailsAndTheLoadIsRetried_ThenOnlyTheRetryAssignsTheNewChild()
     {
@@ -266,8 +326,10 @@ public class SubjectDetachDuringLoadTests
 
         public TestRoot Root => (TestRoot)Source.RootSubject;
 
-        public Task LoadAsync() => Task.Run(() =>
-            Source.LoadSubjectAndSubscribeAsync(SessionManager, SessionManager.CurrentSession!, CancellationToken.None));
+        public Task LoadAsync() => LoadAsync(CancellationToken.None);
+
+        public Task LoadAsync(CancellationToken cancellationToken) => Task.Run(
+            () => Source.LoadSubjectAndSubscribeAsync(SessionManager, SessionManager.CurrentSession!, cancellationToken), CancellationToken.None);
 
         public RequestHold HoldBrowse(string node) =>
             Hold(request => request is BrowseRequest browse && browse.NodesToBrowse.Any(description => description.NodeId == new NodeId(node, 2)));
@@ -303,6 +365,51 @@ public class SubjectDetachDuringLoadTests
             BrowseName = new QualifiedName(browseName, 2),
             NodeClass = nodeClass
         };
+    }
+
+    /// <summary>
+    /// A person without an address in the graph Top.Machine.People[0], which it inherits its context from.
+    /// </summary>
+    private sealed class PersonInGraph
+    {
+        private readonly DynamicSubject _top;
+        private readonly TestRoot _machine = new();
+        private readonly RegisteredSubjectProperty _machineProperty;
+
+        public PersonInGraph()
+        {
+            var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithLifecycle();
+            _top = new DynamicSubject(context);
+            object? machine = null;
+            _machineProperty = _top.TryGetRegisteredSubject()!.AddProperty(
+                "Machine", typeof(TestRoot), _ => machine, (_, value) => machine = value);
+            _machineProperty.SetValue(_machine);
+            AttachPerson();
+
+            Registry = context.TryGetService<ISubjectRegistry>()!;
+            Lifecycle = context.TryGetLifecycleInterceptor()!;
+            Lifecycle.SubjectAttached += change =>
+            {
+                if (change.Subject is TestAddress address)
+                {
+                    AttachedAddresses.Add(address);
+                }
+            };
+        }
+
+        public TestPerson Person { get; } = new() { Address = null };
+
+        public ISubjectRegistry Registry { get; }
+
+        public LifecycleInterceptor Lifecycle { get; }
+
+        public List<TestAddress> AttachedAddresses { get; } = [];
+
+        public void AttachPerson() => _machine.People = [Person];
+
+        public void DetachPerson() => _machine.People = [];
+
+        public void DetachAncestor() => _machineProperty.SetValue(null);
     }
 
     private sealed class RequestHold

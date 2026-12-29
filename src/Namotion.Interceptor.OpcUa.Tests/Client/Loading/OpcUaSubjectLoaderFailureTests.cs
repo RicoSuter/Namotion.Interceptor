@@ -336,6 +336,48 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
     }
 
     [Fact]
+    public async Task WhenTheRootIsDetachedDuringTheCommit_ThenALoadAfterItsNextAttachMonitorsTheNewSubjects()
+    {
+        // Arrange: Status is bound to Sensor before Sensor is bound to the root. The application detaches the root in
+        // between, so that Sensor is written into a detached graph.
+        var context = CreateSubjectContext().WithPropertyChangeSubscriptions();
+        var holder = new DynamicSubject(context);
+        object? held = null;
+        var holderProperty = holder.TryGetRegisteredSubject()!.AddProperty(
+            "Held", typeof(DynamicSubject), _ => held, (_, value) => held = value);
+        var root = new DynamicSubject();
+        holderProperty.SetValue(root);
+        var (loader, _, source) = CreateLoaderFor(root, shouldAddDynamicProperties: static (_, _) => Task.FromResult(true));
+        var mockSession = CreateMockSession();
+        SetupBrowseAsync(mockSession, SensorTree);
+        SetupReadAsync(mockSession, SensorTreeDataTypes);
+        var rootNode = CreateObjectReferenceDescription("Root", RootId);
+
+        IReadOnlyList<MonitoredItem> monitoredItemsOfDetachedRoot;
+        using (context.GetPropertyChangeObservable(ImmediateScheduler.Instance).Subscribe(change =>
+        {
+            if (change.Property.Name == "Status")
+            {
+                holderProperty.SetValue(null);
+            }
+        }))
+        {
+            monitoredItemsOfDetachedRoot = await loader.LoadSubjectAsync(root, rootNode, mockSession.Object, CancellationToken.None);
+        }
+        var knownSubjectsOfDetachedRoot = context.TryGetService<ISubjectRegistry>()!.KnownSubjects.Keys.ToArray();
+
+        // Act
+        holderProperty.SetValue(root);
+        var monitoredItems = await loader.LoadSubjectAsync(root, rootNode, mockSession.Object, CancellationToken.None);
+
+        // Assert
+        Assert.Empty(monitoredItemsOfDetachedRoot);
+        Assert.Equal([holder], knownSubjectsOfDetachedRoot);
+        AssertMonitoredAndClaimed(source, monitoredItems, TemperatureId);
+        AssertSensorIsBound(root, "Status");
+    }
+
+    [Fact]
     public async Task WhenTheApplicationSetsAReferenceWhileItsNewSubtreeIsLoaded_ThenNothingOfTheSubtreeStaysRegistered()
     {
         // Arrange: Sensor and its child Status are staged when the application sets Sensor itself.

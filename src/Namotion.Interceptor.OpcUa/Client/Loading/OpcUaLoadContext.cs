@@ -18,6 +18,7 @@ internal sealed class OpcUaLoadContext : IDisposable
 {
     private readonly OpcUaSubjectClientSource _source;
     private readonly OpcUaClientConfiguration _configuration;
+    private readonly IInterceptorSubjectContext _graphContext = InterceptorSubjectContext.Create();
     private readonly LifecycleInterceptor _lifecycle;
     private readonly ILogger _logger;
     private readonly Dictionary<NodeId, IReadOnlyList<ReferenceDescription>> _browseCache = new();
@@ -37,10 +38,21 @@ internal sealed class OpcUaLoadContext : IDisposable
         Session = session;
         _source = source;
         _configuration = configuration;
-        _lifecycle = source.RootSubject.Context.TryGetLifecycleInterceptor()!; // Required by the ownership manager.
         _logger = logger;
         CancellationToken = cancellationToken;
+
+        // The root subject reaches these services no more once it or an ancestor is detached.
+        foreach (var service in source.RootSubject.Context.GetServices<object>())
+        {
+            _graphContext.AddService(service);
+        }
+        _lifecycle = _graphContext.TryGetLifecycleInterceptor()!; // Null only if the root subject is detached already.
     }
+
+    /// <summary>
+    /// Gets whether the root subject is in the graph. The application can detach it at any time.
+    /// </summary>
+    public bool IsRootAttached => _lifecycle is not null && _source.RootSubject.TryGetRegisteredSubject() is not null;
 
     public ISession Session { get; }
     public List<MonitoredItem> MonitoredItems { get; } = new();
@@ -380,9 +392,8 @@ internal sealed class OpcUaLoadContext : IDisposable
             // A parent that was detached reaches the registry no more, so its staged child would stay registered.
             if (subject.TryGetRegisteredSubject() is null)
             {
-                var rootContext = _source.RootSubject.Context;
-                subject.Context.AddFallbackContext(rootContext);
-                subject.Context.RemoveFallbackContext(rootContext);
+                subject.Context.AddFallbackContext(_graphContext);
+                subject.Context.RemoveFallbackContext(_graphContext);
             }
 
             subject.Context.RemoveFallbackContext(parentContext);
