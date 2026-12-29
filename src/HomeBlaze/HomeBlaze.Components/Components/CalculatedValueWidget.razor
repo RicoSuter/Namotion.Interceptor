@@ -1,0 +1,29 @@
+@attribute [SubjectComponent(SubjectComponentType.Widget, typeof(CalculatedValue))]
+@implements ISubjectComponent
+
+@* A calculated value shows nothing on a viewed page, unless its expression has an error. Edited inline, it is a chip. *@
+@if (Subject is CalculatedValue calculatedValue)
+{
+    if (calculatedValue.GetError() is { } error)
+    {
+        <WidgetArgumentError Message="@error" />
+    }
+    else if (IsEditing && Selection is not null)
+    {
+        <WidgetChip Icon="@Icons.Material.Filled.Calculate" Text="@(StructureEditor?.GetBlockName(calculatedValue) ?? nameof(CalculatedValue))" TestId="invisible-widget-chip" />
+    }
+}
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [CascadingParameter(Name = "IsEditing")]
+    public bool IsEditing { get; set; }
+
+    [CascadingParameter]
+    public WidgetSelection? Selection { get; set; }
+
+    [CascadingParameter]
+    public PageStructureEditor? StructureEditor { get; set; }
+}

@@ -60,6 +60,7 @@ public class AgentPromptBuilderTests
         var preamble = prompt[..prompt.IndexOf("# Mode", StringComparison.Ordinal)];
         Assert.Contains("HistoryChart", preamble);
         Assert.Contains("ValueMap", preamble);
+        Assert.Contains("CalculatedValue", preamble);
         Assert.Contains("Switch", preamble);
         Assert.Contains("ReadRawContent", preamble);
         Assert.DoesNotContain("layout blocks", withoutPageTools);
