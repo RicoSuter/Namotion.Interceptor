@@ -58,6 +58,8 @@ public partial class WidgetReadGuardTests
 
     private const string StoreReason = "What a history store can answer, not a value. The chart queries only series whose history the viewer may read.";
 
+    private const string CalculationErrorReason = "What is wrong with the expression that the author of the page wrote: it names parts and paths of the expression, never a value.";
+
     private const string ContentNameReason = "Names the block in the edit and delete dialogs of the layout, which only a person who may change the page opens.";
 
     private const string EndpointReason = "The endpoint number of a component is its key in the device, which the label shows only for a component the viewer is shown.";
@@ -127,6 +129,7 @@ public partial class WidgetReadGuardTests
     {
         [(typeof(AutomationWidget), typeof(Automation.Automation), nameof(Automation.Automation.Rules))] = RuleOrderReason,
         [(typeof(AutomationWidget), typeof(Automation.Automation), nameof(Automation.Automation.RuleOrder))] = RuleOrderReason,
+        [(typeof(CalculatedValueWidget), typeof(CalculatedValue), "GetError()")] = CalculationErrorReason,
         [(typeof(CanvasLayoutWidget), typeof(ITitleProvider), nameof(ITitleProvider.Title))] = ContentNameReason,
         [(typeof(CanvasLayoutWidget), typeof(RegisteredSubjectProperty), "GetValue()")] = ContentNameReason,
         [(typeof(GridLayoutWidget), typeof(ITitleProvider), nameof(ITitleProvider.Title))] = ContentNameReason,
