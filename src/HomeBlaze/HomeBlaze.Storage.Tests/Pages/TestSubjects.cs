@@ -791,7 +791,10 @@ public static partial class TestNesting
     }
 }
 
-/// <summary>Follows the value at a path as the render of a page does, and publishes it as a dynamic derived property.</summary>
+/// <summary>
+/// Reads the value at a path with the resolution of a page render and publishes it as a dynamic derived property, so that a test
+/// sees each new value. It follows the sources as a derived property does, which is not in every detail what a render does.
+/// </summary>
 [InterceptorSubject]
 public partial class TestRelay : IConfigurable, ILifecycleHandler
 {

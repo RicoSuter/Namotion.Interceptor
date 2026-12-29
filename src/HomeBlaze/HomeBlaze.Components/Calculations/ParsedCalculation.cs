@@ -31,6 +31,10 @@ internal sealed record ParsedCalculation(string? Text, ParsedExpression? Express
 
         return ExpressionDisplay.Check(expression, ExpressionUse.CalculatedValue) is { } checkError
             ? new ParsedCalculation(text, null, [], checkError)
-            : new ParsedCalculation(text, expression, [.. expression.Paths.Where(path => path.EndsWith(ValuePathEnd, StringComparison.Ordinal))], null);
+            : new ParsedCalculation(text, expression, [.. expression.Paths.Where(MayLeadToValue)], null);
     }
+
+    // Without a page a bare name is a property of the calculated value itself.
+    private static bool MayLeadToValue(string path) =>
+        path == nameof(CalculatedValue.Value) || path.EndsWith(ValuePathEnd, StringComparison.Ordinal);
 }

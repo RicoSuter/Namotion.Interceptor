@@ -189,6 +189,25 @@ public class CalculatedValueTests : IAsyncLifetime
         Assert.Equal("21 W", reading.Text);
     }
 
+    [Theory]
+    [InlineData("Value")]
+    [InlineData("Value * 2")]
+    public void WhenAValueOutsideOfAPageUsesItselfByItsOwnName_ThenItIsMissingAndTheErrorNamesTheWay(string expression)
+    {
+        // Arrange - a page has no property Value, but without a page a bare name is one of the value itself.
+        var card = new Card(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
+        var value = new CalculatedValue(new SubjectPathResolver(((IInterceptorSubject)card).Context, () => card)) { Expression = expression };
+        card.Content = value;
+
+        // Act
+        var error = value.GetError();
+        var result = value.Value;
+
+        // Assert
+        Assert.StartsWith("Expression: circular: ", error);
+        Assert.Null(result);
+    }
+
     [Fact]
     public async Task WhenTheEditedExpressionUsesTheValueItself_ThenTheEditorShowsTheCircleAndCanSave()
     {

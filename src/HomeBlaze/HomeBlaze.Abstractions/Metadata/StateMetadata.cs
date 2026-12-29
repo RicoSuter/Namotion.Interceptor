@@ -49,8 +49,9 @@ public class StateMetadata
     public bool IsHistorized { get; init; } = true;
 
     /// <summary>
-    /// Whether a change of the value is published. Set to false for a value that is calculated on each read: only pages, which
-    /// follow the sources of what they show, can then read it, and for every other reader the property does not exist.
+    /// Whether a change of the value is published. Set to false for a value that is calculated on each read, which only pages
+    /// can show, because they follow the sources of what they show. Expressions elsewhere, automations, virtual subjects and
+    /// the path picker do not find the property.
     /// </summary>
     public bool PublishesChanges { get; init; } = true;
 }

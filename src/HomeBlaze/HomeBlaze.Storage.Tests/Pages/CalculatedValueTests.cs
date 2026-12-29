@@ -174,6 +174,25 @@ public class CalculatedValueTests
     }
 
     [Fact]
+    public async Task WhenASourceIsMissingDuringARender_ThenAPropertyThatTheRenderReadChangesOnceItAppears()
+    {
+        // Arrange
+        var fixture = await CreateFixtureAsync();
+        var page = await fixture.AddPageAsync("page.md", Calculate("solar", "../Meter/Power + 1") + "\nSum {{ solar/Value }}");
+        var scope = ReadPropertyRecorder.Start();
+        page.ReadEvaluatedContent();
+        var recorded = scope.GetPropertiesAndDispose().ToArray();
+        var before = recorded.Select(property => property.Metadata.GetValue?.Invoke(property.Subject)).ToArray();
+
+        // Act
+        fixture.Storage.Children = new Dictionary<string, IInterceptorSubject>(fixture.Storage.Children) { ["Meter"] = new TestMeter { Power = 5 } };
+
+        // Assert
+        var after = recorded.Select(property => property.Metadata.GetValue?.Invoke(property.Subject)).ToArray();
+        Assert.NotEqual(before, after);
+    }
+
+    [Fact]
     public async Task WhenAPageIsEdited_ThenTheExpressionTheUnitAndTheNameTakeEffect()
     {
         // Arrange

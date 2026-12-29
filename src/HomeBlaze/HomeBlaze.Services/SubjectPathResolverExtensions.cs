@@ -33,6 +33,7 @@ public static class SubjectPathResolverExtensions
     /// segment of the path is the property name, and the part before it is resolved from <paramref name="from"/>. A property
     /// that is not <see cref="SubjectRegistryExtensions.IsRenderable"/> resolves to null.
     /// </summary>
+    /// <remarks>Only for a render. A subject that reads a value for itself uses <see cref="ResolveValue"/>.</remarks>
     public static RegisteredSubjectProperty? ResolveDisplayablePropertyFrom(
         this SubjectPathResolver resolver,
         string path,

@@ -90,6 +90,7 @@ public static class SubjectPathResolverScopeExtensions
     /// <see cref="SubjectRegistryExtensions.IsRenderable"/>, such as a secret configuration property, resolves to null,
     /// as if it did not exist.
     /// </summary>
+    /// <remarks>Only for a render. A subject that reads a value for itself uses <see cref="ResolveScopedValue"/>.</remarks>
     public static RegisteredSubjectProperty? ResolveScopedDisplayableProperty(
         this SubjectPathResolver resolver,
         string path,
