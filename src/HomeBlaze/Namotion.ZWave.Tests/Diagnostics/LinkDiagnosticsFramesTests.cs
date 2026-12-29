@@ -45,6 +45,21 @@ public class LinkDiagnosticsFramesTests
     }
 
     [Fact]
+    public void WhenReportHasThreeRepeaters_ThenRepeatersAreTrimmedToTheCount()
+    {
+        // Arrange
+        var payload = Callback(ZWaveTransmitStatus.Ok, 3, 0xB9, [0xA6, 0xA7, 0xA8, 127], [7, 8, 9, 10], 0x03);
+
+        // Act
+        LinkDiagnosticsFrames.TryParseTransmitReport(payload, out var report);
+        var route = report.ToRoute(null);
+
+        // Assert
+        Assert.Equal(new byte[] { 7, 8, 9 }, route.Repeaters.ToArray());
+        Assert.Equal(ZWaveRouteSpeed.Speed100K, route.Speed);
+    }
+
+    [Fact]
     public void WhenReportHasFourRepeaters_ThenAllAreRead()
     {
         // Arrange
@@ -131,6 +146,7 @@ public class LinkDiagnosticsFramesTests
 
     [Theory]
     [InlineData(0xB9, -71, false, false)]
+    [InlineData(10, 10, false, false)]
     [InlineData(126, null, true, false)]
     [InlineData(125, null, false, true)]
     public void WhenRssiIsParsed_ThenSpecialValuesAreRecognized(byte value, int? dbm, bool saturated, bool noSignal)
@@ -150,6 +166,16 @@ public class LinkDiagnosticsFramesTests
     {
         // Act & Assert
         Assert.Null(LinkDiagnosticsFrames.ParseRssi(127));
+    }
+
+    [Theory]
+    [InlineData(11)]
+    [InlineData(80)]
+    [InlineData(124)]
+    public void WhenRssiIsAboveTenDbmAndNoSpecialValue_ThenItIsNotAvailable(byte value)
+    {
+        // Act & Assert
+        Assert.Null(LinkDiagnosticsFrames.ParseRssi(value));
     }
 
     [Fact]

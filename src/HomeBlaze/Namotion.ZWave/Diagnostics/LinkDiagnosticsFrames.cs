@@ -10,7 +10,9 @@ namespace Namotion.ZWave.Diagnostics;
 /// </summary>
 internal static class LinkDiagnosticsFrames
 {
-    private const byte RssiNotAvailable = 127;
+    private const sbyte RssiNotAvailable = 127;
+    private const sbyte RssiMaximumDbm = 10;
+    private const sbyte RssiNoSignalDetected = 125;
     private const int PriorityRouteLength = 7;
     private const int NodeBitmaskLength = 29;
     private const byte SetupGetSupportedCommands = 0x01;
@@ -50,8 +52,13 @@ internal static class LinkDiagnosticsFrames
         return true;
     }
 
-    /// <summary>Converts the signed byte of a report; 127 means not available and is null.</summary>
-    public static ZWaveRssi? ParseRssi(byte value) => value == RssiNotAvailable ? null : new ZWaveRssi((sbyte)value);
+    /// <summary>Converts the signed byte of a report; 127 means not available, and 11 to 124 is no valid value, both are null.</summary>
+    public static ZWaveRssi? ParseRssi(byte value)
+    {
+        // A controller cannot receive more than +10 dBm, so a value above it that is no special value is garbage.
+        var signed = (sbyte)value;
+        return signed is > RssiMaximumDbm and < RssiNoSignalDetected or RssiNotAvailable ? null : new ZWaveRssi(signed);
+    }
 
     /// <summary>Gets the GetPriorityRoute request of a node.</summary>
     public static byte[] GetPriorityRouteRequest(byte nodeId) => [nodeId];

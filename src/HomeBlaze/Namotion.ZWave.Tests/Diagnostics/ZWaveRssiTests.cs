@@ -40,4 +40,17 @@ public class ZWaveRssiTests
         Assert.True(rssi.IsNoSignalDetected);
         Assert.Equal("No signal detected", rssi.ToString());
     }
+
+    [Fact]
+    public void WhenValueIs127_ThenItIsNotAvailableAndHasNoDbm()
+    {
+        // Arrange
+        var rssi = new ZWaveRssi(127);
+
+        // Act & Assert
+        Assert.Null(rssi.Dbm);
+        Assert.False(rssi.IsReceiverSaturated);
+        Assert.False(rssi.IsNoSignalDetected);
+        Assert.Equal("Not available", rssi.ToString());
+    }
 }
