@@ -23,13 +23,12 @@ public class HueBridgeEventStreamTests
         Assert.False(light.IsOn);
 
         // Act
-        fakeBridge.SendLightEvent(light, isOn: true);
+        fakeBridge.SendLightOnEvent(light);
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => light.IsOn == true);
         Assert.True(bridge.IsEventStreamConnected);
         Assert.Null(bridge.EventStreamStatusMessage);
-        Assert.Null(fakeBridge.EventStreamAcceptHeader);
         Assert.Equal("test-key", fakeBridge.EventStreamAppKey);
         Assert.Equal(1, fakeBridge.PollCount);
     }
@@ -39,15 +38,13 @@ public class HueBridgeEventStreamTests
     {
         // Arrange
         await using var fakeBridge = await FakeHueBridge.StartAsync();
-        using var bridge = CreateBridge(fakeBridge);
-        bridge.PollingInterval = RetryInterval;
-        await StartAndWaitUntilConnectedAsync(bridge, fakeBridge, RetryInterval);
+        using var bridge = await StartConnectedBridgeAsync(fakeBridge);
 
         // Act
         fakeBridge.FailsPolls = true;
         for (var poll = 2; poll <= 4; poll++)
         {
-            await _timeProvider.FireTimerAsync(RetryInterval);
+            await _timeProvider.FireTimerAsync(PollingInterval);
             await AsyncTestHelpers.WaitUntilAsync(() => fakeBridge.PollCount == poll);
         }
 
@@ -172,31 +169,9 @@ public class HueBridgeEventStreamTests
             () => fakeBridge.EventStreamRequestCount == 2 && bridge.IsEventStreamConnected);
     }
 
-    [Fact]
-    public async Task WhenTheEventStreamEndsAtOnce_ThenItIsRequestedOncePerRetryInterval()
-    {
-        // Arrange
-        await using var fakeBridge = await FakeHueBridge.StartAsync();
-        fakeBridge.EndsEventStreamAtOnce = true;
-        using var bridge = CreateBridge(fakeBridge);
-
-        // Act
-        await bridge.StartAsync(CancellationToken.None);
-        await _timeProvider.WaitForTimerAsync(RetryInterval);
-        var firstCount = fakeBridge.EventStreamRequestCount;
-        _timeProvider.Advance(RetryInterval);
-        await AsyncTestHelpers.WaitUntilAsync(() => fakeBridge.EventStreamRequestCount > firstCount);
-        await _timeProvider.WaitForTimerAsync(RetryInterval);
-
-        // Assert
-        Assert.Equal(1, firstCount);
-        Assert.Equal(2, fakeBridge.EventStreamRequestCount);
-    }
-
     [Theory]
     [InlineData("<html></html>")]
     [InlineData("""[{"data":null}]""")]
-    [InlineData("")]
     public async Task WhenALineIsUnreadable_ThenLaterEventsAreStillApplied(string line)
     {
         // Arrange
@@ -206,12 +181,12 @@ public class HueBridgeEventStreamTests
 
         // Act
         fakeBridge.SendLine(line);
-        fakeBridge.SendLightEvent(light, isOn: true);
+        fakeBridge.SendLightOnEvent(light);
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => light.IsOn == true);
         Assert.Equal(1, fakeBridge.EventStreamRequestCount);
-        Assert.Equal(line.Length == 0 ? 0 : 1, _logger.Warnings.Count);
+        Assert.Single(_logger.Warnings);
     }
 
     private HueBridge CreateBridge(FakeHueBridge fakeBridge) =>
@@ -224,22 +199,15 @@ public class HueBridgeEventStreamTests
             RetryInterval = RetryInterval
         };
 
+    /// <summary>
+    /// Starts a bridge and waits until its event stream is connected and it waits for the second poll.
+    /// </summary>
     private async Task<HueBridge> StartConnectedBridgeAsync(FakeHueBridge fakeBridge)
     {
         var bridge = CreateBridge(fakeBridge);
-        await StartAndWaitUntilConnectedAsync(bridge, fakeBridge, PollingInterval);
-        return bridge;
-    }
-
-    /// <summary>
-    /// Starts the bridge and waits until its event stream is connected and it waits for the second poll.
-    /// </summary>
-    private async Task StartAndWaitUntilConnectedAsync(HueBridge bridge, FakeHueBridge fakeBridge, TimeSpan pollingInterval)
-    {
         await bridge.StartAsync(CancellationToken.None);
-        await AsyncTestHelpers.WaitUntilAsync(
-            () => bridge.IsEventStreamConnected && fakeBridge.EventStreamRequestCount == 1);
-        await _timeProvider.WaitForTimerAsync(pollingInterval);
-        Assert.Equal(1, fakeBridge.PollCount);
+        await AsyncTestHelpers.WaitUntilAsync(() => bridge.IsEventStreamConnected);
+        await _timeProvider.WaitForTimerAsync(PollingInterval);
+        return bridge;
     }
 }

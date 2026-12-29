@@ -16,30 +16,16 @@ internal sealed class FakeHueBridge : IAsyncDisposable
         lightCount: 1, roomCount: 0, zoneCount: 0, buttonDeviceCount: 0, buttonsPerDevice: 0, motionSensorCount: 0);
 
     private FakeHueBridgeServer _server = null!;
-    private volatile Dictionary<string, byte[]> _resources;
     private volatile Channel<string>? _eventStream;
-    private volatile bool _failsPolls;
-    private volatile bool _refusesEventStream;
-    private volatile bool _endsEventStreamAtOnce;
-    private volatile string? _eventStreamAcceptHeader;
-
-    private FakeHueBridge()
-    {
-        _resources = _payloads.Create(firstLightChanged: false);
-    }
 
     public string HostAddress => _server.HostAddress;
 
-    public bool FailsPolls { set => _failsPolls = value; }
+    public bool FailsPolls { private get; set; }
 
-    public bool RefusesEventStream { set => _refusesEventStream = value; }
-
-    public bool EndsEventStreamAtOnce { set => _endsEventStreamAtOnce = value; }
+    public bool RefusesEventStream { private get; set; }
 
     /// <summary>Whether the light is on in the answer to a poll.</summary>
-    public bool IsLightOn { set => _resources = _payloads.Create(firstLightChanged: value); }
-
-    public string? EventStreamAcceptHeader => _eventStreamAcceptHeader;
+    public bool IsLightOn { private get; set; }
 
     public string? EventStreamAppKey => _server.Requests.Last(request => request.Path == EventStreamPath).AppKey;
 
@@ -62,11 +48,11 @@ internal sealed class FakeHueBridge : IAsyncDisposable
     public void SendLine(string line) => _eventStream!.Writer.TryWrite(line);
 
     /// <summary>
-    /// Sends the event with which the bridge reports that the <paramref name="light"/> was switched.
+    /// Sends the event with which the bridge reports that the <paramref name="light"/> was switched on.
     /// </summary>
-    public void SendLightEvent(HueLightbulb light, bool isOn) => SendLine(
+    public void SendLightOnEvent(HueLightbulb light) => SendLine(
         $$$"""
-        [{"creationtime":"2026-12-16T23:00:00Z","id":"{{{Guid.NewGuid()}}}","type":"update","data":[{"id":"{{{light.LightResource.Id}}}","id_v1":"/lights/1","type":"light","owner":{"rid":"{{{light.ResourceId}}}","rtype":"device"},"on":{"on":{{{(isOn ? "true" : "false")}}}}}]}]
+        [{"creationtime":"2026-12-16T23:00:00Z","id":"{{{Guid.NewGuid()}}}","type":"update","data":[{"id":"{{{light.LightResource.Id}}}","id_v1":"/lights/1","type":"light","owner":{"rid":"{{{light.ResourceId}}}","rtype":"device"},"on":{"on":true}}]}]
         """);
 
     /// <summary>
@@ -86,49 +72,34 @@ internal sealed class FakeHueBridge : IAsyncDisposable
         {
             await AnswerEventStreamAsync(context);
         }
-        else if (_failsPolls)
+        else if (FailsPolls)
         {
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
         }
         else
         {
             context.Response.ContentType = "application/json";
-            await context.Response.Body.WriteAsync(_resources[path]);
+            await context.Response.Body.WriteAsync(_payloads.Create(firstLightChanged: IsLightOn)[path]);
         }
     }
 
     private async Task AnswerEventStreamAsync(HttpContext context)
     {
-        _eventStreamAcceptHeader = context.Request.Headers.Accept;
-        if (_refusesEventStream)
+        if (RefusesEventStream)
         {
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             return;
         }
 
         var eventStream = Channel.CreateUnbounded<string>();
-        if (_endsEventStreamAtOnce)
-        {
-            eventStream.Writer.Complete();
-        }
-
         _eventStream = eventStream;
         await context.Response.Body.FlushAsync();
-        try
+
+        // An exception, as of EndEventStream, closes the connection within the response.
+        await foreach (var line in eventStream.Reader.ReadAllAsync(context.RequestAborted))
         {
-            await foreach (var line in eventStream.Reader.ReadAllAsync(context.RequestAborted))
-            {
-                await context.Response.WriteAsync(line + "\n");
-                await context.Response.Body.FlushAsync();
-            }
-        }
-        catch (IOException)
-        {
-            context.Abort();
-        }
-        catch (OperationCanceledException)
-        {
-            // The client closed the connection.
+            await context.Response.WriteAsync(line + "\n");
+            await context.Response.Body.FlushAsync();
         }
     }
 }

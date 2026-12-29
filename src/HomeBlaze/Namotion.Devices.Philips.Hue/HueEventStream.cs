@@ -9,53 +9,23 @@ namespace Namotion.Devices.Philips.Hue;
 /// Receives the live updates of a bridge over its event stream and reconnects by itself.
 /// Runs as a managed task alongside the polling loop.
 /// </summary>
-internal sealed class HueEventStream
+internal sealed class HueEventStream(
+    HueBridge bridge, Uri baseAddress, string appKey, TimeProvider timeProvider, ILogger logger)
 {
-    private const string Path = "eventstream/clip/v2";
-
-    private readonly HueBridge _bridge;
-    private readonly Uri _baseAddress;
-    private readonly string _appKey;
-    private readonly SemaphoreSlim _pollSignal;
-    private readonly TimeProvider _timeProvider;
-    private readonly ILogger _logger;
-
-    /// <param name="bridge">The bridge that gets the state of the event stream and its events.</param>
-    /// <param name="baseAddress">The base address of the bridge.</param>
-    /// <param name="appKey">The application key.</param>
-    /// <param name="pollSignal">Released when the event stream is connected again, so that a poll gets what was missed.</param>
-    /// <param name="timeProvider">The time provider for the reconnects.</param>
-    /// <param name="logger">The logger.</param>
-    public HueEventStream(
-        HueBridge bridge, Uri baseAddress, string appKey, SemaphoreSlim pollSignal, TimeProvider timeProvider, ILogger logger)
-    {
-        _bridge = bridge;
-        _baseAddress = baseAddress;
-        _appKey = appKey;
-        _pollSignal = pollSignal;
-        _timeProvider = timeProvider;
-        _logger = logger;
-    }
-
     /// <summary>
     /// Creates a handler that finds a dead connection by TCP keep-alive: the event stream can be silent for hours, so
     /// without it a connection that was lost in the network looks like a bridge without changes.
     /// </summary>
-    internal static SocketsHttpHandler CreateHandler()
+    internal static SocketsHttpHandler CreateHandler() => new()
     {
-        var handler = new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            ConnectTimeout = TimeSpan.FromSeconds(10),
-            // Keep-alive does not probe while a request is unacknowledged, so a retry must not go out on an idle connection
-            // that may be dead.
-            PooledConnectionLifetime = TimeSpan.Zero,
-            ConnectCallback = ConnectAsync
-        };
-
-        handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;
-        return handler;
-    }
+        AllowAutoRedirect = false,
+        ConnectTimeout = TimeSpan.FromSeconds(10),
+        // Keep-alive does not probe while a request is unacknowledged, so a retry must not go out on an idle connection
+        // that may be dead.
+        PooledConnectionLifetime = TimeSpan.Zero,
+        SslOptions = { RemoteCertificateValidationCallback = (_, _, _, _) => true },
+        ConnectCallback = ConnectAsync
+    };
 
     private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
     {
@@ -72,7 +42,7 @@ internal sealed class HueEventStream
                 socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 3);
             }
 
-            await socket.ConnectAsync(context.DnsEndPoint, cancellationToken).ConfigureAwait(false);
+            await socket.ConnectAsync(context.DnsEndPoint, cancellationToken);
             return new NetworkStream(socket, ownsSocket: true);
         }
         catch
@@ -83,107 +53,81 @@ internal sealed class HueEventStream
     }
 
     /// <summary>
-    /// Keeps the event stream connected until it is canceled.
+    /// Keeps the event stream connected until it is canceled, with at most one attempt per retry interval.
     /// </summary>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         using var httpClient = new HttpClient(CreateHandler())
         {
-            BaseAddress = _baseAddress,
+            BaseAddress = baseAddress,
             // Also for the headers: it is not known whether a bridge sends them before its first event.
             Timeout = Timeout.InfiniteTimeSpan
         };
-        httpClient.DefaultRequestHeaders.Add("hue-application-key", _appKey);
+        httpClient.DefaultRequestHeaders.Add("hue-application-key", appKey);
 
-        var isReconnect = false;
-        while (true)
+        while (!cancellationToken.IsCancellationRequested)
         {
-            long? connectedTimestamp = null;
+            var attemptTimestamp = timeProvider.GetTimestamp();
             Exception? failure = null;
             try
             {
                 // Without an Accept header: with text/event-stream the bridge answers in another format.
-                using var response = await httpClient
-                    .GetAsync(Path, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-                    .ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
+                using var reader = new StreamReader(await httpClient.GetStreamAsync("eventstream/clip/v2", cancellationToken));
 
-                connectedTimestamp = _timeProvider.GetTimestamp();
+                var isReconnect = bridge.EventStreamStatusMessage is not null;
                 SetState(isConnected: true, null);
                 if (isReconnect)
                 {
-                    RequestPoll();
+                    bridge.RequestPoll();
                 }
 
-                await ApplyEventsAsync(response, cancellationToken).ConfigureAwait(false);
+                while (await reader.ReadLineAsync(cancellationToken) is { } line)
+                {
+                    ApplyEvents(line);
+                }
             }
             catch (Exception exception)
             {
                 failure = exception;
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var message = failure switch
+            if (cancellationToken.IsCancellationRequested)
             {
-                null => "The bridge closed the event stream.",
-                OperationCanceledException { InnerException: TimeoutException timeout } => timeout.Message,
-                _ => failure.Message
-            };
+                break;
+            }
 
-            SetState(isConnected: false, message);
-            _logger.Log(
-                connectedTimestamp is not null || !isReconnect ? LogLevel.Warning : LogLevel.Debug,
+            // The message of a connect timeout is in its inner exception.
+            var message = (failure?.InnerException as TimeoutException ?? failure)?.Message ?? "The bridge closed the event stream.";
+            logger.Log(
+                message != bridge.EventStreamStatusMessage ? LogLevel.Warning : LogLevel.Debug,
                 failure, "The event stream of the Hue bridge is not connected: {Reason}", message);
-            isReconnect = true;
+            SetState(isConnected: false, message);
 
-            var retryInterval = _bridge.EffectiveRetryInterval;
-            if (connectedTimestamp is not null && _timeProvider.GetElapsedTime(connectedTimestamp.Value) >= retryInterval)
+            var delay = bridge.EffectiveRetryInterval - timeProvider.GetElapsedTime(attemptTimestamp);
+            if (delay > TimeSpan.Zero)
             {
-                continue;
-            }
-
-            await Task.Delay(retryInterval, _timeProvider, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private async Task ApplyEventsAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var reader = new StreamReader(stream);
-        while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
-        {
-            if (line.Length == 0)
-            {
-                continue;
-            }
-
-            try
-            {
-                if (JsonSerializer.Deserialize<List<EventStreamResponse>>(line) is { } events)
-                {
-                    _bridge.ApplyEvents(events);
-                }
-            }
-            catch (Exception exception)
-            {
-                _logger.LogWarning(exception, "An event of the Hue bridge could not be applied.");
+                await Task.Delay(delay, timeProvider, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
         }
+
+        SetState(isConnected: false, null);
     }
 
-    private void RequestPoll()
+    private void ApplyEvents(string line)
     {
-        // Only this task releases the signal, so it cannot exceed its maximum in between.
-        if (_pollSignal.CurrentCount == 0)
+        try
         {
-            _pollSignal.Release();
+            bridge.ApplyEvents(JsonSerializer.Deserialize<List<EventStreamResponse>>(line) ?? []);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "An event of the Hue bridge could not be applied.");
         }
     }
 
     private void SetState(bool isConnected, string? message)
     {
-        _bridge.IsEventStreamConnected = isConnected;
-        _bridge.EventStreamStatusMessage = message;
+        bridge.IsEventStreamConnected = isConnected;
+        bridge.EventStreamStatusMessage = message;
     }
 }

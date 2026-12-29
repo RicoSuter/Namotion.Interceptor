@@ -85,6 +85,9 @@ public partial class HueBridge : BackgroundService,
     private HttpClient? _httpClient;
     private LocalHueApi? _client;
 
+    // Completed to poll at once instead of after the polling interval.
+    private volatile TaskCompletionSource _pollRequest = new();
+
     // Used only by the polling loop, one poll at a time.
     private readonly HueResourceReaders _resourceReaders;
 
@@ -375,37 +378,27 @@ public partial class HueBridge : BackgroundService,
 
                 client = ConnectClient(out var httpClient);
 
-                using var pollSignal = new SemaphoreSlim(0, 1);
                 using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
 
                 Status = ServiceStatus.Running;
                 IsConnected = true;
                 StatusMessage = null;
 
-                var eventStream = new HueEventStream(
-                    this, httpClient.BaseAddress!, AppKey!, pollSignal, _timeProvider, _logger);
+                var eventStream = new HueEventStream(this, httpClient.BaseAddress!, AppKey!, _timeProvider, _logger);
 
                 // The polling loop reconciles before its first delay, so the first poll is covered by
                 // the same tolerance as every later one. Its failure counter is per connection, so
                 // leaving the first poll outside meant a bridge that rejected every poll reconnected
                 // forever without the tolerance ever running.
                 var eventStreamTask = eventStream.RunAsync(linkedCts.Token);
-                var pollingTask = RunPollingLoopAsync(httpClient, pollSignal, linkedCts.Token);
+                var pollingTask = RunPollingLoopAsync(httpClient, linkedCts.Token);
 
                 // The event stream reconnects by itself, so normally only the polling loop ends. An unexpected
                 // fault of the event stream must not sit unobserved behind the polling loop, so it ends the
                 // connection as well.
                 await Task.WhenAny(eventStreamTask, pollingTask);
                 await linkedCts.CancelAsync();
-                try
-                {
-                    await Task.WhenAll(eventStreamTask, pollingTask);
-                }
-                finally
-                {
-                    IsEventStreamConnected = false;
-                    EventStreamStatusMessage = null;
-                }
+                await Task.WhenAll(eventStreamTask, pollingTask);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -571,13 +564,20 @@ public partial class HueBridge : BackgroundService,
         return configured < minimum ? minimum : configured > maximum ? maximum : configured;
     }
 
-    private async Task RunPollingLoopAsync(
-        HttpClient httpClient, SemaphoreSlim pollSignal, CancellationToken cancellationToken)
+    /// <summary>
+    /// Makes the polling loop poll at once, or once more when a poll is running.
+    /// </summary>
+    internal void RequestPoll() => _pollRequest.TrySetResult();
+
+    private async Task RunPollingLoopAsync(HttpClient httpClient, CancellationToken cancellationToken)
     {
         var consecutiveFailures = 0;
 
         while (!cancellationToken.IsCancellationRequested)
         {
+            // Before the poll, so that a request during the poll is not lost.
+            _pollRequest = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
             try
             {
                 await PollDevicesAsync(httpClient, cancellationToken);
@@ -617,26 +617,9 @@ public partial class HueBridge : BackgroundService,
                     consecutiveFailures, MaxConsecutivePollFailures);
             }
 
-            await WaitForNextPollAsync(pollSignal, cancellationToken);
-        }
-    }
-
-    /// <summary>
-    /// Waits for the polling interval or until the event stream requests a poll.
-    /// </summary>
-    private async Task WaitForNextPollAsync(SemaphoreSlim pollSignal, CancellationToken cancellationToken)
-    {
-        using var intervalCancellation = new CancellationTokenSource(EffectivePollingInterval, _timeProvider);
-        using var waitCancellation = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken, intervalCancellation.Token);
-
-        try
-        {
-            await pollSignal.WaitAsync(waitCancellation.Token);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            // The interval elapsed.
+            await _pollRequest.Task
+                .WaitAsync(EffectivePollingInterval, _timeProvider, cancellationToken)
+                .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 
