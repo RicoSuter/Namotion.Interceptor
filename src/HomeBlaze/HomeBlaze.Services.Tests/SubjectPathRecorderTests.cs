@@ -4,6 +4,7 @@ using HomeBlaze.Services.Tests.Models;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Services.Tests;
 
@@ -388,10 +389,13 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
         Resolver.GetPath(child, PathStyle.Canonical);
 
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var subject = Resolver.ResolveSubject("/Child", PathStyle.Canonical);
-        var path = Resolver.GetPath(child, PathStyle.Canonical);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        IInterceptorSubject? subject = null;
+        string? path = null;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
+        {
+            subject = Resolver.ResolveSubject("/Child", PathStyle.Canonical);
+            path = Resolver.GetPath(child, PathStyle.Canonical);
+        });
 
         // Assert
         Assert.Same(child, subject);
@@ -412,21 +416,27 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
         var unrecorded = new SubjectPathResolver(Context, () => root);
         var recorder = new DiscardingRecorder();
         long withRecorder = 0;
-        long withoutRecorder = 0;
+        long withoutRecorder = 1;
 
-        // Act
-        for (var index = 0; index < 120; index++)
+        // Act: a GC of a parallel test can add bytes to one of the measurements (see AllocationTestHelpers), while
+        // an allocation of the recorder makes the sums differ in every round.
+        for (var round = 0; round < 3 && withRecorder != withoutRecorder; round++)
         {
-            child.Child = index % 2 == 0 ? other : null;
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            recorded.ResolveSubject("/Child/Child", PathStyle.Canonical, null, recorder);
-            var between = GC.GetAllocatedBytesForCurrentThread();
-            unrecorded.ResolveSubject("/Child/Child", PathStyle.Canonical);
-            var after = GC.GetAllocatedBytesForCurrentThread();
-            if (index >= 20)
+            withRecorder = 0;
+            withoutRecorder = 0;
+            for (var index = 0; index < 120; index++)
             {
-                withRecorder += between - before;
-                withoutRecorder += after - between;
+                child.Child = index % 2 == 0 ? other : null;
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                recorded.ResolveSubject("/Child/Child", PathStyle.Canonical, null, recorder);
+                var between = GC.GetAllocatedBytesForCurrentThread();
+                unrecorded.ResolveSubject("/Child/Child", PathStyle.Canonical);
+                var after = GC.GetAllocatedBytesForCurrentThread();
+                if (index >= 20)
+                {
+                    withRecorder += between - before;
+                    withoutRecorder += after - between;
+                }
             }
         }
 

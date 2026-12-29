@@ -15,6 +15,7 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
 
     private const decimal OutOfRangeTicks = 2m * long.MaxValue;
     private const int MaximumDecimalDigits = 28;
+    private const int MaximumRoundDigits = 10;
 
     // Boxed once, so that evaluating a literal allocates nothing.
     private static readonly object True = true;
@@ -299,7 +300,7 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
         return CreateWordNode(token, bareWordIsText);
     }
 
-    private FunctionNode ParseFunction(string name, int start)
+    private ExpressionNode ParseFunction(string name, int start)
     {
         if (TryGetFunction(name) is not { } function)
         {
@@ -308,14 +309,36 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
         }
 
         EnterNesting(start);
+        var arguments = ParseArguments(out var lastArgumentPosition);
+        _nestingDepth--;
+        if (function == ExpressionFunction.Round)
+        {
+            return CreateRoundNode(name, arguments, start, lastArgumentPosition);
+        }
+
+        if (arguments.Length < 2)
+        {
+            _position = start;
+            throw CreateError($"'{name}' takes two or more arguments");
+        }
+
+        return new FunctionNode(function, arguments);
+    }
+
+    // Reads the arguments of a function with their parentheses.
+    private ImmutableArray<ExpressionNode> ParseArguments(out int lastArgumentPosition)
+    {
         _position++;
         _argumentDepth++;
         var arguments = ImmutableArray.CreateBuilder<ExpressionNode>();
         SkipWhitespace();
+        lastArgumentPosition = _position;
         if (_position >= text.Length || text[_position] != ')')
         {
             do
             {
+                SkipWhitespace();
+                lastArgumentPosition = _position;
                 arguments.Add(ParseCoalesce(arguments.Count == 0 ? "(" : ",", out _));
             }
             while (TryConsumeSymbol(","));
@@ -327,14 +350,29 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
         }
 
         _argumentDepth--;
-        _nestingDepth--;
-        if (arguments.Count < 2)
+        return arguments.ToImmutable();
+    }
+
+    private RoundNode CreateRoundNode(string name, ImmutableArray<ExpressionNode> arguments, int start, int lastArgumentPosition)
+    {
+        if (arguments.Length is not (1 or 2))
         {
             _position = start;
-            throw CreateError($"'{name}' takes two or more arguments");
+            throw CreateError($"'{name}' takes one or two arguments");
         }
 
-        return new FunctionNode(function, arguments.ToImmutable());
+        if (arguments.Length == 1)
+        {
+            return new RoundNode(arguments[0], digits: 0);
+        }
+
+        if (arguments[1] is not LiteralNode { Value: decimal and >= 0 and <= MaximumRoundDigits and var digits } || !decimal.IsInteger(digits))
+        {
+            _position = lastArgumentPosition;
+            throw CreateError($"the digits of '{name}' must be a whole number from 0 to {MaximumRoundDigits}");
+        }
+
+        return new RoundNode(arguments[0], (int)digits);
     }
 
     // Function names are read without regard to case, like keywords.
@@ -345,7 +383,12 @@ internal sealed class ExpressionParser(string text, char pathSeparator, Immutabl
             return ExpressionFunction.Minimum;
         }
 
-        return name.Equals("max", StringComparison.OrdinalIgnoreCase) ? ExpressionFunction.Maximum : null;
+        if (name.Equals("max", StringComparison.OrdinalIgnoreCase))
+        {
+            return ExpressionFunction.Maximum;
+        }
+
+        return name.Equals("round", StringComparison.OrdinalIgnoreCase) ? ExpressionFunction.Round : null;
     }
 
     private static bool IsName(string token) =>

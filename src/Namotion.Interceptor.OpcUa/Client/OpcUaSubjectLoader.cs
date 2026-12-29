@@ -3,6 +3,7 @@ using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.OpcUa.Mapping;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Tracking.Lifecycle;
 using Opc.Ua;
 using Opc.Ua.Client;
 
@@ -17,6 +18,7 @@ internal class OpcUaSubjectLoader
     private readonly ILogger _logger;
     private readonly SourceOwnershipManager _ownership;
     private readonly OpcUaSubjectClientSource _source;
+    private readonly LifecycleInterceptor _lifecycle;
 
     public OpcUaSubjectLoader(
         IInterceptorSubject subject,
@@ -29,7 +31,34 @@ internal class OpcUaSubjectLoader
         _configuration = configuration;
         _ownership = ownership;
         _source = source;
+        _lifecycle = subject.Context.TryGetLifecycleInterceptor()!; // Required by the ownership manager.
         _logger = logger;
+    }
+
+    /// <summary>
+    /// Finds the node at the configured root path below the Objects folder, or the Objects folder without a path.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The server did not return a node of the path.</exception>
+    public async Task<ReferenceDescription> GetRootNodeAsync(ISession session, CancellationToken cancellationToken)
+    {
+        var node = new ReferenceDescription
+        {
+            NodeId = new ExpandedNodeId(ObjectIds.ObjectsFolder),
+            BrowseName = new QualifiedName("Objects", 0)
+        };
+
+        foreach (var name in _configuration.RootPath ?? [])
+        {
+            var nodeId = ExpandedNodeId.ToNodeId(node.NodeId, session.NamespaceUris);
+            var references = await BrowseNodeAsync(nodeId, session, cancellationToken).ConfigureAwait(false);
+
+            // Fails the connect, which is retried with a full load: a reconnect only restores what the first load found.
+            node = references.FirstOrDefault(reference => reference.BrowseName.Name == name) ??
+                throw new InvalidOperationException(
+                    $"The OPC UA server returned no node '{name}' of the root path '{string.Join('/', _configuration.RootPath!)}'.");
+        }
+
+        return node;
     }
 
     public async Task<IReadOnlyList<MonitoredItem>> LoadSubjectAsync(
@@ -38,28 +67,26 @@ internal class OpcUaSubjectLoader
         ISession session,
         CancellationToken cancellationToken)
     {
-        var monitoredItems = new List<MonitoredItem>();
+        var discoveredNodes = new List<(PropertyReference Property, NodeId NodeId)>();
         var loadedSubjects = new HashSet<IInterceptorSubject>(System.Collections.Generic.ReferenceEqualityComparer.Instance);
         var subjectsByNodeId = new Dictionary<NodeId, IInterceptorSubject>();
-        await LoadSubjectAsync(subject, node, session, monitoredItems, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
-        return monitoredItems;
+        await LoadSubjectAsync(subject, node, session, discoveredNodes, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
+
+        // Claimed only now, because a detach releases the claims: a subject that is detached and attached again while
+        // the load browses would otherwise lose the ones it already had.
+        return ClaimProperties(discoveredNodes, cancellationToken);
     }
 
     private async Task LoadSubjectAsync(IInterceptorSubject subject,
         ReferenceDescription node,
         ISession session,
-        List<MonitoredItem> monitoredItems,
+        List<(PropertyReference Property, NodeId NodeId)> discoveredNodes,
         HashSet<IInterceptorSubject> loadedSubjects,
         Dictionary<NodeId, IInterceptorSubject> subjectsByNodeId,
         CancellationToken cancellationToken)
     {
-        if (!loadedSubjects.Add(subject))
-        {
-            return;
-        }
-
         var registeredSubject = subject.TryGetRegisteredSubject();
-        if (registeredSubject is null)
+        if (registeredSubject is null || !loadedSubjects.Add(subject))
         {
             return;
         }
@@ -109,13 +136,19 @@ internal class OpcUaSubjectLoader
                     continue;
                 }
 
+                var attributes = _configuration.TypeResolver!.GetDynamicPropertyAttributes(nodeReference, session);
                 object? value = null;
-                property = registeredSubject.AddProperty(
+                property = TryAddProperty(subject, currentSubject => currentSubject.AddProperty(
                     dynamicPropertyName,
                     inferredType,
                     _ => value,
                     (_, o) => value = o,
-                    _configuration.TypeResolver!.GetDynamicPropertyAttributes(nodeReference, session));
+                    attributes));
+
+                if (property is null)
+                {
+                    continue;
+                }
             }
 
             // Resolve the mapping once; a null mapping means the property is not exposed (the old
@@ -128,26 +161,26 @@ internal class OpcUaSubjectLoader
                     // Check if this should be treated as a VariableNode
                     if (mapping.NodeClass == Mapping.OpcUaNodeClass.Variable)
                     {
-                        await LoadVariableNodeForSubjectAsync(property, resolvedNodeId, session, monitoredItems, cancellationToken).ConfigureAwait(false);
+                        await LoadVariableNodeForSubjectAsync(property, resolvedNodeId, session, discoveredNodes, cancellationToken).ConfigureAwait(false);
                     }
                     else
                     {
-                        await LoadSubjectReferenceAsync(property, nodeReference, resolvedNodeId, subject, session, monitoredItems, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
+                        await LoadSubjectReferenceAsync(property, nodeReference, resolvedNodeId, session, discoveredNodes, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
                     }
                 }
                 else if (property.IsSubjectCollection)
                 {
-                    await LoadSubjectCollectionAsync(property, resolvedNodeId, monitoredItems, session, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
+                    await LoadSubjectCollectionAsync(property, resolvedNodeId, discoveredNodes, session, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
                 }
                 else if (property.IsSubjectDictionary)
                 {
-                    await LoadSubjectDictionaryAsync(property, resolvedNodeId, monitoredItems, session, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
+                    await LoadSubjectDictionaryAsync(property, resolvedNodeId, discoveredNodes, session, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
-                    MonitorValueNode(resolvedNodeId, property, monitoredItems, cancellationToken);
+                    discoveredNodes.Add((property.Reference, resolvedNodeId));
                     var visitedNodes = new HashSet<NodeId>();
-                    await LoadAttributeNodesAsync(property, resolvedNodeId, session, monitoredItems, visitedNodes, cancellationToken).ConfigureAwait(false);
+                    await LoadAttributeNodesAsync(property, resolvedNodeId, session, discoveredNodes, visitedNodes, cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -157,7 +190,7 @@ internal class OpcUaSubjectLoader
         RegisteredSubjectProperty property,
         NodeId parentNodeId,
         ISession session,
-        List<MonitoredItem> monitoredItems,
+        List<(PropertyReference Property, NodeId NodeId)> discoveredNodes,
         HashSet<NodeId> visitedNodes,
         CancellationToken cancellationToken)
     {
@@ -192,10 +225,10 @@ internal class OpcUaSubjectLoader
                 continue;
 
             processedBrowseNames.Add(attributeBrowseName);
-            MonitorValueNode(matchingNodeId, attribute, monitoredItems, cancellationToken);
+            discoveredNodes.Add((attribute.Reference, matchingNodeId));
 
             // Recursive: attributes can have attributes
-            await LoadAttributeNodesAsync(attribute, matchingNodeId, session, monitoredItems, visitedNodes, cancellationToken).ConfigureAwait(false);
+            await LoadAttributeNodesAsync(attribute, matchingNodeId, session, discoveredNodes, visitedNodes, cancellationToken).ConfigureAwait(false);
         }
 
         // Second pass: add dynamic attributes (same pattern as ShouldAddDynamicProperty)
@@ -235,27 +268,47 @@ internal class OpcUaSubjectLoader
             }
 
             // Same closure pattern as dynamic properties
+            var attributes = _configuration.TypeResolver!.GetDynamicPropertyAttributes(childNode, session);
             object? value = null;
-            var dynamicAttribute = property.AddAttribute(
+            var dynamicAttribute = TryAddProperty(property.Subject, currentSubject => currentSubject.TryGetProperty(property.Name)?.AddAttribute(
                 browseName,
                 inferredType,
                 _ => value,
                 (_, o) => value = o,
-                _configuration.TypeResolver!.GetDynamicPropertyAttributes(childNode, session));
+                attributes));
 
-            MonitorValueNode(childNodeId, dynamicAttribute, monitoredItems, cancellationToken);
+            if (dynamicAttribute is null)
+                continue;
+
+            discoveredNodes.Add((dynamicAttribute.Reference, childNodeId));
 
             // Recursive with cycle detection
-            await LoadAttributeNodesAsync(dynamicAttribute, childNodeId, session, monitoredItems, visitedNodes, cancellationToken).ConfigureAwait(false);
+            await LoadAttributeNodesAsync(dynamicAttribute, childNodeId, session, discoveredNodes, visitedNodes, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Adds a property to the current registration of the subject, or returns null if the subject is detached.
+    /// </summary>
+    private RegisteredSubjectProperty? TryAddProperty(
+        IInterceptorSubject subject, Func<RegisteredSubject, RegisteredSubjectProperty?> addProperty)
+    {
+        // Added to a registration that a detach and attach replaced meanwhile, the property would stay unregistered on
+        // the subject, and every later load would fail to add it again.
+        RegisteredSubjectProperty? property = null;
+        _lifecycle.TryRunWhileAttached(subject, () =>
+        {
+            property = addProperty(subject.TryGetRegisteredSubject()!);
+        });
+
+        return property;
     }
 
     private async Task LoadSubjectReferenceAsync(RegisteredSubjectProperty property,
         ReferenceDescription nodeReference,
         NodeId nodeId,
-        IInterceptorSubject subject,
         ISession session,
-        List<MonitoredItem> monitoredItems,
+        List<(PropertyReference Property, NodeId NodeId)> discoveredNodes,
         HashSet<IInterceptorSubject> loadedSubjects,
         Dictionary<NodeId, IInterceptorSubject> subjectsByNodeId,
         CancellationToken cancellationToken)
@@ -266,36 +319,41 @@ internal class OpcUaSubjectLoader
             // this call already bound a subject to this NodeId, every other property pointing
             // at the same node must resolve to that same instance to preserve DAG identity.
             property.SetValueFromSource(_source, null, null, reusedSubject);
+
+            // Already loaded, unless the property it was found at first was detached by then.
+            await LoadSubjectAsync(reusedSubject, nodeReference, session, discoveredNodes, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        var existingChildren = property.Children;
+        // Read from the current registration: a detach clears the children of this one for good.
+        if (property.Reference.TryGetRegisteredProperty()?.Children is not { } existingChildren)
+        {
+            return;
+        }
+
         var existingChild = existingChildren.IsEmpty ? default : existingChildren[0];
         var isNewSubject = existingChild.Subject is null;
         var subjectToLoad = existingChild.Subject
             ?? await _configuration.SubjectFactory.CreateSubjectAsync(property, nodeReference, session, cancellationToken).ConfigureAwait(false);
-
-        if (isNewSubject)
-        {
-            subjectToLoad.Context.AddFallbackContext(subject.Context);
-        }
 
         // Pre-attached children participate in the dedup cache too: any later sibling
         // resolving to the same NodeId will route to this instance via the cache-hit
         // branch above, rather than creating a parallel subject.
         subjectsByNodeId.TryAdd(nodeId, subjectToLoad);
 
-        await LoadSubjectAsync(subjectToLoad, nodeReference, session, monitoredItems, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
-
+        // Assigned before it is loaded, so that the parent alone attaches it: a child of a parent that was detached
+        // meanwhile is not registered, which skips its load.
         if (isNewSubject)
         {
             property.SetValueFromSource(_source, null, null, subjectToLoad);
         }
+
+        await LoadSubjectAsync(subjectToLoad, nodeReference, session, discoveredNodes, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task LoadSubjectCollectionAsync(RegisteredSubjectProperty property,
         NodeId childNodeId,
-        List<MonitoredItem> monitoredItems,
+        List<(PropertyReference Property, NodeId NodeId)> discoveredNodes,
         ISession session,
         HashSet<IInterceptorSubject> loadedSubjects,
         Dictionary<NodeId, IInterceptorSubject> subjectsByNodeId,
@@ -304,10 +362,13 @@ internal class OpcUaSubjectLoader
         var rawChildNodes = await BrowseNodeAsync(childNodeId, session, cancellationToken).ConfigureAwait(false);
         var childNodes = DistinctByResolvedNodeId(rawChildNodes, session);
 
+        if (property.Reference.TryGetRegisteredProperty()?.Children is not { } existingChildren)
+        {
+            return;
+        }
+
         var childCount = childNodes.Count;
         var children = new List<(ReferenceDescription Node, IInterceptorSubject Subject)>(childCount);
-
-        var existingChildren = property.Children;
 
         for (var i = 0; i < childCount; i++)
         {
@@ -333,17 +394,17 @@ internal class OpcUaSubjectLoader
         property.SetValueFromSource(_source, null, null, collection);
 
         // TODO(perf): Consider parallelizing child subject loading with Task.WhenAll.
-        // Requires making monitoredItems and loadedSubjects thread-safe (e.g., ConcurrentBag, ConcurrentHashSet).
+        // Requires making discoveredNodes and loadedSubjects thread-safe (e.g., ConcurrentBag, ConcurrentHashSet).
         foreach (var child in children)
         {
-            await LoadSubjectAsync(child.Subject, child.Node, session, monitoredItems, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
+            await LoadSubjectAsync(child.Subject, child.Node, session, discoveredNodes, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
         }
     }
 
     private async Task LoadSubjectDictionaryAsync(
         RegisteredSubjectProperty property,
         NodeId childNodeId,
-        List<MonitoredItem> monitoredItems,
+        List<(PropertyReference Property, NodeId NodeId)> discoveredNodes,
         ISession session,
         HashSet<IInterceptorSubject> loadedSubjects,
         Dictionary<NodeId, IInterceptorSubject> subjectsByNodeId,
@@ -351,7 +412,12 @@ internal class OpcUaSubjectLoader
     {
         var rawChildNodes = await BrowseNodeAsync(childNodeId, session, cancellationToken).ConfigureAwait(false);
         var childNodes = DistinctByResolvedNodeId(rawChildNodes, session);
-        var existingChildren = property.Children.ToDictionary(c => c.Index!, c => c.Subject);
+        if (property.Reference.TryGetRegisteredProperty()?.Children is not { } currentChildren)
+        {
+            return;
+        }
+
+        var existingChildren = currentChildren.ToDictionary(c => c.Index!, c => c.Subject);
         var entries = new Dictionary<object, IInterceptorSubject>();
         var nodesByKey = new Dictionary<object, ReferenceDescription>();
 
@@ -380,7 +446,7 @@ internal class OpcUaSubjectLoader
         foreach (var entry in entries)
         {
             var childNode = nodesByKey[entry.Key];
-            await LoadSubjectAsync(entry.Value, childNode, session, monitoredItems, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
+            await LoadSubjectAsync(entry.Value, childNode, session, discoveredNodes, loadedSubjects, subjectsByNodeId, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -397,37 +463,47 @@ internal class OpcUaSubjectLoader
             new OpcUaLookupKey(nodeReference, session, _subject), registeredSubject, cancellationToken).ConfigureAwait(false);
     }
 
-    private void MonitorValueNode(
-        NodeId nodeId, RegisteredSubjectProperty property, List<MonitoredItem> monitoredItems, CancellationToken cancellationToken)
+    /// <summary>
+    /// Claims the discovered properties whose subject is attached and creates their monitored items.
+    /// </summary>
+    private List<MonitoredItem> ClaimProperties(
+        List<(PropertyReference Property, NodeId NodeId)> discoveredNodes, CancellationToken cancellationToken)
     {
-        var monitoredItem = MonitoredItemFactory.Create(_configuration, nodeId, property, _subject);
-        property.Reference.SetPropertyData(_source.OpcUaNodeIdKey, nodeId);
-
-        if (!_ownership.ClaimSource(property.Reference))
+        var monitoredItems = new List<MonitoredItem>(discoveredNodes.Count);
+        foreach (var (property, nodeId) in discoveredNodes)
         {
-            // A disposal cancels before it disposes the ownership, which then rejects every claim.
-            if (cancellationToken.IsCancellationRequested)
+            // A detach releases the claims of its subject under the same lock, so none is made after that.
+            var isClaimed = false;
+            var isAttached = _lifecycle.TryRunWhileAttached(property.Subject, () =>
             {
-                return;
-            }
+                property.SetPropertyData(_source.OpcUaNodeIdKey, nodeId);
+                isClaimed = _ownership.ClaimSource(property);
+            });
 
-            _logger.LogError(
-                "Property {Subject}.{Property} already owned by another source. Skipping OPC UA monitoring.",
-                property.Subject.GetType().Name, property.Name);
-            return;
+            if (isClaimed && property.TryGetRegisteredProperty() is { } registeredProperty)
+            {
+                monitoredItems.Add(MonitoredItemFactory.Create(_configuration, nodeId, registeredProperty, _subject));
+            }
+            else if (isAttached && !isClaimed && !cancellationToken.IsCancellationRequested)
+            {
+                // Not logged on a disposal, which cancels before it disposes the ownership, which then rejects every claim.
+                _logger.LogError(
+                    "Property {Subject}.{Property} already owned by another source. Skipping OPC UA monitoring.",
+                    property.Subject.GetType().Name, property.Name);
+            }
         }
 
-        monitoredItems.Add(monitoredItem);
+        return monitoredItems;
     }
 
     private async Task LoadVariableNodeForSubjectAsync(
         RegisteredSubjectProperty property,
         NodeId nodeId,
         ISession session,
-        List<MonitoredItem> monitoredItems,
+        List<(PropertyReference Property, NodeId NodeId)> discoveredNodes,
         CancellationToken cancellationToken)
     {
-        var children = property.Children;
+        var children = property.Reference.TryGetRegisteredProperty()?.Children ?? [];
         var childSubject = (children.IsEmpty ? default : children[0]).Subject?.TryGetRegisteredSubject();
         if (childSubject == null)
         {
@@ -439,7 +515,7 @@ internal class OpcUaSubjectLoader
         var valueProperty = valuePropertyResult?.Property;
         if (valueProperty != null)
         {
-            MonitorValueNode(nodeId, valueProperty, monitoredItems, cancellationToken);
+            discoveredNodes.Add((valueProperty.Reference, nodeId));
         }
 
         // Also load HasProperty children as regular variable nodes
@@ -458,7 +534,7 @@ internal class OpcUaSubjectLoader
                 var childPropertyName = childProperty.ResolvePropertyName(_configuration.Mapper, _subject);
                 if (childPropertyName == childNode.BrowseName.Name)
                 {
-                    MonitorValueNode(childNodeId, childProperty, monitoredItems, cancellationToken);
+                    discoveredNodes.Add((childProperty.Reference, childNodeId));
                     break;
                 }
             }
