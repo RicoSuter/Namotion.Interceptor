@@ -203,4 +203,19 @@ public class AutomationEvaluationTests
         // Assert
         Assert.Equal("Sensor WS90, gust 9, rain .", text);
     }
+
+    [Fact]
+    public void WhenATemplateRoundsAValueAndGivesItAUnit_ThenTheTextShowsBoth()
+    {
+        // Arrange
+        var evaluation = CreateEvaluation();
+        Assert.True(AutomationExpressionCheck.TryParseTemplate(
+            "Gust {{ round(/Weather/Gust / 4, 1) | unit:MeterPerSecond }}", allowsEvent: false, out var template, out var error), error);
+
+        // Act
+        var text = evaluation.Render(template);
+
+        // Assert
+        Assert.Equal("Gust 2.3 m/s", text);
+    }
 }
