@@ -47,4 +47,21 @@ public class HtmlSegmentTests
         Assert.False(segment.StartsWithBlock);
         Assert.False(segment.EndsWithBlock);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8)]
+    public void WhenOnlyABlockStartAtAnEndDiffers_ThenTheContentIsNotTheSame(int blockStart)
+    {
+        // Arrange
+        const string html = "<p>A</p>";
+        var segment = new HtmlSegment(html);
+
+        // Act
+        var other = new HtmlSegment(html, [blockStart]);
+
+        // Assert
+        Assert.Equal(segment.Blocks.AsEnumerable(), other.Blocks);
+        Assert.False(segment.HasSameContent(other));
+    }
 }
