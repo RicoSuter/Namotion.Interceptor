@@ -337,6 +337,33 @@ public class LinkCountingTests
     }
 
     [Fact]
+    public async Task WhenAnAsleepNodeMissesItsSupervisionAnswer_ThenNoTransmitFailureIsCounted()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        var node = controller.Nodes[21];
+        simulator.Nodes[21].MissedAcknowledgements = 3;
+
+        // Act
+        simulator.SendCommand(21, new BatteryReport { BatteryLevel = 80 }, supervisionSessionId: 5);
+
+        // Assert
+        // The failure is logged after the last attempt was posted to the dispatch loop, so every attempt is applied once a
+        // work item queued afterwards ran.
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message.Contains("Supervision Report of session 5", StringComparison.Ordinal)));
+        await controller.Network.InvokeAsync(static () => { }).WaitAsync(TestTimeouts.Default);
+        Assert.Equal(ZWaveNodeStatus.Asleep, node.Status);
+        Assert.Equal(3, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.SendData));
+        var statistics = node.LinkStatistics!.Value;
+        Assert.Equal(1, statistics.ReceivedCount);
+        Assert.Equal(0, statistics.TransmitFailureCount);
+        Assert.Equal(0, statistics.TransmitCount);
+        Assert.Null(statistics.LastTransmitStatus);
+    }
+
+    [Fact]
     public async Task WhenWakeUpNoMoreInformationIsNotAcknowledged_ThenItIsCountedAsATransmitFailureAndNoCommandFailure()
     {
         // Arrange
