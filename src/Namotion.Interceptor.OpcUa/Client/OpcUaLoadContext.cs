@@ -15,7 +15,8 @@ namespace Namotion.Interceptor.OpcUa.Client;
 /// model at its pre-load state, except for the dynamic properties and attributes that discovery
 /// adds eagerly. A failure inside <see cref="Commit"/> releases the claims it established and
 /// restores the bindings it applied. <see cref="Dispose"/> detaches every staged subject that
-/// nothing references, after a failure as well as after a commit, so the registry sheds it.
+/// nothing references, after a failure as well as after a commit, so the registry sheds it, and
+/// removes its items from <see cref="MonitoredItems"/>.
 /// Unrelated to <c>Namotion.Interceptor.Tracking.Transactions.SubjectTransaction</c>,
 /// which captures property-change scopes for the tracking layer.
 /// </summary>
@@ -28,7 +29,7 @@ internal sealed class OpcUaLoadContext : IDisposable
     private readonly Dictionary<NodeId, IReadOnlyList<ReferenceDescription>> _browseCache = new();
     private readonly List<(PropertyReference Property, NodeId NodeId)> _pendingClaims = new();
     private readonly Dictionary<PropertyReference, int> _pendingClaimIndices = new(PropertyReference.Comparer);
-    private readonly List<(RegisteredSubjectProperty Property, object? Value)> _pendingBindings = new();
+    private readonly List<(RegisteredSubjectProperty Property, object? ExpectedValue, object? Value)> _pendingBindings = new();
     private readonly List<(IInterceptorSubject Subject, IInterceptorSubjectContext ParentContext)> _stagedSubjects = new();
     private readonly Dictionary<NodeId, IInterceptorSubject> _subjectsByNodeId = new();
     private readonly List<(IInterceptorSubject Subject, PropertyReference Property)> _sharedSubjects = new();
@@ -164,7 +165,8 @@ internal sealed class OpcUaLoadContext : IDisposable
 
     /// <summary>
     /// Queues the claim of a property that <see cref="Commit"/> makes and monitors. For a property that is reached
-    /// through several nodes the smallest NodeId wins, so that the outcome does not depend on the browse order.
+    /// through several nodes, the one with its node identifier or else the smallest NodeId wins, so that the outcome
+    /// does not depend on the browse order.
     /// </summary>
     public void QueueClaim(PropertyReference property, NodeId nodeId)
     {
@@ -179,9 +181,9 @@ internal sealed class OpcUaLoadContext : IDisposable
         if (existingNodeId != nodeId)
         {
             _logger.LogWarning(
-                "Duplicate claim for {Subject}.{Property} with different NodeId (existing: {ExistingNodeId}, new: {NewNodeId}). Keeping the smaller NodeId for deterministic outcome.",
+                "Duplicate claim for {Subject}.{Property} with different NodeId (existing: {ExistingNodeId}, new: {NewNodeId}). Keeping the one with the node identifier of the property, or else the smaller NodeId.",
                 property.Subject.GetType().Name, property.Name, existingNodeId, nodeId);
-            if (nodeId.CompareTo(existingNodeId) < 0)
+            if (IsPreferredNode(property.TryGetRegisteredProperty(), nodeId, existingNodeId, nodeId.CompareTo(existingNodeId) < 0))
             {
                 _pendingClaims[index] = (property, nodeId);
             }
@@ -189,15 +191,40 @@ internal sealed class OpcUaLoadContext : IDisposable
     }
 
     /// <summary>
+    /// Whether a node replaces another one that was found for the same property. The one with the node identifier of
+    /// the property wins. If both or none have it, <paramref name="isPreferredOtherwise"/> decides.
+    /// </summary>
+    public bool IsPreferredNode(RegisteredSubjectProperty? property, NodeId nodeId, NodeId existingNodeId, bool isPreferredOtherwise)
+    {
+        if (property is null ||
+            !_configuration.Mapper.TryGetMapping(property, _source.RootSubject, out var mapping) ||
+            mapping.NodeIdentifier is null)
+        {
+            return isPreferredOtherwise;
+        }
+
+        var namespaceUri = mapping.NodeNamespaceUri ?? _configuration.DefaultNamespaceUri;
+        var isIdentified = IsIdentified(nodeId);
+        return isIdentified == IsIdentified(existingNodeId) ? isPreferredOtherwise : isIdentified;
+
+        bool IsIdentified(NodeId candidate) =>
+            mapping.NodeIdentifier == candidate.Identifier.ToString() &&
+            (namespaceUri is null || namespaceUri == Session.NamespaceUris.GetString(candidate.NamespaceIndex));
+    }
+
+    /// <summary>
     /// Queues a property binding that <see cref="Commit"/> applies deepest level first through
     /// <c>SetValueFromSource</c>. On rollback, the entry is discarded.
     /// </summary>
-    /// <remarks>
-    /// Only a reference-typed value is restored when <see cref="Commit"/> fails after applying it.
-    /// </remarks>
-    public void QueueBinding(RegisteredSubjectProperty property, object? value)
+    /// <param name="property">The property to bind.</param>
+    /// <param name="expectedValue">
+    /// The value that the property held before the children that <paramref name="value"/> is made of were read. The
+    /// binding is skipped when the property holds another one by then.
+    /// </param>
+    /// <param name="value">The value to bind.</param>
+    public void QueueBinding(RegisteredSubjectProperty property, object? expectedValue, object? value)
     {
-        _pendingBindings.Add((property, value));
+        _pendingBindings.Add((property, expectedValue, value));
     }
 
     /// <summary>
@@ -221,7 +248,8 @@ internal sealed class OpcUaLoadContext : IDisposable
     /// Commits the load: claims source ownership for every queued property, then applies the
     /// queued bindings deepest level first. Claims run first so an observer that sees a new child
     /// appear finds all of the child's leaves already source-owned. A queued claim whose subject
-    /// the application detached during the load is dropped.
+    /// the application detached during the load is dropped, and so is a binding of a property that
+    /// the application has set since.
     /// </summary>
     /// <remarks>
     /// If anything throws, the claims this call established are released while ownership from a
@@ -278,8 +306,18 @@ internal sealed class OpcUaLoadContext : IDisposable
             // subject unreachable from the root until its own subtree is bound.
             for (var i = _pendingBindings.Count - 1; i >= 0; i--)
             {
-                var (property, value) = _pendingBindings[i];
-                appliedBindings.Add((property, property.GetValue(), value));
+                var (property, expectedValue, value) = _pendingBindings[i];
+
+                // Compared here and not once before, because an application can also react to an earlier claim or binding.
+                if (!IsSameValue(property.GetValue(), expectedValue))
+                {
+                    _logger.LogWarning(
+                        "Keeping the value that the application set for {Subject}.{Property} during the load. Its subjects are loaded with the next load.",
+                        property.Subject.GetType().Name, property.Name);
+                    continue;
+                }
+
+                appliedBindings.Add((property, expectedValue, value));
                 property.SetValueFromSource(_source, null, null, value);
             }
 
@@ -323,6 +361,10 @@ internal sealed class OpcUaLoadContext : IDisposable
         }
     }
 
+    // A collection of a value type, such as ImmutableArray, is boxed anew by every read.
+    private static bool IsSameValue(object? value, object? other) =>
+        ReferenceEquals(value, other) || (value is ValueType && value.Equals(other));
+
     /// <summary>
     /// Throws if a subject lost its registration with the parent that found it while another parent is to hold it too.
     /// </summary>
@@ -342,23 +384,29 @@ internal sealed class OpcUaLoadContext : IDisposable
     public void Dispose()
     {
         // Only a staged subject that nothing references is shed: every one after a failure, and after a commit the ones
-        // whose discovering parent was detached meanwhile. Deepest first, and repeated because one removal can drop
-        // another staged subject to zero. The reasoning is in docs/design/opcua-client-loader.md.
-        bool removedAny;
-        do
+        // that the application kept from being bound. Deepest first; a subject bound to one that is shed is detached
+        // with it. The reasoning is in docs/design/opcua-client-loader.md.
+        for (var i = _stagedSubjects.Count - 1; i >= 0; i--)
         {
-            removedAny = false;
-            for (var i = _stagedSubjects.Count - 1; i >= 0; i--)
+            var (subject, parentContext) = _stagedSubjects[i];
+
+            // Under the lifecycle lock, since the application can attach the subject at any time.
+            var isAttached = _lifecycle.TryRunWhileAttached(subject, () =>
             {
-                var (subject, parentContext) = _stagedSubjects[i];
                 if (subject.GetReferenceCount() == 0)
                 {
-                    _stagedSubjects.RemoveAt(i);
                     DetachStagedSubject(subject, parentContext);
-                    removedAny = true;
                 }
+            });
+
+            if (!isAttached)
+            {
+                subject.Context.RemoveFallbackContext(parentContext);
             }
-        } while (removedAny);
+        }
+
+        // The claims of a shed subject are released by its detach.
+        MonitoredItems.RemoveAll(item => !((RegisteredSubjectProperty)item.Handle!).Reference.TryGetSource(out _));
     }
 
     private void DetachStagedSubject(IInterceptorSubject subject, IInterceptorSubjectContext parentContext)

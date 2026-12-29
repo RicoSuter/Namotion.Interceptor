@@ -53,7 +53,8 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
     /// derived from membership therefore has to be written here.
     /// <para>
     /// The callback runs under the lock that serializes graph mutation, so it must not block, must not
-    /// mutate the graph, and must not wait on anything that does. It is re-entrant on the calling
+    /// mutate the graph other than by adding or removing fallback contexts of the subject as an
+    /// <see cref="ILifecycleHandler"/> does, and must not wait on anything that does. It is re-entrant on the calling
     /// thread, so an <see cref="ILifecycleHandler"/> may reach this while being invoked. Changes of property writes
     /// it makes are announced, and the derived properties they affect recalculated, after the lock is released.
     /// </para>

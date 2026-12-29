@@ -285,7 +285,6 @@ public class SubscriptionNotificationOrderingTests
             var manager = new SubscriptionManager(
                 source, propertyWriter, pollingManager: null, readAfterWriteManager: null,
                 configuration, error => { lock (errors) { errors.Add(error); } }, NullLogger.Instance);
-
             return new Harness(source, propertyWriter, manager, errors);
         }
 

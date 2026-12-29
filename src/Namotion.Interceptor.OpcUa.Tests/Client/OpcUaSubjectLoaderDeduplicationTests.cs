@@ -410,6 +410,127 @@ public class OpcUaSubjectLoaderDeduplicationTests : OpcUaSubjectLoaderTestsBase
     }
 
     [Fact]
+    public async Task WhenADynamicPropertyHasASiblingNodeWithItsName_ThenAReloadMonitorsTheSameNode()
+    {
+        // Arrange: the reload finds the property for both nodes, by its NodeId and by its name.
+        var rootId = new NodeId(1, 0);
+        var firstId = new NodeId(5002, 2);
+        var secondId = new NodeId(5001, 2);
+        var unitId = new NodeId(5003, 2);
+        var mockSession = CreateMockSession();
+        SetupBrowseAsync(mockSession, new Dictionary<NodeId, ReferenceDescription[]>
+        {
+            [rootId] = [CreateTestReferenceDescription("State", firstId), CreateTestReferenceDescription("State", secondId)],
+            [secondId] = [CreateTestReferenceDescription("Unit", unitId)]
+        });
+        SetupReadAsync(mockSession, new Dictionary<NodeId, (NodeId, int)>
+        {
+            [firstId] = (DataTypeIds.Double, -1),
+            [secondId] = (DataTypeIds.String, -1),
+            [unitId] = (DataTypeIds.String, -1)
+        });
+        var (loader, _, subject) = CreateLoader(
+            shouldAddDynamicProperties: (_, _) => Task.FromResult(true),
+            shouldAddDynamicAttributes: (_, _) => Task.FromResult(true));
+        var rootNode = CreateObjectReferenceDescription("Root", rootId);
+
+        // Act
+        var firstItems = await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
+        var secondItems = await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(firstId, Assert.Single(firstItems).StartNodeId);
+        Assert.Equal(firstId, Assert.Single(secondItems).StartNodeId);
+        Assert.Empty(subject.TryGetRegisteredSubject()!.TryGetProperty("State")!.Attributes);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenASiblingHasTheNameOfAPropertyWithANodeIdentifier_ThenTheIdentifiedNodeIsLoaded(bool isIdentifiedNodeFirst)
+    {
+        // Arrange
+        var rootId = new NodeId(1, 0);
+        ReferenceDescription[] references =
+        [
+            CreateTestReferenceDescription("State", new NodeId(5001, 2)),
+            CreateObjectReferenceDescription("Device", new NodeId(6001, 2)),
+            CreateTestReferenceDescription("State", new NodeId(5002, 2)),
+            CreateObjectReferenceDescription("Device", new NodeId(6002, 2))
+        ];
+        var mockSession = CreateMockSession();
+        var browsedNodeIds = SetupBrowseAsyncWithTracking(mockSession, new Dictionary<NodeId, ReferenceDescription[]>
+        {
+            [rootId] = isIdentifiedNodeFirst ? references.Reverse().ToArray() : references
+        });
+        var container = new IdentifiedNodeContainer(CreateSubjectContext());
+        var (loader, _, source) = CreateLoaderFor(container);
+
+        // Act
+        var monitoredItems = await loader.LoadSubjectAsync(
+            container, CreateObjectReferenceDescription("Root", rootId), mockSession.Object, CancellationToken.None);
+
+        // Assert
+        AssertMonitoredAndClaimed(source, monitoredItems, new NodeId(5002, 2));
+        Assert.NotNull(container.Device);
+        Assert.Contains(new NodeId(6002, 2), browsedNodeIds);
+        Assert.DoesNotContain(new NodeId(6001, 2), browsedNodeIds);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenTwoSiblingVariablesMapToOneProperty_ThenTheSmallerNodeIdWinsInAnyOrder(bool isSmallerNodeFirst)
+    {
+        // Arrange
+        var rootId = new NodeId(1, 0);
+        ReferenceDescription[] references =
+        [
+            CreateTestReferenceDescription("Value", new NodeId(5002, 2)),
+            CreateTestReferenceDescription("Value", new NodeId(5001, 2))
+        ];
+        var mockSession = CreateMockSession();
+        SetupBrowseAsync(mockSession, new Dictionary<NodeId, ReferenceDescription[]>
+        {
+            [rootId] = isSmallerNodeFirst ? references.Reverse().ToArray() : references
+        });
+        var subject = new ValueEqualityItem(CreateSubjectContext());
+        var (loader, _, source) = CreateLoaderFor(subject);
+
+        // Act
+        var monitoredItems = await loader.LoadSubjectAsync(
+            subject, CreateObjectReferenceDescription("Root", rootId), mockSession.Object, CancellationToken.None);
+
+        // Assert
+        AssertMonitoredAndClaimed(source, monitoredItems, new NodeId(5001, 2));
+    }
+
+    [Fact]
+    public async Task WhenTheTypeOfTheFirstOfTwoSiblingsIsUnknown_ThenTheSecondBecomesTheDynamicProperty()
+    {
+        // Arrange
+        var rootId = new NodeId(1, 0);
+        var unknownId = new NodeId(5001, 2);
+        var knownId = new NodeId(5002, 2);
+        var mockSession = CreateMockSession();
+        SetupBrowseAsync(mockSession, new Dictionary<NodeId, ReferenceDescription[]>
+        {
+            [rootId] = [CreateTestReferenceDescription("State", unknownId), CreateTestReferenceDescription("State", knownId)]
+        });
+        SetupReadAsync(mockSession, new Dictionary<NodeId, (NodeId, int)> { [knownId] = (DataTypeIds.Int32, -1) });
+        var (loader, _, subject) = CreateLoader(shouldAddDynamicProperties: (_, _) => Task.FromResult(true));
+        var rootNode = CreateObjectReferenceDescription("Root", rootId);
+
+        // Act
+        var firstItems = await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
+        var secondItems = await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(knownId, Assert.Single(firstItems).StartNodeId);
+        Assert.Equal(knownId, Assert.Single(secondItems).StartNodeId);
+    }
+
+    [Fact]
     public async Task WhenTwoSubjectsShareDynamicVariable_ThenReadIsNotDuplicated()
     {
         // Arrange: two parent Object nodes each have the same child Variable node. The loader must
@@ -609,6 +730,16 @@ public class OpcUaSubjectLoaderDeduplicationTests : OpcUaSubjectLoaderTestsBase
 public partial class DuplicateSubjectReferenceContainer
 {
     [OpcUaNode("Device")]
+    public partial DictionaryReuseItem? Device { get; set; }
+}
+
+[InterceptorSubject]
+public partial class IdentifiedNodeContainer
+{
+    [OpcUaNode("State", NodeIdentifier = "5002")]
+    public partial double State { get; set; }
+
+    [OpcUaNode("Device", NodeIdentifier = "6002")]
     public partial DictionaryReuseItem? Device { get; set; }
 }
 

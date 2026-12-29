@@ -5,6 +5,7 @@ using Namotion.Interceptor.OpcUa.Client;
 using Namotion.Interceptor.OpcUa.Client.Connection;
 using Namotion.Interceptor.OpcUa.Tests.Integration.Testing;
 using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Opc.Ua;
@@ -88,6 +89,7 @@ public class SubjectDetachDuringLoadTests
             readAfterWriteManager.OnPropertyWritten(new NodeId(node, 2));
         }
 
+        Assert.Empty(client.Root.People);
         Assert.Equal(0, client.Source.Ownership.Count);
         Assert.Equal(0, client.SessionManager.SubscriptionManager.MonitoredItemCount);
         Assert.Equal(0, client.SessionManager.PollingManager!.PollingItemCount);
@@ -121,6 +123,69 @@ public class SubjectDetachDuringLoadTests
             [new(person, "FirstName"), new(person, "Nickname"), new(address!, "City")],
             client.Source.Ownership.Properties);
         Assert.Equal(3, client.SessionManager.SubscriptionManager.MonitoredItemCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenTheApplicationReplacesACollectionDuringALoad_ThenItsCollectionIsKept(bool hasOther)
+    {
+        // Arrange: the load has already built the new collection from the person when the application removes it.
+        await using var client = new ConnectedClient();
+        var person = new TestPerson();
+        TestPerson[] replacement = hasOther ? [new TestPerson()] : [];
+        client.Root.People = [person];
+        var hold = client.HoldBrowse("Person");
+        var load = client.LoadAsync();
+        await hold.Reached.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        await Task.Run(() => client.Root.People = replacement).WaitAsync(TestTimeouts.Default);
+        hold.Release();
+        await load.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Same(replacement, client.Root.People);
+        Assert.Null(person.TryGetRegisteredSubject());
+        Assert.Equal(0, client.Source.Ownership.Count);
+        Assert.Equal(0, client.SessionManager.SubscriptionManager.MonitoredItemCount);
+    }
+
+    [Theory]
+    [InlineData(AddressNode)]
+    [InlineData(CityNode)]
+    public async Task WhenTheApplicationSetsAReferenceDuringALoad_ThenItsSubjectIsKeptAndTheLoadedOneIsNotMonitored(string heldBrowse)
+    {
+        // Arrange
+        await using var client = new ConnectedClient();
+        var person = new TestPerson { Address = null }; // The load creates the address.
+        var address = new TestAddress();
+        client.Root.People = [person];
+        var hold = client.HoldBrowse(heldBrowse);
+        var load = client.LoadAsync();
+        await hold.Reached.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        await Task.Run(() => person.Address = address).WaitAsync(TestTimeouts.Default);
+        hold.Release();
+        await load.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Same(address, person.Address);
+        Assert.Equal([new(person, "FirstName"), new(person, "Nickname")], client.Source.Ownership.Properties);
+        Assert.Same(address, Assert.Single(client.Source.RootSubject.Context.TryGetService<ISubjectRegistry>()!.KnownSubjects.Keys.OfType<TestAddress>()));
+        Assert.Equal(
+            [FirstNameNode, NicknameNode],
+            client.SessionManager.CurrentSession!.Subscriptions
+                .SelectMany(subscription => subscription.MonitoredItems)
+                .Select(item => (string)item.StartNodeId.Identifier)
+                .Order());
+
+        // Act: the next load finds the subject of the application in the model.
+        await client.LoadAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Contains(new PropertyReference(address, "City"), client.Source.Ownership.Properties);
     }
 
     [Fact]

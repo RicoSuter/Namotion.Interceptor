@@ -199,7 +199,7 @@ internal sealed class OpcUaSubjectLoader
             OpcUaLoadContext context)
     {
         var childEntries = new List<ChildEntry>(distinctReferences.Count);
-        var stagedDynamicNames = new HashSet<string>();
+        var entryIndices = new Dictionary<RegisteredSubjectProperty, int>(distinctReferences.Count);
 
         for (var i = 0; i < distinctReferences.Count; i++)
         {
@@ -211,7 +211,29 @@ internal sealed class OpcUaSubjectLoader
 
             if (property is not null)
             {
-                childEntries.Add(new ChildEntry(nodeReference, resolvedNodeId, property));
+                // Only one of several siblings that map to the same property is loaded. Another one would claim its
+                // attributes as well, or stage a subject tree that no property holds.
+                var entry = new ChildEntry(nodeReference, resolvedNodeId, property);
+                if (entryIndices.TryAdd(property, childEntries.Count))
+                {
+                    childEntries.Add(entry);
+                    continue;
+                }
+
+                var index = entryIndices[property];
+                var existingEntry = childEntries[index];
+                var isPreferred = context.IsPreferredNode(
+                    property, resolvedNodeId, existingEntry.ResolvedNodeId,
+                    nodeReference.NodeClass == NodeClass.Variable && resolvedNodeId.CompareTo(existingEntry.ResolvedNodeId) < 0);
+                if (isPreferred)
+                {
+                    childEntries[index] = entry;
+                }
+
+                _logger.LogWarning(
+                    "Skipping OPC UA child '{BrowseName}' (NodeId: {NodeId}): the sibling {LoadedNodeId} also maps to property '{Subject}.{Property}' and is loaded instead.",
+                    nodeReference.BrowseName.Name, isPreferred ? existingEntry.ResolvedNodeId : resolvedNodeId,
+                    isPreferred ? resolvedNodeId : existingEntry.ResolvedNodeId, property.Subject.GetType().Name, property.Name);
                 continue;
             }
 
@@ -228,16 +250,6 @@ internal sealed class OpcUaSubjectLoader
 
             if (!addAsDynamic)
             {
-                continue;
-            }
-
-            // Siblings may share a BrowseName under different NodeIds (via different reference
-            // types); AddProperty would throw on the second.
-            if (!stagedDynamicNames.Add(nodeReference.BrowseName.Name))
-            {
-                _logger.LogWarning(
-                    "Skipping OPC UA child '{BrowseName}' (NodeId: {NodeId}): a sibling reference already staged a dynamic property with this BrowseName under the same parent.",
-                    nodeReference.BrowseName.Name, nodeReference.NodeId);
                 continue;
             }
 
@@ -291,23 +303,6 @@ internal sealed class OpcUaSubjectLoader
         var pendingContainers = new List<(RegisteredSubjectProperty Property, NodeId NodeId, string BrowseName)>();
         var children = new List<(ReferenceDescription Node, IInterceptorSubject Subject)>();
 
-        // Two sibling references can map to the same structured property. Without this the
-        // second would stage and claim a subject tree the final assignment then orphans.
-        var reservedStructuredTargets = new HashSet<RegisteredSubjectProperty>();
-
-        bool TryReserveStructuredTarget(RegisteredSubjectProperty targetProperty, ReferenceDescription reference, NodeId nodeId)
-        {
-            if (reservedStructuredTargets.Add(targetProperty))
-            {
-                return true;
-            }
-
-            _logger.LogWarning(
-                "Skipping OPC UA child '{BrowseName}' (NodeId: {NodeId}): another sibling reference already targets property '{Subject}.{Property}' in this load; the first reference wins.",
-                reference.BrowseName.Name, nodeId, targetProperty.Subject.GetType().Name, targetProperty.Name);
-            return false;
-        }
-
         foreach (var (stateSubject, stateRegisteredSubject, stateChildEntries) in subjectStates)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
@@ -336,7 +331,7 @@ internal sealed class OpcUaSubjectLoader
                     {
                         pendingVariableSubjects.Add((property, resolvedNodeId));
                     }
-                    else if (TryReserveStructuredTarget(property, nodeReference, resolvedNodeId))
+                    else
                     {
                         var subjectToLoad = await PrepareSubjectReferenceAsync(
                             property, nodeReference, resolvedNodeId, stateSubject,
@@ -350,10 +345,7 @@ internal sealed class OpcUaSubjectLoader
                 }
                 else if (property.IsSubjectCollection || property.IsSubjectDictionary)
                 {
-                    if (TryReserveStructuredTarget(property, nodeReference, resolvedNodeId))
-                    {
-                        pendingContainers.Add((property, resolvedNodeId, nodeReference.BrowseName.Name));
-                    }
+                    pendingContainers.Add((property, resolvedNodeId, nodeReference.BrowseName.Name));
                 }
                 else
                 {
@@ -398,6 +390,16 @@ internal sealed class OpcUaSubjectLoader
             return null;
         }
 
+        // Siblings may share a BrowseName under different NodeIds; AddProperty would throw on the second. Checked only
+        // here, so that a sibling without a known type does not take the name.
+        if (registeredSubject.Subject.TryGetRegisteredSubject()?.TryGetProperty(nodeReference.BrowseName.Name) is not null)
+        {
+            _logger.LogWarning(
+                "Skipping OPC UA child '{BrowseName}' (NodeId: {NodeId}): a sibling already added a dynamic property with this BrowseName.",
+                nodeReference.BrowseName.Name, nodeReference.NodeId);
+            return null;
+        }
+
         var attributes = _configuration.TypeResolver!.GetAttributesForDynamicProperty(
             new OpcUaDynamicPropertyContext(context.Session, nodeReference, resolvedNodeId, inferredType, registeredSubject, nodeReference.BrowseName.Name));
 
@@ -423,9 +425,11 @@ internal sealed class OpcUaSubjectLoader
         IInterceptorSubject parentSubject,
         OpcUaLoadContext context)
     {
+        // Read before the children, so that a write in between shows up as a changed value.
+        var currentValue = property.GetValue();
         if (context.TryGetSharedSubject(resolvedNodeId, property.Reference) is { } reusedSubject)
         {
-            context.QueueBinding(property, reusedSubject);
+            context.QueueBinding(property, currentValue, reusedSubject);
             return null;
         }
 
@@ -442,7 +446,7 @@ internal sealed class OpcUaSubjectLoader
         if (existingSubject is null)
         {
             context.RegisterStagedSubject(subjectToLoad, parentSubject.Context);
-            context.QueueBinding(property, subjectToLoad);
+            context.QueueBinding(property, currentValue, subjectToLoad);
         }
 
         context.AddSubject(resolvedNodeId, subjectToLoad);
@@ -575,6 +579,9 @@ internal sealed class OpcUaSubjectLoader
                 continue;
             }
 
+            // Read before the children, so that a write in between shows up as a changed value.
+            var currentValue = property.GetValue();
+
             // Read from the current registration: a detach clears the children of this one for good.
             if (property.Reference.TryGetRegisteredProperty()?.Children is not { } existingChildren)
             {
@@ -596,7 +603,7 @@ internal sealed class OpcUaSubjectLoader
                 container = DefaultSubjectFactory.Instance.CreateSubjectCollection(property.Type, containerChildren.Select(child => child.Subject));
             }
 
-            context.QueueBinding(property, container);
+            context.QueueBinding(property, currentValue, container);
             children.AddRange(containerChildren);
         }
     }

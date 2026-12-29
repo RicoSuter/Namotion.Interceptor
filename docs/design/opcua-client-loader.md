@@ -24,15 +24,21 @@ Re-keying the link to the parent that finally binds the subject was implemented 
 
 ## The commit order is load-bearing
 
-`Commit` applies claims before bindings, so an observer that sees a new child appear finds that child's leaves already source-owned, and applies bindings deepest level first, so a subject becomes reachable from the root only once its own subtree is bound. Neither order is an implementation detail to be reversed. The one mutation that cannot be deferred is the creation of dynamic properties and attributes, because the registry has to hand back the property that is then browsed and monitored.
+`Commit` applies claims before bindings, so an observer that sees a new child appear finds that child's leaves already source-owned, and applies bindings deepest level first, so a subject becomes reachable from the root only once its own subtree is bound. Neither order is an implementation detail to be reversed.
+
+A binding is computed from the children that discovery read, which can be long before the commit. `Commit` therefore compares the property with the value it had before that read and skips the binding when the application has set another one. The comparison and the write are not atomic: the lifecycle lock cannot span them, because interceptors and observers of the write run application code, and it would not help either, since a property is written before the lifecycle lock is taken. What remains is a write of the application within that single property write.
+
+The one mutation that cannot be deferred is the creation of dynamic properties and attributes, because the registry has to hand back the property that is then browsed and monitored.
 
 ## Rollback sheds what nothing references
 
 `OpcUaLoadContext.Dispose` keeps a reference count guard even though deferring the bindings means a staged subject normally has no references left on the failure path. Removing the link from a subject that a property still points at would break a graph invariant rather than restore one: the subject would be evicted from the registry while the model still referenced it, the next load would reuse it from `RegisteredSubjectProperty.Children` without re-staging it, and the loader would then skip it as unregistered, leaving the subtree unmonitored for good.
 
-The same applies after a commit, which leaves a staged subject unreferenced when the application detached its discovering parent during the load. Such a subject no longer reaches the registry through that parent, so removing the link would leave it registered for good. `Dispose` links it to the root context first and detaches it through that.
+The same applies after a commit, which leaves a staged subject unreferenced when the application detached its discovering parent or set the property it was meant for during the load. A subject of a detached parent no longer reaches the registry through that parent, so removing the link would leave it registered for good. `Dispose` links it to the root context first and detaches it through that.
 
 A staged subject of a detached parent must not be bound to another parent that refers to the same node either: it is still attached through the dead link, so the binding would not attach it, and it would stay unregistered in the model. `Commit` throws in that case, and the repeated load no longer sees the detached parent.
+
+The reference count is checked under the lifecycle lock that also covers the removal, since the application can attach a staged subject again at any time once it was bound.
 
 `Dispose` walks the staged subjects deepest first because a nested one reaches the lifecycle interceptor through its parent's fallback chain, so removing the parent's link first would cut the child off from the handler that has to see its detach.
 

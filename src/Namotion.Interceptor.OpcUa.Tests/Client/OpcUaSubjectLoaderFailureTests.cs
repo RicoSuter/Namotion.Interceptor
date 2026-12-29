@@ -7,6 +7,7 @@ using Namotion.Interceptor.OpcUa.Attributes;
 using Namotion.Interceptor.OpcUa.Client;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
 using Opc.Ua;
@@ -62,23 +63,16 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
             boundValue = value;
             boundWrites.Add(value);
         });
-        var throwing = registeredSubject.AddProperty("Throwing", typeof(int), _ => 0,
+        var throwing = registeredSubject.AddProperty("Throwing", typeof(string), _ => null,
             (_, _) => throw new InvalidOperationException("Setter failure aborts Commit."));
 
         Assert.True(source.Ownership.ClaimSource(preOwned.Reference));
 
-        var mockSession = CreateMockSession();
-        using var context = new OpcUaLoadContext(
-            mockSession.Object,
-            source,
-            BaseConfiguration,
-            NullLogger<OpcUaSubjectClientSource>.Instance,
-            CancellationToken.None);
-
+        using var context = CreateLoadContext(source);
         context.QueueClaim(preOwned.Reference, new NodeId(9001, 2));
         context.QueueClaim(newlyClaimed.Reference, new NodeId(9002, 2));
-        context.QueueBinding(throwing, 42);
-        context.QueueBinding(bound, "after");
+        context.QueueBinding(throwing, null, "value");
+        context.QueueBinding(bound, "before", "after");
 
         // Act & Assert
         Assert.Throws<InvalidOperationException>(() => context.Commit());
@@ -89,6 +83,57 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
         Assert.False(source.TryGetNodeId(newlyClaimed.Reference, out _));
         Assert.Empty(context.MonitoredItems);
         Assert.Equal(["after", "before"], boundWrites);
+    }
+
+    [Fact]
+    public void WhenCommitFailsAfterTheApplicationSetABoundProperty_ThenItsValueIsKept()
+    {
+        // Arrange: the application sets "Bound" after the commit bound it and before "Throwing" aborts the commit.
+        var (_, source, subject) = CreateFixture();
+        var registeredSubject = subject.TryGetRegisteredSubject()!;
+        object? value = "before";
+        var property = registeredSubject.AddProperty("Bound", typeof(string), _ => value, (_, newValue) => value = newValue);
+        var throwing = registeredSubject.AddProperty("Throwing", typeof(string), _ => null, (_, _) =>
+        {
+            value = "application";
+            throw new InvalidOperationException("Setter failure aborts Commit.");
+        });
+        using var context = CreateLoadContext(source);
+        context.QueueBinding(throwing, null, "value");
+        context.QueueBinding(property, "before", "after");
+
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => context.Commit());
+        Assert.Equal("application", value);
+    }
+
+    [Fact]
+    public void WhenCommitFailsAfterSeveralBindings_ThenTheyAreRestoredInReverseOrder()
+    {
+        // Arrange
+        var (_, source, subject) = CreateFixture();
+        var registeredSubject = subject.TryGetRegisteredSubject()!;
+        var writes = new List<string>();
+        var throwing = registeredSubject.AddProperty("Throwing", typeof(string), _ => null,
+            (_, _) => throw new InvalidOperationException("Setter failure aborts Commit."));
+        using var context = CreateLoadContext(source);
+        context.QueueBinding(throwing, null, "value");
+        context.QueueBinding(AddRecordingProperty("Second"), "before", "after");
+        context.QueueBinding(AddRecordingProperty("First"), "before", "after");
+
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => context.Commit());
+        Assert.Equal(["First after", "Second after", "Second before", "First before"], writes);
+
+        RegisteredSubjectProperty AddRecordingProperty(string name)
+        {
+            object? value = "before";
+            return registeredSubject.AddProperty(name, typeof(string), _ => value, (_, newValue) =>
+            {
+                value = newValue;
+                writes.Add($"{name} {newValue}");
+            });
+        }
     }
 
     [Fact]
@@ -238,6 +283,118 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
         var extra = (IInterceptorSubject)inner.TryGetRegisteredSubject()!.Properties.Single(property => property.Name == "Extra").GetValue()!;
         Assert.NotNull(extra.TryGetRegisteredSubject());
         AssertMonitoredAndClaimed(source, monitoredItems, levelId);
+    }
+
+    [Fact]
+    public async Task WhenTheParentThatFoundASharedNodeIsDetachedDuringTheCommit_ThenTheLoadFailsAndIsRolledBack()
+    {
+        // Arrange: Sensor and Status are bound by the first load. On the reload both refer to the node Extra, which
+        // Sensor finds first, and the application removes Sensor when Extra is bound to Status.
+        var extraId = new NodeId(2003, 2);
+        var subjectFactory = new RecordingOpcUaSubjectFactory();
+        var (loader, _, subject) = CreateFixture(subjectFactory);
+        var rootNode = CreateObjectReferenceDescription("Root", RootId);
+        var tree = new Dictionary<NodeId, ReferenceDescription[]>
+        {
+            [RootId] =
+            [
+                CreateObjectReferenceDescription("Sensor", SensorId),
+                CreateObjectReferenceDescription("Status", StatusId)
+            ]
+        };
+        var mockSession = CreateMockSession();
+        SetupBrowseAsync(mockSession, tree);
+        await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
+
+        var sensorProperty = subject.TryGetRegisteredSubject()!.TryGetProperty("Sensor")!;
+        var status = (IInterceptorSubject)subject.TryGetRegisteredSubject()!.TryGetProperty("Status")!.GetValue()!;
+        object? extraOfStatus = null;
+        status.TryGetRegisteredSubject()!.AddProperty(
+            "Extra",
+            typeof(DynamicSubject),
+            _ => extraOfStatus,
+            (_, value) =>
+            {
+                extraOfStatus = value;
+                if (value is not null)
+                {
+                    sensorProperty.SetValue(null);
+                }
+            },
+            new OpcUaNodeAttribute("Extra"));
+        tree[SensorId] = [CreateObjectReferenceDescription("Extra", extraId)];
+        tree[StatusId] = [CreateObjectReferenceDescription("Extra", extraId)];
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None));
+        Assert.Null(extraOfStatus);
+        Assert.DoesNotContain(
+            subjectFactory.GetCreatedSubject("Extra"),
+            subject.Context.TryGetService<ISubjectRegistry>()!.KnownSubjects.Keys);
+    }
+
+    [Fact]
+    public async Task WhenTheApplicationSetsAReferenceWhileItsNewSubtreeIsLoaded_ThenNothingOfTheSubtreeStaysRegistered()
+    {
+        // Arrange: Sensor and its child Status are staged when the application sets Sensor itself.
+        var subjectFactory = new RecordingOpcUaSubjectFactory();
+        var (loader, source, subject) = CreateFixture(subjectFactory);
+        var applicationSensor = new DynamicSubject();
+        var mockSession = CreateMockSession();
+        SetupBrowseAsync(mockSession, SensorTree, failWhile: nodeId =>
+        {
+            if (nodeId == StatusId)
+            {
+                subject.TryGetRegisteredSubject()!.TryGetProperty("Sensor")!.SetValue(applicationSensor);
+            }
+            return false;
+        });
+        SetupReadAsync(mockSession, SensorTreeDataTypes);
+
+        // Act
+        var monitoredItems = await loader.LoadSubjectAsync(
+            subject, CreateObjectReferenceDescription("Root", RootId), mockSession.Object, CancellationToken.None);
+
+        // Assert
+        AssertMonitoredAndClaimed(source, monitoredItems, TemperatureId);
+        Assert.Same(applicationSensor, subject.TryGetRegisteredSubject()!.TryGetProperty("Sensor")!.GetValue());
+        Assert.Equal(
+            new HashSet<IInterceptorSubject> { subject, applicationSensor },
+            subject.Context.TryGetService<ISubjectRegistry>()!.KnownSubjects.Keys.ToHashSet());
+    }
+
+    [Fact]
+    public void WhenTheApplicationAttachesAStagedSubjectWhileTheLoadIsDisposed_ThenItStaysRegistered()
+    {
+        // Arrange: the attach of the subject before it in the collection holds the lifecycle lock until the disposal
+        // waits for it.
+        var (_, source, subject) = CreateFixture();
+        object? items = null;
+        var property = subject.TryGetRegisteredSubject()!.AddProperty(
+            "Items", typeof(DynamicSubject[]), _ => items, (_, value) => items = value);
+        var staged = new DynamicSubject();
+        var other = new DynamicSubject();
+        var context = CreateLoadContext(source);
+        context.RegisterStagedSubject(staged, subject.Context);
+
+        var disposal = new Thread(context.Dispose) { IsBackground = true };
+        subject.Context.TryGetLifecycleInterceptor()!.SubjectAttached += change =>
+        {
+            if (ReferenceEquals(change.Subject, other))
+            {
+                disposal.Start();
+                Assert.True(SpinWait.SpinUntil(
+                    () => (disposal.ThreadState & ThreadState.WaitSleepJoin) != 0, TestTimeouts.Default));
+            }
+        };
+
+        // Act
+        property.SetValue(new[] { other, staged });
+        Assert.True(disposal.Join(TestTimeouts.Default));
+
+        // Assert
+        Assert.NotNull(staged.TryGetRegisteredSubject());
     }
 
     [Fact]
@@ -1049,6 +1206,9 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
     /// A dynamic root with dynamic properties enabled on a context that publishes property changes,
     /// with the source built over it.
     /// </summary>
+    private OpcUaLoadContext CreateLoadContext(OpcUaSubjectClientSource source) =>
+        new(CreateMockSession().Object, source, BaseConfiguration, NullLogger.Instance, CancellationToken.None);
+
     private (OpcUaSubjectLoader Loader, OpcUaSubjectClientSource Source, IInterceptorSubject Subject) CreateFixture(
         OpcUaSubjectFactory? subjectFactory = null)
     {

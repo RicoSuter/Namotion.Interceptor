@@ -219,12 +219,13 @@ internal static class OpcUaSessionExtensions
         // more continuation points than the server's quota allows, which a same-size retry would
         // repeat forever, so shrinking the batch is what makes it converge. Reachable whenever the
         // quota cap is skipped (maxReferencesPerNode 0) against a server that pages anyway, or when
-        // a server under-reports or dynamically shrinks its quota.
-        if (count > 1 && HasNoContinuationPointsStatus(response.Results, count))
+        // a server under-reports or dynamically shrinks its quota. Missing results are handled the
+        // same way, because a server can cap them without reporting a limit.
+        if (count > 1 && (response.Results.Count < count || HasNoContinuationPointsStatus(response.Results, count)))
         {
             logger.LogWarning(
-                "BrowseAsync exhausted the server's continuation points for a batch of {Count} nodes ({StatusCode}). Splitting into smaller batches.",
-                count, (StatusCode)StatusCodes.BadNoContinuationPoints);
+                "BrowseAsync returned {Actual} results for a batch of {Count} nodes or exhausted the server's continuation points. Splitting into smaller batches.",
+                response.Results.Count, count);
 
             // The points the server did issue must go back before retrying, otherwise this attempt
             // keeps holding quota that the smaller batches then fail to obtain.

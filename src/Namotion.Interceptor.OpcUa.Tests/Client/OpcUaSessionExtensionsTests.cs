@@ -266,12 +266,69 @@ public class OpcUaSessionExtensionsTests
     }
 
     [Fact]
-    public async Task WhenBrowseReturnsFewerResultsThanRequested_ThenThrowsTransientServiceException()
+    public async Task WhenTheServerCapsTheBrowseResultsWithoutReportingALimit_ThenTheBatchIsSplitUntilTheyFit()
     {
-        // Arrange: two nodes requested but the server returns only one BrowseResult. The missing
-        // node must surface as a transient failure so the load retries, rather than silently
+        // Arrange: every response has at most two results, and every result a continuation point. The points of a
+        // response that is not used must be released.
+        NodeId[] nodeIds = [new(1001, 2), new(1002, 2), new(1003, 2), new(1004, 2), new(1005, 2)];
+        var pendingPoints = new List<uint>();
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        mockSession
+            .Setup(s => s.BrowseAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<ViewDescription>(),
+                It.IsAny<uint>(),
+                It.IsAny<BrowseDescriptionCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RequestHeader _, ViewDescription _, uint _, BrowseDescriptionCollection descriptions, CancellationToken _) =>
+            {
+                var results = new BrowseResultCollection();
+                foreach (var description in descriptions.Take(2))
+                {
+                    var identifier = (uint)description.NodeId.Identifier;
+                    pendingPoints.Add(identifier);
+                    results.Add(new BrowseResult { References = [], ContinuationPoint = BitConverter.GetBytes(identifier) });
+                }
+                return new BrowseResponse { Results = results, DiagnosticInfos = [] };
+            });
+        mockSession
+            .Setup(s => s.BrowseNextAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<bool>(),
+                It.IsAny<ByteStringCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RequestHeader _, bool isRelease, ByteStringCollection points, CancellationToken _) =>
+            {
+                var results = new BrowseResultCollection();
+                foreach (var point in points)
+                {
+                    var identifier = BitConverter.ToUInt32(point);
+                    Assert.True(pendingPoints.Remove(identifier));
+                    results.Add(new BrowseResult
+                    {
+                        References = isRelease
+                            ? []
+                            : [new ReferenceDescription { BrowseName = new QualifiedName($"Child{identifier}") }]
+                    });
+                }
+                return new BrowseNextResponse { Results = results, DiagnosticInfos = [] };
+            });
+
+        // Act
+        var result = await mockSession.Object.BrowseNodesAsync(
+            nodeIds, maxReferencesPerNode: 0, maxContinuationRounds: 100, NullLogger.Instance, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(nodeIds, result.Keys.Order());
+        Assert.All(result, entry => Assert.Equal($"Child{entry.Key.Identifier}", Assert.Single(entry.Value).BrowseName.Name));
+        Assert.Empty(pendingPoints);
+    }
+
+    [Fact]
+    public async Task WhenBrowseReturnsNoResultForASingleNode_ThenThrowsTransientServiceException()
+    {
+        // Arrange: the missing node must surface as a transient failure so the load retries, rather than silently
         // loading that subject with zero children.
-        var returnedNodeId = new NodeId(1001, 2);
         var missingNodeId = new NodeId(1002, 2);
         var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
         mockSession
@@ -283,14 +340,14 @@ public class OpcUaSessionExtensionsTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new BrowseResponse
             {
-                Results = [new BrowseResult { References = [] }],
+                Results = [],
                 DiagnosticInfos = []
             });
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<OpcUaTransientServiceException>(() =>
             mockSession.Object.BrowseNodesAsync(
-                [returnedNodeId, missingNodeId],
+                [missingNodeId],
                 maxReferencesPerNode: 1000,
                 maxContinuationRounds: 100,
                 NullLogger<OpcUaSessionExtensionsTests>.Instance,
@@ -536,6 +593,71 @@ public class OpcUaSessionExtensionsTests
                 CancellationToken.None));
 
         Assert.Equal([continuationToken], releasedTokens);
+    }
+
+    [Fact]
+    public async Task WhenBrowseNextThrows_ThenTheContinuationPointsOfThisAndTheNextRoundAreReleased()
+    {
+        // Arrange: BrowseNext accepts one point per call, so the first is already exchanged for one of the next round
+        // when the call for the second one fails.
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        mockSession
+            .Setup(s => s.BrowseAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<ViewDescription>(),
+                It.IsAny<uint>(),
+                It.IsAny<BrowseDescriptionCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new BrowseResponse
+            {
+                Results =
+                [
+                    new BrowseResult { References = [], ContinuationPoint = [0x01] },
+                    new BrowseResult { References = [], ContinuationPoint = [0x02] }
+                ],
+                DiagnosticInfos = []
+            });
+
+        var releasedPoints = new List<byte>();
+        mockSession
+            .Setup(s => s.BrowseNextAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<bool>(),
+                It.IsAny<ByteStringCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RequestHeader _, bool isRelease, ByteStringCollection points, CancellationToken _) =>
+            {
+                if (isRelease)
+                {
+                    releasedPoints.AddRange(points.Select(point => point[0]));
+                    return new BrowseNextResponse { Results = [], DiagnosticInfos = [] };
+                }
+
+                if (points.Count > 1)
+                {
+                    throw new ServiceResultException(StatusCodes.BadTooManyOperations);
+                }
+
+                return points[0][0] == 0x01
+                    ? new BrowseNextResponse
+                    {
+                        Results = [new BrowseResult { References = [], ContinuationPoint = [0x03] }],
+                        DiagnosticInfos = []
+                    }
+                    : throw new ServiceResultException(StatusCodes.BadConnectionClosed);
+            });
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ServiceResultException>(() =>
+            mockSession.Object.BrowseNodesAsync(
+                [new NodeId(1001, 2), new NodeId(1002, 2)],
+                maxReferencesPerNode: 0,
+                maxContinuationRounds: 100,
+                NullLogger<OpcUaSessionExtensionsTests>.Instance,
+                CancellationToken.None));
+
+        Assert.Contains((byte)0x02, releasedPoints);
+        Assert.Contains((byte)0x03, releasedPoints);
     }
 
     [Theory]

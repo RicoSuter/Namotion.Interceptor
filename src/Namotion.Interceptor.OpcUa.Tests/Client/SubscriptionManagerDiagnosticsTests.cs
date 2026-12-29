@@ -771,7 +771,6 @@ public class SubscriptionManagerDiagnosticsTests
         var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
         subscription.AddItem(monitoredItem);
         manager.TrackMonitoredItem(monitoredItem);
-
         return monitoredItem.ClientHandle;
     }
 
