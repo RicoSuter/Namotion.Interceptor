@@ -146,7 +146,7 @@ public static class SubjectPathResolverScopeExtensions
         IUserPermissions permissions)
     {
         var property = resolver.ResolveScopedDisplayableProperty(path, PathStyle.Canonical, from, permissions);
-        return property is not null && permissions.CanRead(property) ? property : null;
+        return property is not null && resolver.CanRead(property, permissions) ? property : null;
     }
 
     /// <summary>

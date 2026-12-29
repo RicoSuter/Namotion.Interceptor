@@ -158,6 +158,36 @@ public class MarkdownReadAccessTests
         Assert.Equal("State: busy at 1.23 kW, other: Cannot resolve map: missing", GetLastLine(evaluatedUnrestricted));
     }
 
+    [Theory]
+    [InlineData("Text {{ meter/Power | raw }}.")]
+    [InlineData("<b title=\"Power {{ meter/Power | raw }}\">Text</b>")]
+    [InlineData("<p>Never closed {{ meter/Power | raw }}")]
+    public async Task WhenTwoViewersShareTheBlocksOfAPage_ThenEachIsShownOnlyTheValuesItMayRead(string content)
+    {
+        // Arrange
+        var (_, page) = await AddPageAsync(content);
+
+        // Act
+        var segments = MarkdownMarkup.GetRenderSegments(page.Children);
+        var (readable, readableFrames) = Show(FixedPermissions.Unrestricted);
+        var (hidden, hiddenFrames) = Show(FixedPermissions.DenyAll);
+
+        // Assert
+        Assert.Contains("1234.5", readable);
+        Assert.DoesNotContain("1234.5", hidden);
+        Assert.DoesNotContain("1234.5", hiddenFrames);
+        Assert.Equal(readableFrames.Length == 0, segments.All(segment => segment.Frames.IsDefault));
+
+        (string Markup, string Frames) Show(IUserPermissions permissions)
+        {
+            var values = new MarkdownPathValues();
+            return (
+                string.Concat(segments.Select(segment => segment.GetMarkup(null, permissions, values))),
+                string.Concat(segments.Where(segment => !segment.Frames.IsDefault).SelectMany(segment => segment.Frames)
+                    .Where(frame => !frame.Parts.IsDefault).Select(frame => frame.GetText(null, permissions, values))));
+        }
+    }
+
     [Fact]
     public async Task WhenTheViewerMayNotReadTheProperty_ThenTheShownTextStaysEmptyAfterTheValueChanges()
     {

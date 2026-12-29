@@ -5,6 +5,7 @@
 @using HomeBlaze.Components.Abstractions.Attributes
 @using HomeBlaze.Storage
 @using HomeBlaze.Storage.Files
+@using MudBlazor
 @using Namotion.Interceptor
 
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(JsonFile))]
@@ -12,11 +13,20 @@
 
 @inject IUserPermissions Permissions
 
-<DisposeAwareCodeEditor @ref="_editor"
-    Id="json-editor"
-    CssClass="monaco-editor-container"
-    ConstructionOptions="GetEditorOptions"
-    OnDidChangeModelContent="OnContentChanged" />
+@* The editor takes its text once, when it is created, so one shown before the file was read would stay empty, and saving
+   it would empty the file. *@
+@if (!_isLoaded)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <DisposeAwareCodeEditor @ref="_editor"
+        Id="json-editor"
+        CssClass="monaco-editor-container"
+        ConstructionOptions="GetEditorOptions"
+        OnDidChangeModelContent="OnContentChanged" />
+}
 
 <style>
     .monaco-editor-container {
@@ -34,6 +44,7 @@
 
     private JsonFile? File => Subject as JsonFile;
     private DisposeAwareCodeEditor? _editor;
+    private bool _isLoaded;
     private string _originalContent = string.Empty;
     private string _currentContent = string.Empty;
 
@@ -62,6 +73,7 @@
         {
             _originalContent = await ReadTextAsync(File);
             _currentContent = _originalContent;
+            _isLoaded = true;
         }
     }
 

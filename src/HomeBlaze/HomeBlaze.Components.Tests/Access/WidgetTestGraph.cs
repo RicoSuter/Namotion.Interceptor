@@ -1,6 +1,7 @@
 using Bunit;
 using HomeBlaze.Abstractions.Devices.Locks;
 using HomeBlaze.Abstractions.Sensors;
+using HomeBlaze.Authorization;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Controls;
@@ -43,6 +44,7 @@ public sealed class WidgetTestGraph : IAsyncDisposable
         var subjectServices = new ServiceCollection();
         subjectServices.AddSingleton(Context);
         subjectServices.AddSingleton(PathResolver);
+        subjectServices.AddSingleton(_ => new AuthorizationService(Context, () => rootManager?.Root));
         subjectServices.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         _subjectServices = subjectServices.BuildServiceProvider();
 

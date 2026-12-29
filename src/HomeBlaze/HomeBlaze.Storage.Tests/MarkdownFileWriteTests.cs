@@ -1121,6 +1121,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Switch Path=motor/IsAtTargetSpeed\n::", "Only layout blocks can be added")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Slider Path=motor/TargetSpeed\n::", "Only layout blocks can be added")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.OperationButton Path=motor/EmergencyStop\n::", "Only layout blocks can be added")]
+    [InlineData("Some text.", "Speed {{ fast/Value }}.\n\n:: HomeBlaze.Components.CalculatedValue#fast Expression=\"motor/CurrentSpeed * 2\" Unit=Hertz\n::", "Only layout blocks can be added")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.SubjectTable Source=motor\n::: Column Property=CurrentSpeed Map=missing\n:::\n::", "leads to no existing subject")]
     public async Task WhenAPageEditChangesAnythingElse_ThenItIsRejected(string oldText, string newText, string expectedMessage)
     {

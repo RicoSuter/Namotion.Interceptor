@@ -274,7 +274,7 @@ foreach (var plugin in result.LoadedPlugins)
 }
 ```
 
-If the package does not contain a `plugin.json`, `PluginManifest` is `null`. If the file exists but is malformed JSON, it is silently ignored and `PluginManifest` is `null`.
+If the package does not contain a `plugin.json`, `PluginManifest` is `null`. If the file exists but does not hold a valid JSON object, it is silently ignored and `PluginManifest` is `null`.
 
 ## Feeds and Authentication
 
