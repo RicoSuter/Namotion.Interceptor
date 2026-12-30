@@ -155,10 +155,9 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
                 var resolved = ResolveInternal(registry, root, path[1..], style, buffer);
                 cached = (version, resolved, buffer?.Release(cached.Route));
 
-                // No clear follows for a subject outside the graph, which only a property without interception returns, and such
-                // a property makes the route unbounded. A lookup on another route would only make a derived getter depend on
-                // the parents of the result.
-                if (resolved is null || cached.Route is { IsUnbounded: false } || registry?.TryGetRegisteredSubject(resolved) is not null)
+                // No clear follows for a subject outside the graph, such as one that was added to a dictionary in place or whose
+                // write was undone before it was attached.
+                if (resolved is null || IsInGraph(resolved, registry))
                     AddToCache(_resolveCache, key, cached, version, registry);
             }
 
@@ -358,6 +357,21 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         _canonicalPathsCache.Clear();
         _resolveCache.Clear();
         _pathsVersion.Value = version;
+    }
+
+    // Hidden from a derived getter, which would otherwise depend on the parents of what it resolves.
+    private static bool IsInGraph(IInterceptorSubject subject, ISubjectRegistry? registry)
+    {
+        var observer = PropertyAccessObservation.ReadObserver;
+        PropertyAccessObservation.ReadObserver = null;
+        try
+        {
+            return registry?.TryGetRegisteredSubject(subject) is not null;
+        }
+        finally
+        {
+            PropertyAccessObservation.ReadObserver = observer;
+        }
     }
 
     // An entry computed before a change may be added after the change cleared the cache, and would then keep the subjects

@@ -27,12 +27,14 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
         var reference = RemoveChildAndReadItsPath(root);
 
         // Assert
-        await AssertCollectedAsync([reference]);
+        await AssertCollectedAsync(reference);
         GC.KeepAlive(root);
     }
 
-    [Fact]
-    public async Task WhenASubjectIsRemovedRightAfterTheVersionIsComparedForItsPath_ThenTheSubjectIsCollected()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenASubjectIsRemovedRightAfterTheVersionIsCompared_ThenTheSubjectIsCollected(bool isResolved)
     {
         // Arrange
         var registry = new CallbackRegistry(Context.GetService<ISubjectRegistry>());
@@ -42,10 +44,16 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
         var resolver = AddResolver(registryContext, root);
 
         // Act
-        var reference = RemoveItemAfterVersionRead(root, registry, resolver);
+        var reference = RemoveItemAfterVersionRead(root, registry, item =>
+        {
+            if (isResolved)
+                Assert.Same(item, resolver.ResolveSubject("/Items[a]", PathStyle.Canonical));
+            else
+                Assert.Equal("/Items[a]", resolver.GetPath(item, PathStyle.Canonical));
+        });
 
         // Assert
-        await AssertCollectedAsync([reference]);
+        await AssertCollectedAsync(reference);
         GC.KeepAlive(root);
         GC.KeepAlive(resolver);
     }
@@ -53,18 +61,23 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task WhenASubjectIsRemovedWhileAPathResolvesToIt_ThenTheSubjectIsCollected(bool isRecorded)
+    public async Task WhenASubjectIsRemovedWhileItIsLookedUp_ThenTheSubjectIsCollected(bool isResolved)
     {
         // Arrange
         var root = new TestContainerWithCallbackKeys(Context);
         RootManager.Root = root;
-        var recorder = isRecorded ? new DiscardingRecorder() : null;
 
         // Act
-        var reference = RemoveItemDuring(root, item => Assert.Same(item, Resolver.ResolveSubject("/Items[a]", PathStyle.Canonical, null, recorder)));
+        var reference = RemoveItemDuring(root, item =>
+        {
+            if (isResolved)
+                Assert.Same(item, Resolver.ResolveSubject("/Items[a]", PathStyle.Canonical));
+            else
+                Assert.Equal("/Items[a]", Resolver.GetPath(item, PathStyle.Canonical));
+        });
 
         // Assert
-        await AssertCollectedAsync([reference]);
+        await AssertCollectedAsync(reference);
         GC.KeepAlive(root);
     }
 
@@ -85,25 +98,28 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
         var reference = RemoveSecondParentDuringGetPath(root, key, shared);
 
         // Assert
-        await AssertCollectedAsync([reference]);
+        await AssertCollectedAsync(reference);
         Assert.Equal("/Items[a]", Resolver.GetPath(shared, PathStyle.Canonical));
         GC.KeepAlive(root);
     }
 
-    // Nothing intercepts the property, so neither of its changes is a structure change that clears the cache.
-    [Fact]
-    public async Task WhenAPathResolvesToASubjectOutsideTheGraph_ThenItIsNotKept()
+    // Nothing tracks a change of the dictionary itself, so neither of them is a structure change that clears the cache.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenAPathResolvesToASubjectOutsideTheGraph_ThenItIsNotKept(bool isRecorded)
     {
         // Arrange
-        var root = new TestContainerWithPlainProperties(Context);
+        var root = new TestContainer(Context) { Name = "Root" };
         RootManager.Root = root;
+        var recorder = isRecorded ? new DiscardingRecorder() : null;
 
         // Act
-        var reference = ResolvePlainSubject(root);
+        var reference = ResolveSubjectAddedInPlace(root, recorder);
 
         // Assert
-        Assert.Null(Resolver.ResolveSubject("/Plain", PathStyle.Canonical));
-        await AssertCollectedAsync([reference]);
+        Assert.Null(Resolver.ResolveSubject("/Children[a]", PathStyle.Canonical, null, recorder));
+        await AssertCollectedAsync(reference);
         GC.KeepAlive(root);
     }
 
@@ -123,26 +139,26 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
     // The key is formatted after the lookup read the version it starts with, so the next read is the comparison.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference RemoveItemAfterVersionRead(
-        TestContainerWithCallbackKeys root, CallbackRegistry registry, SubjectPathResolver resolver)
+        TestContainerWithCallbackKeys root, CallbackRegistry registry, Action<TestContainer> lookUp)
     {
         var key = new CallbackKey("a");
         var item = new TestContainer { Name = "Item" };
         root.Items = new Dictionary<CallbackKey, TestContainer> { [key] = item };
         key.OnFormat = () => registry.OnVersionRead = () => root.Items = new Dictionary<CallbackKey, TestContainer>();
 
-        Assert.Equal("/Items[a]", resolver.GetPath(item, PathStyle.Canonical));
+        lookUp(item);
         Assert.Empty(root.Items);
         return new WeakReference(item);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private WeakReference ResolvePlainSubject(TestContainerWithPlainProperties root)
+    private WeakReference ResolveSubjectAddedInPlace(TestContainer root, ISubjectPathRecorder? recorder)
     {
-        var subject = new TestContainer { Name = "Plain" };
-        root.Plain = subject;
-        Assert.Same(subject, Resolver.ResolveSubject("/Plain", PathStyle.Canonical));
+        var subject = new TestContainer { Name = "Added" };
+        root.Children.Add("a", subject);
+        Assert.Same(subject, Resolver.ResolveSubject("/Children[a]", PathStyle.Canonical, null, recorder));
 
-        root.Plain = null;
+        root.Children.Remove("a");
         return new WeakReference(subject);
     }
 
@@ -179,18 +195,14 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
         return resolver;
     }
 
-    private static Task AssertCollectedAsync(IEnumerable<WeakReference> references)
-    {
-        var remaining = references.ToList();
-        return AsyncTestHelpers.WaitUntilAsync(() =>
+    private static Task AssertCollectedAsync(WeakReference reference) =>
+        AsyncTestHelpers.WaitUntilAsync(() =>
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
-            remaining.RemoveAll(reference => !reference.IsAlive);
-            return remaining.Count == 0;
-        }, message: "A removed subject was not collected.");
-    }
+            return !reference.IsAlive;
+        }, message: "The removed subject was not collected.");
 
     // Runs the callback once, after the next read of the version took its value.
     private sealed class CallbackRegistry(ISubjectRegistry registry) : ISubjectRegistry
