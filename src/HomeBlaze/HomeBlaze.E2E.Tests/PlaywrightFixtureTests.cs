@@ -76,7 +76,8 @@ public class PlaywrightFixtureTests
         Assert.Equal(
             [
                 "DiscoverableTestDiscovery", "EcowittGatewayDiscovery", "FritzBoxDiscovery", "HueBridgeDiscovery", "MyStromSwitchDiscovery",
-                "NukiBridgeDiscovery", "ShellyBluButtonDiscovery", "ShellyDeviceDiscovery", "SonosHouseholdDiscovery", "UniFiConsoleDiscovery"
+                "NukiBridgeDiscovery", "RtspCameraDiscovery", "ShellyBluButtonDiscovery", "ShellyDeviceDiscovery", "SonosHouseholdDiscovery",
+                "UniFiConsoleDiscovery"
             ],
             discoveries.Select(discovery => discovery.GetType().Name).Order());
     }

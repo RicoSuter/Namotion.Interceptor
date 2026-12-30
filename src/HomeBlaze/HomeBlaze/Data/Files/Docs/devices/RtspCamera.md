@@ -14,14 +14,25 @@ A camera needs to send its video over RTSP in the format H.264. HomeBlaze connec
 ## Setup
 
 1. Turn on RTSP in the app or on the web page of the camera. Some cameras ask for a separate account for it, see [Addresses](#addresses).
-2. In HomeBlaze, create an **RTSP camera** from the group **Cameras**.
-3. Enter the stream address and the username and password of the camera.
-4. Select **Test**. It takes a picture with the entered values and shows it, or says what is wrong. The picture comes only from the stream that **Image resolution** names, so the other address is not tested. It is optional and changes nothing in HomeBlaze.
-5. Select **Create**.
+2. In HomeBlaze, open the create dialog. Pick the camera on the **Discover** page, or an **RTSP camera** from the group **Cameras** when it is not listed there, see [Discovery](#discovery).
+3. Enter the username and password of the camera.
+4. For a camera from the Discover page, select **Read addresses**, which fills in the stream addresses. Otherwise enter them by hand, see [Addresses](#addresses).
+5. Select **Test**. It takes a picture with the entered values and shows it, or says what is wrong. The picture comes only from the stream that **Image resolution** names, so the other address is not tested. It is optional and changes nothing in HomeBlaze.
+6. Select **Create**.
 
 Give the camera a fixed IP address in your router, so that its stream address stays the same.
 
-To change a camera, open its edit dialog. An empty password field keeps the stored password, and **Test** then uses the stored one. When an address changes to another host, enter the password again, so that the stored one is not sent to another device. Without a username, the stored password is removed then.
+To change a camera, open its edit dialog. An empty password field keeps the stored password, and **Read addresses** and **Test** then use the stored one. When an address changes to another host, enter the password again, so that the stored one is not sent to another device. Without a username, the stored password is removed then.
+
+### Discovery
+
+The Discover page of the create dialog finds cameras that support ONVIF, a standard of many brands for cameras in the local network. It asks with a multicast query on UDP port 3702, and lists each camera with the name, the model and the address it answers with. Some cameras need ONVIF to be turned on in their app or on their web page. A camera that is already added is recognized when its `StreamUrl` contains the same IP address. There is one entry for each address, so a recorder with several cameras is listed once.
+
+The query reaches only the network the HomeBlaze host is in. A camera in another network, or HomeBlaze in a container on a bridge network, does not see it. Enter the values by hand then.
+
+**Read addresses** asks the camera over ONVIF for its streams. It takes the H.264 stream with the largest picture as the stream address and the smallest other one of the same lens as the low resolution stream address. It saves nothing, and when it fails, the entered values stay as they are. The password is only sent as a digest, never in readable form, and only the entered or discovered address is contacted, whatever addresses the camera names.
+
+It also works for a camera that was not discovered: enter `rtsp://` and the IP address of the camera as the stream address, and its **ONVIF port**. The port is 2020 for Tapo and often 80 or 8000 for other brands.
 
 ### Addresses
 
@@ -75,6 +86,7 @@ A browser can start a video only with a key frame (also called I-frame). This is
 | `Authentication` | enum | `Digest` | **Authentication**: `Digest` or `Basic`, see [Authentication](#authentication) |
 | `ImageResolution` | enum | `Full` | **Image resolution**: `Full` or `Low`, the stream that pictures are taken from |
 | `StreamIdleTimeout` | TimeSpan | `00:00:10` | **Keep live video open (seconds)**: How long the connection for live video stays open after the last viewer left, so that coming back needs no new connection |
+| `OnvifPort` | integer | | Port of ONVIF on the host of `StreamUrl`, filled in by [Discovery](#discovery). Empty when it is not known. Video and pictures do not need it. |
 
 ```json
 {
@@ -86,7 +98,8 @@ A browser can start a video only with a key frame (also called I-frame). This is
   "password": null,
   "authentication": "Digest",
   "imageResolution": "Full",
-  "streamIdleTimeout": "00:00:10"
+  "streamIdleTimeout": "00:00:10",
+  "onvifPort": 2020
 }
 ```
 
@@ -124,10 +137,12 @@ Messages name only the IP address and port of the camera, never the rest of the 
 
 | Message | Cause and fix |
 |---|---|
-| "... did not answer." | The IP address or port is wrong, the camera is off, or RTSP is not turned on. |
+| "... did not answer." | The IP address or port is wrong, the camera is off, or RTSP is not turned on. For **Read addresses**, ONVIF is not turned on or its port is wrong. |
 | "... stopped sending video." | The camera restarted, was turned off or lost its connection to the network. HomeBlaze connects again as long as somebody watches. |
 | "... refused the login." | The username or password is wrong or missing. Many cameras use a separate account for RTSP, not the login of the app. |
 | "... offers only basic authentication. ..." | To allow it, set **Authentication** of the camera in HomeBlaze to **Basic**. The password is then sent in readable form, see [Authentication](#authentication). |
-| "... answered with error 404." | The path of the address, the part after the port, is wrong. |
+| "... answered with error 404." | The path of the address, the part after the port, is wrong. For **Read addresses**, the port is not the one of ONVIF. |
+| "... offers its video only in H.265. ...", "... names no stream in H.264." | **Read addresses** found no stream that HomeBlaze can use. See [Video Format](#video-format). |
+| "... sent an address that cannot be used." | The camera answered **Read addresses** with an address that is not an RTSP address. Enter the addresses by hand. |
 | "... sends H.265. Only H.264 is supported: ..." | See [Video Format](#video-format). |
 | "... sent no complete picture within 15 seconds." | The connection is slow, or the camera sends full pictures too rarely. Set the interval of key frames (also called I-frames) of the camera to a few seconds, or use the low resolution stream. |

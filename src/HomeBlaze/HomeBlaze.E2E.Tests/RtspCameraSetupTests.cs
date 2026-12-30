@@ -1,5 +1,8 @@
+using System.Net;
+using HomeBlaze.Abstractions.Discovery;
 using HomeBlaze.Cameras.Abstractions.Video;
 using HomeBlaze.E2E.Tests.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Namotion.Devices.RtspCameras;
 using Namotion.Devices.RtspCameras.Tests.Testing;
@@ -73,7 +76,7 @@ public class RtspCameraSetupTests
         await FillConnectionAsync(dialog, server, "wrong-password");
 
         // A screen reader announces only what appears in a region that is already there.
-        var announced = dialog.Locator("[aria-live='polite']");
+        var announced = dialog.Locator("[aria-live='polite'][data-testid='camera-test-status']");
         await Assertions.Expect(announced).ToHaveCountAsync(1);
 
         // Act
@@ -366,7 +369,7 @@ public class RtspCameraSetupTests
         await page.SetViewportSizeAsync(width, height);
 
         // Assert
-        await ExpectToFitAsync();
+        await ExpectToFitAsync(page, width);
         await SaveScreenshotAsync(page, $"{width}x{height}-form");
 
         // Act
@@ -376,24 +379,219 @@ public class RtspCameraSetupTests
         var picture = dialog.GetByTestId("camera-test-picture");
         await ExpectPictureAsync(picture);
         await Assertions.Expect(picture).ToBeInViewportAsync(new() { Ratio = 1 });
-        await ExpectToFitAsync();
+        await ExpectToFitAsync(page, width);
         await SaveScreenshotAsync(page, $"{width}x{height}-picture");
+    }
 
-        async Task ExpectToFitAsync()
+    [Fact]
+    public async Task WhenDiscoveredCameraIsPicked_ThenItsAddressesAreReadTestedAndCreated()
+    {
+        // Arrange
+        await using var server = CreateServer();
+        await using var onvif = CreateOnvifServer(server);
+        var name = $"Camera{Guid.NewGuid():N}";
+        var page = await _fixture.CreatePageAsync();
+        try
         {
-            var overflow = await page.Locator(".mud-dialog .mud-dialog-content")
-                .EvaluateAsync<int>("element => element.scrollWidth - element.clientWidth");
-            Assert.Equal(0, overflow);
+            // Act
+            var dialog = await PickDiscoveredCameraAsync(page, onvif);
 
-            var frame = await PageGeometry.GetBoxAsync(page.Locator(".mud-dialog"));
-            Assert.InRange(frame.Left, 0, width);
-            Assert.InRange(frame.Right, 0, width);
-            foreach (var button in await page.Locator(".mud-dialog").GetByRole(AriaRole.Button).AllAsync())
-            {
-                var box = await PageGeometry.GetBoxAsync(button);
-                Assert.True(box.Left >= frame.Left && box.Right <= frame.Right, $"The button '{await button.InnerTextAsync()}' sticks out of the dialog.");
-            }
+            // Assert
+            await Assertions.Expect(dialog.GetByTestId("camera-discovered")).ToContainTextAsync("Found Driveway at 127.0.0.1.");
+            await Assertions.Expect(dialog.GetByLabel("Name", new() { Exact = true })).ToHaveValueAsync("Driveway");
+            await Assertions.Expect(dialog.GetByLabel("ONVIF port (optional)", new() { Exact = true })).ToHaveValueAsync($"{onvif.Port}");
+            await Assertions.Expect(StreamAddressField(dialog)).ToHaveValueAsync("");
+            await Assertions.Expect(TestButton(dialog)).ToBeDisabledAsync();
+            Assert.Empty(onvif.ReceivedRequests);
+
+            // Act
+            await page.GetByTestId("create-name-input").FillAsync(name);
+            await FillLoginAsync(dialog, Password);
+            await ReadButton(dialog).ClickAsync();
+
+            // Assert
+            await Assertions.Expect(StreamAddressField(dialog)).ToHaveValueAsync(server.Url.AbsoluteUri);
+            await Assertions.Expect(LowResolutionStreamAddressField(dialog)).ToHaveValueAsync(server.LowResolutionUrl.AbsoluteUri);
+            await Assertions.Expect(dialog.GetByTestId("camera-addresses-read")).ToBeVisibleAsync();
+            Assert.False(File.Exists(_fixture.GetPagePath($"{name}.json")));
+
+            // Act
+            await TestButton(dialog).ClickAsync();
+            await ExpectPictureAsync(dialog.GetByTestId("camera-test-picture"));
+            await SubjectSetupDialogTests.CreateButton(page).ClickAsync();
+
+            // Assert
+            var file = await _fixture.WaitForFileTextAsync(
+                _fixture.GetPagePath($"{name}.json"), text => text.Contains("Driveway"), "The camera was not stored");
+            Assert.Contains($"\"streamUrl\": \"{server.Url}\"", file);
+            Assert.Contains($"\"onvifPort\": {onvif.Port}", file);
+            await Assertions.Expect(dialog.GetByTestId("discovery-row-existing").Filter(new() { HasText = "127.0.0.1" })).ToBeVisibleAsync();
         }
+        finally
+        {
+            await _fixture.DeleteStoredSubjectByNameAsync(name);
+        }
+    }
+
+    [Fact]
+    public async Task WhenAddressesCannotBeRead_ThenTheMessageSaysWhyAndTheTypedValuesStay()
+    {
+        // Arrange
+        await using var server = CreateServer();
+        await using var onvif = CreateOnvifServer(server);
+        var page = await _fixture.CreatePageAsync();
+        var dialog = await OpenCreateDialogAsync(page, "WrongLogin");
+        await dialog.GetByLabel("Name", new() { Exact = true }).FillAsync("Driveway");
+        await StreamAddressField(dialog).FillAsync("rtsp://127.0.0.1/typed");
+        await LowResolutionStreamAddressField(dialog).FillAsync("rtsp://127.0.0.1/typed-low");
+        await FillLoginAsync(dialog, "wrong-password");
+        await Assertions.Expect(ReadButton(dialog)).ToBeDisabledAsync();
+        await dialog.GetByLabel("ONVIF port (optional)", new() { Exact = true }).FillAsync($"{onvif.Port}");
+        await Assertions.Expect(ReadButton(dialog)).ToBeEnabledAsync();
+
+        // Act
+        await ReadButton(dialog).PressAsync("Enter");
+
+        // Assert
+        var error = dialog.GetByTestId("camera-read-error");
+        await Assertions.Expect(error).ToHaveTextAsync($"The camera at 127.0.0.1:{onvif.Port} refused the login. You can also enter the addresses by hand.");
+        await Assertions.Expect(ReadButton(dialog)).ToBeFocusedAsync();
+        await Assertions.Expect(dialog.GetByLabel("Name", new() { Exact = true })).ToHaveValueAsync("Driveway");
+        await Assertions.Expect(StreamAddressField(dialog)).ToHaveValueAsync("rtsp://127.0.0.1/typed");
+        await Assertions.Expect(LowResolutionStreamAddressField(dialog)).ToHaveValueAsync("rtsp://127.0.0.1/typed-low");
+        await Assertions.Expect(dialog.GetByLabel("Username", new() { Exact = true })).ToHaveValueAsync(Username);
+        await Assertions.Expect(dialog.GetByLabel("Password", new() { Exact = true })).ToHaveValueAsync("wrong-password");
+        await Assertions.Expect(SubjectSetupDialogTests.CreateButton(page)).ToBeEnabledAsync();
+        await SaveScreenshotAsync(page, "read-error");
+
+        // Act
+        await dialog.GetByLabel("Password", new() { Exact = true }).FillAsync(Password);
+
+        // Assert
+        await Assertions.Expect(error).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task WhenAddressesOfAnExistingCameraAreRead_ThenTheStoredPasswordIsUsedAndNothingChangesBeforeSaving()
+    {
+        // Arrange
+        await using var server = CreateServer();
+        await using var onvif = CreateOnvifServer(server);
+        await using var stored = await _fixture.AddStoredSubjectAsync<RtspCamera>(camera =>
+        {
+            camera.StreamUrl = "rtsp://127.0.0.1/old";
+            camera.Username = Username;
+            camera.Password = Password;
+        });
+        var (_, dialog) = await OpenEditDialogAsync(stored.Name);
+        await dialog.GetByLabel("ONVIF port (optional)", new() { Exact = true }).FillAsync($"{onvif.Port}");
+
+        // Act
+        await ReadButton(dialog).ClickAsync();
+        await Assertions.Expect(StreamAddressField(dialog)).ToHaveValueAsync(server.Url.AbsoluteUri);
+
+        // Assert
+        Assert.Equal(("rtsp://127.0.0.1/old", null, null), (stored.Subject.StreamUrl, stored.Subject.LowResolutionStreamUrl, stored.Subject.OnvifPort));
+
+        // Act
+        await SaveAsync(dialog);
+
+        // Assert
+        Assert.Equal(
+            (server.Url.AbsoluteUri, server.LowResolutionUrl.AbsoluteUri, onvif.Port),
+            (stored.Subject.StreamUrl, stored.Subject.LowResolutionStreamUrl, stored.Subject.OnvifPort));
+    }
+
+    [Fact]
+    public async Task WhenCameraHasOnlyOneStream_ThenTheMessageSaysSoAndTheTypedLowResolutionAddressStays()
+    {
+        // Arrange
+        await using var onvif = new TestOnvifServer { Profiles = [new("main", "H264", 640, 360, "rtsp://127.0.0.2/live")] };
+        var page = await _fixture.CreatePageAsync();
+        var dialog = await PickDiscoveredCameraAsync(page, onvif);
+        await LowResolutionStreamAddressField(dialog).FillAsync("rtsp://127.0.0.1/typed-low");
+
+        // Act
+        await ReadButton(dialog).ClickAsync();
+
+        // Assert
+        await Assertions.Expect(dialog.GetByTestId("camera-addresses-read")).ToHaveTextAsync(
+            "The stream address comes from the camera, which names no other stream of this video in H.264. Select Test to see its picture.");
+        await Assertions.Expect(StreamAddressField(dialog)).ToHaveValueAsync("rtsp://127.0.0.1/live");
+        await Assertions.Expect(LowResolutionStreamAddressField(dialog)).ToHaveValueAsync("rtsp://127.0.0.1/typed-low");
+    }
+
+    [Fact]
+    public async Task WhenFormIsEditedWhileAddressesAreRead_ThenTheReadingIsCanceledAndTheTypedAddressStays()
+    {
+        // Arrange
+        await using var onvif = new TestOnvifServer { Ignores = "GetCapabilities" };
+        var page = await _fixture.CreatePageAsync();
+        var dialog = await OpenCreateDialogAsync(page, "EditedDuringReading");
+        await StreamAddressField(dialog).FillAsync("rtsp://127.0.0.1/typed");
+        await dialog.GetByLabel("ONVIF port (optional)", new() { Exact = true }).FillAsync($"{onvif.Port}");
+        await ReadButton(dialog).ClickAsync();
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Progressbar)).ToBeVisibleAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() => onvif.ReceivedRequests.Count == 1, message: "The camera was not asked");
+
+        // Act
+        await LowResolutionStreamAddressField(dialog).FillAsync("rtsp://127.0.0.1/typed-low");
+
+        // Assert
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Progressbar)).ToHaveCountAsync(0);
+        await Assertions.Expect(StreamAddressField(dialog)).ToHaveValueAsync("rtsp://127.0.0.1/typed");
+        await Assertions.Expect(LowResolutionStreamAddressField(dialog)).ToHaveValueAsync("rtsp://127.0.0.1/typed-low");
+        await Assertions.Expect(dialog.GetByTestId("camera-read-error")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task WhenAddressFieldShowsThatItIsRequired_ThenReadingTheAddressesClearsTheError()
+    {
+        // Arrange
+        await using var server = CreateServer();
+        await using var onvif = CreateOnvifServer(server);
+        var page = await _fixture.CreatePageAsync();
+        var dialog = await PickDiscoveredCameraAsync(page, onvif);
+        var error = dialog.GetByText("The stream address is required.");
+        await StreamAddressField(dialog).FillAsync("rtsp://");
+        await StreamAddressField(dialog).FillAsync("");
+        await StreamAddressField(dialog).BlurAsync();
+        await Assertions.Expect(error).ToBeVisibleAsync();
+        await FillLoginAsync(dialog, Password);
+
+        // Act
+        await ReadButton(dialog).ClickAsync();
+
+        // Assert
+        await Assertions.Expect(StreamAddressField(dialog)).ToHaveValueAsync(server.Url.AbsoluteUri);
+        await Assertions.Expect(error).ToHaveCountAsync(0);
+        await Assertions.Expect(SubjectSetupDialogTests.CreateButton(page)).ToBeEnabledAsync();
+    }
+
+    [Theory]
+    [InlineData(390, 844)]
+    [InlineData(820, 1180)]
+    [InlineData(1440, 900)]
+    public async Task WhenCameraIsDiscoveredOnTheScreenOfADevice_ThenTheDialogFitsWithoutHorizontalScrolling(int width, int height)
+    {
+        // Arrange
+        await using var server = CreateServer();
+        await using var onvif = CreateOnvifServer(server);
+        var page = await _fixture.CreatePageAsync();
+        var dialog = await PickDiscoveredCameraAsync(page, onvif);
+        await page.SetViewportSizeAsync(width, height);
+        await ExpectToFitAsync(page, width);
+        await SaveScreenshotAsync(page, $"{width}x{height}-discovered");
+        await FillLoginAsync(dialog, Password);
+
+        // Act
+        await ReadButton(dialog).ClickAsync();
+
+        // Assert
+        var message = dialog.GetByTestId("camera-addresses-read");
+        await Assertions.Expect(message).ToBeInViewportAsync(new() { Ratio = 1 });
+        await ExpectToFitAsync(page, width);
+        await SaveScreenshotAsync(page, $"{width}x{height}-read");
     }
 
     private static TestRtspServer CreateServer() => new() { Username = Username, Password = Password };
@@ -403,6 +601,25 @@ public class RtspCameraSetupTests
         input.Locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' mud-input-control ')][1]");
 
     private static ILocator SaveButton(ILocator dialog) => dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true });
+
+    /// <summary>The ONVIF services of the camera, which name another host in all addresses.</summary>
+    private static TestOnvifServer CreateOnvifServer(TestRtspServer server) => new()
+    {
+        Username = Username,
+        Password = Password,
+        Profiles =
+        [
+            new("main", "H264", 640, 360, $"rtsp://{TestOnvifServer.AnnouncedHost}:{server.Url.Port}{server.Url.AbsolutePath}"),
+            new("minor", "H264", 320, 180, $"rtsp://{TestOnvifServer.AnnouncedHost}:{server.Url.Port}{server.LowResolutionUrl.AbsolutePath}")
+        ]
+    };
+
+    private static ILocator StreamAddressField(ILocator dialog) => dialog.GetByLabel("Stream address", new() { Exact = true });
+
+    private static ILocator LowResolutionStreamAddressField(ILocator dialog) =>
+        dialog.GetByLabel("Low resolution stream address (optional)", new() { Exact = true });
+
+    private static ILocator ReadButton(ILocator dialog) => dialog.GetByRole(AriaRole.Button, new() { Name = "Read addresses", Exact = true });
 
     private static ILocator TestButton(ILocator dialog) => dialog.GetByRole(AriaRole.Button, new() { Name = "Test", Exact = true });
 
@@ -414,6 +631,25 @@ public class RtspCameraSetupTests
         await Assertions.Expect(SubjectSetupDialogTests.DialogTitle(page)).ToHaveTextAsync("Create RTSP camera");
         await page.GetByTestId("create-name-input").FillAsync(name);
         return SubjectSetupDialogTests.Dialog(page);
+    }
+
+    private async Task<ILocator> PickDiscoveredCameraAsync(IPage page, TestOnvifServer onvif)
+    {
+        var udpDiscovery = (TestUdpDiscovery)_fixture.ServerServices.GetRequiredService<IUdpDiscovery>();
+        udpDiscovery.MulticastAnswers = [new UdpDatagram(onvif.CreateDiscoveryAnswer("Driveway", "Model 1"), IPAddress.Loopback)];
+        try
+        {
+            await SubjectSetupDialogTests.OpenDialogAsync(_fixture, page);
+            var dialog = SubjectSetupDialogTests.Dialog(page);
+            await dialog.GetByTestId("picker-mode-discover").ClickAsync();
+            await dialog.GetByTestId("discovery-row").Filter(new() { HasText = "Model 1, 127.0.0.1" }).ClickAsync();
+            await Assertions.Expect(SubjectSetupDialogTests.DialogTitle(page)).ToHaveTextAsync("Create RTSP camera");
+            return dialog;
+        }
+        finally
+        {
+            udpDiscovery.MulticastAnswers = [];
+        }
     }
 
     private async Task<(IPage Page, ILocator Dialog)> OpenEditDialogAsync(string name)
@@ -456,9 +692,30 @@ public class RtspCameraSetupTests
 
     private static async Task FillConnectionAsync(ILocator dialog, TestRtspServer server, string password)
     {
-        await dialog.GetByLabel("Stream address", new() { Exact = true }).FillAsync(server.Url.ToString());
+        await StreamAddressField(dialog).FillAsync(server.Url.ToString());
+        await FillLoginAsync(dialog, password);
+    }
+
+    private static async Task FillLoginAsync(ILocator dialog, string password)
+    {
         await dialog.GetByLabel("Username", new() { Exact = true }).FillAsync(Username);
         await dialog.GetByLabel("Password", new() { Exact = true }).FillAsync(password);
+    }
+
+    private static async Task ExpectToFitAsync(IPage page, int width)
+    {
+        var overflow = await page.Locator(".mud-dialog .mud-dialog-content")
+            .EvaluateAsync<int>("element => element.scrollWidth - element.clientWidth");
+        Assert.Equal(0, overflow);
+
+        var frame = await PageGeometry.GetBoxAsync(page.Locator(".mud-dialog"));
+        Assert.InRange(frame.Left, 0, width);
+        Assert.InRange(frame.Right, 0, width);
+        foreach (var button in await page.Locator(".mud-dialog").GetByRole(AriaRole.Button).AllAsync())
+        {
+            var box = await PageGeometry.GetBoxAsync(button);
+            Assert.True(box.Left >= frame.Left && box.Right <= frame.Right, $"The button '{await button.InnerTextAsync()}' sticks out of the dialog.");
+        }
     }
 
     internal static async Task ExpectPictureAsync(ILocator picture)
