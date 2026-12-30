@@ -1013,7 +1013,7 @@ public partial class Widget : IConfigurable
 | Service | Purpose |
 |---------|---------|
 | `ISubjectPathResolver` | Resolve subjects, properties and values from paths, also relative to a page, and get the paths of subjects |
-| `SubjectPathResolver` | The same in `HomeBlaze.Services`, with `PathsVersion` for a component that resolves a path in its render. Not for plugins without UI |
+| `SubjectPathResolver` | The same in `HomeBlaze.Services`, with `PathsVersion` for a component that keeps what it resolved instead of resolving it in each render. Not for plugins without UI |
 | `RootManager` | Access root subject |
 | `SubjectTypeRegistry` | Resolve types by name |
 | `ConfigurableSubjectSerializer` | Serialize/deserialize subjects |
@@ -1159,14 +1159,14 @@ Mark only types whose configuration is plain values and that do nothing but show
 
 ### Properties Shown on Pages
 
-A `{{ path }}` expression on a page and a [value widget](../administration/widgets/basics.md#value-widgets) show the value of a property they reach only when the property is displayable: a partial (intercepted) property, a `[Derived]` property or a property with `[State]`, on the class or through an interface. They also show a value whose state metadata has `PublishesChanges = false`, which automations and virtual subjects do not find. An expression shows nothing and a value widget shows a dash for:
+A `{{ path }}` expression on a page and a [value widget](../administration/widgets/basics.md#value-widgets) show the value of a property they reach only when the property is readable (`IsReadable`): a partial (intercepted) property, a `[Derived]` property or a property with `[State]`, on the class or through an interface. They also show a value whose state metadata has `PublishesChanges = false`, which automations and virtual subjects do not find. An expression shows nothing and a value widget shows a dash for:
 
 - A plain property, a public property without `[State]` that is no partial or `[Derived]` property. It is registered too but is no tracked value of the subject and can hold internal data, such as the text an agent is still writing. Mark a computed value that pages should show with `[Derived]`.
 - A default property of an interface without `[State]`, such as `bool? IsDoorClosed => DoorState switch { ... }`, unless it is marked with `[Derived]`. It is no partial property of the class, so it counts as a plain property otherwise.
 - A secret configuration property (`[Configuration(IsSecret = true)]`).
 - A property marked with `[ExcludeFromExpressions]`, for a value that can hold secrets in another form, such as the raw source of a file.
 
-A displayable property whose value type holds a secret configuration member, such as a record with a property marked `[Configuration(IsSecret = true)]`, renders as empty text, since the text of a record shows its members.
+A readable property whose value type holds a secret configuration member, such as a record with a property marked `[Configuration(IsSecret = true)]`, renders as empty text, since the text of a record shows its members.
 
 Every other configuration value of any subject is shown by design, also to an AI agent that reads a page with `ReadEvaluatedContent`, while the MCP tools themselves expose only state. Mark a value that must not appear on a page as secret.
 
