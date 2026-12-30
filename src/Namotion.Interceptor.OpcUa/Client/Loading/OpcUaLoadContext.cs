@@ -29,6 +29,7 @@ internal sealed class OpcUaLoadContext : IDisposable
     private readonly Dictionary<IInterceptorSubject, NodeId> _nodeIdsBySubject = new(ReferenceEqualityComparer.Instance);
     private readonly List<(IInterceptorSubject Subject, PropertyReference Property)> _reusedSubjects = new();
     private readonly List<(IInterceptorSubject Subject, PropertyReference Property)> _sharedSubjects = new();
+    private bool _areReusedSubjectsLinked;
 
     public OpcUaLoadContext(
         ISession session,
@@ -370,12 +371,17 @@ internal sealed class OpcUaLoadContext : IDisposable
 
     private void Bind(RegisteredSubjectProperty property, object? value)
     {
-        // The lifecycle would not see a write to a subject that lost its services.
-        if (property.Subject.TryGetRegisteredSubject() is null)
+        // The lifecycle would not see a write to a subject that lost its services. One that the application detached
+        // needs none, and neither it nor a staged subject below it may cost a pass over all reused subjects each time.
+        if (!_areReusedSubjectsLinked &&
+            property.Subject.TryGetRegisteredSubject() is null &&
+            _lifecycle.TryRunWhileAttached(property.Subject, static () => { }))
         {
             LinkReusedSubjects();
         }
 
+        // Only a write that the lifecycle sees can take the services of a subject away.
+        _areReusedSubjectsLinked = _areReusedSubjectsLinked && property.Subject.TryGetRegisteredSubject() is null;
         property.SetValueFromSource(_source, null, null, value);
     }
 
@@ -389,6 +395,8 @@ internal sealed class OpcUaLoadContext : IDisposable
                 LinkToRoot(subject, property);
             }
         }
+
+        _areReusedSubjectsLinked = true;
     }
 
     /// <summary>

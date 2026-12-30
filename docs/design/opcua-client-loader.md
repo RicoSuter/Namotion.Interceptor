@@ -28,7 +28,9 @@ Re-keying the link to the parent that finally binds the subject was implemented 
 
 A subject inherits the services, the registry among them, through the context of one of its parents. When that parent releases it, `ContextInheritanceHandler` picks another parent, without knowing whether the root still reaches that one. In a cyclic address space whose references changed, it can be a parent that only a cycle outside of the model still holds. The subject then stays attached and in the model, but reaches the registry no more: a write to it bypasses the lifecycle, and a load skips it and everything below it. No detach is reported, so its claims stay.
 
-`OpcUaLoadContext` links such a subject to the context of the root subject. It does so when the load reuses the subject, before a write of the commit or of its rollback to a subject without services, and once after the last binding. The context of the root is used because the one of a parent can lead back to the subject, which is the cycle described above. The link is removed when the last property releases the subject. Only a subject that its property still holds is linked, so one that the application detached stays detached.
+`OpcUaLoadContext` links such a subject to the context of the root subject. It does so when the load reuses the subject, before a write of the commit or of its rollback to a subject without services, and once after the last binding. The context of the root is used because the one of a parent can lead back to the subject, which is the cycle described above. The link is removed when the last property in the same graph releases the subject, which does not happen while a cycle holds it. Only a subject that its property still holds is linked, so one that the application detached stays detached. A write by the application to a subject while it has no services is not repaired: the lifecycle never sees it, so the subjects it adds or removes stay unknown to it.
+
+Looking for such subjects takes a pass over all reused ones. The commit makes one only for a write to a subject that is attached but has no services, and not again until a write that the lifecycle sees, which is the only kind that can take services away. Otherwise a large subtree that the application removes during a load would cost a pass for each of its bindings.
 
 Repeating the load, or loading into new subjects, were considered instead. A repeated load starts from the same model and fails in the same way, and new subjects would replace instances that the application holds.
 
@@ -80,7 +82,7 @@ Only `BadTooManyOperations` is about the number of nodes alone, so only then is 
 
 ## A load has no limit of its own
 
-Every reference list is read to its last page and every chain of attributes to its last level, because a limit would leave out nodes that the server does have. A subject and, below one variable, an attribute node are followed once, so cycles and nodes that share their children end by themselves. A server that never stops returning continuation points keeps the load running until the source is stopped or the session is lost, since every request observes the cancellation token.
+Every reference list is read to its last page and every chain of attributes to its last level, because a limit would leave out nodes that the server does have. A subject and, below one variable, an attribute node are followed once, so cycles and nodes that share their children end by themselves. A server that never stops returning continuation points keeps the load running until the source is stopped or the session is lost, since every request observes the cancellation token. The references it returns meanwhile stay in memory.
 
 ## Two status predicates, not one
 

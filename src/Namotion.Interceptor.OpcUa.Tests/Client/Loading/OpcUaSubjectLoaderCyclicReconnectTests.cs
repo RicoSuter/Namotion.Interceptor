@@ -49,26 +49,16 @@ public class OpcUaSubjectLoaderCyclicReconnectTests : OpcUaSubjectLoaderTestsBas
     }
 
     [Fact]
-    public async Task WhenABindingReleasesTheContextOfASubject_ThenInterceptorsSeeItsNextBinding()
+    public async Task WhenBindingsReleaseTheContextsOfSubjects_ThenInterceptorsSeeTheirNextBindings()
     {
-        // Arrange: the item inherits its context from the parent, and from the outside subject once the load gives the
-        // parent another child. The load then releases the holder, so that only the outside subject holds itself.
-        var item = new CyclicSubject();
-        var outside = new CyclicSubject { Second = item };
-        outside.First = outside;
+        // Arrange: at two depths, so that the commit loses the second item after it linked the first one.
+        var nodes = CreateNodes(12);
         var (subject, writeHook) = CreateModel();
-        subject.Second = new CyclicSubject
-        {
-            First = new CyclicSubject { First = item },
-            Items = [new CyclicSubject { First = outside }]
-        };
-        subject.First = item;
-
-        var nodes = CreateNodes(6);
-        (nodes[0].First, nodes[0].Second) = (nodes[1], nodes[2]);
-        nodes[1].First = nodes[3];
-        nodes[2].First = nodes[4];
-        nodes[4].First = nodes[5];
+        var child = new CyclicSubject();
+        subject.Items = [child];
+        nodes[0].Items = [nodes[6]];
+        var item = AddItemThatLosesItsContext(subject, nodes[..6]);
+        var childItem = AddItemThatLosesItsContext(child, nodes[6..]);
         var (loader, _, _) = CreateLoaderFor(subject);
         var writtenProperties = new HashSet<PropertyReference>(PropertyReference.Comparer);
         writeHook.AfterWrite = property => writtenProperties.Add(property);
@@ -78,7 +68,30 @@ public class OpcUaSubjectLoaderCyclicReconnectTests : OpcUaSubjectLoaderTestsBas
 
         // Assert
         Assert.Same(item, subject.First);
+        Assert.Same(childItem, child.First);
         Assert.Contains(new PropertyReference(item, nameof(CyclicSubject.First)), writtenProperties);
+        Assert.Contains(new PropertyReference(childItem, nameof(CyclicSubject.First)), writtenProperties);
+
+        static CyclicSubject AddItemThatLosesItsContext(CyclicSubject owner, CyclicNode[] nodes)
+        {
+            // The item inherits its context from the parent, and from the outside subject once the load gives the
+            // parent another child. The load then releases the holder, so that only the outside subject holds itself.
+            var item = new CyclicSubject();
+            var outside = new CyclicSubject { Second = item };
+            outside.First = outside;
+            owner.Second = new CyclicSubject
+            {
+                First = new CyclicSubject { First = item },
+                Items = [new CyclicSubject { First = outside }]
+            };
+            owner.First = item;
+
+            (nodes[0].First, nodes[0].Second) = (nodes[1], nodes[2]);
+            nodes[1].First = nodes[3];
+            nodes[2].First = nodes[4];
+            nodes[4].First = nodes[5];
+            return item;
+        }
     }
 
     [Fact]
