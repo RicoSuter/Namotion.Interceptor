@@ -66,7 +66,7 @@ namespace HomeBlaze.Storage.Files
         [Namotion.Interceptor.Attributes.Derived]
         public HomeBlaze.Components.Abstractions.Pages.AppBarAlignment AppBarAlignment { get; }
         [Namotion.Interceptor.Registry.Attributes.InlinePaths]
-        public System.Collections.Generic.IDictionary<string, Namotion.Interceptor.IInterceptorSubject> Children { get; }
+        public HomeBlaze.Storage.Pages.MarkdownContent Children { get; }
         [HomeBlaze.Abstractions.Attributes.ExcludeFromExpressions]
         public string? Content { get; }
         [HomeBlaze.Abstractions.Attributes.State("Size", Position=1, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Byte)]
@@ -298,7 +298,7 @@ namespace HomeBlaze.Storage.Internal
     public sealed class MarkdownContentParser
     {
         public MarkdownContentParser(HomeBlaze.Services.ConfigurableSubjectSerializer serializer, HomeBlaze.Services.SubjectPathResolver pathResolver, HomeBlaze.Services.TypeProvider typeProvider, Microsoft.Extensions.Logging.ILogger<HomeBlaze.Storage.Internal.MarkdownContentParser>? logger = null) { }
-        public System.Threading.Tasks.Task<HomeBlaze.Storage.Pages.MarkdownParseResult> ParseAsync(string? content, HomeBlaze.Storage.Files.MarkdownFile parent, System.Collections.Generic.IDictionary<string, Namotion.Interceptor.IInterceptorSubject> existingChildren, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task<HomeBlaze.Storage.Pages.MarkdownParseResult> ParseAsync(string? content, HomeBlaze.Storage.Files.MarkdownFile parent, HomeBlaze.Storage.Pages.MarkdownContent existingChildren, System.Threading.CancellationToken cancellationToken) { }
         public string? RenderContent(string? content, HomeBlaze.Storage.Files.MarkdownFile parent, bool includeSourcePaths = false) { }
         public string ResolveLink(string link, HomeBlaze.Storage.Files.MarkdownFile page) { }
     }
@@ -320,7 +320,7 @@ namespace HomeBlaze.Storage.Internal
     }
     public static class MarkdownMarkup
     {
-        public static System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.MarkdownRenderSegment> GetRenderSegments(System.Collections.Generic.IDictionary<string, Namotion.Interceptor.IInterceptorSubject> children, bool groupsText = false) { }
+        public static System.Collections.Immutable.ImmutableArray<HomeBlaze.Storage.Internal.MarkdownRenderSegment> GetRenderSegments(HomeBlaze.Storage.Pages.MarkdownContent content, bool groupsText = false) { }
     }
     public sealed class MarkdownPathValues
     {
@@ -337,23 +337,13 @@ namespace HomeBlaze.Storage.Internal
         public Namotion.Interceptor.IInterceptorSubject? Widget { get; init; }
         public string? GetMarkup(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone, HomeBlaze.Storage.Internal.MarkdownPathValues? values = null) { }
     }
-    [Namotion.Interceptor.Attributes.InterceptorSubject]
-    [System.ComponentModel.Browsable(false)]
-    public class RenderExpression : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public sealed class RenderExpression
     {
         public RenderExpression(string text, HomeBlaze.Storage.Files.MarkdownFile parent, HomeBlaze.Services.SubjectPathResolver pathResolver) { }
         public string? Error { get; }
         public HomeBlaze.Storage.Files.MarkdownFile Parent { get; }
         public string Text { get; }
-        public string? Title { get; }
-        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
-        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
-        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
-        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         public string GetText(HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay? timeZone, HomeBlaze.Storage.Internal.MarkdownPathValues? values = null) { }
-        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
-        protected void RaisePropertyChanged(string propertyName) { }
-        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
 }
 namespace HomeBlaze.Storage.Internal.Templates
@@ -504,6 +494,7 @@ namespace HomeBlaze.Storage.Pages
         public static string InsertBlockText(string source, int line, string blockText, string lineEnding) { }
         public static string WriteConfiguration(string source, HomeBlaze.Storage.Pages.MarkdownBlock block, string configurationJson) { }
     }
+    public sealed class MarkdownContent : System.Collections.ObjectModel.ReadOnlyDictionary<string, Namotion.Interceptor.IInterceptorSubject> { }
     public readonly struct MarkdownEditResult : System.IEquatable<HomeBlaze.Storage.Pages.MarkdownEditResult>
     {
         public MarkdownEditResult(string? Refusal, Namotion.Interceptor.IInterceptorSubject? Subject = null) { }
@@ -533,7 +524,7 @@ namespace HomeBlaze.Storage.Pages
         public MarkdownFragment() { }
         public MarkdownFragment(Namotion.Interceptor.IInterceptorSubjectContext context) { }
         [Namotion.Interceptor.Registry.Attributes.InlinePaths]
-        public System.Collections.Generic.IDictionary<string, Namotion.Interceptor.IInterceptorSubject> Children { get; }
+        public HomeBlaze.Storage.Pages.MarkdownContent Children { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
@@ -557,9 +548,9 @@ namespace HomeBlaze.Storage.Pages
     }
     public sealed class MarkdownParseResult : System.IEquatable<HomeBlaze.Storage.Pages.MarkdownParseResult>
     {
-        public MarkdownParseResult(System.Collections.Generic.IDictionary<string, Namotion.Interceptor.IInterceptorSubject> Children, HomeBlaze.Storage.Pages.MarkdownPage? Page, System.Collections.Generic.IReadOnlyDictionary<int, Namotion.Interceptor.IInterceptorSubject> BlockSubjects, System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.IInterceptorSubject> NamedSubjects) { }
+        public MarkdownParseResult(HomeBlaze.Storage.Pages.MarkdownContent Children, HomeBlaze.Storage.Pages.MarkdownPage? Page, System.Collections.Generic.IReadOnlyDictionary<int, Namotion.Interceptor.IInterceptorSubject> BlockSubjects, System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.IInterceptorSubject> NamedSubjects) { }
         public System.Collections.Generic.IReadOnlyDictionary<int, Namotion.Interceptor.IInterceptorSubject> BlockSubjects { get; init; }
-        public System.Collections.Generic.IDictionary<string, Namotion.Interceptor.IInterceptorSubject> Children { get; init; }
+        public HomeBlaze.Storage.Pages.MarkdownContent Children { get; init; }
         public System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.IInterceptorSubject> NamedSubjects { get; init; }
         public HomeBlaze.Storage.Pages.MarkdownPage? Page { get; init; }
         public static HomeBlaze.Storage.Pages.MarkdownParseResult Empty { get; }
