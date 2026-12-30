@@ -23,14 +23,14 @@ public static class HistoryEligibility
     private static readonly StrongBox<bool> NotHistorizable = new(false);
 
     /// <summary>
-    /// Returns true if the property is a [State] property of a historizable type that does not turn history off.
+    /// Returns true if the property is a [State] property of a historizable type that publishes its changes and does not turn history off.
     /// </summary>
     public static bool HasHistory(this RegisteredSubjectProperty property)
     {
         // The type checks first: the attribute lookup walks the properties of the subject.
         if (property.CanContainSubjects) return false;                             // structural (v1.1)
         if (!IsHistorizableType(property.Type)) return false;
-        return property.TryGetAttribute(KnownAttributes.State)?.GetValue() is StateMetadata { IsHistorized: true };
+        return property.TryGetAttribute(KnownAttributes.State)?.GetValue() is StateMetadata { IsHistorized: true, PublishesChanges: true };
     }
 
     /// <summary>Returns true if history records a value of <paramref name="propertyType"/> as JSON: a historizable type that is not a known scalar.</summary>

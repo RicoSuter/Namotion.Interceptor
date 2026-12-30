@@ -14,8 +14,7 @@ internal sealed record ParsedCalculation(string? Text, ParsedExpression? Express
     private const string ValuePathEnd = "/" + nameof(CalculatedValue.Value);
 
     /// <summary>Gets the path of a value without its property, which is the name of a block for a value on the same page.</summary>
-    public static string GetName(string path) =>
-        path.EndsWith(ValuePathEnd, StringComparison.Ordinal) ? path[..^ValuePathEnd.Length] : path;
+    public static string GetName(string path) => path[..^ValuePathEnd.Length];
 
     public static ParsedCalculation Parse(string? text)
     {
@@ -31,6 +30,6 @@ internal sealed record ParsedCalculation(string? Text, ParsedExpression? Express
 
         return ExpressionDisplay.Check(expression, ExpressionUse.CalculatedValue) is { } checkError
             ? new ParsedCalculation(text, null, [], checkError)
-            : new ParsedCalculation(text, expression, [.. expression.Paths.Where(path => path.EndsWith(ValuePathEnd, StringComparison.Ordinal))], null);
+            : new ParsedCalculation(text, expression, [.. expression.Paths.Where(static path => path.EndsWith(ValuePathEnd, StringComparison.Ordinal))], null);
     }
 }

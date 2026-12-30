@@ -11,7 +11,7 @@ namespace HomeBlaze.Services;
 public static class SubjectPathResolverExtensions
 {
     /// <summary>
-    /// Resolves a property value from a path for display. The value of a property that is not
+    /// Resolves a property value from a path. The value of a property that is not
     /// <see cref="SubjectRegistryExtensions.IsDisplayable"/>, such as a secret configuration property, is never returned.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>
@@ -31,9 +31,10 @@ public static class SubjectPathResolverExtensions
     /// <summary>
     /// Resolves a property for showing its value, relative to a subject itself and not to the page that holds it: the last
     /// segment of the path is the property name, and the part before it is resolved from <paramref name="from"/>. A property
-    /// that is not <see cref="SubjectRegistryExtensions.IsDisplayable"/> resolves to null.
+    /// that is not <see cref="SubjectRegistryExtensions.IsRenderable"/> resolves to null.
     /// </summary>
-    public static RegisteredSubjectProperty? ResolveDisplayablePropertyFrom(
+    /// <remarks>Only for a render. A subject that reads a value for itself uses <see cref="ResolveValue"/>.</remarks>
+    public static RegisteredSubjectProperty? ResolveRenderablePropertyFrom(
         this SubjectPathResolver resolver,
         string path,
         PathStyle style,
@@ -47,7 +48,7 @@ public static class SubjectPathResolverExtensions
         }
 
         var owner = lastSlash < 0 ? from : resolver.ResolveSubject(lastSlash == 0 ? "/" : path[..lastSlash], style, from);
-        return owner?.TryGetRegisteredProperty(name).AsDisplayable();
+        return owner?.TryGetRegisteredProperty(name).AsRenderable();
     }
 
     /// <summary>

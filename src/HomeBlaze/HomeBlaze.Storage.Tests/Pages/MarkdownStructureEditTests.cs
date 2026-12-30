@@ -19,7 +19,7 @@ public class MarkdownStructureEditTests
     private static readonly string TextPage = $"# Title\n\nOld text.\n\n:: {LeafType}#leaf\n::\n";
 
     private static HtmlSegment FindText(MarkdownFile page, string text) =>
-        page.Children.Values.OfType<HtmlSegment>().Single(segment => segment.Start == HtmlSegmentStart.Text && segment.Html.Contains(text));
+        page.Children.Items.OfType<HtmlSegment>().Single(segment => segment.Start == HtmlSegmentStart.Text && segment.Html.Contains(text));
 
     [Fact]
     public async Task WhenABlockIsDeleted_ThenItsLinesAreRemovedFromTheFile()
@@ -298,7 +298,7 @@ public class MarkdownStructureEditTests
         // Arrange
         var fixture = await MarkdownPageFixture.CreateAsync();
         var page = await fixture.AddPageAsync("page.md", "# Title\n\n<div>\nraw\n</div>\n\nOld text.\n");
-        var html = page.Children.Values.OfType<HtmlSegment>().Single(segment => segment.Html.Contains("raw"));
+        var html = page.Children.Items.OfType<HtmlSegment>().Single(segment => segment.Html.Contains("raw"));
 
         // Act & Assert
         Assert.Equal((3, 5), page.GetTextBlockLines(html));
@@ -307,12 +307,27 @@ public class MarkdownStructureEditTests
     }
 
     [Fact]
+    public async Task WhenThePageBecameEmpty_ThenATextBlockThatIsStillShownHasNoLines()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var page = await fixture.AddPageAsync("page.md", TextPage);
+        var shown = FindText(page, "Old text.");
+
+        // Act
+        await fixture.UpdatePageAsync(page, "");
+
+        // Assert
+        Assert.Null(page.GetTextBlockLines(shown));
+    }
+
+    [Fact]
     public async Task WhenThePageHasALoneCarriageReturn_ThenItsTextHasNoMarkdownAndAllowsNothing()
     {
         // Arrange
         var fixture = await MarkdownPageFixture.CreateAsync();
         var page = await fixture.AddPageAsync("page.md", "x\rb\n\nText.\n");
-        var segment = page.Children.Values.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Text."));
+        var segment = page.Children.Items.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Text."));
 
         // Act
         var text = page.GetTextBlockText(segment);

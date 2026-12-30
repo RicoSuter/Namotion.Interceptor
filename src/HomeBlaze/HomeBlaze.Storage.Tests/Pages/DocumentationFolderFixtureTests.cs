@@ -34,6 +34,6 @@ public class DocumentationFolderFixtureTests
         // Assert
         Assert.Same(fixture.FindSubject("/administration/widgets/Pump"), pump);
         Assert.Contains(fixture.Pages, loaded => loaded.FullPath == "/administration/widgets/overview.md");
-        Assert.All(fixture.Pages, loaded => Assert.NotEmpty(loaded.Children));
+        Assert.All(fixture.Pages, loaded => Assert.NotEmpty(loaded.Children.Items));
     }
 }

@@ -114,7 +114,7 @@ public class MarkdownPageMistakeTests
         var html = MarkdownPageFixture.Html(page.Children);
         Assert.Contains("Text before.", html);
         Assert.Contains("Text after.", html);
-        Assert.All(page.Children.Values, child => Assert.IsType<HtmlSegment>(child));
+        Assert.All(page.Children.Items, child => Assert.IsType<HtmlSegment>(child));
     }
 
     [Fact]
@@ -446,7 +446,7 @@ public class MarkdownPageMistakeTests
         // Assert
         Assert.Equal(expectedBoxes, PageErrorBoxes.FindSortedByLine(page));
         Assert.Contains("Text before.", MarkdownPageFixture.Html(page.Children));
-        Assert.All(page.Children.Values, child => Assert.IsType<HtmlSegment>(child));
+        Assert.All(page.Children.Items, child => Assert.IsType<HtmlSegment>(child));
     }
 
     [Theory]
@@ -484,7 +484,7 @@ public class MarkdownPageMistakeTests
         // Assert
         Assert.Empty(PageErrorBoxes.FindSortedByLine(page));
         var card = Assert.IsType<Card>(page.Children["card"]);
-        Assert.Empty(Assert.IsType<MarkdownFragment>(card.Footer).Children);
+        Assert.Empty(Assert.IsType<MarkdownFragment>(card.Footer).Children.Items);
         Assert.IsType<HomeBlaze.Samples.Motor>(Assert.IsType<MarkdownFragment>(card.Content).Children["m"]);
     }
 

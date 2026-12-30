@@ -24,6 +24,8 @@ namespace Namotion.Devices.Philips.Hue
         [HomeBlaze.Abstractions.Attributes.State(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Watt)]
         [Namotion.Interceptor.Attributes.Derived]
         public decimal? CombinedPower { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public string? EventStreamStatusMessage { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? HostAddress { get; set; }
         [Namotion.Interceptor.Attributes.Derived]
@@ -32,6 +34,8 @@ namespace Namotion.Devices.Philips.Hue
         public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public bool IsConnected { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
+        public bool IsEventStreamConnected { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public System.DateTimeOffset? LastUpdated { get; }
         [HomeBlaze.Abstractions.Attributes.State]
