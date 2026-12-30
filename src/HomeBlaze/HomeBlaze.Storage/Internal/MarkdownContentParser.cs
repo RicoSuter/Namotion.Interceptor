@@ -1,7 +1,5 @@
 using System.Buffers;
 using System.Collections.Immutable;
-using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
@@ -17,13 +15,10 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Storage.Internal;
 
 /// <summary>
-/// Turns the blocks and expressions of a markdown page into the child subjects of its <see cref="MarkdownFile"/>.
+/// Turns the text, blocks and expressions of a markdown page into the content of its <see cref="MarkdownFile"/>.
 /// </summary>
 public sealed partial class MarkdownContentParser
 {
-    internal const string HtmlKeyPrefix = "Html_";
-    internal const string ExpressionKeyPrefix = "Expression_";
-
     private const string PagesRoutePrefix = "/pages";
     private const string BrowserRoutePrefix = "/browser";
 
@@ -285,13 +280,14 @@ public sealed partial class MarkdownContentParser
     /// <see cref="MarkdownSegmentBuilder.FindExpressions"/> finds with its resolved value as the page shows it: also
     /// one in the front matter or in an invalid block, which the page itself does not evaluate; an expression in the
     /// arguments of a block is left as written, because the widget evaluates it. An expression with an error, and one inside markdown code, is kept as written, and everything
-    /// else stays as written. Only a displayable property is shown (<see cref="SubjectRegistryExtensions.IsDisplayable"/>).
+    /// else stays as written. Only a property that a render may show is shown (<see cref="SubjectRegistryExtensions.IsRenderable"/>).
     /// Uses the same resolution semantics as <see cref="RenderExpression"/> (in the scope of the markdown file).
     /// </summary>
     /// <param name="content">The markdown content.</param>
     /// <param name="parent">The markdown file the expressions are relative to.</param>
     /// <param name="includeSourcePaths">When true, each resolved value is followed by the absolute canonical path of
-    /// its property in parentheses. An expression that is not one path, or that does not resolve to a property, renders as without it.</param>
+    /// its property in parentheses. An expression that is not one path, that does not resolve to a property, or whose property only a page can read,
+    /// renders as without it.</param>
     public string? RenderContent(string? content, MarkdownFile parent, bool includeSourcePaths = false)
     {
         if (string.IsNullOrEmpty(content))
@@ -335,7 +331,8 @@ public sealed partial class MarkdownContentParser
         var valueText = context.ToText(expression.Evaluate(ref context));
         if (!includeSourcePaths ||
             expression.SinglePath is not { } path ||
-            _pathResolver.ResolveScopedDisplayableProperty(path, PathStyle.Canonical, parent) is not { } property ||
+            _pathResolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, parent) is not { } property ||
+            !property.IsDisplayable() || // The reader of the path is not a page.
             GetAbsolutePath(property) is not { } sourcePath)
         {
             return valueText;
@@ -356,7 +353,7 @@ public sealed partial class MarkdownContentParser
     public Task<MarkdownParseResult> ParseAsync(
         string? content,
         MarkdownFile parent,
-        IDictionary<string, IInterceptorSubject> existingChildren,
+        MarkdownContent existingChildren,
         CancellationToken cancellationToken) =>
         ParseAsync(content, parent, existingChildren, reusableSubjects: null, cancellationToken);
 
@@ -367,7 +364,7 @@ public sealed partial class MarkdownContentParser
     internal async Task<MarkdownParseResult> ParseAsync(
         string? content,
         MarkdownFile parent,
-        IDictionary<string, IInterceptorSubject> existingChildren,
+        MarkdownContent existingChildren,
         IReadOnlyDictionary<int, IInterceptorSubject>? reusableSubjects,
         CancellationToken cancellationToken)
     {
@@ -399,30 +396,30 @@ public sealed partial class MarkdownContentParser
         }
     }
 
-    private async Task<IDictionary<string, IInterceptorSubject>> BuildChildrenAsync(
+    private async Task<MarkdownContent> BuildChildrenAsync(
         IReadOnlyList<MarkdownSegment> segments,
-        IDictionary<string, IInterceptorSubject> existingChildren,
+        MarkdownContent existingChildren,
         ParseState state,
         CancellationToken cancellationToken)
     {
         var children = new Dictionary<string, IInterceptorSubject>();
+        var items = ImmutableArray.CreateBuilder<object>(segments.Count);
         var blockPosition = 0;
 
         for (var index = 0; index < segments.Count; index++)
         {
+            // Each segment is one item, so what the last parse created for this place is at the same index.
+            var existingItem = index < existingChildren.Items.Length ? existingChildren.Items[index] : null;
             switch (segments[index])
             {
                 case HtmlMarkdownSegment html:
-                    AddHtml(children, existingChildren, index, html.Html, html.BlockStarts, html.TextBlock, state);
+                    items.Add(GetOrCreateHtml(existingItem, html.Html, html.BlockStarts, html.TextBlock, state));
                     break;
 
                 case ExpressionMarkdownSegment expression:
-                    // The text is part of the key, so that a changed expression replaces the subject.
-                    var expressionKey = $"{ExpressionKeyPrefix}{index}_{ComputeHash(expression.Text)}";
-                    children[expressionKey] =
-                        existingChildren.TryGetValue(expressionKey, out var existingExpression) && existingExpression is RenderExpression
-                            ? existingExpression
-                            : new RenderExpression(expression.Text, state.Page, _pathResolver);
+                    items.Add(existingItem is RenderExpression existing && existing.Text == expression.Text
+                        ? existing
+                        : new RenderExpression(expression.Text, state.Page, _pathResolver));
                     break;
 
                 case BlockMarkdownSegment block:
@@ -431,25 +428,23 @@ public sealed partial class MarkdownContentParser
                     if (subject is null)
                     {
                         state.AddErrorBox();
-                        AddHtml(
-                            children, existingChildren, index, error!.Render(), blockStarts: default, textBlock: null, state);
+                        items.Add(GetOrCreateHtml(existingItem, error!.Render(), blockStarts: default, textBlock: null, state));
                     }
                     else
                     {
                         children[key!] = subject;
+                        items.Add(subject);
                     }
 
                     break;
             }
         }
 
-        return children;
+        return new MarkdownContent(children, items.MoveToImmutable());
     }
 
-    private static void AddHtml(
-        Dictionary<string, IInterceptorSubject> children,
-        IDictionary<string, IInterceptorSubject> existingChildren,
-        int index,
+    private static HtmlSegment GetOrCreateHtml(
+        object? existing,
         string html,
         ImmutableArray<int> blockStarts,
         MarkdownTextBlock? textBlock,
@@ -461,18 +456,16 @@ public sealed partial class MarkdownContentParser
             : HtmlSegmentStart.Source;
         var kind = textBlock is null ? null : GetKind(textBlock);
 
-        // The index is part of the key because the same HTML can occur several times. The block starts are part of the
-        // hash so that a change of them replaces the subject.
-        var key = $"{HtmlKeyPrefix}{index}_{ComputeHash(html, blockStarts.IsDefault ? default : blockStarts.AsSpan())}";
-        var isReused = existingChildren.TryGetValue(key, out var existing) && existing is HtmlSegment reused &&
-                       reused.Start == start && reused.Kind == kind;
-        var segment = isReused ? (HtmlSegment)existing! : new HtmlSegment(html, blockStarts, start, kind);
+        var segment = existing is HtmlSegment reused && reused.HasSameContent(html, blockStarts, start, kind)
+            ? reused
+            : new HtmlSegment(html, blockStarts, start, kind);
 
-        children[key] = segment;
         if (textBlock is not null)
         {
             state.AddTextBlock(segment, textBlock);
         }
+
+        return segment;
     }
 
     // The kind of a text block that cannot be edited as text, see HtmlSegment.Kind. A list or a quote with a block inside is
@@ -720,25 +713,6 @@ public sealed partial class MarkdownContentParser
         }
     }
 
-    private static string ComputeHash(string content, ReadOnlySpan<int> blockStarts = default)
-    {
-        var blockStartBytes = MemoryMarshal.AsBytes(blockStarts);
-        var byteCount = Encoding.UTF8.GetByteCount(content) + blockStartBytes.Length;
-        var buffer = ArrayPool<byte>.Shared.Rent(byteCount);
-        try
-        {
-            var bytesWritten = Encoding.UTF8.GetBytes(content, buffer);
-            blockStartBytes.CopyTo(buffer.AsSpan(bytesWritten));
-            Span<byte> hashBuffer = stackalloc byte[32];
-            SHA256.HashData(buffer.AsSpan(0, bytesWritten + blockStartBytes.Length), hashBuffer);
-            return Convert.ToHexStringLower(hashBuffer[..8]);
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
-    }
-
     /// <summary>What an error box shows: the line of the block to fix and the message.</summary>
     private sealed record BlockError(int Line, string Message)
     {
@@ -828,20 +802,16 @@ public sealed partial class MarkdownContentParser
         /// <summary>Records that this parse applied configuration to the subject.</summary>
         public void AddAppliedSubject(IInterceptorSubject subject) => (_appliedSubjects ??= []).Add(subject);
 
-        /// <summary>The text of the page that this parse reads.</summary>
-        public string Source => _source;
-
         /// <summary>
-        /// Gets where the lines of the block are in <see cref="Source"/>, from its head line to its last line. False
+        /// Gets the lines of the block as a part of the text of the page, from its head line to its last line. False
         /// on a page with a lone carriage return, whose line numbers are not the ones counted here.
         /// </summary>
-        public bool TryGetBlockSpan(MarkdownBlock block, out int start, out int length)
+        public bool TryGetBlockText(MarkdownBlock block, out ReadOnlyMemory<char> text)
         {
             _hasLoneCarriageReturn ??= MarkdownBlockWriter.HasLoneCarriageReturn(_source);
             if (_hasLoneCarriageReturn.Value)
             {
-                start = 0;
-                length = 0;
+                text = default;
                 return false;
             }
 
@@ -854,8 +824,7 @@ public sealed partial class MarkdownContentParser
                 }
             }
 
-            start = GetLineStart(block.Line);
-            length = GetLineStart(block.EndLine + 1) - start;
+            text = _source.AsMemory(GetLineStart(block.Line)..GetLineStart(block.EndLine + 1));
             return true;
         }
 

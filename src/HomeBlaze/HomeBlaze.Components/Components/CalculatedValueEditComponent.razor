@@ -79,16 +79,8 @@
     private static string? ValidateExpression(string text) => ParsedCalculation.Parse(text).Error;
 
     // Shown and not a reason to block saving, as a circle is also opened at another block.
-    private string? GetCircularError()
-    {
-        if (CalculatedValue is not { } calculatedValue || !CanEvaluate(_calculation))
-        {
-            return null;
-        }
-
-        calculatedValue.Calculate(_calculation, out var error);
-        return error;
-    }
+    private string? GetCircularError() =>
+        CalculatedValue is { } calculatedValue && CanEvaluate(_calculation) ? calculatedValue.FindError(_calculation) : null;
 
     private Func<ExpressionPreview>? PreparePreview(string text)
     {
@@ -99,7 +91,7 @@
         }
 
         // As a value without a property, because the result does not keep the unit of its operand.
-        Func<ExpressionValue> evaluate = () => ExpressionValue.FromValue(calculatedValue.Calculate(calculation, out _));
+        Func<ExpressionValue> evaluate = () => ExpressionValue.FromValue(calculatedValue.Calculate(calculation));
         return () => ExpressionDisplay.ToPreview(evaluate, TimeZone);
     }
 
