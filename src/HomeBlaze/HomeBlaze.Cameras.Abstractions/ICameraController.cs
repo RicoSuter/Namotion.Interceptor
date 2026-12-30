@@ -2,7 +2,7 @@ using System.ComponentModel;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 
-namespace HomeBlaze.Abstractions.Sensors;
+namespace HomeBlaze.Cameras.Abstractions;
 
 /// <summary>
 /// Controller interface for cameras.

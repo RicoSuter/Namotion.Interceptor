@@ -75,6 +75,10 @@
   <Folder Name="/HomeBlaze/Benchmark/">
     <Project Path="HomeBlaze/HomeBlaze.Benchmark/HomeBlaze.Benchmark.csproj" />
   </Folder>
+  <Folder Name="/HomeBlaze/Cameras/">
+    <Project Path="HomeBlaze/HomeBlaze.Cameras.Abstractions/HomeBlaze.Cameras.Abstractions.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.Cameras.Abstractions.Tests/HomeBlaze.Cameras.Abstractions.Tests.csproj" />
+  </Folder>
   <Folder Name="/HomeBlaze/Devices/">
     <Project Path="HomeBlaze/Namotion.Devices.Gpio.HomeBlaze/Namotion.Devices.Gpio.HomeBlaze.csproj" />
     <Project Path="HomeBlaze/Namotion.Devices.Gpio.Tests/Namotion.Devices.Gpio.Tests.csproj" />

@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions.Attributes;
 
-namespace HomeBlaze.Abstractions.Sensors;
+namespace HomeBlaze.Cameras.Abstractions;
 
 /// <summary>
 /// Combined interface for cameras.

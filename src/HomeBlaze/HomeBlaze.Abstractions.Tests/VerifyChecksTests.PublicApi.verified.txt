@@ -1236,23 +1236,6 @@ namespace HomeBlaze.Abstractions.Sensors
         decimal? RelativePressure { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Combined camera with state and capture operations.")]
-    public interface ICamera : HomeBlaze.Abstractions.Sensors.ICameraController, HomeBlaze.Abstractions.Sensors.ICameraState { }
-    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Controls a camera with image capture operations.")]
-    public interface ICameraController
-    {
-        [HomeBlaze.Abstractions.Attributes.Operation]
-        System.Threading.Tasks.Task<HomeBlaze.Abstractions.Common.Image?> CaptureImageAsync(System.Threading.CancellationToken cancellationToken);
-    }
-    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Reports the current captured image from a camera.")]
-    public interface ICameraState
-    {
-        [HomeBlaze.Abstractions.Attributes.State(Position=270)]
-        HomeBlaze.Abstractions.Common.Image? CurrentImage { get; }
-    }
-    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Reports the carbon dioxide concentration in parts per million.")]
     public interface ICarbonDioxideSensor
     {

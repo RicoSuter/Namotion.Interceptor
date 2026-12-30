@@ -133,7 +133,7 @@ Core platform interfaces and attributes:
 | Security | `IAuthenticatedSubject` |
 | Networking | `IConnectionState`, `INetworkAdapter`, `INetworkHost`, `INetworkClient`, `MacAddresses`, `MacAddressComparison` |
 | Devices | Switches, lighting, covers, locks, energy, media, input devices, vehicles, pairing, device identity (`IDeviceInfo`), software version and updates (`ISoftwareState`), uptime (`IUptimeState`), hubs (`IHubDevice`) |
-| Sensors | Temperature, humidity, presence, light, door, rain, soil, power, camera, air quality, water leak, smoke, carbon monoxide, tamper |
+| Sensors | Temperature, humidity, presence, light, door, rain, soil, power, air quality, water leak, smoke, carbon monoxide, tamper |
 
 Subjects implement these interfaces to declare their capabilities. For example, a Zigbee temperature sensor plugin would implement `ITemperatureSensor`, and a Philips Hue light plugin would implement `ILightbulb` (which composes `ISwitchDevice`, `IBrightnessController`, `IColorController`).
 
@@ -151,6 +151,10 @@ Recorded values: `IHistoryStore`, `HistoryQuery`, `HasHistory` and `GetHistoryPa
 var registry = ((IInterceptorSubject)this).Context.GetService<ISubjectRegistry>();
 var series = await registry.GetHistoryStores().QueryHistoryAsync(query, cancellationToken);
 ```
+
+### HomeBlaze.Cameras.Abstractions
+
+Cameras: `ICamera` composes `ICameraState`, the last picture, and `ICameraController`, which takes a new one.
 
 ### HomeBlaze.Components.Abstractions
 
