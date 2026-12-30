@@ -14,8 +14,9 @@ namespace Namotion.Devices.RtspCameras.Streaming;
 /// also the lock of their queues. No code from outside runs inside the lock: it is never held during an await, and what it
 /// wakes there continues on another thread. <paramref name="onChanged"/> is called by the loop, outside the lock and one
 /// call after the other: with true when a connection delivers its first picture, and with false when it has ended or could
-/// not be opened, then with the failure if there is one. It is not called for a connection that ends because of
-/// <paramref name="stopping"/>.
+/// not be opened, then with the failure if there is one. After two connections in a row that failed soon after their first
+/// picture, the next one is reported as open together with the failure, and again without it once it has played for 15
+/// seconds or nobody watches anymore. A connection that ends because of <paramref name="stopping"/> may be reported or not.
 /// </remarks>
 /// <param name="options">The camera, for the messages.</param>
 /// <param name="open">Opens a connection.</param>
@@ -30,9 +31,12 @@ internal sealed class SharedStream(
     CancellationToken stopping)
 {
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ProvenAfter = TimeSpan.FromSeconds(15);
     private static readonly int[] RetrySeconds = [1, 2, 4, 8, 15];
 
-    private readonly StreamClock _clock = new(timeProvider); // Only used by the loop
+    // Only used by the loop
+    private readonly StreamClock _clock = new(timeProvider);
+    private int _unprovenCount; // Connections with pictures since one has played for long enough
 
     private readonly Lock _lock = new();
     private readonly List<SharedStreamViewer> _viewers = [];
@@ -40,10 +44,10 @@ internal sealed class SharedStream(
     private VideoFormat? _format; // Null while no connection delivers pictures
     private long _idleSince; // When the last viewer left
     private TaskCompletionSource<(H264Format Format, H264Frame Frame)?>? _nextKeyFrame;
-    private CameraException? _failure; // Of the last attempt
+    private CameraException? _failure; // Of the last attempt, until a connection is reported without it
     private long _failedAt;
     private TimeSpan _retryDelay;
-    private int _failureCount; // Since the last picture
+    private int _failureCount; // Since a connection has played for long enough
 
     /// <summary>
     /// Adds a viewer and returns when the video runs. Throws <see cref="CameraException"/> when it cannot be opened, and also
@@ -61,7 +65,7 @@ internal sealed class SharedStream(
                 throw CreateStoppedException();
             }
 
-            if (_failure is not null && timeProvider.GetElapsedTime(_failedAt) < _retryDelay)
+            if (_format is null && _failure is not null && timeProvider.GetElapsedTime(_failedAt) < _retryDelay)
             {
                 throw new CameraException(_failure.Message, _failure);
             }
@@ -199,30 +203,37 @@ internal sealed class SharedStream(
     private async Task PassOnAsync(IH264Source source, CancellationTokenSource timeout, CancellationToken cancellationToken)
     {
         _clock.Restart();
-        var isFirst = true;
+        long? startedAt = null;
         await foreach (var frame in source.ReadFramesAsync(cancellationToken).ConfigureAwait(false))
         {
             timeout.CancelAfter(RtspConnectionOptions.PictureTimeout);
-            if (isFirst)
+            if (startedAt is null)
             {
-                isFirst = false;
-                onChanged(true, null);
-                StartConnection(source.Format!);
+                startedAt = timeProvider.GetTimestamp();
+                var failure = _unprovenCount > 1 ? _failure : null;
+                onChanged(true, failure);
+                StartConnection(source.Format!, failure);
+                _unprovenCount++;
+            }
+            else if (_unprovenCount > 0 && timeProvider.GetElapsedTime(startedAt.Value) >= ProvenAfter)
+            {
+                ProveConnection();
             }
 
             if (!TryPassOn(source.Format!, frame))
             {
+                // It did not fail, so its problem must not stay while nobody watches.
+                ProveConnection();
                 return;
             }
         }
     }
 
-    private void StartConnection(H264Format format)
+    private void StartConnection(H264Format format, CameraException? failure)
     {
         lock (_lock)
         {
-            _failure = null;
-            _failureCount = 0;
+            _failure = failure;
             _format = new VideoFormat
             {
                 Codec = format.Codec,
@@ -241,6 +252,27 @@ internal sealed class SharedStream(
 
                 return !isOpen;
             });
+        }
+    }
+
+    /// <summary>
+    /// Lets the delays start again, which must not happen with the first picture: a camera whose video always fails right after
+    /// it would be connected, reported and logged every second.
+    /// </summary>
+    private void ProveConnection()
+    {
+        _unprovenCount = 0;
+        CameraException? failure;
+        lock (_lock)
+        {
+            failure = _failure;
+            _failure = null;
+            _failureCount = 0;
+        }
+
+        if (failure is not null)
+        {
+            onChanged(true, null);
         }
     }
 

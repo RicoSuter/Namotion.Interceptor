@@ -110,15 +110,7 @@ public class RtspCameraLiveTests
     {
         // Arrange, with a camera that sends one key frame per connection
         var clock = new TimerRecordingTimeProvider();
-        var pictures = H264Fixture.LoadPictures("ball-high.h264");
-        await using var server = new TestRtspServer
-        {
-            PlayInstead =
-            [
-                .. H264Fixture.PackFragmented(pictures[0]).Select(payload => TestRtspServer.CreatePacket(payload, 1)),
-                .. H264Fixture.PackFragmented(pictures[1]).Select(payload => TestRtspServer.CreatePacket(payload, 2))
-            ]
-        };
+        await using var server = new TestRtspServer { PlayInstead = CreatePictures() };
         var camera = await StartAsync(server, timeProvider: clock);
         await OpenAsync(camera);
         var capture = CaptureAsync(camera);
@@ -207,6 +199,39 @@ public class RtspCameraLiveTests
         while (!after.IsKeyFrame);
 
         Assert.Equal(2, server.ConnectionCount);
+    }
+
+    [Fact]
+    public async Task WhenVideoAlwaysFailsAfterItsFirstPicture_ThenFewConnectionsAreOpenedAndTheProblemStays()
+    {
+        // Arrange
+        var clock = new TimerRecordingTimeProvider();
+        await using var server = new TestRtspServer { PlayInstead = [.. CreatePictures(), TestRtspServer.CreatePacket([24, 0x10, 0, 0x65, 0x88], 3)] };
+        var logger = new RecordingLogger<RtspCamera>();
+        var camera = await StartAsync(server, timeProvider: clock, logger: logger);
+        var statuses = new List<ServiceStatus> { camera.Status };
+        camera.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(RtspCamera.Status) && camera.Status != statuses[^1])
+            {
+                statuses.Add(camera.Status);
+            }
+        };
+
+        // Act, for one minute
+        await OpenAsync(camera);
+        foreach (var seconds in new[] { 1, 2, 4, 8, 15, 15, 15 })
+        {
+            var count = server.ConnectionCount;
+            await AsyncTestHelpers.WaitUntilAsync(() => clock.DueTimes[^1] == TimeSpan.FromSeconds(seconds));
+            clock.Advance(TimeSpan.FromSeconds(seconds));
+            await AsyncTestHelpers.WaitUntilAsync(() => server.ConnectionCount == count + 1);
+        }
+
+        // Assert
+        Assert.Equal(2, logger.Warnings.Count());
+        Assert.Equal([ServiceStatus.Running, ServiceStatus.Unavailable, ServiceStatus.Running, ServiceStatus.Unavailable], statuses);
+        Assert.Equal(8, server.ConnectionCount);
     }
 
     [Fact]
@@ -357,6 +382,11 @@ public class RtspCameraLiveTests
         // Assert
         Assert.True(camera.IsStreaming);
     }
+
+    /// <summary>The packets of a key frame and of the picture after it, which completes it.</summary>
+    private static List<byte[]> CreatePictures() => H264Fixture.LoadPictures("ball-high.h264").Take(2)
+        .SelectMany((picture, index) => H264Fixture.PackFragmented(picture).Select(payload => TestRtspServer.CreatePacket(payload, (uint)index + 1)))
+        .ToList();
 
     private static async Task<RtspCamera> StartAsync(
         TestRtspServer server,

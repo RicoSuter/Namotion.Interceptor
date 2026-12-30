@@ -204,7 +204,7 @@ public sealed class SharedStreamTests : IDisposable
         Assert.Equal((false, "The connection is lost."), _camera.Changes[1]);
         Assert.All(_camera.Changes.Skip(2), change => Assert.Equal((false, "The camera did not answer."), change));
 
-        // The next loss starts again with the shortest delay.
+        // The next loss starts again with the shortest delay, when the video has played for long enough.
         var count = _camera.OpenCount;
         _camera.Opening = null;
         await AdvanceByRetryDelayAsync(15);
@@ -212,9 +212,62 @@ public sealed class SharedStreamTests : IDisposable
         connection.Send(0, isKeyFrame: true);
         Assert.True((await reading).IsKeyFrame);
         Assert.Equal((true, null), _camera.Changes[^1]);
+        await PlayForLongEnoughAsync(viewer, connection);
         connection.Lose();
         await AdvanceByRetryDelayAsync(1);
         Assert.Equal(1, _camera.MostConnections);
+    }
+
+    [Fact]
+    public async Task WhenConnectionsAreLostSoonAfterTheirFirstPicture_ThenDelaysGrowAndProblemStaysFromTheSecondOnUntilOnePlaysOn()
+    {
+        // Arrange
+        var (viewer, connection) = await _camera.StartAsync();
+
+        // Act
+        foreach (var seconds in new[] { 1, 2, 4, 8, 15, 15 })
+        {
+            connection.Lose();
+            await AdvanceByRetryDelayAsync(seconds);
+            connection = await _camera.WaitForConnectionAsync(_camera.OpenCount);
+            connection.Send(0, isKeyFrame: true);
+            await viewer.ReadAsync();
+        }
+
+        // Assert
+        Assert.Equal([(true, null), (false, "The connection is lost."), (true, null)], _camera.Changes.Take(3));
+        Assert.All(_camera.Changes.Skip(3), change => Assert.Equal("The connection is lost.", change.Problem));
+
+        await PlayForLongEnoughAsync(viewer, connection);
+        Assert.Equal((true, null), _camera.Changes[^1]);
+        connection.Lose();
+        await AdvanceByRetryDelayAsync(1);
+    }
+
+    [Fact]
+    public async Task WhenVideoClosesAfterItWasLostTwice_ThenProblemDoesNotStay()
+    {
+        // Arrange
+        var (viewer, connection) = await _camera.StartAsync();
+        foreach (var seconds in new[] { 1, 2 })
+        {
+            connection.Lose();
+            await AdvanceByRetryDelayAsync(seconds);
+            connection = await _camera.WaitForConnectionAsync(_camera.OpenCount);
+            connection.Send(0, isKeyFrame: true);
+            await viewer.ReadAsync();
+        }
+
+        Assert.Equal((true, "The connection is lost."), _camera.Changes[^1]);
+
+        // Act
+        await viewer.DisposeAsync();
+        _camera.Clock.Advance(IdleTimeout);
+        connection.Send(1);
+        await AsyncTestHelpers.WaitUntilAsync(() => _camera.Changes[^1] == (false, null));
+
+        // Assert
+        Assert.Equal((true, null), _camera.Changes[^2]);
     }
 
     [Fact]
@@ -641,6 +694,17 @@ public sealed class SharedStreamTests : IDisposable
         var keyFrame = _camera.Stream.GetNextKeyFrameAsync();
         connection.Send(0, isKeyFrame: true);
         Assert.NotNull(await keyFrame.WaitAsync(TestTimeouts.Default));
+    }
+
+    /// <summary>Lets the connection play for 15 seconds, with a picture in between.</summary>
+    private async Task PlayForLongEnoughAsync(TestVideoViewer viewer, TestVideoConnection connection)
+    {
+        foreach (var seconds in new[] { 10, 5 })
+        {
+            _camera.Clock.Advance(TimeSpan.FromSeconds(seconds));
+            connection.Send(0, isKeyFrame: true);
+            await viewer.ReadAsync();
+        }
     }
 
     private Task WaitForRetryDelayAsync(int seconds) => AsyncTestHelpers.WaitUntilAsync(
