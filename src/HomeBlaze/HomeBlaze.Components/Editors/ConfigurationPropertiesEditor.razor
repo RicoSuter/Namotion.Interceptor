@@ -85,6 +85,11 @@ else
         }
     }
 
+    /// <summary>
+    /// Gets whether a field was changed since the editor opened or since the last <see cref="ApplyChanges"/> that succeeded.
+    /// </summary>
+    public bool IsDirty { get; private set; }
+
     // Raised after every evaluation of the form, also when it changed its validity and not its errors, as
     // for text that is no number.
     private Task OnFormErrorsChanged(string[] errors) => ReportIsValidAsync();
@@ -177,6 +182,7 @@ else
     private async Task OnPropertyValueChanged(string propertyName, object? value, bool isSecret)
     {
         _editValues[propertyName] = value;
+        IsDirty = true;
         if (isSecret)
         {
             _modifiedSecrets.Add(propertyName);
@@ -204,6 +210,7 @@ else
             _errors = EditedPropertyValues.Apply(_configurationProperties
                 .Where(property => property.GetConfigurationMetadata()?.IsSecret != true || _modifiedSecrets.Contains(property.Name))
                 .Select(property => KeyValuePair.Create(property, _editValues[property.Name])));
+            IsDirty = HasErrors;
         }
         finally
         {
