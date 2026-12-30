@@ -28,7 +28,7 @@ Arrows point from user to used (consumer -> dependency):
           +-------------+-------------+
           |                           |
           v                           v
-  HomeBlaze.Storage.Blazor      HomeBlaze.Host.Services
+  HomeBlaze.Storage.Components  HomeBlaze.Host.Services
           |                           |
           +-----------+---------------+
                       |
@@ -65,7 +65,7 @@ The end of a name says what a project holds and who may reference it.
 | `Namotion.Devices.<Name>.HomeBlaze` | The UI of these subjects in HomeBlaze | HomeBlaze |
 | `Namotion.Services.<Name>`, `Namotion.Services.<Name>.HomeBlaze` | The same for an online service, such as Pushover | As for a device |
 
-The `<Area>` is left out for what belongs to no area, such as `HomeBlaze.Abstractions` and `HomeBlaze.Components`. `HomeBlaze.Host` is the application host and holds UI too. The UI projects that still end in `.Blazor` are `.Components` projects.
+The `<Area>` is left out for what belongs to no area, such as `HomeBlaze.Abstractions` and `HomeBlaze.Components`. `HomeBlaze.Host` is the application host and holds UI too.
 
 A device library works without HomeBlaze: it references only the abstractions projects it needs, and everything that needs HomeBlaze itself is in its `.HomeBlaze` project, which references `HomeBlaze.Components.Abstractions` and the shared component libraries it uses. A plugin follows the same two rules, whatever its name.
 
@@ -83,7 +83,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 | `HomeBlaze.Storage` | Microsoft.NET.Sdk | File storage domain logic (no UI) |
 | `HomeBlaze.Components` | Microsoft.NET.Sdk.Razor | UI components that the projects of HomeBlaze share |
 | `HomeBlaze.History.Components.Shared` | Microsoft.NET.Sdk.Razor | The history chart, also for plugins |
-| `HomeBlaze.Storage.Blazor` | Microsoft.NET.Sdk.Razor | Storage UI (Monaco editor, icons) |
+| `HomeBlaze.Storage.Components` | Microsoft.NET.Sdk.Razor | Storage UI (Monaco editor, icons) |
 | `HomeBlaze.Host` | Microsoft.NET.Sdk.Razor | Blazor application host (MudBlazor) |
 | `HomeBlaze.Plugins` | Microsoft.NET.Sdk | Runtime NuGet plugin loading integration |
 | `HomeBlaze` | Microsoft.NET.Sdk.Web | Minimal host (Program.cs only) |
@@ -223,7 +223,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 
 ---
 
-### HomeBlaze.Storage.Blazor
+### HomeBlaze.Storage.Components
 
 **Purpose**: UI components for file storage.
 
@@ -282,7 +282,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 - **Layout**: Standard application layout
 - **Browser Preferences**: Settings a browser remembers across reloads (navigation drawer, property row layout, display time zone), one `homeblaze.<key>` cookie each, read during the prerender so the first paint is already right (`BrowserPreferences`)
 
-**Dependencies**: `HomeBlaze.Host.Services`, `HomeBlaze.Storage.Blazor`, `MudBlazor`
+**Dependencies**: `HomeBlaze.Host.Services`, `HomeBlaze.Storage.Components`, `MudBlazor`
 
 **Use when**: Building Blazor applications.
 
