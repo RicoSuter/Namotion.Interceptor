@@ -108,8 +108,10 @@ public class RtspCameraMotionTests
         Assert.False(camera.IsPresent);
     }
 
-    [Fact]
-    public async Task WhenARuleIsDeletedDuringMotion_ThenItsMotionEnds()
+    [Theory]
+    [InlineData("IsMotion")]
+    [InlineData(null)] // A message without data
+    public async Task WhenARuleIsDeletedDuringMotion_ThenItsMotionEnds(string? name)
     {
         // Arrange
         await using var server = new TestOnvifServer();
@@ -117,7 +119,7 @@ public class RtspCameraMotionTests
         await NotifyAsync(server, CreateMotion("true"));
 
         // Act
-        await NotifyAsync(server, TestOnvifServer.CreateNotification(CellMotion, "IsMotion", "true", operation: "Deleted"));
+        await NotifyAsync(server, TestOnvifServer.CreateNotification(CellMotion, name, "true", operation: "Deleted"));
 
         // Assert
         Assert.False(camera.IsPresent);
@@ -139,6 +141,22 @@ public class RtspCameraMotionTests
 
         // Assert
         Assert.False(camera.IsPresent);
+    }
+
+    [Theory]
+    [InlineData(900, true)]
+    [InlineData(1024, false)]
+    public async Task WhenTheNameOfARuleIsTooLong_ThenItsMotionIsIgnored(int length, bool isPresent)
+    {
+        // Arrange
+        await using var server = new TestOnvifServer();
+        var camera = await StartAsync(server);
+
+        // Act
+        await NotifyAsync(server, CreateMotion("true", new string('r', length)));
+
+        // Assert
+        Assert.Equal(isPresent, camera.IsPresent);
     }
 
     [Theory]
@@ -341,11 +359,11 @@ public class RtspCameraMotionTests
     }
 
     [Fact]
-    public async Task WhenTheCameraFailsAgain_ThenItIsAskedLessOftenAndLoggedOnceUntilASubscriptionHasLasted15Seconds()
+    public async Task WhenTheCameraFailsAgain_ThenItIsAskedLessOftenAndLoggedOnceUntilASubscriptionWasRenewed()
     {
         // Arrange
-        var fails = true;
-        await using var server = new TestOnvifServer { AnswerInstead = action => fails && action == Pull ? TestOnvifServer.CreateFault("Busy") : null };
+        var fails = Pull;
+        await using var server = new TestOnvifServer { AnswerInstead = action => action == fails ? TestOnvifServer.CreateFault("Busy") : null };
         var camera = CreateCamera(server);
 
         // Act
@@ -354,43 +372,47 @@ public class RtspCameraMotionTests
         // Assert
         await FailAsync(1, 2, 4, 8, 15);
 
-        // Act: one that does not last
-        fails = false;
+        // Act: a subscription that fails before it is renewed
+        fails = null;
         _timeProvider.Advance(TimeSpan.FromSeconds(15));
         await WaitForRequestsAsync(server, Pull, 6);
         server.Notify();
         await WaitForDelaysAsync(OneSecond, 2);
-        fails = true;
+        fails = Pull;
         _timeProvider.Advance(OneSecond);
 
         // Assert
         await WaitForDelaysAsync(TimeSpan.FromSeconds(15), 2);
 
-        // Act: one that lasts
-        fails = false;
+        // Act: one that the camera does not renew
+        fails = "Renew";
         _timeProvider.Advance(TimeSpan.FromSeconds(15));
         await WaitForRequestsAsync(server, Pull, 8);
-        fails = true;
         _timeProvider.Advance(TimeSpan.FromSeconds(10));
         server.Notify();
         await WaitForRequestsAsync(server, Pull, 9);
+        _timeProvider.Advance(TimeSpan.FromSeconds(30));
+        server.Notify();
 
         // Assert
         await WaitForDelaysAsync(TimeSpan.FromSeconds(15), 3);
         Assert.Single(_logger.Warnings);
 
-        // Act
-        fails = false;
+        // Act: one that is renewed
+        fails = null;
         _timeProvider.Advance(TimeSpan.FromSeconds(15));
         await WaitForRequestsAsync(server, Pull, 10);
-        await NotifyAsync(server);
-        fails = true;
-        _timeProvider.Advance(TimeSpan.FromSeconds(14));
+        _timeProvider.Advance(TimeSpan.FromSeconds(10));
+        server.Notify();
+        await WaitForRequestsAsync(server, Pull, 11);
+        fails = Pull;
+        _timeProvider.Advance(TimeSpan.FromSeconds(30));
         server.Notify();
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => _logger.Warnings.Count() == 2);
-        await WaitForDelaysAsync(OneSecond, 4);
+        Assert.Equal(2, CountRequests(server, "Renew"));
+        await WaitForDelaysAsync(OneSecond, 3);
 
         async Task FailAsync(params int[] delays)
         {
@@ -455,6 +477,31 @@ public class RtspCameraMotionTests
         Assert.Equal(GetMessage(server, "refused the login."), camera.MotionStatusMessage);
         var logged = Assert.Single(_logger.Entries);
         Assert.All(["viewer", "wrong-password", "stream1"], secret => Assert.DoesNotContain(secret, $"{logged.Message} {logged.Exception}", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WhenOnlyTheSubscriptionNeedsTheLogin_ThenAWrongPasswordIsSentOnceAMinute()
+    {
+        // Arrange
+        await using var server = new TestOnvifServer { Username = "viewer", Password = "correct-horse-battery", HasOpenCapabilities = true };
+        var camera = CreateCamera(server);
+        camera.Username = "viewer";
+        camera.Password = "wrong-password";
+
+        // Act
+        await camera.StartAsync(CancellationToken.None);
+        for (var minute = 1; minute <= 3; minute++)
+        {
+            await WaitForDelaysAsync(TimeSpan.FromMinutes(1), minute);
+
+            // Assert
+            Assert.Equal(minute, CountRequests(server, Subscribe));
+            Assert.Equal(GetMessage(server, "refused the login."), camera.MotionStatusMessage);
+
+            // Act: the clock of the camera goes on as well, because a changed one is a reason to try again.
+            server.ClockOffset += TimeSpan.FromMinutes(1);
+            _timeProvider.Advance(TimeSpan.FromMinutes(1));
+        }
     }
 
     [Fact]

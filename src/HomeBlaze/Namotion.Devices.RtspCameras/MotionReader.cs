@@ -24,12 +24,11 @@ internal sealed class MotionReader(
     private static readonly TimeSpan RenewAfter = OnvifMotionEvents.Lifetime - WaitTime - OnvifClient.AnswerTimeout;
 
     private static readonly TimeSpan RequestInterval = TimeSpan.FromSeconds(1); // For a camera that answers without waiting
-    private static readonly TimeSpan ProvenAfter = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan UnsubscribeTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan RefusedLoginDelay = TimeSpan.FromMinutes(1); // Some cameras lock a login that fails too often
     private static readonly int[] RetrySeconds = [1, 2, 4, 8, 15];
 
-    private int _failureCount; // Since a subscription has lasted for long enough
+    private int _failureCount; // Since a subscription was renewed, because one that cannot be renewed keeps failing
     private string? _loggedProblem; // Since then
 
     /// <summary>Starts the reading in the background, without the context of the caller, such as its transaction.</summary>
@@ -72,8 +71,7 @@ internal sealed class MotionReader(
     {
         try
         {
-            var subscribedAt = timeProvider.GetTimestamp();
-            var renewedAt = subscribedAt;
+            var renewedAt = timeProvider.GetTimestamp();
             await events.SubscribeAsync(stopping).ConfigureAwait(false);
 
             var waitTime = FirstWaitTime;
@@ -82,12 +80,6 @@ internal sealed class MotionReader(
                 var askedAt = timeProvider.GetTimestamp();
                 Report(await events.PullAsync(waitTime, stopping).ConfigureAwait(false), null);
                 waitTime = WaitTime;
-
-                if (timeProvider.GetElapsedTime(subscribedAt) >= ProvenAfter)
-                {
-                    _failureCount = 0;
-                    _loggedProblem = null;
-                }
 
                 var rest = RequestInterval - timeProvider.GetElapsedTime(askedAt);
                 if (rest > TimeSpan.Zero)
@@ -99,6 +91,8 @@ internal sealed class MotionReader(
                 {
                     renewedAt = timeProvider.GetTimestamp();
                     await events.RenewAsync(stopping).ConfigureAwait(false);
+                    _failureCount = 0;
+                    _loggedProblem = null;
                 }
             }
 

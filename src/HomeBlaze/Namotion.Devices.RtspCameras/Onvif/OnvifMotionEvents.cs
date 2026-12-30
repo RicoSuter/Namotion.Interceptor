@@ -15,6 +15,7 @@ internal sealed class OnvifMotionEvents(OnvifClient client)
     private const string Notifications = "http://docs.oasis-open.org/wsn/b-2";
     private const string SubscriptionManager = "http://docs.oasis-open.org/wsn/bw-2/SubscriptionManager";
     private const int MaximumSources = 64;
+    private const int MaximumSourceLength = 1024;
 
     // What reports motion now, such as one of several rules or lenses. The names come from the camera.
     private readonly HashSet<string> _movingSources = [];
@@ -79,33 +80,40 @@ internal sealed class OnvifMotionEvents(OnvifClient client)
     {
         // The parts of a topic can have a prefix, which each camera chooses itself.
         var topic = string.Join('/', (OnvifMessage.Find(notification, "Topic")?.Value ?? "").Split('/').Select(part => part.Trim().Split(':')[^1]));
-        var message = OnvifMessage.Find(notification, "Message", "Message");
-        if (ReadIsMotion(topic, message) is not { } isMotion)
+        if (GetValueName(topic) is not { } valueName)
         {
             return;
         }
 
+        var message = OnvifMessage.Find(notification, "Message", "Message");
         var source = string.Join('\n', GetItems(message, "Source").Select(item => $"{item.Name}={item.Value}").Prepend(topic));
-        if (!isMotion || message?.Attribute("PropertyOperation")?.Value == "Deleted")
+        var isMotion = ReadIsMotion(message, valueName);
+        if (isMotion == false)
         {
             _movingSources.Remove(source);
         }
-        else if (_movingSources.Count < MaximumSources)
+        else if (isMotion == true && source.Length <= MaximumSourceLength && _movingSources.Count < MaximumSources)
         {
             _movingSources.Add(source);
         }
     }
 
-    private static bool? ReadIsMotion(string topic, XElement? message)
+    private static string? GetValueName(string topic) => topic switch
     {
-        var valueName = topic switch
+        "RuleEngine/CellMotionDetector/Motion" => "IsMotion",
+        "VideoSource/MotionAlarm" => "State",
+        _ => null
+    };
+
+    /// <summary>A message about a source that is deleted may have no value.</summary>
+    private static bool? ReadIsMotion(XElement? message, string valueName)
+    {
+        if (message?.Attribute("PropertyOperation")?.Value == "Deleted")
         {
-            "RuleEngine/CellMotionDetector/Motion" => "IsMotion",
-            "VideoSource/MotionAlarm" => "State",
-            _ => null
-        };
-        var value = valueName is null ? null : GetItems(message, "Data").FirstOrDefault(item => item.Name == valueName).Value;
-        return value switch
+            return false;
+        }
+
+        return GetItems(message, "Data").FirstOrDefault(item => item.Name == valueName).Value switch
         {
             "true" or "1" => true,
             "false" or "0" => false,

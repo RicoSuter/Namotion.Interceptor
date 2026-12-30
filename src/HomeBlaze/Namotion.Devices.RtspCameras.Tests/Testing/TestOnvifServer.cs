@@ -130,14 +130,14 @@ public sealed class TestOnvifServer : IAsyncDisposable
          <e:Reason><e:Text xml:lang="en">Refused</e:Text></e:Reason></e:Fault>
          """, status);
 
-    /// <summary>A notification about a topic, with one value and the rule that reports it.</summary>
-    public static string CreateNotification(string topic, string name, string value, string rule = "rule1", string operation = "Changed") =>
+    /// <summary>A notification about a topic, with the rule that reports it and one value, or no data without its name.</summary>
+    public static string CreateNotification(string topic, string? name, string value, string rule = "rule1", string operation = "Changed") =>
         $"""
          <n:NotificationMessage xmlns:n="{Notifications}" xmlns:tns1="http://www.onvif.org/ver10/topics" xmlns:t="{Schema}">
          <n:Topic Dialect="http://www.onvif.org/ver10/tev/topicExpression/ConcreteSet">{topic}</n:Topic>
          <n:Message><t:Message UtcTime="2026-01-01T00:00:00Z" PropertyOperation="{operation}">
          <t:Source><t:SimpleItem Name="VideoSourceConfigurationToken" Value="source1"/><t:SimpleItem Name="Rule" Value="{rule}"/></t:Source>
-         <t:Data><t:SimpleItem Name="{name}" Value="{value}"/></t:Data>
+         {(name is null ? "" : $"""<t:Data><t:SimpleItem Name="{name}" Value="{value}"/></t:Data>""")}
          </t:Message></n:Message></n:NotificationMessage>
          """;
 
@@ -162,6 +162,9 @@ public sealed class TestOnvifServer : IAsyncDisposable
         var url = new Uri(context.Request.GetEncodedUrl());
         var action = XDocument.Parse(text).Root!.Element(Envelope + "Body")!.Elements().Single();
         var pulling = action.Name == Events + "PullMessages" ? await StartPullingAsync() : CancellationToken.None;
+
+        // Before a test can see the request, because it may then change what the next one is answered.
+        var answer = AnswerInstead?.Invoke(action.Name.LocalName) ?? CreateAnswer(url, action);
         _receivedRequests.Enqueue(new Request(url.AbsolutePath, action.Name.LocalName, context.Request.ContentType, text));
         if (action.Name.LocalName == Ignores)
         {
@@ -175,7 +178,6 @@ public sealed class TestOnvifServer : IAsyncDisposable
             await AnswersAfter(action.Name.LocalName);
         }
 
-        var answer = AnswerInstead?.Invoke(action.Name.LocalName) ?? CreateAnswer(url, action);
         if (ReferenceEquals(answer, WaitsForNotifications))
         {
             try
