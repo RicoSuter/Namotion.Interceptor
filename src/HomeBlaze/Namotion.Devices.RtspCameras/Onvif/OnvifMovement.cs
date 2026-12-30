@@ -12,12 +12,14 @@ namespace Namotion.Devices.RtspCameras.Onvif;
 internal sealed class OnvifMovement
 {
     // Held from before a request until its answer, because the camera could handle a request on another connection first. It
-    // also guards the client, which is not thread-safe, and the target.
+    // also guards the client, which is not thread-safe. Only the reading of the target uses the client without a turn, which
+    // is safe because nothing is sent before a reading succeeded, and none follows then.
     private readonly SemaphoreSlim _turn = new(1);
+    private readonly Lock _targetLock = new();
     private readonly RtspConnectionOptions _options;
     private readonly OnvifClient? _client; // Null without a valid port
     private readonly CancellationToken _stopping;
-    private Target? _target;
+    private Task<Target>? _target;
     private int _latestCommand;
 
     /// <param name="options">The stream, whose host is contacted, and the login.</param>
@@ -37,7 +39,7 @@ internal sealed class OnvifMovement
 
     public async Task<CameraMovementCapabilities> GetCapabilitiesAsync(CancellationToken cancellationToken)
     {
-        var target = await Start(static _ => Task.CompletedTask).WaitAsync(cancellationToken).ConfigureAwait(false);
+        var target = await GetTargetAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
         return target.Capabilities;
     }
 
@@ -58,8 +60,13 @@ internal sealed class OnvifMovement
         }
         catch (OperationCanceledException)
         {
-            // Aborting the request would not help, because the camera may already have received it.
-            _ = StopAsync(CancellationToken.None);
+            // Aborting the request would not help, because the camera may already have received it. A later command replaces
+            // this move anyway and must neither be dropped nor stopped.
+            if (Interlocked.CompareExchange(ref _latestCommand, command + 1, command) == command)
+            {
+                _ = Start(SendStopAsync);
+            }
+
             throw;
         }
     }
@@ -71,23 +78,21 @@ internal sealed class OnvifMovement
     }
 
     /// <summary>Sends when it is its turn, also when the caller does not wait for it anymore.</summary>
-    private Task<Target> Start(Func<Target, Task> sendAsync)
+    private Task Start(Func<Target, Task> sendAsync)
     {
-        var running = RunAsync(sendAsync);
+        var running = RunAsync(GetTargetAsync(), sendAsync);
         ImageCapture.ObserveFailure(running);
         return running;
     }
 
-    private async Task<Target> RunAsync(Func<Target, Task> sendAsync)
+    private async Task RunAsync(Task<Target> target, Func<Target, Task> sendAsync)
     {
         try
         {
             await _turn.WaitAsync(_stopping).ConfigureAwait(false);
             try
             {
-                _target ??= await ReadTargetAsync().ConfigureAwait(false);
-                await sendAsync(_target).ConfigureAwait(false);
-                return _target;
+                await sendAsync(await target.ConfigureAwait(false)).ConfigureAwait(false);
             }
             finally
             {
@@ -96,9 +101,12 @@ internal sealed class OnvifMovement
         }
         catch (OperationCanceledException exception)
         {
-            throw new InvalidOperationException("The camera was stopped or its settings were changed.", exception);
+            throw CreateStoppedException(exception);
         }
     }
+
+    private static InvalidOperationException CreateStoppedException(OperationCanceledException exception) =>
+        new("The camera was stopped or its settings were changed.", exception);
 
     private async Task SendMoveAsync(Target target, int command, double pan, double tilt, double zoom)
     {
@@ -149,6 +157,36 @@ internal sealed class OnvifMovement
 
     private (OnvifClient Client, Uri Address, string Token) GetProfile(Target target) => target.Profile ?? throw new InvalidOperationException(
         _client is null ? "The camera has no valid ONVIF port." : "The camera offers no pan, tilt or zoom over ONVIF.");
+
+    /// <summary>
+    /// Returns how the camera is moved. Calls that overlap share one reading and its failure, so that they do not send one
+    /// wrong login each. A later call reads again.
+    /// </summary>
+    private Task<Target> GetTargetAsync()
+    {
+        lock (_targetLock)
+        {
+            if (_target is null or { IsFaulted: true })
+            {
+                _target = StartReadingAsync();
+                ImageCapture.ObserveFailure(_target);
+            }
+
+            return _target;
+        }
+    }
+
+    private async Task<Target> StartReadingAsync()
+    {
+        try
+        {
+            return await ReadTargetAsync().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException exception)
+        {
+            throw CreateStoppedException(exception);
+        }
+    }
 
     private async Task<Target> ReadTargetAsync()
     {

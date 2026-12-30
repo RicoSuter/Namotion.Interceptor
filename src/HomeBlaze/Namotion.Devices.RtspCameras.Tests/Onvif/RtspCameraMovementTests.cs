@@ -319,6 +319,87 @@ public class RtspCameraMovementTests
     }
 
     [Fact]
+    public async Task WhenCallerOfAReplacedMoveCancels_ThenTheNewerMoveIsSentAndNotStopped()
+    {
+        // Arrange
+        var answers = new TaskCompletionSource();
+        await using var server = CreateHeldServer("ContinuousMove", answers);
+        var camera = await StartAsync(server);
+        using var cancellation = new CancellationTokenSource();
+        var replaced = MoveAsync(camera, 1, 0, 0, cancellation.Token);
+        await WaitForRequestAsync(server, "ContinuousMove");
+        var newer = MoveAsync(camera, -1, 0, 0);
+
+        // Act
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => replaced);
+        answers.SetResult();
+        await newer;
+
+        // Assert
+        await MoveAsync(camera, 0.5, 0, 0); // Takes its turn after a stop that was started before
+        Assert.Equal(["ContinuousMove", "ContinuousMove", "ContinuousMove"], server.ReceivedRequests.Skip(3).Select(request => request.Action));
+        Assert.Contains("x=\"-1\"", server.ReceivedRequests[4].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenDirectionChangesRightAfterCanceling_ThenTheNewMoveIsTheLastRequest()
+    {
+        // Arrange
+        var answers = new TaskCompletionSource();
+        await using var server = CreateHeldServer("ContinuousMove", answers);
+        var camera = await StartAsync(server);
+        using var cancellation = new CancellationTokenSource();
+        var canceled = MoveAsync(camera, 1, 0, 0, cancellation.Token);
+        await WaitForRequestAsync(server, "ContinuousMove");
+
+        // Act
+        var newMove = CancelAndMove();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled);
+        answers.SetResult();
+        await newMove;
+
+        // Assert
+        Assert.Contains("x=\"-1\"", server.ReceivedRequests[^1].Text, StringComparison.Ordinal);
+
+        // In a context like the one of Blazor, where the canceled move continues only after the new one was called.
+        Task CancelAndMove()
+        {
+            var context = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(new OwnSynchronizationContext());
+            try
+            {
+                cancellation.Cancel();
+                return MoveAsync(camera, -1, 0, 0);
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(context);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task WhenMovesOverlapWithAWrongPassword_ThenTheLoginIsTriedOnce()
+    {
+        // Arrange
+        var answers = new TaskCompletionSource();
+        await using var server = CreateHeldServer("GetSystemDateAndTime", answers);
+        var camera = CreateCamera(server.Port);
+        camera.Password = "wrong-password";
+        await camera.StartAsync(CancellationToken.None);
+
+        // Act
+        var moves = Enumerable.Range(0, 10).Select(_ => MoveAsync(camera, 1, 0, 0)).ToArray();
+        answers.SetResult();
+        var failures = await Task.WhenAll(moves.Select(move => Record.ExceptionAsync(() => move)));
+
+        // Assert
+        Assert.Equal(GetMessage(server, "refused the login."), failures[^1]?.Message);
+        Assert.Equal(["GetSystemDateAndTime", "GetCapabilities"], server.ReceivedRequests.Select(request => request.Action));
+    }
+
+    [Fact]
     public async Task WhenMoveIsCanceledBeforeItStarts_ThenNothingIsSent()
     {
         // Arrange
@@ -329,8 +410,8 @@ public class RtspCameraMovementTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => MoveAsync(camera, 1, 0, 0, new CancellationToken(true)));
 
         // Assert
-        await GetCapabilitiesAsync(camera); // Takes its turn after anything that was started before
-        Assert.Equal(["GetSystemDateAndTime", "GetCapabilities", "GetProfiles"], server.ReceivedRequests.Select(request => request.Action));
+        await StopAsync(camera); // Takes its turn after anything that was started before
+        Assert.Equal(["GetSystemDateAndTime", "GetCapabilities", "GetProfiles", "Stop"], server.ReceivedRequests.Select(request => request.Action));
     }
 
     [Fact]
@@ -518,6 +599,9 @@ public class RtspCameraMovementTests
         var body = XDocument.Parse(request.Text).Descendants().Single(element => element.Name.LocalName == "Body").Elements().Single();
         Assert.Equal(XElement.Parse(expected).ToString(), body.ToString());
     }
+
+    /// <summary>Differs from the default one, so code that leaves it does not continue inside the call that completes its task.</summary>
+    private sealed class OwnSynchronizationContext : SynchronizationContext;
 
     private static string GetMessage(TestOnvifServer server, string problem) => $"The camera at 127.0.0.1:{server.Port} {problem}";
 }

@@ -28,7 +28,9 @@ public interface ICameraMovementController
     /// <param name="pan">The speed to the right, from -1 to 1. Negative is to the left.</param>
     /// <param name="tilt">The speed upwards, from -1 to 1. Negative is downwards.</param>
     /// <param name="zoom">The speed of zooming in, from -1 to 1. Negative is zooming out.</param>
-    /// <param name="cancellationToken">Stops the camera when it is canceled before the call has completed.</param>
+    /// <param name="cancellationToken">
+    /// Stops the camera when it is canceled before the call has completed, unless a later call has replaced this one.
+    /// </param>
     /// <exception cref="ArgumentOutOfRangeException">A speed is not between -1 and 1.</exception>
     [Operation]
     Task MoveAsync(
@@ -40,7 +42,11 @@ public interface ICameraMovementController
     /// <summary>
     /// Stops the movement. No earlier call of <see cref="MoveAsync"/> moves the camera afterwards.
     /// </summary>
-    /// <param name="cancellationToken">Ends only the waiting. The camera is stopped in any case.</param>
+    /// <param name="cancellationToken">Ends only the waiting. The stop is still sent.</param>
+    /// <exception cref="InvalidOperationException">
+    /// Also when the configuration changes before the stop is sent. The stop is then not sent, and the movement ends by itself
+    /// after its 2 seconds. Another call stops it at once.
+    /// </exception>
     [Operation]
     Task StopMovementAsync(CancellationToken cancellationToken);
 }

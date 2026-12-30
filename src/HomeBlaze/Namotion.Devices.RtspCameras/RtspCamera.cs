@@ -194,7 +194,7 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
 
     /// <inheritdoc />
     [Category("Movement")]
-    [Operation(Title = "Move", Description = "Pans, tilts and zooms the camera at the given speeds. Positive is right, up and in, negative is left, down and out. Ends after 2 seconds unless it is repeated.", Icon = "ControlCamera", Position = 2)]
+    [Operation(Title = "Move", Description = "Pans, tilts and zooms the camera at speeds from -100 to 100 %, passed as -1 to 1. Positive is right, up and in, negative is left, down and out. Ends after 2 seconds unless it is repeated.", Icon = "ControlCamera", Position = 2)]
     public Task MoveAsync(
         [OperationParameter(Unit = StateUnit.Percent)] double pan,
         [OperationParameter(Unit = StateUnit.Percent)] double tilt,

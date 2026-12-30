@@ -70,8 +70,9 @@ namespace Namotion.Devices.RtspCameras
         public System.Threading.Tasks.Task<HomeBlaze.Cameras.Abstractions.CameraMovementCapabilities> GetMovementCapabilitiesAsync(System.Threading.CancellationToken cancellationToken) { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Description="Pans, tilts and zooms the camera at the given speeds. Positive is right, up and i" +
-            "n, negative is left, down and out. Ends after 2 seconds unless it is repeated.", Icon="ControlCamera", Position=2, Title="Move")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Pans, tilts and zooms the camera at speeds from -100 to 100 %, passed as -1 to 1." +
+            " Positive is right, up and in, negative is left, down and out. Ends after 2 seco" +
+            "nds unless it is repeated.", Icon="ControlCamera", Position=2, Title="Move")]
         [System.ComponentModel.Category("Movement")]
         public System.Threading.Tasks.Task MoveAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] double pan, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] double tilt, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] double zoom, System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task<HomeBlaze.Cameras.Abstractions.Video.IVideoStream> OpenVideoStreamAsync(HomeBlaze.Cameras.Abstractions.Video.VideoStreamRequest request, System.Threading.CancellationToken cancellationToken) { }
