@@ -182,10 +182,6 @@ Beyond the settings shown above, the following properties are available on `OpcU
 | Property | Default | Description |
 |----------|---------|-------------|
 | `MaxReferencesPerNode` | 0 | Max references per browse request (0 = server default) |
-| `MaxBrowseContinuationRounds` | 100 | Max BrowseNext rounds per browse, where one round drains every continuation point pending at that time. Must be positive |
-| `MaxAttributeTraversalDepth` | 100 | Max attribute levels (attributes of attributes) walked per load. Must be positive |
-
-Both limits are backstops against a server that never stops handing out work. A node still paginating when `MaxBrowseContinuationRounds` is reached is left out with a warning, so its properties keep their current values and are not monitored. On a node of the `RootPath` the connect fails instead. When `MaxAttributeTraversalDepth` is reached, the attributes still pending for the next level are left out with a warning, while everything matched on earlier levels stays monitored. A later load reaches the same limits and leaves out the same nodes, so raise the limit when the warning appears for a node that the server does finish. A larger `MaxReferencesPerNode` also lowers the number of rounds, as far as the server allows larger pages. A value of zero or less on either fails configuration validation with an `ArgumentException`.
 
 ## Security
 
@@ -945,7 +941,7 @@ OpcUaSubjectClientSource (SubjectSourceBase: BackgroundService + ISubjectSource)
 | `ReadAfterWriteManager` | Schedules read-backs after writes for nodes where exception-based monitoring was revised to sampling. |
 | `SubscriptionHealthMonitor` | Retries failed monitored items that may succeed later (transient server errors). |
 | `OpcUaSubjectLoader` | Discovers the address space breadth-first and maps nodes to C# properties. Every level is browsed in batches as large as the server accepts, so the number of round-trips grows with the depth of the address space and the number of batches rather than with the number of nodes. |
-| `OpcUaAttributeLoader` | Loads the attribute nodes of variable properties round by round, so attributes of attributes are discovered until nothing new appears or `MaxAttributeTraversalDepth` is reached. |
+| `OpcUaAttributeLoader` | Loads the attribute nodes of variable properties round by round, so attributes of attributes are discovered until nothing new appears. |
 | `OpcUaLoadContext` | Per-load state: the browse cache, the staged subjects, and the queued ownership claims and property bindings that the commit at the end of the load applies. |
 | `OpcUaSessionExtensions` | Batched browse and read primitives over `ISession`, including continuation-point handling, batch splitting when the server rejects a size, and deduplication by resolved `NodeId`. |
 | `OpcUaClientDiagnostics` | Read-only public facade, a `SourceDiagnostics` narrowed for this connector, that aggregates diagnostics from all internal components. |

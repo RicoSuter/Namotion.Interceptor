@@ -88,7 +88,6 @@ internal sealed class OpcUaLoadContext : IDisposable
         var results = await Session.BrowseNodesAsync(
             nodeIds.Where(nodeId => !_browseCache.ContainsKey(nodeId)),
             _configuration.MaxReferencesPerNode,
-            _configuration.MaxBrowseContinuationRounds,
             _logger,
             CancellationToken).ConfigureAwait(false);
 

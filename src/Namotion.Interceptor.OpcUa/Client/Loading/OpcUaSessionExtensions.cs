@@ -52,13 +52,12 @@ internal static class OpcUaSessionExtensions
         this ISession session,
         IEnumerable<NodeId> nodeIds,
         uint maxReferencesPerNode,
-        int maxContinuationRounds,
         ILogger logger,
         CancellationToken cancellationToken)
     {
         var uniqueNodeIds = nodeIds.Distinct().ToList();
         var result = new Dictionary<NodeId, ReferenceDescriptionCollection>(uniqueNodeIds.Count);
-        await BrowseInBatchesAsync(session, uniqueNodeIds, CreateChildrenDescription, int.MaxValue, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
+        await BrowseInBatchesAsync(session, uniqueNodeIds, CreateChildrenDescription, int.MaxValue, maxReferencesPerNode, result, logger, cancellationToken).ConfigureAwait(false);
         return result;
     }
 
@@ -71,9 +70,8 @@ internal static class OpcUaSessionExtensions
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        // A type has one supertype, so neither limit is reached by a server that follows the specification.
         var result = new Dictionary<NodeId, ReferenceDescriptionCollection>(typeIds.Count);
-        await BrowseInBatchesAsync(session, typeIds, CreateSuperTypeDescription, int.MaxValue, 0, 1, result, logger, cancellationToken).ConfigureAwait(false);
+        await BrowseInBatchesAsync(session, typeIds, CreateSuperTypeDescription, int.MaxValue, maxReferencesPerNode: 0, result, logger, cancellationToken).ConfigureAwait(false);
         return result;
     }
 
@@ -173,7 +171,6 @@ internal static class OpcUaSessionExtensions
         Func<NodeId, BrowseDescription> createDescription,
         int maxBatchSize,
         uint maxReferencesPerNode,
-        int maxContinuationRounds,
         Dictionary<NodeId, ReferenceDescriptionCollection> result,
         ILogger logger,
         CancellationToken cancellationToken)
@@ -201,7 +198,7 @@ internal static class OpcUaSessionExtensions
                     count, ex.StatusCode);
 
                 LowerMaxNodesPerBrowse(session, ex, count / 2);
-                await BrowseInBatchesAsync(session, batch, createDescription, count / 2, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
+                await BrowseInBatchesAsync(session, batch, createDescription, count / 2, maxReferencesPerNode, result, logger, cancellationToken).ConfigureAwait(false);
                 offset += count;
                 continue;
             }
@@ -215,7 +212,7 @@ internal static class OpcUaSessionExtensions
             // again in batches of at most half this one, so the retry converges; a single node is never collected
             // here, so its status aborts the load as transient instead.
             var retryNodeIds = count > 1 ? new List<NodeId>() : null;
-            await CollectReferencesAsync(session, batch, response.Results, count, maxContinuationRounds, result, retryNodeIds, logger, cancellationToken).ConfigureAwait(false);
+            await CollectReferencesAsync(session, batch, response.Results, count, result, retryNodeIds, logger, cancellationToken).ConfigureAwait(false);
 
             if (retryNodeIds is { Count: > 0 })
             {
@@ -223,7 +220,7 @@ internal static class OpcUaSessionExtensions
                     "The server had no continuation points left for {RetryCount} of {Count} nodes. Browsing them again in smaller batches.",
                     retryNodeIds.Count, count);
 
-                await BrowseInBatchesAsync(session, retryNodeIds, createDescription, count / 2, maxReferencesPerNode, maxContinuationRounds, result, logger, cancellationToken).ConfigureAwait(false);
+                await BrowseInBatchesAsync(session, retryNodeIds, createDescription, count / 2, maxReferencesPerNode, result, logger, cancellationToken).ConfigureAwait(false);
             }
 
             offset += count;
@@ -239,7 +236,6 @@ internal static class OpcUaSessionExtensions
         List<NodeId> nodeIds,
         BrowseResultCollection results,
         int count,
-        int maxContinuationRounds,
         Dictionary<NodeId, ReferenceDescriptionCollection> result,
         List<NodeId>? retryNodeIds,
         ILogger logger,
@@ -251,24 +247,10 @@ internal static class OpcUaSessionExtensions
         {
             await MergeBrowseResultsAsync(session, "Browse", results, count, i => nodeIds[i], result, current, retryNodeIds, logger).ConfigureAwait(false);
 
-            // One round drains every pending continuation point, possibly in several calls, so the cap
-            // bounds the pages of a node and not the number of calls.
-            for (var round = 1; current.Count > 0; round++)
+            // One round drains every pending continuation point, possibly in several calls. A server that never stops
+            // returning points is ended by the cancellation token, which every request observes.
+            while (current.Count > 0)
             {
-                if (round > maxContinuationRounds)
-                {
-                    logger.LogWarning(
-                        "Aborting BrowseNext after {MaxRounds} rounds with {Remaining} continuation points still pending. Their nodes are left out; raise MaxBrowseContinuationRounds if the server needs more rounds for them.",
-                        maxContinuationRounds, current.Count);
-
-                    // What was collected is a prefix of their children, and a NodeId in the result is a complete one.
-                    foreach (var (nodeId, _) in current)
-                    {
-                        result.Remove(nodeId);
-                    }
-                    break;
-                }
-
                 await BrowseNextInBatchesAsync(session, current, int.MaxValue, result, next, retryNodeIds, logger, cancellationToken).ConfigureAwait(false);
 
                 (current, next) = (next, current);

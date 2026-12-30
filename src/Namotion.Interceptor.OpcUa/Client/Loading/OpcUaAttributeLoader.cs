@@ -7,7 +7,7 @@ namespace Namotion.Interceptor.OpcUa.Client.Loading;
 /// <summary>
 /// Loads OPC UA attribute nodes (both attributes declared on the C# model and dynamic attributes
 /// discovered at runtime) for a batch of variable nodes. Drives the multi-round traversal that
-/// walks attributes of attributes until no new nodes appear or the configured limit is reached.
+/// walks attributes of attributes until no new nodes appear.
 /// </summary>
 internal sealed class OpcUaAttributeLoader
 {
@@ -49,30 +49,19 @@ internal sealed class OpcUaAttributeLoader
     /// Runs the multi-round attribute traversal over <paramref name="variableNodes"/>: each round
     /// browses the current variable nodes, matches known attributes and (when configured) adds
     /// dynamic attributes, then feeds those attributes back as the next round so attributes-of-
-    /// attributes are discovered until no new nodes appear or <see cref="OpcUaClientConfiguration.MaxAttributeTraversalDepth"/>
-    /// is reached.
+    /// attributes are discovered until no new nodes appear.
     /// </summary>
     public async Task LoadAttributesAsync(
         IReadOnlyList<(RegisteredSubjectProperty Property, NodeId NodeId)> variableNodes,
         OpcUaLoadContext context)
     {
-        // Tracks the NodeIds already traversed under each variable property. A dynamic attribute
-        // pointing back at one of them would rebuild the chain from that node without end, so it
-        // is skipped; MaxAttributeTraversalDepth stays as the backstop.
+        // Tracks the NodeIds already traversed under each variable property, of which each is followed once. Otherwise
+        // a cycle would nest attributes without end, and nodes that share their children would multiply them per level.
         var visitedNodeIds = new HashSet<(RegisteredSubjectProperty RootProperty, NodeId NodeId)>();
 
         var currentRound = variableNodes.Select(node => new TraversalEntry(node.Property, node.NodeId, node.Property)).ToList();
-        var traversal = 0;
         while (currentRound.Count > 0)
         {
-            if (++traversal > _configuration.MaxAttributeTraversalDepth)
-            {
-                _logger.LogWarning(
-                    "Aborting attribute traversal after {MaxTraversals} levels with {Remaining} entries still pending, which are left out. Raise MaxAttributeTraversalDepth unless the address space has a cycle.",
-                    _configuration.MaxAttributeTraversalDepth, currentRound.Count);
-                break;
-            }
-
             currentRound = await ProcessAttributeRoundAsync(currentRound, visitedNodeIds, context).ConfigureAwait(false);
         }
     }
@@ -89,7 +78,10 @@ internal sealed class OpcUaAttributeLoader
 
         foreach (var entry in currentRound)
         {
-            visitedNodeIds.Add((entry.RootProperty, entry.NodeId));
+            if (!visitedNodeIds.Add((entry.RootProperty, entry.NodeId)))
+            {
+                continue;
+            }
 
             if (browseResults.TryGetValue(entry.NodeId, out var rawChildren) && rawChildren.Count > 0)
             {

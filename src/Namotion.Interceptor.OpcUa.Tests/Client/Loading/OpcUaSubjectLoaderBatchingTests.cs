@@ -557,40 +557,64 @@ public class OpcUaSubjectLoaderBatchingTests : OpcUaSubjectLoaderTestsBase
     }
 
     [Fact]
-    public async Task WhenMaxBrowseContinuationRoundsIsConfigured_ThenTheLoadStopsPagingAfterThatManyRounds()
+    public async Task WhenANodeHasMoreThanAHundredPages_ThenAllItsReferencesAreLoaded()
     {
-        // Arrange
+        // Arrange: one reference per page.
+        const int pageCount = 250;
         var rootId = new NodeId(1, 0);
+        var childIds = Enumerable.Range(0, pageCount).Select(i => new NodeId((uint)(9000 + i), 2)).ToList();
         var mockSession = CreateMockSession();
-        SetupBrowseAsyncPagingForever(mockSession, [], rootId);
-        var subject = new DynamicSubject(CreateSubjectContext());
-        var (loader, _, _) = CreateLoaderFor(subject, maxBrowseContinuationRounds: 3);
+        SetupBrowseAsync(mockSession, nodeId => nodeId == rootId ? CreatePage(0) : new BrowseResult { References = [] });
+        SetupBrowseNextAsync(mockSession, point => CreatePage(BitConverter.ToInt32(point)));
+        SetupReadAsync(mockSession, childIds.ToDictionary(nodeId => nodeId, _ => (DataTypeIds.Int32, -1)));
+        var (loader, _, subject) = CreateLoader(shouldAddDynamicProperties: (_, _) => Task.FromResult(true));
 
         // Act
-        await loader.LoadSubjectAsync(subject, CreateTestReferenceDescription("Root", rootId), mockSession.Object, CancellationToken.None);
+        var monitoredItems = await loader.LoadSubjectAsync(
+            subject, CreateTestReferenceDescription("Root", rootId), mockSession.Object, CancellationToken.None);
 
         // Assert
-        Assert.Equal(3, CountBrowseNextRounds(mockSession));
+        Assert.Equal(childIds, monitoredItems.Select(item => item.StartNodeId));
+        Assert.Equal(pageCount - 1, CountBrowseNextRounds(mockSession));
+
+        BrowseResult CreatePage(int page) => new()
+        {
+            References = [CreateTestReferenceDescription($"Value{page}", childIds[page])],
+            ContinuationPoint = page + 1 < pageCount ? BitConverter.GetBytes(page + 1) : null
+        };
     }
 
-    [Fact]
-    public async Task WhenANodeOfTheRootPathReachesTheRoundLimit_ThenTheConnectFails()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenTheServerNeverStopsPaging_ThenACancellationEndsTheLoadAndReleasesTheContinuationPoint(bool isRootPath)
     {
         // Arrange
         var mockSession = CreateMockSession();
-        SetupBrowseAsyncPagingForever(
-            mockSession,
-            new Dictionary<NodeId, ReferenceDescription[]>
+        SetupBrowseAsync(mockSession, _ => new BrowseResult { References = [], ContinuationPoint = [0xFF] });
+        using var cancellation = new CancellationTokenSource();
+        var browseNextCount = 0;
+        SetupBrowseNextAsync(mockSession, _ =>
+        {
+            if (++browseNextCount == 200)
             {
-                [ObjectIds.ObjectsFolder] = [CreateObjectReferenceDescription("Machine", new NodeId("Machine", 2))]
-            },
-            ObjectIds.ObjectsFolder);
+                cancellation.Cancel();
+            }
+            return new BrowseResult { References = [], ContinuationPoint = [0xFF] };
+        });
         var subject = new DynamicSubject(CreateSubjectContext());
-        var (loader, _, _) = CreateLoaderFor(subject, maxBrowseContinuationRounds: 3, rootPath: ["Machine"]);
+        var (loader, _, _) = CreateLoaderFor(subject, rootPath: ["Machine"]);
 
-        // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => loader.GetRootNodeAsync(mockSession.Object, CancellationToken.None));
-        Assert.Equal(3, CountBrowseNextRounds(mockSession));
+        // Act
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => isRootPath
+            ? loader.GetRootNodeAsync(mockSession.Object, cancellation.Token)
+            : loader.LoadSubjectAsync(
+                subject, CreateTestReferenceDescription("Objects", ObjectIds.ObjectsFolder), mockSession.Object, cancellation.Token));
+
+        // Assert
+        Assert.Equal(200, browseNextCount);
+        Assert.Single(mockSession.Invocations, invocation =>
+            invocation.Method.Name == nameof(ISession.BrowseNextAsync) && invocation.Arguments[1] is true);
     }
 
     [Fact]
@@ -628,6 +652,18 @@ public class OpcUaSubjectLoaderBatchingTests : OpcUaSubjectLoaderTestsBase
             .Select(invocation => ((BrowseDescriptionCollection)invocation.Arguments[3]).Count);
         Assert.Equal([1, 1, 1, 1, 4, 4], nodesPerBrowseCall);
     }
+
+    /// <summary>
+    /// Sets up BrowseNextAsync to answer every continuation point with <paramref name="browseNext"/> and, as the client
+    /// of the SDK does, to fail once the token is canceled.
+    /// </summary>
+    private static void SetupBrowseNextAsync(Mock<ISession> mockSession, Func<byte[], BrowseResult> browseNext) => mockSession
+        .Setup(s => s.BrowseNextAsync(
+            It.IsAny<RequestHeader>(), false, It.IsAny<ByteStringCollection>(), It.IsAny<CancellationToken>()))
+        .Returns((RequestHeader _, bool _, ByteStringCollection continuationPoints, CancellationToken cancellationToken) =>
+            cancellationToken.IsCancellationRequested
+                ? Task.FromCanceled<BrowseNextResponse>(cancellationToken)
+                : Task.FromResult(new BrowseNextResponse { Results = [.. continuationPoints.Select(browseNext)], DiagnosticInfos = [] }));
 
     private static int CountBrowseNextRounds(Mock<ISession> mockSession) =>
         mockSession.Invocations.Count(invocation =>

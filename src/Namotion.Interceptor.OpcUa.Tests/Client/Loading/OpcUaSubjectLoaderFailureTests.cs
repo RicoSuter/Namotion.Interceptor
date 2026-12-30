@@ -825,16 +825,13 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
         Assert.Single(source.Ownership.Properties);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task WhenACollectionNodeIsOmittedFromTheBrowse_ThenItsItemsAreKeptAndTheSiblingIsMonitored(bool browseFailsPermanently)
+    [Fact]
+    public async Task WhenACollectionNodeIsOmittedFromTheBrowse_ThenItsItemsAreKeptAndTheSiblingIsMonitored()
     {
         // Arrange: Parent.Items holds two items before the load and its node is left out of the
-        // browse result, either because the browse returns BadUserAccessDenied, which the load
-        // skips as permanent, or because the node keeps paging past MaxBrowseContinuationRounds, after
-        // which BrowseNodesAsync drops it rather than report a truncated child list. Either way the
-        // loader must keep the items it has, and the sibling Status variable must still be loaded.
+        // browse result, because the browse returns BadUserAccessDenied, which the load skips as
+        // permanent. The loader must keep the items it has, and the sibling Status variable must
+        // still be loaded.
         var parentId = new NodeId(4701, 2);
         var itemsId = new NodeId(4702, 2);
         var statusId = new NodeId(4703, 2);
@@ -854,17 +851,10 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
         var itemOne = new RollbackCollectionItem(modelContext);
         var itemTwo = new RollbackCollectionItem(modelContext);
         parent.Items = [itemOne, itemTwo];
-        var (loader, _, source) = CreateLoaderFor(parent, maxBrowseContinuationRounds: 1);
+        var (loader, _, source) = CreateLoaderFor(parent);
 
         var mockSession = CreateMockSession();
-        if (browseFailsPermanently)
-        {
-            SetupBrowseAsync(mockSession, browseTree, failWhile: nodeId => nodeId == itemsId, failStatusCode: StatusCodes.BadUserAccessDenied);
-        }
-        else
-        {
-            SetupBrowseAsyncPagingForever(mockSession, browseTree, itemsId);
-        }
+        SetupBrowseAsync(mockSession, browseTree, failWhile: nodeId => nodeId == itemsId, failStatusCode: StatusCodes.BadUserAccessDenied);
 
         var parentNode = CreateObjectReferenceDescription("Parent", parentId);
 

@@ -7,57 +7,75 @@ namespace Namotion.Interceptor.OpcUa.Tests.Client.Loading;
 
 public class OpcUaSubjectLoaderAttributeTests : OpcUaSubjectLoaderTestsBase
 {
-    [Fact]
-    public async Task WhenAttributeChainExceedsMaxTraversals_ThenLoaderStopsAtConfiguredDepth()
+    [Theory]
+    [InlineData(3)]
+    [InlineData(500)]
+    public async Task WhenAttributesAreNestedDeeply_ThenEveryLevelIsLoaded(int depth)
     {
-        // Arrange: a 4-level deep chain of variable-typed sub-attributes
-        //   Root -> Level1 -> Level2 -> Level3 -> Level4
-        // Each level is discovered via the dynamic-attribute path. With
-        // MaxAttributeTraversalDepth = 2, the loader processes exactly two rounds
-        // of attribute traversal: round 1 adds Level2 to Level1, round 2 adds
-        // Level3 to Level2. Round 3 (which would add Level4 to Level3) is
-        // aborted by the safety bound.
-        var level1Id = new NodeId(7001, 2);
-        var level2Id = new NodeId(7002, 2);
-        var level3Id = new NodeId(7003, 2);
-        var level4Id = new NodeId(7004, 2);
-
+        // Arrange: a variable, whose attribute has an attribute, and so on.
+        var rootId = new NodeId(1, 0);
+        var levelIds = Enumerable.Range(0, depth + 1).Select(level => new NodeId((uint)(8000 + level), 2)).ToList();
         var browseTree = new Dictionary<NodeId, ReferenceDescription[]>
         {
-            [new NodeId(1, 0)] = [CreateTestReferenceDescription("Level1", new ExpandedNodeId(level1Id))],
-            [level1Id] = [CreateTestReferenceDescription("Level2", new ExpandedNodeId(level2Id))],
-            [level2Id] = [CreateTestReferenceDescription("Level3", new ExpandedNodeId(level3Id))],
-            [level3Id] = [CreateTestReferenceDescription("Level4", new ExpandedNodeId(level4Id))]
+            [rootId] = [CreateTestReferenceDescription("Value", levelIds[0])]
         };
+        for (var level = 0; level < depth; level++)
+        {
+            browseTree[levelIds[level]] = [CreateTestReferenceDescription("A", levelIds[level + 1])];
+        }
 
         var mockSession = CreateMockSession();
         SetupBrowseAsync(mockSession, browseTree);
-        SetupReadAsync(mockSession, new Dictionary<NodeId, (NodeId, int)>
-        {
-            [level1Id] = (DataTypeIds.Int32, -1),
-            [level2Id] = (DataTypeIds.Int32, -1),
-            [level3Id] = (DataTypeIds.Int32, -1),
-            [level4Id] = (DataTypeIds.Int32, -1)
-        });
-
+        SetupReadAsync(mockSession, levelIds.ToDictionary(nodeId => nodeId, _ => (DataTypeIds.Int32, -1)));
         var (loader, _, subject) = CreateLoader(
             shouldAddDynamicProperties: (_, _) => Task.FromResult(true),
-            shouldAddDynamicAttributes: (_, _) => Task.FromResult(true),
-            maxAttributeTraversalDepth: 2);
-
-        var rootNode = CreateTestReferenceDescription("Root", new NodeId(1, 0));
+            shouldAddDynamicAttributes: (_, _) => Task.FromResult(true));
 
         // Act
-        await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
+        var monitoredItems = await loader.LoadSubjectAsync(
+            subject, CreateTestReferenceDescription("Root", rootId), mockSession.Object, CancellationToken.None);
 
-        // Assert: Level1 -> Level2 -> Level3 chain exists, Level4 was aborted by the cap.
-        var registeredSubject = subject.TryGetRegisteredSubject()!;
-        var level1 = registeredSubject.Properties.Single(p => p.Name == "Level1");
-        var level2 = level1.TryGetAttribute("Level2");
-        Assert.NotNull(level2);
-        var level3 = level2.TryGetAttribute("Level3");
-        Assert.NotNull(level3);
-        Assert.Null(level3.TryGetAttribute("Level4"));
+        // Assert
+        Assert.Equal(levelIds, monitoredItems.Select(item => item.StartNodeId));
+    }
+
+    [Fact]
+    public async Task WhenEveryAttributeLevelRefersToAllNodesOfTheNextOne_ThenEachNodeIsFollowedOnce()
+    {
+        // Arrange: following every path would double the attributes with each level.
+        const int depth = 12;
+        var rootId = new NodeId(1, 0);
+        var valueId = new NodeId(2, 0);
+        ReferenceDescription[] CreateLevel(int level) =>
+        [
+            CreateTestReferenceDescription("A", new NodeId((uint)(2 * level), 2)),
+            CreateTestReferenceDescription("B", new NodeId((uint)(2 * level + 1), 2))
+        ];
+        var browseTree = new Dictionary<NodeId, ReferenceDescription[]>
+        {
+            [rootId] = [CreateTestReferenceDescription("Value", valueId)],
+            [valueId] = CreateLevel(0)
+        };
+        for (var level = 0; level < depth - 1; level++)
+        {
+            browseTree[new NodeId((uint)(2 * level), 2)] = browseTree[new NodeId((uint)(2 * level + 1), 2)] = CreateLevel(level + 1);
+        }
+
+        var mockSession = CreateMockSession();
+        SetupBrowseAsync(mockSession, browseTree);
+        SetupReadAsync(mockSession, Enumerable.Range(0, 2 * depth)
+            .Select(id => new NodeId((uint)id, 2)).Append(valueId).ToDictionary(nodeId => nodeId, _ => (DataTypeIds.Int32, -1)));
+        var (loader, _, subject) = CreateLoader(
+            shouldAddDynamicProperties: (_, _) => Task.FromResult(true),
+            shouldAddDynamicAttributes: (_, _) => Task.FromResult(true));
+
+        // Act
+        var monitoredItems = await loader.LoadSubjectAsync(
+            subject, CreateTestReferenceDescription("Root", rootId), mockSession.Object, CancellationToken.None);
+
+        // Assert: the value, two attributes of it, and two below each of the two nodes of every other level.
+        Assert.Equal(1 + 2 + 4 * (depth - 1), monitoredItems.Count);
+        Assert.Equal(1 + 2 * depth, monitoredItems.Select(item => item.StartNodeId).Distinct().Count());
     }
 
     [Fact]
@@ -193,11 +211,10 @@ public class OpcUaSubjectLoaderAttributeTests : OpcUaSubjectLoaderTestsBase
     }
 
     [Fact]
-    public async Task WhenAttributeGraphHasCycle_ThenTraversalTerminatesBeforeTheCap()
+    public async Task WhenAttributeGraphHasCycle_ThenTraversalTerminatesOnEveryLoad()
     {
         // Arrange: Root -> Value, whose attribute A has the child B, and B's child is A again by
-        // NodeId. Following NodeIds alone nests A under B under A without end, and with
-        // MaxAttributeTraversalDepth = 100 the cap alone would still create a hundred attributes.
+        // NodeId. Following NodeIds alone nests A under B under A without end.
         var valueId = new NodeId(7101, 2);
         var attributeAId = new NodeId(7102, 2);
         var attributeBId = new NodeId(7103, 2);
@@ -221,16 +238,14 @@ public class OpcUaSubjectLoaderAttributeTests : OpcUaSubjectLoaderTestsBase
 
         var (loader, _, subject) = CreateLoader(
             shouldAddDynamicProperties: (_, _) => Task.FromResult(true),
-            shouldAddDynamicAttributes: (_, _) => Task.FromResult(true),
-            maxAttributeTraversalDepth: 100);
+            shouldAddDynamicAttributes: (_, _) => Task.FromResult(true));
 
         var rootNode = CreateTestReferenceDescription("Root", new NodeId(1, 0));
 
         // Act
         await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
 
-        // Assert: exactly Value.A and Value.A.B exist, and the traversal stopped on its own rather
-        // than on the cap.
+        // Assert: exactly Value.A and Value.A.B exist.
         var registeredSubject = subject.TryGetRegisteredSubject()!;
         var value = registeredSubject.Properties.Single(property => property.Name == "Value");
         var attributeA = Assert.Single(value.Attributes);
@@ -241,5 +256,12 @@ public class OpcUaSubjectLoaderAttributeTests : OpcUaSubjectLoaderTestsBase
         // Root, then one attribute round each for Value, A and B; B's child A is skipped as visited.
         var browseCallCount = mockSession.Invocations.Count(invocation => invocation.Method.Name == nameof(ISession.BrowseAsync));
         Assert.Equal(4, browseCallCount);
+
+        // Act: the next load finds the attributes that the first one added.
+        var monitoredItems = await loader.LoadSubjectAsync(subject, rootNode, mockSession.Object, CancellationToken.None);
+
+        // Assert
+        Assert.Equal([valueId, attributeAId, attributeBId], monitoredItems.Select(item => item.StartNodeId));
+        Assert.Equal(2, registeredSubject.Properties.Count(property => property.IsAttribute));
     }
 }

@@ -39,16 +39,14 @@ public class OpcUaSubjectLoaderTestsBase
     private protected (OpcUaSubjectLoader Loader, SourceOwnershipManager Ownership, IInterceptorSubject Subject) CreateLoader(
         Func<ReferenceDescription, CancellationToken, Task<bool>>? shouldAddDynamicProperties = null,
         Func<ReferenceDescription, CancellationToken, Task<bool>>? shouldAddDynamicAttributes = null,
-        OpcUaTypeResolver? typeResolver = null,
-        int? maxAttributeTraversalDepth = null)
+        OpcUaTypeResolver? typeResolver = null)
     {
         var subject = new DynamicSubject(CreateSubjectContext());
         var (loader, ownership, _) = CreateLoaderFor(
             subject,
             shouldAddDynamicProperties,
             shouldAddDynamicAttributes,
-            typeResolver,
-            maxAttributeTraversalDepth);
+            typeResolver);
 
         return (loader, ownership, subject);
     }
@@ -64,9 +62,7 @@ public class OpcUaSubjectLoaderTestsBase
         Func<ReferenceDescription, CancellationToken, Task<bool>>? shouldAddDynamicProperties = null,
         Func<ReferenceDescription, CancellationToken, Task<bool>>? shouldAddDynamicAttributes = null,
         OpcUaTypeResolver? typeResolver = null,
-        int? maxAttributeTraversalDepth = null,
         OpcUaSubjectFactory? subjectFactory = null,
-        int? maxBrowseContinuationRounds = null,
         uint? maxReferencesPerNode = null,
         string[]? rootPath = null)
     {
@@ -79,8 +75,6 @@ public class OpcUaSubjectLoaderTestsBase
             ShouldAddDynamicProperty = shouldAddDynamicProperties ?? BaseConfiguration.ShouldAddDynamicProperty,
             ShouldAddDynamicAttribute = shouldAddDynamicAttributes,
             DefaultNamespaceUri = BaseConfiguration.DefaultNamespaceUri,
-            MaxAttributeTraversalDepth = maxAttributeTraversalDepth ?? BaseConfiguration.MaxAttributeTraversalDepth,
-            MaxBrowseContinuationRounds = maxBrowseContinuationRounds ?? BaseConfiguration.MaxBrowseContinuationRounds,
             MaxReferencesPerNode = maxReferencesPerNode ?? BaseConfiguration.MaxReferencesPerNode,
             RootPath = rootPath
         };
@@ -248,48 +242,6 @@ public class OpcUaSubjectLoaderTestsBase
             return CreateBrowseResult(browseTree, nodeId);
         });
         return browsedNodeIds;
-    }
-
-    /// <summary>
-    /// Like <see cref="SetupBrowseAsync(Mock{ISession}, Dictionary{NodeId, ReferenceDescription[]}, Func{NodeId, bool}?, uint)"/>,
-    /// except that <paramref name="pagingNodeId"/> never finishes paging: its first page carries a
-    /// continuation point and every BrowseNext hands out a fresh one, so the node is omitted from
-    /// the load once <c>MaxBrowseContinuationRounds</c> is spent.
-    /// </summary>
-    private protected static void SetupBrowseAsyncPagingForever(
-        Mock<ISession> mockSession,
-        Dictionary<NodeId, ReferenceDescription[]> browseTree,
-        NodeId pagingNodeId)
-    {
-        SetupBrowseAsync(mockSession, nodeId =>
-        {
-            var result = CreateBrowseResult(browseTree, nodeId);
-            if (nodeId == pagingNodeId)
-            {
-                result.ContinuationPoint = [0xFF];
-            }
-            return result;
-        });
-
-        mockSession
-            .Setup(s => s.BrowseNextAsync(
-                It.IsAny<RequestHeader>(),
-                It.IsAny<bool>(),
-                It.IsAny<ByteStringCollection>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((RequestHeader _, bool releaseContinuationPoints, ByteStringCollection continuationPoints, CancellationToken _) =>
-            {
-                var results = new BrowseResultCollection();
-                foreach (var _ in continuationPoints)
-                {
-                    results.Add(new BrowseResult
-                    {
-                        References = [],
-                        ContinuationPoint = releaseContinuationPoints ? null : new byte[] { 0xFF }
-                    });
-                }
-                return new BrowseNextResponse { Results = results, DiagnosticInfos = [] };
-            });
     }
 
     private protected static BrowseResult CreateBrowseResult(Dictionary<NodeId, ReferenceDescription[]> browseTree, NodeId nodeId)

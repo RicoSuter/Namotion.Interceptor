@@ -49,7 +49,6 @@ public class OpcUaSessionExtensionsTests
             mockSession.Object.BrowseNodesAsync(
                 [nodeId],
                 maxReferencesPerNode: 1000,
-                maxContinuationRounds: 100,
                 NullLogger<OpcUaSessionExtensionsTests>.Instance,
                 CancellationToken.None));
 
@@ -105,7 +104,6 @@ public class OpcUaSessionExtensionsTests
         var result = await mockSession.Object.BrowseNodesAsync(
             [unknownNodeId, goodNodeId],
             maxReferencesPerNode: 1000,
-            maxContinuationRounds: 100,
             NullLogger<OpcUaSessionExtensionsTests>.Instance,
             CancellationToken.None);
 
@@ -172,7 +170,6 @@ public class OpcUaSessionExtensionsTests
             mockSession.Object.BrowseNodesAsync(
                 [nodeId],
                 maxReferencesPerNode: 1000,
-                maxContinuationRounds: 100,
                 NullLogger<OpcUaSessionExtensionsTests>.Instance,
                 CancellationToken.None));
 
@@ -318,7 +315,7 @@ public class OpcUaSessionExtensionsTests
 
         // Act
         var result = await mockSession.Object.BrowseNodesAsync(
-            nodeIds, maxReferencesPerNode: 0, maxContinuationRounds: 100, NullLogger.Instance, CancellationToken.None);
+            nodeIds, maxReferencesPerNode: 0, NullLogger.Instance, CancellationToken.None);
 
         // Assert
         Assert.Equal([5, 3, 1], batchSizes);
@@ -352,7 +349,6 @@ public class OpcUaSessionExtensionsTests
             mockSession.Object.BrowseNodesAsync(
                 [firstNodeId, new NodeId(1002, 2), new NodeId(1003, 2), new NodeId(1004, 2)],
                 maxReferencesPerNode: 0,
-                maxContinuationRounds: 100,
                 NullLogger.Instance,
                 CancellationToken.None));
 
@@ -402,7 +398,6 @@ public class OpcUaSessionExtensionsTests
             mockSession.Object.BrowseNodesAsync(
                 [new NodeId(1001, 2)],
                 maxReferencesPerNode: 0,
-                maxContinuationRounds: 100,
                 NullLogger.Instance,
                 cancellation.Token));
 
@@ -434,7 +429,6 @@ public class OpcUaSessionExtensionsTests
             mockSession.Object.BrowseNodesAsync(
                 [missingNodeId],
                 maxReferencesPerNode: 1000,
-                maxContinuationRounds: 100,
                 NullLogger<OpcUaSessionExtensionsTests>.Instance,
                 CancellationToken.None));
 
@@ -488,7 +482,6 @@ public class OpcUaSessionExtensionsTests
             mockSession.Object.BrowseNodesAsync(
                 [returnedNodeId, missingNodeId],
                 maxReferencesPerNode: 1000,
-                maxContinuationRounds: 100,
                 NullLogger<OpcUaSessionExtensionsTests>.Instance,
                 CancellationToken.None));
 
@@ -534,7 +527,6 @@ public class OpcUaSessionExtensionsTests
         var result = await mockSession.Object.BrowseNodesAsync(
             [firstNodeId, secondNodeId],
             maxReferencesPerNode: 1000,
-            maxContinuationRounds: 100,
             NullLogger<OpcUaSessionExtensionsTests>.Instance,
             CancellationToken.None);
 
@@ -589,7 +581,6 @@ public class OpcUaSessionExtensionsTests
             mockSession.Object.BrowseNodesAsync(
                 [pagingNodeId, failingNodeId],
                 maxReferencesPerNode: 1000,
-                maxContinuationRounds: 100,
                 NullLogger<OpcUaSessionExtensionsTests>.Instance,
                 CancellationToken.None));
 
@@ -653,101 +644,11 @@ public class OpcUaSessionExtensionsTests
             mockSession.Object.BrowseNodesAsync(
                 [new NodeId(1001, 2), new NodeId(1002, 2)],
                 maxReferencesPerNode: 0,
-                maxContinuationRounds: 100,
                 NullLogger<OpcUaSessionExtensionsTests>.Instance,
                 CancellationToken.None));
 
         Assert.Contains((byte)0x02, releasedPoints);
         Assert.Contains((byte)0x03, releasedPoints);
-    }
-
-    [Theory]
-    [InlineData(2)]
-    [InlineData(7)]
-    [InlineData(100)]
-    public async Task WhenBrowseNextReturnsFreshContinuationPointForever_ThenStopsAfterMaxContinuationRoundsAndOmitsNode(int maxContinuationRounds)
-    {
-        // Arrange: the server never stops handing out continuation points. The round cap must stop
-        // the loop, omit the node rather than report the prefix collected so far as its children,
-        // and release the trailing continuation point.
-        var nodeId = new NodeId(1001, 2);
-        var browseNextCallCount = 0;
-        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
-
-        mockSession
-            .Setup(s => s.BrowseAsync(
-                It.IsAny<RequestHeader>(),
-                It.IsAny<ViewDescription>(),
-                It.IsAny<uint>(),
-                It.IsAny<BrowseDescriptionCollection>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new BrowseResponse
-            {
-                Results =
-                [
-                    new BrowseResult
-                    {
-                        References =
-                        [
-                            new ReferenceDescription { BrowseName = new QualifiedName("First"), NodeId = new ExpandedNodeId(new NodeId(3001, 2)) }
-                        ],
-                        ContinuationPoint = [0xAA]
-                    }
-                ],
-                DiagnosticInfos = []
-            });
-
-        mockSession
-            .Setup(s => s.BrowseNextAsync(
-                It.IsAny<RequestHeader>(),
-                false,
-                It.IsAny<ByteStringCollection>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((RequestHeader _, bool _, ByteStringCollection _, CancellationToken _) =>
-            {
-                var round = ++browseNextCallCount;
-                return new BrowseNextResponse
-                {
-                    Results =
-                    [
-                        new BrowseResult
-                        {
-                            References =
-                            [
-                                new ReferenceDescription { BrowseName = new QualifiedName($"Page{round}"), NodeId = new ExpandedNodeId(new NodeId((uint)(3000 + round), 2)) }
-                            ],
-                            ContinuationPoint = [(byte)round]
-                        }
-                    ],
-                    DiagnosticInfos = []
-                };
-            });
-
-        var releasedTokens = new List<byte[]>();
-        mockSession
-            .Setup(s => s.BrowseNextAsync(
-                It.IsAny<RequestHeader>(),
-                true,
-                It.IsAny<ByteStringCollection>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((RequestHeader _, bool _, ByteStringCollection points, CancellationToken _) =>
-            {
-                releasedTokens.AddRange(points);
-                return new BrowseNextResponse { Results = [], DiagnosticInfos = [] };
-            });
-
-        // Act
-        var result = await mockSession.Object.BrowseNodesAsync(
-            [nodeId],
-            maxReferencesPerNode: 1000,
-            maxContinuationRounds,
-            NullLogger<OpcUaSessionExtensionsTests>.Instance,
-            CancellationToken.None);
-
-        // Assert
-        Assert.Empty(result);
-        Assert.Equal(maxContinuationRounds, browseNextCallCount);
-        Assert.Single(releasedTokens);
     }
 
     [Fact]
@@ -797,7 +698,6 @@ public class OpcUaSessionExtensionsTests
         var result = await mockSession.Object.BrowseNodesAsync(
             [nodeId],
             maxReferencesPerNode: 1000,
-            maxContinuationRounds: 100,
             NullLogger<OpcUaSessionExtensionsTests>.Instance,
             CancellationToken.None);
 
@@ -837,7 +737,6 @@ public class OpcUaSessionExtensionsTests
         var result = await mockSession.Object.BrowseNodesAsync(
             nodeIds,
             maxReferencesPerNode: 50,
-            maxContinuationRounds: 100,
             NullLogger<OpcUaSessionExtensionsTests>.Instance,
             CancellationToken.None);
 
@@ -927,7 +826,6 @@ public class OpcUaSessionExtensionsTests
         var result = await mockSession.Object.BrowseNodesAsync(
             nodeIds,
             maxReferencesPerNode: 1,
-            maxContinuationRounds: 100,
             NullLogger<OpcUaSessionExtensionsTests>.Instance,
             CancellationToken.None);
 
@@ -970,7 +868,6 @@ public class OpcUaSessionExtensionsTests
             mockSession.Object.BrowseNodesAsync(
                 [nodeId],
                 maxReferencesPerNode: 1000,
-                maxContinuationRounds: 100,
                 NullLogger<OpcUaSessionExtensionsTests>.Instance,
                 CancellationToken.None));
 
@@ -1053,7 +950,6 @@ public class OpcUaSessionExtensionsTests
         var result = await mockSession.Object.BrowseNodesAsync(
             nodeIds,
             maxReferencesPerNode: 0,
-            maxContinuationRounds: 100,
             NullLogger<OpcUaSessionExtensionsTests>.Instance,
             CancellationToken.None);
 
@@ -1102,7 +998,6 @@ public class OpcUaSessionExtensionsTests
             mockSession.Object.BrowseNodesAsync(
                 [nodeId],
                 maxReferencesPerNode: 0,
-                maxContinuationRounds: 100,
                 NullLogger<OpcUaSessionExtensionsTests>.Instance,
                 CancellationToken.None));
 
@@ -1159,7 +1054,6 @@ public class OpcUaSessionExtensionsTests
         var result = await mockSession.Object.BrowseNodesAsync(
             [nodeId],
             maxReferencesPerNode: 1000,
-            maxContinuationRounds: 100,
             NullLogger<OpcUaSessionExtensionsTests>.Instance,
             CancellationToken.None);
 
@@ -1336,7 +1230,7 @@ public class OpcUaSessionExtensionsTests
 
     private static Task<Dictionary<NodeId, ReferenceDescriptionCollection>> BrowseAsync(Mock<ISession> mockSession, NodeId[] nodeIds) =>
         mockSession.Object.BrowseNodesAsync(
-            nodeIds, maxReferencesPerNode: 0, maxContinuationRounds: 100, NullLogger.Instance, CancellationToken.None);
+            nodeIds, maxReferencesPerNode: 0, NullLogger.Instance, CancellationToken.None);
 
     /// <summary>
     /// Sets up BrowseAsync to reject every batch of more than <paramref name="limit"/> nodes, and returns the rejected sizes.

@@ -59,7 +59,6 @@ internal sealed class OpcUaSubjectLoader
             var browseResults = await session.BrowseNodesAsync(
                 [nodeId],
                 _configuration.MaxReferencesPerNode,
-                _configuration.MaxBrowseContinuationRounds,
                 _logger,
                 cancellationToken).ConfigureAwait(false);
 

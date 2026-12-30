@@ -78,6 +78,10 @@ A server can also return fewer results than requested without reporting a limit.
 
 Only `BadTooManyOperations` is about the number of nodes alone, so only then is the lower size kept, in the `OperationLimits` of the session, where value reads and the SDK use it as well. The size of a message depends on the nodes in it and says nothing about the next batch. A timeout does not shrink the batch: it aborts the load, which is retried with the same sizes.
 
+## A load has no limit of its own
+
+Every reference list is read to its last page and every chain of attributes to its last level, because a limit would leave out nodes that the server does have. A subject and, below one variable, an attribute node are followed once, so cycles and nodes that share their children end by themselves. A server that never stops returning continuation points keeps the load running until the source is stopped or the session is lost, since every request observes the cancellation token.
+
 ## Two status predicates, not one
 
 `OpcUaStatusCodeClassifier` answers two different questions, and many codes answer them oppositely, which is why one shared list does not work.
