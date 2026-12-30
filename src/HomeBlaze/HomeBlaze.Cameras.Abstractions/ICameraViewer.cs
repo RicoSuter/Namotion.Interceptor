@@ -11,7 +11,7 @@ public interface ICameraViewer
     /// Shows the source and refreshes its image until the person closes the view.
     /// </summary>
     /// <param name="source">A camera or any other image source.</param>
-    /// <param name="title">What the view calls the source, or null for the title of the source.</param>
+    /// <param name="title">What the view calls the source, or null or an empty text for the title of the source.</param>
     /// <param name="cancellationToken">Closes the view when it is canceled.</param>
     /// <returns>A task that completes when the view is closed.</returns>
     Task ShowAsync(IImageProvider source, string? title, CancellationToken cancellationToken);

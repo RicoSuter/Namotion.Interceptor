@@ -59,10 +59,10 @@ public class CameraViewerTests : IAsyncLifetime
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public async Task WhenSourceHasNoTitle_ThenTheNameOfItsTypeShows(string? title)
+    public async Task WhenNeitherTheCallerNorTheSourceGivesATitle_ThenTheNameOfTheTypeShows(string? title)
     {
         // Act
-        var (provider, _) = await ShowAsync(new TestCamera { Title = title });
+        var (provider, _) = await ShowAsync(new TestCamera { Title = title }, title);
 
         // Assert
         Assert.Equal("TestCamera", provider.Find("[data-testid=camera-dialog-title]").TextContent);

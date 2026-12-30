@@ -12,7 +12,7 @@
                     var caption = CameraImageCaption.Create(status, TimeZone, TimeProvider);
                 }
                 <div class="camera-dialog-header">
-                    <span class="camera-dialog-title" data-testid="camera-dialog-title">@(Title ?? GetTitle(Source))</span>
+                    <span class="camera-dialog-title" data-testid="camera-dialog-title">@Title</span>
                     @if (caption.Warning is not null)
                     {
                         <span class="camera-dialog-warning" role="alert" data-testid="camera-dialog-warning">
@@ -43,20 +43,24 @@
     [Parameter, EditorRequired]
     public IImageProvider Source { get; set; } = null!;
 
-    /// <summary>What the dialog calls the source, or null for the title of the source.</summary>
-    [Parameter]
-    public string? Title { get; set; }
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = null!;
 
     /// <summary>
-    /// Shows the source and returns once the dialog shows.
+    /// Shows the source and returns once the dialog shows. Without a title it is called by the title of the source.
     /// </summary>
-    public static Task<IDialogReference> ShowAsync(IDialogService dialogService, IImageProvider source, string? title) =>
-        dialogService.ShowAsync<CameraDialog>(
-            title ?? GetTitle(source),
+    public static Task<IDialogReference> ShowAsync(IDialogService dialogService, IImageProvider source, string? title)
+    {
+        if (string.IsNullOrEmpty(title))
+        {
+            title = (source as IInterceptorSubject)?.GetTitle() ?? "Camera";
+        }
+
+        return dialogService.ShowAsync<CameraDialog>(
+            title,
             new DialogParameters<CameraDialog> { { dialog => dialog.Source, source }, { dialog => dialog.Title, title } },
             new DialogOptions { FullScreen = true, NoHeader = true, CloseOnEscapeKey = true });
-
-    private static string GetTitle(IImageProvider source) => (source as IInterceptorSubject)?.GetTitle() ?? "Camera";
+    }
 
     private void Close() => Dialog.Close();
 }

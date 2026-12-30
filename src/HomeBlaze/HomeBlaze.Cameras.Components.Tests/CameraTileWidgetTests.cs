@@ -153,7 +153,7 @@ public class CameraTileWidgetTests : BunitContext
     }
 
     [Fact]
-    public async Task WhenRequestFails_ThenTheTooltipNamesTheErrorAndTheTimeOfThePicture()
+    public async Task WhenRequestFails_ThenTheButtonNamesTheSourceAndItsTooltipTheErrorAndTheTimeOfThePicture()
     {
         // Arrange
         _home.Camera!.LatestImage = TestImageProvider.CreateImage(_time.GetUtcNow() - TimeSpan.FromHours(1));
@@ -164,10 +164,11 @@ public class CameraTileWidgetTests : BunitContext
         await RefreshAsync(widget);
 
         // Assert
-        Assert.Equal(
-            "The camera did not answer. Time of the picture: 13:32",
-            widget.Find("[data-testid=camera-tile-warning]").GetAttribute("title"));
-        Assert.Equal("Driveway", widget.Find("[data-testid=camera-tile-label]").GetAttribute("title"));
+        const string expected = "The camera did not answer. Time of the picture: 13:32";
+        var button = widget.Find("[data-testid=camera-tile-button]");
+        Assert.Equal("Show Driveway in full screen", button.GetAttribute("aria-label"));
+        Assert.Equal(expected, button.GetAttribute("title"));
+        Assert.Equal(expected, widget.Find("[data-testid=camera-tile-warning]").GetAttribute("aria-label"));
     }
 
     [Fact]
@@ -247,19 +248,20 @@ public class CameraTileWidgetTests : BunitContext
     }
 
     [Fact]
-    public async Task WhenRequestFails_ThenTheButtonNamesTheSourceAndItsTooltipTheError()
+    public async Task WhenCameraIsStopped_ThenTheTileShowsThatLikeAnyOtherFailure()
     {
         // Arrange
-        _home.Doorbell!.Answer = _ => throw new CameraException("The camera did not answer.");
-        var widget = RenderTile(new CameraTile { Path = "/Doorbell" });
+        var camera = new RtspCamera(NullLogger<RtspCamera>.Instance);
+        var widget = Render<CameraWidget>(parameters => parameters.Add(component => component.Subject, camera));
+        var view = widget.FindComponent<CameraImageView>().Instance;
 
         // Act
-        await RefreshAsync(widget);
+        var update = await widget.InvokeAsync(() => view.RefreshAsync(0));
 
         // Assert
-        var button = widget.Find("[data-testid=camera-tile-button]");
-        Assert.Equal("Show Doorbell in full screen", button.GetAttribute("aria-label"));
-        Assert.Equal("The camera did not answer.", button.GetAttribute("title"));
+        Assert.Equal("The camera is not running.", widget.Find("[data-testid=camera-tile-button]").GetAttribute("title"));
+        Assert.Single(widget.FindAll("[data-testid=camera-tile-warning]"));
+        Assert.Equal(60000, update!.Delay);
     }
 
     [Theory]

@@ -24,10 +24,10 @@
                 var caption = CameraImageCaption.Create(status, TimeZone, TimeProvider);
             }
             <div class="camera-tile-caption">
-                <span class="camera-tile-label" title="@Label" data-testid="camera-tile-label">@Label</span>
+                <span class="camera-tile-label" data-testid="camera-tile-label">@Label</span>
                 @if (caption.Warning is not null)
                 {
-                    <span class="camera-tile-warning" role="img" aria-label="@caption.Warning" title="@caption.Warning" data-testid="camera-tile-warning">
+                    <span class="camera-tile-warning" role="img" aria-label="@caption.Warning" data-testid="camera-tile-warning">
                         <MudIcon Icon="@Icons.Material.Filled.Warning" />
                     </span>
                 }
@@ -38,7 +38,7 @@
             </div>
             @if (!IsEditing)
             {
-                @* Covers the caption, so its tooltip stands in for those of the caption. *@
+                @* Covers the caption, so a tooltip there would never show. *@
                 <button type="button"
                         class="camera-tile-button"
                         aria-label="@($"Show {Label} in full screen")"
