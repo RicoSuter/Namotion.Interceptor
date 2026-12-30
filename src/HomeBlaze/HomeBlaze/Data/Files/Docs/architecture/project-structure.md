@@ -135,7 +135,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 - `ISubjectEditService` - Opens the edit dialog of a subject
 - `IPropertyHistoryViewer` - Opens the history of a property
 
-**Dependencies**: `Namotion.Interceptor`
+**Dependencies**: `HomeBlaze.Abstractions`, `Namotion.Interceptor`, `Namotion.Interceptor.Tracking`, `Namotion.Interceptor.Registry`
 
 **Use when**: Building UI components for subjects.
 

@@ -123,7 +123,7 @@ Core platform interfaces and attributes:
 | Attributes | `[Configuration]`, `[State]`, `[Operation]`, `[Query]`, `[Slot]`, `[SubjectPath]`, `[SubjectIcon]`, `[ExcludeFromCreation]`, `[SingleInstance]`, `StateUnit` |
 | Display | `ITitleProvider`, `IIconProvider` |
 | Paths | `ISubjectPathResolver` with `ResolveSubject`, `GetPath`, `ResolveReadableProperty` for a property whose value is read or shown, `ResolveValue` for a value, and `ResolveProperty` for any property, also a secret one. `ResolveScopedSubject`, `ResolveScopedReadableProperty`, `ResolveScopedValue` and `ResolveScopedProperty` do the same from the page a subject is on |
-| Metadata of properties | `TryGetStateMetadata`, `TryGetConfigurationMetadata`, `IsConfigurationProperty`, `IsReadable`, which says whether a value may be read and shown, and `IsExpressionReadable`, which says whether it also publishes its changes |
+| Metadata of properties | `TryGetStateMetadata`, `TryGetConfigurationMetadata`, `GetDisplayName`, `IsConfigurationProperty`, `IsReadable`, which says whether a value may be read and shown, and `IsExpressionReadable`, which says whether it also publishes its changes |
 | Files | `AtomicFile`, which replaces a file as a whole |
 | Lifecycle | `IConfigurable`, `IMonitoredService`, `IServerSubject` |
 | Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
@@ -151,7 +151,7 @@ var series = await registry.GetHistoryStores().QueryHistoryAsync(query, cancella
 
 ### HomeBlaze.Components.Abstractions
 
-UI component contracts: `ISubjectComponent`, `ISubjectEditComponent`, `[SubjectComponent]`, `SubjectComponentType`.
+UI component contracts: `ISubjectComponent`, `ISubjectEditComponent`, `[SubjectComponent]`, `SubjectComponentType`. A component injects `ISubjectEditService` to let the user edit a subject in the dialog of HomeBlaze, and `IPropertyHistoryViewer` to show the history of a property.
 
 See [Project Structure](../../architecture/project-structure.md) for the full dependency graph between these packages.
 

@@ -16,5 +16,6 @@ public interface IPropertyHistoryViewer
     /// <summary>
     /// Shows the history of the property under the display name.
     /// </summary>
+    /// <returns>A task that completes when the history is shown, not when the user closes it.</returns>
     Task ShowAsync(RegisteredSubjectProperty property, string displayName);
 }

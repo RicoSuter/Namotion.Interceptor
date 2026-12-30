@@ -103,7 +103,7 @@ The page next to the text editor of the Split mode gets `IsEditing` false. Its c
 
 In the Inline mode of a page, a click on a widget selects it, and the host shows a bar with its actions above the top right corner of the widget: select the parent, move up and down, add to its slots with "+", edit and delete. Edit is there when the widget has an Edit component or configuration properties, so a widget without either, such as a `ValueList`, gets no edit button. A double click opens the same edit dialog. The blocks of text of a markdown page are selectable as well and are edited in a Markdown dialog. In the Split mode, the page next to the editor cannot be operated.
 
-- Clicking it opens the `SubjectEditDialog` with the Edit component, or with the generated properties editor without one
+- Clicking it opens the edit dialog with the Edit component, or with the generated properties editor without one
 - A widget inside another one has an arrow up button that selects the widget around it, and Escape or a click on the page clears the selection
 - The content of a widget takes no mouse input while the page is edited, so that a click selects the widget instead of operating it. A part that is meant to be used while the page is edited takes it back with the class `edit-mode-interactive`, as the slider above does, or with `edit-mode-selected-interactive` once its widget is selected
 - No boilerplate needed in widget components

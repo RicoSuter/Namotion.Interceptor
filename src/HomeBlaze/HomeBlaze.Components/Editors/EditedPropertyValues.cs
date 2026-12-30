@@ -1,5 +1,4 @@
 using HomeBlaze.Abstractions.Metadata;
-using HomeBlaze.Services;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Components.Editors;
