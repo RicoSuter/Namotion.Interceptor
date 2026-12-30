@@ -28,11 +28,9 @@
 @code {
     private const string ModulePath = "./_content/HomeBlaze.Cameras.Components/LiveVideo/CameraVideoView.razor.js";
 
+    private readonly ViewScript _script = new();
     private CameraVideoStatus? _status;
     private ElementReference _video;
-    private DotNetObjectReference<CameraVideoView>? _reference;
-    private IJSObjectReference? _module;
-    private IJSObjectReference? _script;
     private bool _isScriptPaused;
     private bool _isDisposed;
 
@@ -93,21 +91,21 @@
                 await StartScriptAsync();
             }
 
-            if (_script is not null && _isScriptPaused != IsPaused)
+            if (_script.IsRunning && _isScriptPaused != IsPaused)
             {
-                await PauseScriptAsync(_script, IsPaused);
+                await PauseScriptAsync(IsPaused);
             }
         }
         catch (Exception exception) when (!_isDisposed && exception is JSException or OperationCanceledException)
         {
             Logger.LogWarning(exception, "The script of a live video failed, so the video does not play.");
-            if (_script is null && _status?.State == CameraVideoState.Connecting) // The video can play although the answer is lost
+            if (!_script.IsRunning && _status?.State == CameraVideoState.Connecting) // The video can play although the answer is lost
             {
                 _status = new CameraVideoStatus(CameraVideoState.Unsupported);
                 StateHasChanged();
             }
         }
-        catch (Exception exception) when (IsInteropFailure(exception))
+        catch (Exception exception) when (ViewScript.IsFailure(exception))
         {
             // The circuit is gone.
         }
@@ -115,38 +113,20 @@
 
     private async Task StartScriptAsync()
     {
-        if (Report(CameraVideoState.Connecting, null) is not { } address)
+        if (Report(CameraVideoState.Connecting, null) is { } address)
         {
-            return;
+            _isScriptPaused = IsPaused;
+            await _script.StartAsync(JavaScript, ModulePath, "playVideo", this, _video, address, IsPaused);
         }
-
-        var module = await JavaScript.InvokeAsync<IJSObjectReference>("import", ModulePath);
-        if (_isDisposed)
-        {
-            await module.DisposeAsync();
-            return;
-        }
-
-        _module = module;
-        _reference = DotNetObjectReference.Create(this);
-        _isScriptPaused = IsPaused;
-        var script = await module.InvokeAsync<IJSObjectReference>("playVideo", _video, _reference, address, IsPaused);
-        if (_isDisposed)
-        {
-            await ReleaseAsync(script);
-            return;
-        }
-
-        _script = script;
     }
 
-    private async Task PauseScriptAsync(IJSObjectReference script, bool isPaused)
+    private async Task PauseScriptAsync(bool isPaused)
     {
         // Set before the call, because the view can render with another value while it runs.
         _isScriptPaused = isPaused;
         try
         {
-            await script.InvokeVoidAsync("setPaused", isPaused);
+            await _script.CallAsync("setPaused", isPaused);
         }
         catch
         {
@@ -177,34 +157,9 @@
         return string.IsNullOrEmpty(error) ? "The connection for live video failed." : error;
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         _isDisposed = true;
-        try
-        {
-            await ReleaseAsync(_script);
-            if (_module is not null)
-            {
-                await _module.DisposeAsync();
-            }
-        }
-        catch (Exception exception) when (IsInteropFailure(exception))
-        {
-            // The circuit is gone, and the browser released the script with the page.
-        }
-
-        _reference?.Dispose();
+        return _script.DisposeAsync();
     }
-
-    private static async Task ReleaseAsync(IJSObjectReference? script)
-    {
-        if (script is not null)
-        {
-            await script.InvokeVoidAsync("dispose");
-            await script.DisposeAsync();
-        }
-    }
-
-    private static bool IsInteropFailure(Exception exception) =>
-        exception is JSDisconnectedException or JSException or OperationCanceledException;
 }

@@ -24,7 +24,7 @@ const closeStates = { 1000: 'connecting', 1003: 'unsupported' };
 
 // Plays the live video of a CameraVideoView while it is visible: scrolled into view, in the foreground tab. It starts anew
 // whenever it becomes visible, so it never continues where a phone was locked. Returns a handle with setPaused() and dispose().
-export function playVideo(video, server, address, isPaused) {
+export function playVideo(server, video, address, isPaused) {
     let isInView = false;
     let isGone = false;
     let isDisposed = false;
