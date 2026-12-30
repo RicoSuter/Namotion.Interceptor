@@ -7,6 +7,7 @@ using HomeBlaze.Cameras.Abstractions;
 using HomeBlaze.Cameras.Abstractions.Video;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.RtspCameras.Onvif;
 using Namotion.Devices.RtspCameras.Rtsp;
 using Namotion.Devices.RtspCameras.Streaming;
 using Namotion.Interceptor.Attributes;
@@ -398,8 +399,8 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
         }
     }
 
-    private void OnPositionChanged(CameraStream stream, decimal? pan, decimal? tilt, decimal? zoom) =>
-        UpdateState(stream, () => Pan = pan, () => Tilt = tilt, () => Zoom = zoom);
+    private void OnPositionChanged(CameraStream stream, OnvifPosition position) =>
+        UpdateState(stream, () => Pan = position.Pan, () => Tilt = position.Tilt, () => Zoom = position.Zoom);
 
     private void OnMotionChanged(CameraStream stream, bool? isMotion, string? problem) =>
         UpdateState(stream, () => IsPresent = isMotion, () => MotionStatusMessage = problem);

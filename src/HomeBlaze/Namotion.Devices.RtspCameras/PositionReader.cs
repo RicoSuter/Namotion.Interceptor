@@ -7,7 +7,7 @@ namespace Namotion.Devices.RtspCameras;
 /// <param name="readAsync">Asks the camera. Its token is canceled when a command must not wait for the answer.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">Gets each new problem once.</param>
-/// <param name="onChanged">Called after each reading, without values when it failed. Can also be called right after <paramref name="stopping"/> is canceled.</param>
+/// <param name="onChanged">Called after each reading, without values when it failed. Can also be called right after <paramref name="stopping"/> is canceled. Must not throw.</param>
 /// <param name="stopping">Ends the reading.</param>
 internal sealed class PositionReader(
     Func<CancellationToken, Task<OnvifPosition>> readAsync, TimeProvider timeProvider, ILogger logger,
@@ -117,20 +117,7 @@ internal sealed class PositionReader(
             }
         }
 
-        Report(position ?? new OnvifPosition());
+        onChanged(position ?? new OnvifPosition());
         return position;
-    }
-
-    private void Report(OnvifPosition position)
-    {
-        try
-        {
-            onChanged(position);
-        }
-        catch (Exception exception)
-        {
-            // Somebody who is told about the state failed, which must not end the reading.
-            logger.LogError(exception, "The state of the camera could not be updated.");
-        }
     }
 }

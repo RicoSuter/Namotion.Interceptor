@@ -49,9 +49,9 @@ internal sealed class CameraStream
 
     /// <summary>Starts to read where the camera looks. Has to be called before the camera is moved.</summary>
     /// <param name="logger">Gets the problems.</param>
-    /// <param name="onChanged">Called as described for <see cref="PositionReader"/>, with this stream and pan, tilt and zoom.</param>
-    public void StartPositionReader(ILogger logger, Action<CameraStream, decimal?, decimal?, decimal?> onChanged) =>
-        Movement.StartPositionReader(logger, position => onChanged(this, position.Pan, position.Tilt, position.Zoom));
+    /// <param name="onChanged">Called as described for <see cref="PositionReader"/>, with this stream.</param>
+    public void StartPositionReader(ILogger logger, Action<CameraStream, OnvifPosition> onChanged) =>
+        Movement.StartPositionReader(logger, position => onChanged(this, position));
 
     /// <summary>Starts to ask the camera for motion until it is stopped.</summary>
     /// <param name="logger">Gets the problems.</param>
