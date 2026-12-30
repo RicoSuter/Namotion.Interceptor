@@ -400,7 +400,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// the node, so a sleeping node is read as well. Returns when the reads are done; <see cref="Link"/> shows them right
     /// after.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The device is no longer part of the hub, the stick is not connected, or the hub does not read link diagnostics.</exception>
+    /// <exception cref="InvalidOperationException">The device is no longer part of the hub, the stick is not connected, or the device has no link because the connection does not read link diagnostics.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection while the reads ran, as it reconnected or stopped.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed while the reads ran.</exception>
     [Operation(Title = "Read Link Diagnostics", Icon = "Route", Position = 6, Description = "Reads the route and the neighbors of the device from the stick's memory, without sending anything to the device.")]

@@ -9,7 +9,8 @@ namespace Namotion.Devices.ZWave;
 
 /// <summary>
 /// The link between the stick and a node: transmission counts, signal strength, route and neighbors. The counts are
-/// totals since HomeBlaze started while link diagnostics are read, across reconnects of the stick; they are not saved.
+/// totals across reconnects of the stick and are not saved: they start at 0 with each new link, which a device gets when
+/// it is created and when link diagnostics are turned on again.
 /// </summary>
 [InterceptorSubject]
 public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
