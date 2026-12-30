@@ -583,7 +583,8 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
     private void ReconcileProperty(PropertyReference property, object? newValue)
     {
         // The subject left this graph before the write reconciles, and its context may be another graph's by now, whose
-        // handlers must not run for this write. Or it is a root whose attach reads the property later.
+        // handlers must not run for this write. Or it is a root whose attach reads the property later, unless a handler
+        // added the property during that attach.
         if (!_lastProcessedValues.TryGetValue(property, out var lastProcessed) &&
             !_attachedSubjects.ContainsKey(property.Subject))
         {

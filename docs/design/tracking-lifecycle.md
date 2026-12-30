@@ -259,7 +259,7 @@ The lifecycle reports every change of a subject's graph state and children it ma
 
 ## Handler Order Around the Descent
 
-`ContextInheritanceHandler` is the handler that walks down into a newly attached subtree. Where a handler sits relative to it decides both the order it sees subjects in and what it can look up. When a handler ahead of it releases the attaching subject or moves it to another parent, the subject inherits no context, or the one of the parent that holds it then.
+`ContextInheritanceHandler` is the handler that walks down into a newly attached subtree. Where a handler sits relative to it decides both the order it sees subjects in and what it can look up. When a handler ahead of it releases the attaching subject or moves it to another parent, the subject inherits no context, or the one of the parent that holds it then. The handlers after it still get the attach, so a subject that a handler ahead of the registry releases stays in the registry.
 
 Take a subtree built first and attached in one assignment:
 
@@ -315,7 +315,7 @@ Pinned by `RegistryHandlerOrderTests`, and for the derived-getter path by `Regis
 After all concurrent `WriteProperty` / `DetachFromProperty` / `AttachSubjectToContext` / `DetachSubjectFromContext` operations complete:
 
 1. **Reachable → Registered**: Every subject reachable from the root through intercepted properties is in `_attachedSubjects`. Properties that are not intercepted, such as non-partial `[Derived]` getters, never attach the subjects they return, so they do not make a subject reachable.
-2. **Not reachable → Not registered**: Every subject NOT reachable from the root through intercepted properties is NOT in `_attachedSubjects`. A known limitation: a root that a handler of its child releases, or whose attach throws, stays in the registry when that child registered it, until the root is attached and detached again
+2. **Not reachable → Not registered**: Every subject NOT reachable from the root through intercepted properties is NOT in `_attachedSubjects`. A known limitation: a root that a handler of its child releases, or whose attach throws, stays in the registry when that child registered it, until the root is attached and detached again. The same holds for the children that a write attached to a root when a handler of one of them detaches that root: they are detached, but the context no longer reaches the registry that has to forget them
 3. **`_lastProcessedValues` matches attachment state**: For every attached subject, `_lastProcessedValues` entries exist for all structural properties that have been written or seeded
 4. **No dangling entries**: No `_lastProcessedValues` entries exist for detached subjects. A root whose attach threw keeps its entries until it is removed from the context
 
