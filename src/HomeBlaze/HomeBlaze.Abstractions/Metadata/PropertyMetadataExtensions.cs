@@ -37,7 +37,8 @@ public static class PropertyMetadataExtensions
     /// </summary>
     /// <remarks>
     /// The value may have no change notifications: whatever waits for a change of the property must also check that
-    /// <see cref="StateMetadata.PublishesChanges"/> is not false.
+    /// <see cref="StateMetadata.PublishesChanges"/> is not false. The value itself can be a subject or an object with secret
+    /// members: do not serialize it as a whole, and check each property of a subject that is read.
     /// </remarks>
     public static bool IsReadable(this RegisteredSubjectProperty property)
     {
@@ -49,7 +50,8 @@ public static class PropertyMetadataExtensions
         var isDerived = false;
         foreach (var attribute in property.ReflectionAttributes)
         {
-            if (attribute is ExcludeFromExpressionsAttribute)
+            // The metadata is added only after a subject is known, so until then the attribute tells that it is secret.
+            if (attribute is ExcludeFromExpressionsAttribute or ConfigurationAttribute { IsSecret: true })
             {
                 return false;
             }

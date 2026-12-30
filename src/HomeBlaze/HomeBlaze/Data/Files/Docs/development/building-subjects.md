@@ -961,9 +961,10 @@ Storage contracts: `IStorageContainer`, `IStorageFile`, `IConfigurationWriter`, 
 
 ### HomeBlaze.History.Abstractions
 
-Recorded values: `IHistoryStore`, `HistoryQuery`, `HasHistory` and `GetHistoryPath` for a property, and `GetHistoryStores` with `QueryHistoryAsync` and `GetValueAtAsync`, which read across all stores (`IHistoryStore.QueryAsync` reads only one):
+Recorded values: `IHistoryStore`, `HistoryQuery`, `HasHistory` and `GetHistoryPath` for a property, and `GetHistoryStores` with `QueryHistoryAsync` and `GetValueAtAsync`, which read across all stores (`IHistoryStore.QueryAsync` reads only one). The registry comes from the context of the subject, it is no service that a constructor can take:
 
 ```csharp
+var registry = ((IInterceptorSubject)this).Context.GetService<ISubjectRegistry>();
 var series = await registry.GetHistoryStores().QueryHistoryAsync(query, cancellationToken);
 ```
 
