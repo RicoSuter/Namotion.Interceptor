@@ -20,7 +20,7 @@ namespace Namotion.Devices.RtspCameras;
 [SubjectIcon("Videocam")]
 [InterceptorSubject]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "A device root aggregates its function subjects and the capability interfaces it implements; splitting it would only spread the same dependencies across files.")]
-public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider
+public partial class RtspCamera : IHostedService, ICamera, ICameraMovementController, IVideoStreamProvider, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider
 {
     private const string DefaultName = "Camera";
 
@@ -90,7 +90,7 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
     [Configuration]
     public partial TimeSpan StreamIdleTimeout { get; set; }
 
-    /// <summary>The port of ONVIF on the host of <see cref="StreamUrl"/>, or null when it is not known. Video and images do not need it.</summary>
+    /// <summary>The port of ONVIF on the host of <see cref="StreamUrl"/>, or null when it is not known. Without it, the camera cannot be moved.</summary>
     [Configuration]
     public partial int? OnvifPort { get; set; }
 
@@ -133,6 +133,14 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
     [PropertyAttribute("CaptureImage", KnownAttributes.IsEnabled)]
     public bool CaptureImage_IsEnabled => !string.IsNullOrWhiteSpace(StreamUrl);
 
+    [Derived]
+    [PropertyAttribute("Move", KnownAttributes.IsEnabled)]
+    public bool Move_IsEnabled => !string.IsNullOrWhiteSpace(StreamUrl) && OnvifPort is not null;
+
+    [Derived]
+    [PropertyAttribute("StopMovement", KnownAttributes.IsEnabled)]
+    public bool StopMovement_IsEnabled => Move_IsEnabled;
+
     internal TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
     /// <summary>
@@ -173,16 +181,32 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
     /// the same video. Throws <see cref="CameraException"/> when the camera sends none, and
     /// <see cref="InvalidOperationException"/> when the camera is not started or has no valid address.
     /// </summary>
-    public Task<IVideoStream> OpenVideoStreamAsync(VideoStreamRequest request, CancellationToken cancellationToken)
-    {
-        CameraStream stream;
-        lock (_lock)
-        {
-            stream = (request.Resolution == VideoResolution.Low ? _lowStream : _fullStream) ?? throw CreateNotRunningException();
-        }
+    public Task<IVideoStream> OpenVideoStreamAsync(VideoStreamRequest request, CancellationToken cancellationToken) =>
+        GetStream(request.Resolution).Video.OpenAsync(cancellationToken);
 
-        return stream.Video.OpenAsync(cancellationToken);
-    }
+    /// <summary>
+    /// Gets what the camera can move, which is nothing without an <see cref="OnvifPort"/>. The camera is asked once for a
+    /// configuration, but again after an attempt that failed. Throws <see cref="CameraException"/> when it does not say it, and
+    /// <see cref="InvalidOperationException"/> when the camera is not started or has no valid address.
+    /// </summary>
+    public Task<CameraMovementCapabilities> GetMovementCapabilitiesAsync(CancellationToken cancellationToken) =>
+        GetStream(VideoResolution.Full).Movement.GetCapabilitiesAsync(cancellationToken);
+
+    /// <inheritdoc />
+    [Category("Movement")]
+    [Operation(Title = "Move", Description = "Pans, tilts and zooms the camera at the given speeds. Positive is right, up and in, negative is left, down and out. Ends after 2 seconds unless it is repeated.", Icon = "ControlCamera", Position = 2)]
+    public Task MoveAsync(
+        [OperationParameter(Unit = StateUnit.Percent)] double pan,
+        [OperationParameter(Unit = StateUnit.Percent)] double tilt,
+        [OperationParameter(Unit = StateUnit.Percent)] double zoom,
+        CancellationToken cancellationToken) =>
+        GetStream(VideoResolution.Full).Movement.MoveAsync(pan, tilt, zoom, cancellationToken);
+
+    /// <inheritdoc />
+    [Category("Movement")]
+    [Operation(Title = "Stop", Description = "Stops panning, tilting and zooming.", Icon = "Stop", Position = 3)]
+    public Task StopMovementAsync(CancellationToken cancellationToken) =>
+        GetStream(VideoResolution.Full).Movement.StopAsync(cancellationToken);
 
     /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken)
@@ -280,7 +304,16 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
     }
 
     private CameraStream CreateStream(Uri url, CancellationToken stopping) =>
-        new(new RtspConnectionOptions(url, Username, Password, Authentication), StreamIdleTimeout, TimeProvider, OnVideoChanged, stopping);
+        new(new RtspConnectionOptions(url, Username, Password, Authentication), OnvifPort, StreamIdleTimeout, TimeProvider, OnVideoChanged, stopping);
+
+    /// <summary>Throws <see cref="InvalidOperationException"/> when the camera is not started or has no valid address.</summary>
+    private CameraStream GetStream(VideoResolution resolution)
+    {
+        lock (_lock)
+        {
+            return (resolution == VideoResolution.Low ? _lowStream : _fullStream) ?? throw CreateNotRunningException();
+        }
+    }
 
     private void OnVideoChanged(CameraStream stream, bool isStreaming, CameraException? failure)
     {
@@ -352,7 +385,7 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
 
     private async Task<Image?> CaptureAsync(ImageRequest request, CancellationToken cancellationToken)
     {
-        Task<Image>? image;
+        Task<Image> image;
         ImageCapture capture;
         lock (_lock)
         {
@@ -361,15 +394,8 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
                 throw CreateNotRunningException();
             }
 
-            // The work is shared, so it must not run in the context of one caller, such as its transaction.
-            using var suppressedFlow = ExecutionContext.SuppressFlow();
             capture = _capture ??= new ImageCapture(_imageStream.Options, _imageStream.Video, TimeProvider, _stopping.Token);
-            if (!capture.Images.TryGetValue(request, out image))
-            {
-                image = Task.Run(() => CreateImageAsync(capture, request), CancellationToken.None);
-                ImageCapture.ObserveFailure(image);
-                capture.Images.Add(request, image);
-            }
+            image = capture.GetOrStartImage(request, () => CreateImageAsync(capture, request));
         }
 
         // Both at once, so that nobody waits for a picture that is being decoded.

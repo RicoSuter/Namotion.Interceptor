@@ -22,7 +22,7 @@ public static class RtspCameraSetup
     internal static async Task<RtspCameraStreams> ReadStreamsAsync(
         string hostAddress, int onvifPort, string? username, string? password, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
-        var deviceAddress = new UriBuilder("http", hostAddress, onvifPort, "/onvif/device_service").Uri;
+        var deviceAddress = OnvifClient.CreateDeviceAddress(hostAddress, onvifPort);
         var client = new OnvifClient(deviceAddress, username, password, timeProvider);
         var profiles = await ReadProfilesAsync(client, timeProvider, cancellationToken).ConfigureAwait(false);
 
