@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using HomeBlaze.Storage.Internal;
 
 namespace HomeBlaze.Storage.Tests;
@@ -48,20 +49,49 @@ public class HtmlSegmentTests
         Assert.False(segment.EndsWithBlock);
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(8)]
-    public void WhenOnlyABlockStartAtAnEndDiffers_ThenTheContentIsNotTheSame(int blockStart)
+    [Fact]
+    public void WhenContentIsCompared_ThenItIsTheSameExactlyWhenANewSegmentWouldBe()
     {
         // Arrange
-        const string html = "<p>A</p>";
-        var segment = new HtmlSegment(html);
+        var contents = new (string Html, ImmutableArray<int> BlockStarts, HtmlSegmentStart Start, string? Kind)[]
+        {
+            ("", default, HtmlSegmentStart.None, null),
+            ("", [0], HtmlSegmentStart.None, null),
+            ("<p>A</p>", default, HtmlSegmentStart.None, null),
+            ("<p>A</p>", [], HtmlSegmentStart.None, null),
+            ("<p>A</p>", [0], HtmlSegmentStart.None, null),
+            ("<p>A</p>", [8], HtmlSegmentStart.None, null),
+            ("<p>A</p>", [0, 8], HtmlSegmentStart.None, null),
+            ("<p>A</p>", [0], HtmlSegmentStart.Text, null),
+            ("<p>A</p>", [0], HtmlSegmentStart.Source, "HTML"),
+            ("<p>A</p>", [0], HtmlSegmentStart.Source, "Style"),
+            ("<p>B</p>", [0], HtmlSegmentStart.None, null),
+            ("<p>A</p><p>B</p>", default, HtmlSegmentStart.None, null),
+            ("<p>A</p><p>B</p>", [0], HtmlSegmentStart.None, null),
+            ("<p>A</p><p>B</p>", [8], HtmlSegmentStart.None, null),
+            ("<p>A</p><p>B</p>", [0, 8], HtmlSegmentStart.None, null),
+            ("<p>A</p><p>B</p>", [0, 8, 8], HtmlSegmentStart.None, null),
+            ("<p>A</p><p>B</p>", [0, 9], HtmlSegmentStart.None, null),
+            ("<p>A</p><p>B</p>", [0, 8, 16], HtmlSegmentStart.None, null)
+        };
 
-        // Act
-        var other = new HtmlSegment(html, [blockStart]);
+        foreach (var first in contents)
+        {
+            var segment = new HtmlSegment(first.Html, first.BlockStarts, first.Start, first.Kind);
+            foreach (var second in contents)
+            {
+                var other = new HtmlSegment(second.Html, second.BlockStarts, second.Start, second.Kind);
 
-        // Assert
-        Assert.Equal(segment.Blocks.AsEnumerable(), other.Blocks);
-        Assert.False(segment.HasSameContent(other));
+                // Act
+                var isSame = segment.HasSameContent(second.Html, second.BlockStarts, second.Start, second.Kind);
+
+                // Assert
+                var isExpected =
+                    (segment.Start, segment.Kind, segment.StartsWithBlock, segment.EndsWithBlock) ==
+                    (other.Start, other.Kind, other.StartsWithBlock, other.EndsWithBlock) &&
+                    segment.Blocks.SequenceEqual(other.Blocks);
+                Assert.True(isExpected == isSame, $"{first} and {second}");
+            }
+        }
     }
 }

@@ -70,12 +70,40 @@ public partial class HtmlSegment
         Blocks = blocks.ToImmutable();
     }
 
-    internal bool HasSameContent(HtmlSegment other) =>
-        Start == other.Start &&
-        Kind == other.Kind &&
-        StartsWithBlock == other.StartsWithBlock &&
-        EndsWithBlock == other.EndsWithBlock &&
-        Blocks.SequenceEqual(other.Blocks);
+    /// <summary>Gets whether a segment created with these arguments would be equal, without creating one.</summary>
+    internal bool HasSameContent(string html, ImmutableArray<int> blockStarts, HtmlSegmentStart start, string? kind)
+    {
+        if (Start != start || Kind != kind)
+        {
+            return false;
+        }
+
+        if (blockStarts.IsDefaultOrEmpty)
+        {
+            return !StartsWithBlock && !EndsWithBlock && Blocks.Length == 1 && Blocks[0] == html;
+        }
+
+        if (StartsWithBlock != (blockStarts[0] == 0) || EndsWithBlock != (blockStarts[^1] == html.Length))
+        {
+            return false;
+        }
+
+        var block = 0;
+        var partStart = 0;
+        for (var index = 0; index <= blockStarts.Length; index++)
+        {
+            var end = index < blockStarts.Length ? blockStarts[index] : html.Length;
+            if (end > partStart &&
+                (block == Blocks.Length || !html.AsSpan(partStart, end - partStart).SequenceEqual(Blocks[block++])))
+            {
+                return false;
+            }
+
+            partStart = end;
+        }
+
+        return block == Blocks.Length;
+    }
 }
 
 /// <summary>What an <see cref="HtmlSegment"/> starts among the top-level content of its page or block.</summary>
