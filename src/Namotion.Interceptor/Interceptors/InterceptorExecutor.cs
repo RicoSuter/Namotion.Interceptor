@@ -157,7 +157,7 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
             // Reports the write to an observer installed during it, see "Observer installation" in
             // docs/design/tracking-derived-properties.md.
             PropertyAccessObservation.WriteObserver?.OnPropertyWritten(new PropertyWriteObservation(
-                new PropertyReference(subject, propertyName), true, 0, false, PropertyAccessObservation.WriteDepth + 1, false, mayHaveMissedInterceptors: true));
+                new PropertyReference(subject, propertyName), true, 0, false, PropertyAccessObservation.WriteDepth + 1, false, mayHaveMissedInterceptors: CanHoldSubject<TProperty>()));
             return true;
         }
 
@@ -173,10 +173,19 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
             // An observer exception replaces the write's; observers must not throw when the write has failed.
             PropertyAccessObservation.ExitWrite(depth);
             observer.OnPropertyWritten(new PropertyWriteObservation(
-                new PropertyReference(subject, propertyName), !hasFailed, 0, false, depth, hasFailed, mayHaveMissedInterceptors: true));
+                new PropertyReference(subject, propertyName), !hasFailed, 0, false, depth, hasFailed, mayHaveMissedInterceptors: CanHoldSubject<TProperty>()));
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Whether a value of the type can be or contain a subject, a JIT constant for a value type.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool CanHoldSubject<TProperty>()
+    {
+        return RuntimeHelpers.IsReferenceOrContainsReferences<TProperty>() && typeof(TProperty) != typeof(string);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
