@@ -281,6 +281,29 @@ public class RtspCameraTests
     }
 
     [Fact]
+    public async Task WhenListenerOfTheImageStopsTheCamera_ThenItStaysStopped()
+    {
+        // Arrange
+        await using var server = new TestRtspServer();
+        var camera = await StartAsync(server);
+        camera.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(RtspCamera.LatestImage))
+            {
+                camera.StopAsync(CancellationToken.None);
+            }
+        };
+
+        // Act
+        await Record.ExceptionAsync(() => CaptureAsync(camera)); // Canceled or not, depending on who is first
+        await camera.ApplyConfigurationAsync(CancellationToken.None); // Waits for the lock, which the capture may still have
+
+        // Assert
+        Assert.NotNull(camera.LatestImage);
+        Assert.Equal(ServiceStatus.Stopped, camera.Status);
+    }
+
+    [Fact]
     public async Task WhenPictureOfAnOlderCaptureIsLate_ThenItKeepsTheStatusOfTheNewerOne()
     {
         // Arrange, with the decoder held between the two pictures of the older capture

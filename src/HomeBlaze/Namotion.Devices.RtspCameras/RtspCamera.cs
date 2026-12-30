@@ -291,8 +291,8 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
             LatestImage = image ?? LatestImage;
 
             // Only the first picture of a capture decides about the status. A newer capture may already have done so when
-            // another size of this one is finished.
-            if (!isFirst)
+            // another size of this one is finished. The write above can have stopped the camera or replaced its settings.
+            if (!isFirst || capture.CancellationToken.IsCancellationRequested)
             {
                 return false;
             }
