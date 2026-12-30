@@ -96,7 +96,18 @@
     min-width: 240px;
 }
 
-/* The open page in the app bar menu, like the primary color of the app bar icon of an open page. */
+/* The open page in the app bar of the light mode, which is itself in the primary color: the icon keeps the text color
+   of the bar and gets a lighter background. In dark mode the icon takes the primary color instead. */
+::deep .app-bar-active {
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+/* The background above also wins over those of MudBlazor for these states, so they get a stronger one here. */
+::deep .app-bar-active:is(:hover, :focus-visible, :active) {
+    background-color: rgba(255, 255, 255, 0.4);
+}
+
+/* The open page in the app bar menu, like the app bar icon of an open page. */
 ::deep .app-bar-menu-list > [aria-current="page"],
 ::deep .app-bar-menu-list > [aria-current="page"] .mud-menu-item-icon {
     color: var(--mud-palette-primary);
