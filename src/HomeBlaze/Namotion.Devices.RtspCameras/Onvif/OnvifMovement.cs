@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using System.Xml.Linq;
 using HomeBlaze.Cameras.Abstractions;
 using Namotion.Devices.RtspCameras.Rtsp;
@@ -78,12 +77,12 @@ internal sealed class OnvifMovement
         return Start(command, CreateStop, CancellationToken.None).WaitAsync(cancellationToken);
     }
 
-    // A user enters percent, so the value itself, which is from -1 to 1, is not named.
-    private static void ThrowIfOutOfRange(decimal value, string name, [CallerArgumentExpression(nameof(value))] string? parameterName = null)
+    // For a user, who enters percent: names neither the value, which is from -1 to 1, nor the parameter, which .NET would add.
+    private static void ThrowIfOutOfRange(decimal value, string name)
     {
         if (value is < -1 or > 1)
         {
-            throw new ArgumentOutOfRangeException(parameterName, $"{name} must be from -100 % to 100 %.");
+            throw new ArgumentOutOfRangeException($"{name} must be from -100 % to 100 %.", innerException: null);
         }
     }
 
