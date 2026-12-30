@@ -346,9 +346,7 @@ These features are not supported yet and may follow later:
 - **Replacing a failed device** with a new one that takes over its node ID. Add the new device on its own instead. It gets its own node ID, so set its name again and update what points to the old device, such as pages and automations.
 - **Rebuilding routes** (healing the network), for example after devices were moved. The hub sends its commands with automatic routing, so the stick tries other routes when it cannot reach a device on the known one.
 - **S0 and S2 encryption**, see [Supported Devices](#supported-devices).
-- **No signal strength and only the stored route** on sticks without transmit reports, such as the Aeotec Z-Stick Gen5, see [Link Diagnostics](#link-diagnostics).
-- **Link values can be stale** between reads, as there is no timer, see [Link Diagnostics](#link-diagnostics).
-- **The counts of link diagnostics are not saved**, see [Link Diagnostics](#link-diagnostics).
+- **Link diagnostics:** no signal strength and only the stored route on sticks without transmit reports, values can be stale between reads, and counts are not saved, see [Link Diagnostics](#link-diagnostics).
 - **Failure counts of battery devices:** a failure while such a device is awake is taken as the device going to sleep, so its failure counts mostly show Wake Up No More Information. Use `ResponseTimeoutCount` and the route for it, see [Link Diagnostics](#link-diagnostics).
 - **Values of other command classes are read only.** Setting them needs typed support.
 - **Labels of these values** come from the Z-Wave definitions and can read technically, such as `Local Protection State`.
