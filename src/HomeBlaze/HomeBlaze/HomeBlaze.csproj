@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
     <ItemGroup>
+        <InternalsVisibleTo Include="HomeBlaze.E2E.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
         <Watch Remove="Data/**/*" />
         <Watch Remove="Seed/**/*" />
         <ProjectReference Include="..\Namotion.Devices.Gpio.HomeBlaze\Namotion.Devices.Gpio.HomeBlaze.csproj" />
