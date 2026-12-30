@@ -55,6 +55,21 @@ public class SubjectLifecycleAttachmentsTests
     }
 
     [Fact]
+    public void WhenTheAttachOfARootFailsAtAChild_ThenTheRootIsNotAttached()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithLifecycle();
+        context.AddService<ILifecycleHandler>(new ThrowingHandler());
+        var root = new Person { Father = new Person() };
+
+        // Act
+        Assert.Throws<InvalidOperationException>(() => ((IInterceptorSubject)root).Context.AddFallbackContext(context));
+
+        // Assert
+        Assert.False(SubjectLifecycleAttachments.IsAttached(root));
+    }
+
+    [Fact]
     public void WhenInterceptorsAreEqualButNotTheSame_ThenRemovingOneKeepsTheOther()
     {
         // Arrange
@@ -196,5 +211,10 @@ public class SubjectLifecycleAttachmentsTests
         public override bool Equals(object? obj) => obj is EqualLifecycleInterceptor;
 
         public override int GetHashCode() => 0;
+    }
+
+    private sealed class ThrowingHandler : ILifecycleHandler
+    {
+        public void HandleLifecycleChange(SubjectLifecycleChange change) => throw new InvalidOperationException();
     }
 }

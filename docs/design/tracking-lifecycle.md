@@ -26,7 +26,7 @@ Both dictionaries are accessed exclusively under `lock (_attachedSubjects)`.
 
 ### Per-subject attachments
 
-A subject can be attached to several lifecycle interceptors at once, one per graph. `SubjectLifecycleAttachments` keeps, in a state object in the subject's data that also holds the subject's reference count, the set of lifecycle interceptors the subject is attached to, as an immutable value (none, or an array of the interceptors, where a subject in one graph holds that interceptor's own one-element array) that every change replaces by compare-and-swap, compared by reference, so neither reads nor changes take a lock. The state object is created at the subject's first attach and never removed, so an attach or detach finds it with one lock-free lookup. An interceptor adds itself before it attaches the subject's properties (when the subject is attached as a root, or on its first reference), and removes itself before it detaches them (when the subject is detached as a root, or loses its last reference).
+A subject can be attached to several lifecycle interceptors at once, one per graph. `SubjectLifecycleAttachments` keeps, in a state object in the subject's data that also holds the subject's reference count, the set of lifecycle interceptors the subject is attached to, as an immutable value (none, or an array of the interceptors, where a subject in one graph holds that interceptor's own one-element array) that every change replaces by compare-and-swap, compared by reference, so neither reads nor changes take a lock. The state object is created at the subject's first attach and never removed, so an attach or detach finds it with one lock-free lookup. An interceptor adds itself before it reads the subject's structural properties and attaches its properties (when the subject is attached as a root, or on its first reference), which the check for a [write that missed the attach](#write-that-missed-the-attach) relies on, and removes itself before it detaches them (when the subject is detached as a root, or loses its last reference).
 
 Derived properties use it to stay attached while their subject is in any graph. While an interceptor detaches a subject's properties, the property detaches it issues do not detach derived properties. Afterwards, also when a lifecycle handler threw, the interceptor checks whether the subject left its last graph, and if so detaches every derived property of the subject, whether or not its own context has derived change detection. A subject of a type without any derived property data (`DerivedPropertyTypeGate`) has nothing to detach and skips both steps. Each of those detaches checks again under the derived property's lock, because another interceptor may attach the subject in between. See [Detach and Attachments](tracking-derived-properties.md#detach-and-attachments).
 
@@ -137,6 +137,25 @@ This catches the following race:
 5. Thread B: **parent-dead check** finds the parent is not in `_attachedSubjects` → undo
 
 Without this check, the child would be attached to a dead parent and never cleaned up, which is a memory leak.
+
+## Write That Missed the Attach
+
+A write chooses its interceptors before its value lands: a subject without a context is written directly, and a chain is resolved from the context the subject has when the write starts. When another thread attaches the subject in between, the write passes no lifecycle interceptor, and its value may land after the attach read the property:
+
+1. Thread B: `node.Child = child` finds `node` without a context (or with one that reaches no lifecycle interceptor)
+2. Thread A: `root.Child = node` attaches `node` and seeds `_lastProcessedValues` with the old value of `Child`
+3. Thread B: the value lands, outside every chain of the lifecycle
+
+The attaching thread cannot detect this, because B can stop before step 3 for any length of time. The writing thread therefore checks after its value landed. The write observer gets every write, with a flag (`PropertyWriteObservation.MayHaveMissedInterceptors`) that is set when the subject had no context or when its context state changed while the write ran. For such a write, `SubjectLifecycleAttachments.ReconcileMissedWrite` lets every interceptor the subject is attached to reconcile the property like a write that passed it: under its lock, from `_lastProcessedValues` to the value in the backing store. A reconciliation too many finds nothing to do.
+
+No interleaving is missed, because each side stores before it reads:
+
+- **No context.** The attach adds the interceptor to the attachments (interlocked) before it reads the properties. The writer stores the value, executes a full fence (W2 of [The Version Protocol](tracking-derived-properties.md#writing-w1-to-w5)) and reads the attachments. Either the attach reads the new value, or the writer finds the attachment.
+- **Context changed.** The attach publishes the new context state and adds the attachment before it reads the property, which enters the subject's `SyncRoot`. The value lands under the same lock, and the writer compares the state afterwards. If the attach read the property first, the writer's lock acquisition makes the new state and the attachment visible. This is why the write of an attached subject pays one more read of its context state, but no fence.
+
+A property without an entry in `_lastProcessedValues` is skipped. The writer waits for the lock, so for another thread's attach this means that the subject was detached again. For an attach on the same thread, where a lifecycle handler made the write before the subject inherited the context, it means that the attach has not read the property yet and will read this value itself. Reconciling it here would attach the child without handlers, since the subject has no context to take them from.
+
+Only the graph is reconciled. The write itself stays a write of a subject that was not attached: no change is published for it, whatever its property type. Derived properties that read the property are recalculated, see [The Version Protocol](tracking-derived-properties.md#the-version-protocol).
 
 ## Concurrency Scenarios
 

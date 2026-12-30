@@ -95,6 +95,13 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
             {
                 var isRoot = !_attachedSubjects.ContainsKey(subject);
                 var areChildrenAttached = false;
+                if (isRoot)
+                {
+                    // Before the properties are read, so a write that lands afterwards finds the attachment, see
+                    // SubjectLifecycleAttachments.ReconcileMissedWrite.
+                    SubjectLifecycleAttachments.Add(subject, this);
+                }
+
                 try
                 {
                     using var suspension = SubjectLifecycleAttachments.SuspendDerivedRecording();
@@ -113,6 +120,11 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
                 }
                 finally
                 {
+                    if (isRoot && !_attachedSubjects.ContainsKey(subject))
+                    {
+                        SubjectLifecycleAttachments.BeginDetach(subject, this).Dispose();
+                    }
+
                     // The attach of a child (a handler or an attach evaluation) threw before the root attached, after a
                     // child's registry handler may have registered it.
                     if (isRoot && !areChildrenAttached)
@@ -438,6 +450,24 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
                 : context.NewValue;
 
             ReconcileProperty(context.Property, newValue);
+        }
+    }
+
+    /// <summary>
+    /// Reconciles a landed write that may not have passed this interceptor because the subject attached meanwhile.
+    /// </summary>
+    internal void ReconcileMissedWrite(PropertyReference property, Func<IInterceptorSubject, object?> getValue)
+    {
+        using var lifecycleLock = SubjectLifecycleAttachments.EnterLifecycleLock(isWriteReconciliation: false);
+        lock (_attachedSubjects)
+        {
+            // Without an entry, an attach on this thread (a handler made the write) has not read the property yet.
+            // It reads this value itself, once the subject has the context whose handlers attach the child.
+            if (_lastProcessedValues.ContainsKey(property))
+            {
+                using var suspension = SubjectLifecycleAttachments.SuspendDerivedRecording();
+                ReconcileProperty(property, getValue(property.Subject));
+            }
         }
     }
 

@@ -108,6 +108,7 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
     /// </summary>
     private void ExecuteObservedWrite<TProperty>(ref PropertyWriteContext<TProperty> context, Action<IInterceptorSubject, TProperty> writeValue)
     {
+        var state = CurrentState;
         var depth = PropertyAccessObservation.EnterWrite();
         var hasFailed = true;
         try
@@ -125,7 +126,8 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
                 context.IsWritten ? context.WriteTimestampRaw : 0,
                 context.IsDerivedRecalculation,
                 depth,
-                hasFailed));
+                hasFailed,
+                mayHaveMissedInterceptors: !ReferenceEquals(state, CurrentState)));
         }
     }
 
@@ -155,7 +157,7 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
             // Reports the write to an observer installed during it, see "Observer installation" in
             // docs/design/tracking-derived-properties.md.
             PropertyAccessObservation.WriteObserver?.OnPropertyWritten(new PropertyWriteObservation(
-                new PropertyReference(subject, propertyName), true, 0, false, PropertyAccessObservation.WriteDepth + 1, false));
+                new PropertyReference(subject, propertyName), true, 0, false, PropertyAccessObservation.WriteDepth + 1, false, mayHaveMissedInterceptors: true));
             return true;
         }
 
@@ -171,7 +173,7 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
             // An observer exception replaces the write's; observers must not throw when the write has failed.
             PropertyAccessObservation.ExitWrite(depth);
             observer.OnPropertyWritten(new PropertyWriteObservation(
-                new PropertyReference(subject, propertyName), !hasFailed, 0, false, depth, hasFailed));
+                new PropertyReference(subject, propertyName), !hasFailed, 0, false, depth, hasFailed, mayHaveMissedInterceptors: true));
         }
 
         return true;

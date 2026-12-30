@@ -222,6 +222,42 @@ public sealed class PropertyAccessObservationTests : IDisposable
         Assert.Null(PropertyAccessObservation.ReadObserver);
     }
 
+    [Fact]
+    public void WhenSubjectHasNoContext_ThenWriteMayHaveMissedInterceptors()
+    {
+        // Arrange
+        var subject = new ObservedSubject();
+
+        // Act
+        subject.Value = 5;
+
+        // Assert
+        Assert.True(Assert.Single(_observer.Writes).MayHaveMissedInterceptors);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenContextOfTheSubjectChangesDuringTheWrite_ThenWriteMayHaveMissedInterceptors(bool isContextChanged)
+    {
+        // Arrange
+        ObservedSubject? subject = null;
+        var context = InterceptorSubjectContext.Create().WithService(() => new CallbackWrites(() =>
+        {
+            if (isContextChanged)
+            {
+                ((IInterceptorSubject)subject!).Context.AddFallbackContext(InterceptorSubjectContext.Create());
+            }
+        }));
+        subject = new ObservedSubject(context);
+
+        // Act
+        subject.Value = 5;
+
+        // Assert
+        Assert.Equal(isContextChanged, Assert.Single(_observer.Writes).MayHaveMissedInterceptors);
+    }
+
     private sealed class RecordingObserver : IPropertyReadObserver, IPropertyWriteObserver
     {
         public List<PropertyReference> Reads { get; } = [];

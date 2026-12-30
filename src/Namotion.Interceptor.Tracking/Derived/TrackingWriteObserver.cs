@@ -36,6 +36,43 @@ internal sealed class TrackingWriteObserver : IPropertyWriteObserver
 
     public void OnPropertyWritten(in PropertyWriteObservation write)
     {
+        if (write.IsWritten)
+        {
+            // W2 ("The Version Protocol" in docs/design/tracking-derived-properties.md): the value landed before the
+            // gate and the data are read, so an evaluation that creates the data later reads this value. Also the
+            // writer's fence of ReconcileMissedWrite.
+            Interlocked.MemoryBarrier();
+            if (write.MayHaveMissedInterceptors)
+            {
+                ReconcileMissedWrite(write);
+                return;
+            }
+        }
+
+        CompleteWrite(write);
+    }
+
+    // Before the recalculations, like the reconciliation in the chain, so a getter reads the reconciled graph.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReconcileMissedWrite(in PropertyWriteObservation write)
+    {
+        try
+        {
+            SubjectLifecycleAttachments.ReconcileMissedWrite(write.Property);
+        }
+        catch (Exception exception) when (write.HasFailed)
+        {
+            DerivedPropertyOwnership.TraceDropped("Reconciling a failed write threw", exception);
+        }
+        finally
+        {
+            CompleteWrite(write);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void CompleteWrite(in PropertyWriteObservation write)
+    {
         if (PostLockQueue.IsAnchorWrite(write.Depth))
         {
             CompleteAnchorWrite(write);
@@ -140,7 +177,7 @@ internal sealed class TrackingWriteObserver : IPropertyWriteObserver
         if (data is not null)
         {
             RequestRecalculations(
-                new PropertyWriteObservation(graph, isWritten: true, rawTimestamp: 0, isDerivedRecalculation: false, depth: 0, hasFailed: hasFailed),
+                new PropertyWriteObservation(graph, isWritten: true, rawTimestamp: 0, isDerivedRecalculation: false, depth: 0, hasFailed: hasFailed, mayHaveMissedInterceptors: false),
                 data, segment: null);
         }
     }
@@ -152,12 +189,9 @@ internal sealed class TrackingWriteObserver : IPropertyWriteObserver
             return null;
         }
 
-        // W2 ("The Version Protocol" in docs/design/tracking-derived-properties.md): the value landed before the gate
-        // and the data are read, so an evaluation that creates the data later reads this value.
-        Interlocked.MemoryBarrier();
+        // W3, after the fence of OnPropertyWritten (W2). The gate is raised before the first data of the subject's type
+        // is stored: not raised means no data.
         var property = write.Property;
-
-        // The gate is raised before the first data of the subject's type is stored: not raised means no data.
         if (!DerivedPropertyTypeGate.Of(property.Subject).IsRaised)
         {
             return null;
