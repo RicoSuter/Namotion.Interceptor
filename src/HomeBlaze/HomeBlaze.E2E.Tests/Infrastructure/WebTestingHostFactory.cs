@@ -174,6 +174,10 @@ public class WebTestingHostFactory<TProgram> : WebApplicationFactory<TProgram>
         public IAsyncEnumerable<UdpDatagram> BroadcastAsync(int port, ReadOnlyMemory<byte> request, TimeSpan window, CancellationToken cancellationToken) =>
             AsyncEnumerable.Empty<UdpDatagram>();
 
+        public IAsyncEnumerable<UdpDatagram> MulticastAsync(
+            IPAddress group, int port, ReadOnlyMemory<byte> request, TimeSpan window, CancellationToken cancellationToken) =>
+            AsyncEnumerable.Empty<UdpDatagram>();
+
         public IAsyncEnumerable<UdpDatagram> ListenAsync(int port, TimeSpan window, CancellationToken cancellationToken) =>
             AsyncEnumerable.Empty<UdpDatagram>();
     }

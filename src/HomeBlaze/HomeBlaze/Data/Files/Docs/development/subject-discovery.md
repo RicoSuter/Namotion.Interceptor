@@ -128,6 +128,8 @@ public interface IUdpDiscovery
 {
     IAsyncEnumerable<UdpDatagram> BroadcastAsync(int port, ReadOnlyMemory<byte> request, TimeSpan window, CancellationToken cancellationToken);
 
+    IAsyncEnumerable<UdpDatagram> MulticastAsync(IPAddress group, int port, ReadOnlyMemory<byte> request, TimeSpan window, CancellationToken cancellationToken);
+
     IAsyncEnumerable<UdpDatagram> ListenAsync(int port, TimeSpan window, CancellationToken cancellationToken);
 }
 
@@ -137,8 +139,9 @@ public readonly record struct UdpDatagram(ReadOnlyMemory<byte> Payload, IPAddres
 - `ISsdpSearch.SearchAsync` sends an M-SEARCH for the search target, such as `urn:dslforum-org:device:InternetGatewayDevice:1`, listens for about 3 seconds and returns the answers for exactly that target. `Headers` are looked up by name ignoring case, such as a vendor header like `X-RINCON-HOUSEHOLD`; the values of a repeated header are joined by `, `, and headers are capped in number and length.
 - `IMulticastDnsBrowser.BrowseAsync` browses a service type, such as `_hue._tcp`, and returns each instance with its host name, addresses and TXT records in `Properties`.
 - `IUdpDiscovery.BroadcastAsync` sends your request to the given port as a broadcast on every IPv4 adapter, repeats it once after about a second, and yields each answer as it arrives within the window, with the address it came from. A device that receives both requests answers twice, which the deduplication by `Key` absorbs.
+- `IUdpDiscovery.MulticastAsync` works the same way but sends to an IPv4 multicast group, such as `239.255.255.250` and port 3702 for cameras with ONVIF, and accepts longer answers.
 - `IUdpDiscovery.ListenAsync` listens on a port with address reuse for devices that announce themselves, and yields each datagram that arrives within the window. Whether the port is shared depends on the platform: on Linux only with other listeners that also use address reuse.
-- Each UDP payload is a copy that stays valid. A socket error during the exchange ends the call quietly with nothing more yielded. A listening socket that `ListenAsync` could not open or bind, such as on a port another program holds without address reuse, throws a `SocketException` from the enumeration; let it propagate, so the Discover page shows the search as failed. The call itself throws `ArgumentOutOfRangeException` for a port outside 1 to 65535, a request outside 1 to 1024 bytes, or a window of zero or less or of more than 30 seconds, and otherwise the enumeration throws only for the caller's cancellation.
+- Each UDP payload is a copy that stays valid. A socket error during the exchange ends the call quietly with nothing more yielded. A listening socket that `ListenAsync` could not open or bind, such as on a port another program holds without address reuse, throws a `SocketException` from the enumeration; let it propagate, so the Discover page shows the search as failed. The call itself throws `ArgumentOutOfRangeException` for a group that is no IPv4 multicast address, a port outside 1 to 65535, a request outside 1 to 1024 bytes, or a window of zero or less or of more than 30 seconds, and otherwise the enumeration throws only for the caller's cancellation.
 - What one query or UDP call returns is capped, see [the Subject Discovery design](../architecture/design/discovery.md#scan-session-and-services).
 
 ## Your own I/O
@@ -219,5 +222,6 @@ The subject discoveries in this repository show each kind of search:
 | `SonosHouseholdDiscovery` | SSDP grouped by a header, with the speakers as included items, read from each speaker's description |
 | `HueBridgeDiscovery`, `ShellyDeviceDiscovery` | mDNS |
 | `EcowittGatewayDiscovery` | UDP broadcast request |
+| `RtspCameraDiscovery` | UDP multicast request |
 | `MyStromSwitchDiscovery` | UDP announcements |
 | `NukiBridgeDiscovery` | Vendor cloud service |
