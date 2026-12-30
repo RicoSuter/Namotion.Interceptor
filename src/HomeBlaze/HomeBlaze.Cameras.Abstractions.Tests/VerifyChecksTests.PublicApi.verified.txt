@@ -31,9 +31,40 @@ namespace HomeBlaze.Cameras.Abstractions.Video
         public static byte[] CreateHeader(System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>> parameterSets, int width, int height) { }
         public static void WriteFragment(System.Buffers.IBufferWriter<byte> destination, int sequenceNumber, long decodeTime, int duration, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>> units, bool isKeyFrame) { }
     }
+    public interface IVideoStream : System.IAsyncDisposable
+    {
+        HomeBlaze.Cameras.Abstractions.Video.VideoFormat Format { get; }
+        System.Collections.Generic.IAsyncEnumerable<HomeBlaze.Cameras.Abstractions.Video.VideoFrame> ReadFramesAsync(System.Threading.CancellationToken cancellationToken);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Provides live video.")]
+    public interface IVideoStreamProvider
+    {
+        System.Threading.Tasks.Task<HomeBlaze.Cameras.Abstractions.Video.IVideoStream> OpenVideoStreamAsync(HomeBlaze.Cameras.Abstractions.Video.VideoStreamRequest request, System.Threading.CancellationToken cancellationToken);
+    }
+    public sealed class VideoFormat : System.IEquatable<HomeBlaze.Cameras.Abstractions.Video.VideoFormat>
+    {
+        public VideoFormat() { }
+        public required string Codec { get; init; }
+        public required int Height { get; init; }
+        public required System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>> ParameterSets { get; init; }
+        public required int Width { get; init; }
+    }
+    public sealed class VideoFrame : System.IEquatable<HomeBlaze.Cameras.Abstractions.Video.VideoFrame>
+    {
+        public VideoFrame() { }
+        public required bool IsKeyFrame { get; init; }
+        public required System.TimeSpan Timestamp { get; init; }
+        public required System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>> Units { get; init; }
+    }
     public enum VideoResolution
     {
         Full = 0,
         Low = 1,
+    }
+    public sealed class VideoStreamRequest : System.IEquatable<HomeBlaze.Cameras.Abstractions.Video.VideoStreamRequest>
+    {
+        public VideoStreamRequest() { }
+        public HomeBlaze.Cameras.Abstractions.Video.VideoResolution Resolution { get; init; }
     }
 }

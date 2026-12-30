@@ -176,6 +176,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 
 **Contents**:
 - `ICamera` and the other `ICamera*` interfaces - A camera, its state and its commands
+- `IVideoStreamProvider` and the other video types - Live video
 - `ICameraViewer` - Shows a camera or any other image source in full screen
 - `FragmentedMp4` - Packs H.264 video for a browser
 

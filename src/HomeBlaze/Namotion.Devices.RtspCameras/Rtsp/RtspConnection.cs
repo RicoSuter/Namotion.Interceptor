@@ -9,7 +9,7 @@ namespace Namotion.Devices.RtspCameras.Rtsp;
 /// A connection to one H.264 stream of a camera, over TCP. Every failure is a <see cref="CameraException"/> with a
 /// message for the user, which names only the host and the port of the address.
 /// </summary>
-internal sealed class RtspConnection : IAsyncDisposable
+internal sealed class RtspConnection : IH264Source
 {
     private const string NotAnswered = "did not answer.";
     private const string Stopped = "stopped sending video.";
@@ -51,7 +51,7 @@ internal sealed class RtspConnection : IAsyncDisposable
         }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
-    /// <summary>The format of the pictures, known at the latest when <see cref="ReadFramesAsync"/> returns the first one.</summary>
+    /// <inheritdoc />
     public H264Format? Format => _track?.Format;
 
     /// <summary>Connects, logs in and starts the video.</summary>
@@ -79,10 +79,7 @@ internal sealed class RtspConnection : IAsyncDisposable
         }
     }
 
-    /// <summary>
-    /// Returns the pictures from the first key frame on, for a single reader. Ends only with a <see cref="CameraException"/>,
-    /// also after the disposal, or with the cancellation.
-    /// </summary>
+    /// <inheritdoc />
     public IAsyncEnumerable<H264Frame> ReadFramesAsync(CancellationToken cancellationToken) => _frames.ReadAllAsync(cancellationToken);
 
     /// <summary>Ends the session of the camera, which can take up to a second, and closes the connection.</summary>
@@ -253,7 +250,10 @@ internal sealed class RtspConnection : IAsyncDisposable
             // The connection is closed, or the camera did not read for too long.
         }
 
+        // Also when the camera still sends video, because the requests that follow would block as long and pile up.
         pendingAnswer.TrySetResult(null);
+        End(_options.CreateException(NotAnswered));
+        _transport!.Dispose();
     }
 
     private void OnMessageReceived(object? sender, RtspChunkEventArgs e)

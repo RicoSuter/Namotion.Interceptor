@@ -7,18 +7,19 @@ using HomeBlaze.Cameras.Abstractions.Video;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.RtspCameras.Rtsp;
+using Namotion.Devices.RtspCameras.Streaming;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 
 namespace Namotion.Devices.RtspCameras;
 
-/// <summary>A camera with an RTSP stream in H.264. It is connected only while an image is captured.</summary>
+/// <summary>A camera with an RTSP stream in H.264. It is connected only while an image is captured or somebody watches its video.</summary>
 [Category("Cameras")]
 [Description("Camera with an RTSP stream: images on demand")]
 [DisplayName("RTSP camera")]
 [SubjectIcon("Videocam")]
 [InterceptorSubject]
-public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider
+public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider
 {
     private const string DefaultName = "Camera";
 
@@ -29,10 +30,13 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
     // Guards the fields below and every write of the state. The settings are taken over as a whole when the camera starts
     // or a configuration is applied, because the properties are written one by one before, and a capture in between must not
     // send the old login to the new address. The source is replaced with them, so whatever holds a canceled token is
-    // outdated. It is null while the camera is not started, and the options also when there is no valid address.
+    // outdated. It is null while the camera is not started, and the streams also when an address is not valid. Both are the
+    // same stream when there is only one address. A stream never holds its own lock when it calls the camera.
     private readonly Lock _lock = new();
     private CancellationTokenSource? _stopping;
-    private RtspConnectionOptions? _options;
+    private CameraStream? _fullStream;
+    private CameraStream? _lowStream;
+    private CameraStream? _imageStream; // The one of both that images are taken from
     private ImageCapture? _capture;
     private Uri? _latestImageUrl;
 
@@ -49,6 +53,7 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         ImageResolution = VideoResolution.Full;
 
         LatestImage = null;
+        IsStreaming = false;
         Status = ServiceStatus.Stopped;
         StatusMessage = null;
     }
@@ -80,10 +85,14 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
     [State]
     public partial Image? LatestImage { get; internal set; }
 
+    /// <summary>Whether a connection for live video is open. It closes a few seconds after the last viewer left.</summary>
+    [State(IsDiscrete = true)]
+    public partial bool IsStreaming { get; internal set; }
+
     /// <summary>
     /// <see cref="ServiceStatus.Stopped"/> when the camera is not started or has no address, <see cref="ServiceStatus.Error"/>
-    /// when the address is not valid, and <see cref="ServiceStatus.Unavailable"/> when the last capture failed. Otherwise
-    /// <see cref="ServiceStatus.Running"/>, also without a connection.
+    /// when an address is not valid, and <see cref="ServiceStatus.Unavailable"/> while the last attempt to get an image or
+    /// video from one of the addresses failed. Otherwise <see cref="ServiceStatus.Running"/>, also without a connection.
     /// </summary>
     [State(IsDiscrete = true)]
     public partial ServiceStatus Status { get; internal set; }
@@ -115,8 +124,8 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         }
 
         var options = new RtspConnectionOptions(url, username, password, authentication);
-        var image = new ImageCapture(options, TimeProvider.System, cancellationToken).CreateImageAsync(FullSize);
-        ObserveFailure(image);
+        var image = new ImageCapture(options, null, TimeProvider.System, cancellationToken).CreateImageAsync(FullSize);
+        ImageCapture.ObserveFailure(image);
         return image.WaitAsync(cancellationToken);
     }
 
@@ -135,6 +144,22 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
 
     Task<Image?> IImageProvider.GetImageAsync(ImageRequest request, CancellationToken cancellationToken) => CaptureAsync(request, cancellationToken);
 
+    /// <summary>
+    /// Opens the live video, which all viewers of an address share. Without a low resolution address, both resolutions are
+    /// the same video. Throws <see cref="CameraException"/> when the camera sends none, and
+    /// <see cref="InvalidOperationException"/> when the camera is not started or has no valid address.
+    /// </summary>
+    public Task<IVideoStream> OpenVideoStreamAsync(VideoStreamRequest request, CancellationToken cancellationToken)
+    {
+        CameraStream stream;
+        lock (_lock)
+        {
+            stream = (request.Resolution == VideoResolution.Low ? _lowStream : _fullStream) ?? throw CreateNotRunningException();
+        }
+
+        return stream.Video.OpenAsync(cancellationToken);
+    }
+
     /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -146,7 +171,7 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         return Task.CompletedTask;
     }
 
-    /// <summary>Cancels a running capture, without waiting for it.</summary>
+    /// <summary>Ends a running capture and the live video, without waiting for them.</summary>
     public Task StopAsync(CancellationToken cancellationToken)
     {
         lock (_lock)
@@ -157,7 +182,9 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         return Task.CompletedTask;
     }
 
-    /// <summary>A running capture starts again with the new configuration, without waiting for the old one.</summary>
+    /// <summary>
+    /// Ends the live video and starts a running capture again with the new configuration, without waiting for the old ones.
+    /// </summary>
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
         lock (_lock)
@@ -178,38 +205,91 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         _ = _stopping?.CancelAsync();
         _stopping = isStarted ? new CancellationTokenSource() : null;
         _capture = null;
-        _options = null;
-        if (!isStarted)
+        _fullStream = _lowStream = _imageStream = null;
+        IsStreaming = false;
+        if (_stopping is null)
         {
             SetStatus(ServiceStatus.Stopped, null);
             return;
         }
 
-        (_options, var status, var message) = ReadSettings();
+        var (status, message) = CreateStreams(_stopping.Token);
+        _imageStream = ImageResolution == VideoResolution.Low ? _lowStream : _fullStream;
 
         // Otherwise the image of another camera would stay. Stopping keeps it, because the address can be the same afterwards.
-        if (_options?.Url != _latestImageUrl)
+        if (_imageStream?.Options.Url != _latestImageUrl)
         {
-            _latestImageUrl = _options?.Url;
+            _latestImageUrl = _imageStream?.Options.Url;
             LatestImage = null;
         }
 
         SetStatus(status, message);
     }
 
-    private (RtspConnectionOptions? Options, ServiceStatus Status, string? Message) ReadSettings()
+    // Called inside the lock.
+    private (ServiceStatus Status, string? Message) CreateStreams(CancellationToken stopping)
     {
         if (string.IsNullOrWhiteSpace(StreamUrl))
         {
-            return (null, ServiceStatus.Stopped, "No stream address is configured.");
+            return (ServiceStatus.Stopped, "No stream address is configured.");
         }
 
-        var usesLowResolution = ImageResolution == VideoResolution.Low && !string.IsNullOrWhiteSpace(LowResolutionStreamUrl);
-        var address = usesLowResolution ? LowResolutionStreamUrl : StreamUrl;
-        return StreamAddress.TryParse(address, out var url, out var error)
-            ? (new RtspConnectionOptions(url, Username, Password, Authentication), ServiceStatus.Running, null)
-            : (null, ServiceStatus.Error, error);
+        var lowResolutionUrl = string.IsNullOrWhiteSpace(LowResolutionStreamUrl) ? StreamUrl : LowResolutionStreamUrl;
+        if (!StreamAddress.TryParse(StreamUrl, out var fullUrl, out var error) || !StreamAddress.TryParse(lowResolutionUrl, out var lowUrl, out error))
+        {
+            return (ServiceStatus.Error, error);
+        }
+
+        _fullStream = CreateStream(fullUrl, stopping);
+        _lowStream = lowUrl == fullUrl ? _fullStream : CreateStream(lowUrl, stopping);
+        return (ServiceStatus.Running, null);
     }
+
+    private CameraStream CreateStream(Uri url, CancellationToken stopping) =>
+        new(new RtspConnectionOptions(url, Username, Password, Authentication), TimeProvider, OnVideoChanged, stopping);
+
+    private void OnVideoChanged(CameraStream stream, bool isStreaming, CameraException? failure)
+    {
+        var isNewProblem = false;
+        lock (_lock)
+        {
+            if (!IsCurrent(stream))
+            {
+                return;
+            }
+
+            stream.IsStreaming = isStreaming;
+            IsStreaming = _fullStream!.IsStreaming || _lowStream!.IsStreaming;
+
+            // Closing the video when nobody watches is no attempt. The write above can have stopped the camera.
+            if ((isStreaming || failure is not null) && IsCurrent(stream))
+            {
+                isNewProblem = SetProblem(stream, failure?.Message);
+            }
+        }
+
+        if (failure is not null && isNewProblem)
+        {
+            _logger.LogWarning(failure, "{Message}", failure.Message);
+        }
+    }
+
+    /// <summary>Whether the stream belongs to the applied configuration.</summary>
+    // Called inside the lock.
+    private bool IsCurrent(CameraStream stream) => stream == _fullStream || stream == _lowStream;
+
+    /// <summary>Takes over the result of the last attempt with an address and returns whether it is another one than before.</summary>
+    // Called inside the lock.
+    private bool SetProblem(CameraStream stream, string? problem)
+    {
+        var isChanged = stream.Problem != problem;
+        stream.Problem = problem;
+        var message = _fullStream!.Problem ?? _lowStream!.Problem;
+        SetStatus(message is null ? ServiceStatus.Running : ServiceStatus.Unavailable, message);
+        return isChanged;
+    }
+
+    private InvalidOperationException CreateNotRunningException() => new(StatusMessage ?? "The camera is not running.");
 
     // Called inside the lock.
     private void SetStatus(ServiceStatus status, string? message)
@@ -229,18 +309,18 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         ImageCapture capture;
         lock (_lock)
         {
-            if (_stopping is null || _options is null)
+            if (_stopping is null || _imageStream is null)
             {
-                throw new InvalidOperationException(StatusMessage ?? "The camera is not running.");
+                throw CreateNotRunningException();
             }
 
             // The work is shared, so it must not run in the context of one caller, such as its transaction.
             using var suppressedFlow = ExecutionContext.SuppressFlow();
-            capture = _capture ??= new ImageCapture(_options, TimeProvider, _stopping.Token);
+            capture = _capture ??= new ImageCapture(_imageStream.Options, _imageStream.Video, TimeProvider, _stopping.Token);
             if (!capture.Images.TryGetValue(request, out image))
             {
                 image = Task.Run(() => CreateImageAsync(capture, request), CancellationToken.None);
-                ObserveFailure(image);
+                ImageCapture.ObserveFailure(image);
                 capture.Images.Add(request, image);
             }
         }
@@ -280,16 +360,9 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         }
     }
 
-    /// <summary>Keeps a failure from being reported as unobserved when all callers have left.</summary>
-    private static void ObserveFailure(Task task) => _ = task.ContinueWith(
-        static failed => failed.Exception,
-        CancellationToken.None,
-        TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-        TaskScheduler.Default);
-
     /// <summary>
-    /// Takes over the result of a capture and returns whether the status changed. Throws <see cref="OperationCanceledException"/>
-    /// when the capture is outdated.
+    /// Takes over the result of a capture and returns whether the problem of its address changed. Throws
+    /// <see cref="OperationCanceledException"/> when the capture is outdated.
     /// </summary>
     private bool Finish(ImageCapture capture, Image? image, string? problem)
     {
@@ -314,9 +387,7 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
                 return false;
             }
 
-            var isChanged = StatusMessage != problem;
-            SetStatus(problem is null ? ServiceStatus.Running : ServiceStatus.Unavailable, problem);
-            return isChanged;
+            return SetProblem(_imageStream!, problem);
         }
     }
 }
