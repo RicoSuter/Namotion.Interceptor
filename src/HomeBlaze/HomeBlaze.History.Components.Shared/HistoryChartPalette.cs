@@ -1,31 +1,31 @@
 using System.Globalization;
 using System.Text;
 
-namespace HomeBlaze.History.Blazor;
+namespace HomeBlaze.History.Components.Shared;
 
 /// <summary>
 /// The colors of history charts and the background that draws a state band.
 /// </summary>
-internal static class HistoryChartPalette
+public static class HistoryChartPalette
 {
     /// <summary>The hatch of a span whose value is unknown: no store vouches for it, or nothing was recorded in it yet.</summary>
-    public const string UnknownFill =
+    internal const string UnknownFill =
         "repeating-linear-gradient(45deg, #BDBDBD, #BDBDBD 4px, #E0E0E0 4px, #E0E0E0 8px)";
 
     /// <summary>The legend text of a span whose value is unknown.</summary>
-    public const string UnknownLabel = "No data";
+    internal const string UnknownLabel = "No data";
 
     /// <summary>
     /// The fill of a span whose value was recorded as absent. It must not read as missing history: the
     /// value there is known to be null.
     /// </summary>
-    public const string NoValueFill = "#455A64";
+    internal const string NoValueFill = "#455A64";
 
     /// <summary>The legend text of a span whose value was recorded as absent.</summary>
-    public const string NoValueLabel = "(no value)";
+    internal const string NoValueLabel = "(no value)";
 
     /// <summary>The line colors in the order the lines of a chart take them; the first is that of the history dialog.</summary>
-    public static readonly IReadOnlyList<string> LineColors =
+    internal static readonly IReadOnlyList<string> LineColors =
         ["#2979FF", "#00B8A9", "#F6A609", "#8E44AD", "#E4572E", "#3D5A80", "#C2185B"];
 
     /// <summary>Gets the color of the line at <paramref name="index"/>, repeating after the last color.</summary>
@@ -36,7 +36,7 @@ internal static class HistoryChartPalette
     /// <summary>Gets the text a segment stands for in a legend or a table.</summary>
     /// <param name="segment">The segment to describe.</param>
     /// <returns>The state label, <see cref="UnknownLabel"/> or <see cref="NoValueLabel"/>.</returns>
-    public static string DescribeSegment(PropertyHistoryChartModel.StateSegment segment) =>
+    internal static string DescribeSegment(HistoryStateSegment segment) =>
         segment.IsUnknown ? UnknownLabel : segment.Label ?? NoValueLabel;
 
     /// <summary>
@@ -50,8 +50,8 @@ internal static class HistoryChartPalette
     /// <param name="to">The end of the window.</param>
     /// <param name="palette">The state palette of the chart; colors the labels on first use.</param>
     /// <returns>The CSS background, or <see cref="UnknownFill"/> for an empty window.</returns>
-    public static string BuildBandBackground(
-        IReadOnlyList<PropertyHistoryChartModel.StateSegment> segments,
+    internal static string BuildBandBackground(
+        IReadOnlyList<HistoryStateSegment> segments,
         DateTimeOffset from,
         DateTimeOffset to,
         HistoryStatePalette palette)
@@ -104,8 +104,8 @@ internal static class HistoryChartPalette
     /// <param name="segments">The runs of the band.</param>
     /// <param name="palette">The state palette that colored the band.</param>
     /// <returns>The legend entries in display order.</returns>
-    public static IReadOnlyList<HistoryChartLegendEntry> BuildBandLegend(
-        IReadOnlyList<PropertyHistoryChartModel.StateSegment> segments, HistoryStatePalette palette)
+    internal static IReadOnlyList<HistoryChartLegendEntry> BuildBandLegend(
+        IReadOnlyList<HistoryStateSegment> segments, HistoryStatePalette palette)
     {
         var hasUnknown = false;
         var hasNoValue = false;
@@ -139,7 +139,7 @@ internal static class HistoryChartPalette
         return legend;
     }
 
-    private static bool Contains(IReadOnlyList<PropertyHistoryChartModel.StateSegment> segments, string label)
+    private static bool Contains(IReadOnlyList<HistoryStateSegment> segments, string label)
     {
         for (var index = 0; index < segments.Count; index++)
         {

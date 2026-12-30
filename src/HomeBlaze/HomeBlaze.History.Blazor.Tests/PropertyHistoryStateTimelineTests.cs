@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components.Shared;
 using Xunit;
 
 namespace HomeBlaze.History.Blazor.Tests;
@@ -20,7 +21,7 @@ public class PropertyHistoryStateTimelineTests
     private static HistoryPoint Bool(DateTimeOffset timestamp, bool value) =>
         new(timestamp, value ? 1d : 0d, null);
 
-    private static IReadOnlyList<PropertyHistoryChartModel.StateSegment> Build(
+    private static IReadOnlyList<HistoryStateSegment> Build(
         IReadOnlyList<HistoryPoint> points,
         HistoryPoint? valueAtStart = null,
         IReadOnlyList<HistoryCoverage>? coverage = null) =>

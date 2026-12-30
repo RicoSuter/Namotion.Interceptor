@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.History.Abstractions;
+using HomeBlaze.History.Components.Shared;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -324,7 +325,7 @@ internal static partial class HistoryChartSeriesResolver
 
     /// <summary>
     /// Gets the color of every recorded line, in series order: its own when <see cref="IsPlainColor"/> accepts it,
-    /// otherwise the next of <see cref="HistoryChartPalette.LineColors"/> by its position among the recorded lines.
+    /// otherwise the next color of <see cref="HistoryChartPalette.GetLineColor"/> by its position among the recorded lines.
     /// Null for everything else.
     /// </summary>
     public static string?[] AssignLineColors(IReadOnlyList<HistoryChartSeriesInfo> series)

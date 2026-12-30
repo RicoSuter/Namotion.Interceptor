@@ -1,5 +1,6 @@
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components.Shared;
 using Xunit;
 
 namespace HomeBlaze.History.Blazor.Tests;
@@ -38,7 +39,7 @@ public class HistoryChartCalendarBucketTests
 
         // Act
         var from = PropertyHistoryChartModel.GetWindowStart(to, TimeSpan.FromDays(7), Day);
-        var starts = PropertyHistoryChartModel.GetBucketStarts(from, to, Day);
+        var starts = HistoryChartBuckets.GetStarts(from, to, Day);
 
         // Assert
         Assert.Equal(Local(2026, 7, 9), from);
@@ -58,7 +59,7 @@ public class HistoryChartCalendarBucketTests
 
         // Assert
         Assert.Equal(Local(2026, 7, 8), from);
-        Assert.Equal(7, PropertyHistoryChartModel.GetBucketStarts(from, to, Day).Count);
+        Assert.Equal(7, HistoryChartBuckets.GetStarts(from, to, Day).Count);
     }
 
     [Theory]
@@ -76,7 +77,7 @@ public class HistoryChartCalendarBucketTests
 
         // Act
         var from = PropertyHistoryChartModel.GetWindowStart(to, TimeSpan.FromDays(7), Day);
-        var starts = PropertyHistoryChartModel.GetBucketStarts(from, to, Day);
+        var starts = HistoryChartBuckets.GetStarts(from, to, Day);
 
         // Assert
         Assert.Equal(7, starts.Count);
@@ -98,7 +99,7 @@ public class HistoryChartCalendarBucketTests
         var from = PropertyHistoryChartModel.GetWindowStart(to, TimeSpan.FromDays(rangeDays), Day);
 
         // Assert
-        Assert.Equal(expectedDays, PropertyHistoryChartModel.GetBucketStarts(from, to, Day).Count);
+        Assert.Equal(expectedDays, HistoryChartBuckets.GetStarts(from, to, Day).Count);
     }
 
     [Theory]
@@ -114,7 +115,7 @@ public class HistoryChartCalendarBucketTests
         var from = PropertyHistoryChartModel.GetWindowStart(to, TimeSpan.FromHours(rangeHours), Day);
 
         // Assert
-        Assert.Equal(expectedDays, PropertyHistoryChartModel.GetBucketStarts(from, to, Day).Count);
+        Assert.Equal(expectedDays, HistoryChartBuckets.GetStarts(from, to, Day).Count);
     }
 
     [Theory]
@@ -130,7 +131,7 @@ public class HistoryChartCalendarBucketTests
 
         // Act
         var from = PropertyHistoryChartModel.GetWindowStart(to, TimeSpan.FromDays(365), bucket);
-        var starts = PropertyHistoryChartModel.GetBucketStarts(from, to, bucket);
+        var starts = HistoryChartBuckets.GetStarts(from, to, bucket);
 
         // Assert
         Assert.Equal(Local(firstYear, firstMonth, 1), from);
@@ -154,7 +155,7 @@ public class HistoryChartCalendarBucketTests
         var local = TimeZoneInfo.ConvertTime(from, Zurich);
         Assert.Equal(DayOfWeek.Monday, local.DayOfWeek);
         Assert.Equal(TimeSpan.Zero, local.TimeOfDay);
-        Assert.Equal(13, PropertyHistoryChartModel.GetBucketStarts(from, to, week).Count);
+        Assert.Equal(13, HistoryChartBuckets.GetStarts(from, to, week).Count);
     }
 
     [Fact]
@@ -230,7 +231,7 @@ public class HistoryChartCalendarBucketTests
     public void WhenTheNominalLengthOfACalendarBucketIsAsked_ThenItIsItsLongestLength(HistoryCalendarUnit unit, int days)
     {
         // Act
-        var length = PropertyHistoryChartModel.GetNominalLength(HistoryBucket.Calendar(unit, Zurich));
+        var length = HistoryChartBuckets.GetNominalLength(HistoryBucket.Calendar(unit, Zurich));
 
         // Assert
         Assert.Equal(TimeSpan.FromDays(days), length);

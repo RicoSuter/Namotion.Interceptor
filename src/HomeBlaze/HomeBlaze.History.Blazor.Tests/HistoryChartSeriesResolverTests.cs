@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.History;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components.Shared;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
 using HomeBlaze.Services.Lifecycle;

@@ -247,3 +247,41 @@ Every other configuration value of any subject is shown by design, also to an AI
 [ExcludeFromExpressions]
 public partial string? Content { get; private set; }
 ```
+
+## History Chart
+
+A widget or page draws values over time with `HistoryChartView` from `HomeBlaze.History.Components.Shared`, which looks and behaves like the [HistoryChart](../../administration/widgets/history-chart.md) widget. It queries nothing: the component passes the points, for example from [`QueryHistoryAsync`](modeling.md#homeblaze.history.abstractions) or from a calculation of its own.
+
+```razor
+@using HomeBlaze.Abstractions.Attributes
+@using HomeBlaze.History.Abstractions
+@using HomeBlaze.History.Components.Shared
+
+<HistoryChartView Data="_data" MaxHeight="220" />
+
+@code {
+    private HistoryChartData? _data;
+
+    private void Show(DateTimeOffset from, DateTimeOffset to, DateTimeOffset startedAt, IReadOnlyList<HistoryPoint> points)
+    {
+        _data = new HistoryChartData(from, to)
+        {
+            Lines = [new HistoryChartLine("Power", HistoryChartPalette.GetLineColor(0), points) { Unit = StateUnit.Watt }],
+            Bands =
+            [
+                new HistoryChartBand("Pump",
+                [
+                    new HistoryStateSegment(from, startedAt, "Off", IsUnknown: false),
+                    new HistoryStateSegment(startedAt, to, "On", IsUnknown: false)
+                ])
+            ]
+        };
+    }
+}
+```
+
+- The chart draws again only for another instance of `HistoryChartData`, so create one when the values change and not in the markup.
+- A line takes the points as a history query returns them. A point without a number is a gap. Set `Bucket` when the points are buckets, so that the chart knows how long a single one lasts.
+- The segments of a band fill the window. A span without a known value is a segment with `IsUnknown`.
+- Bars (`IsBars`) need a `Bucket`, lines of the same unit and one point per bucket at its start.
+- The chart throws an `ArgumentException` for data that breaks these rules or is not in time order.

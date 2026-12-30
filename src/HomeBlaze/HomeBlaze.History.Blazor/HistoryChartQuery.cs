@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.History.Abstractions;
+using HomeBlaze.History.Components.Shared;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.History.Blazor;
@@ -14,7 +15,7 @@ namespace HomeBlaze.History.Blazor;
 /// <param name="PropertyType">The type of the property, used to name its states.</param>
 /// <param name="IsBand">Whether the series is drawn as a state band rather than a line.</param>
 /// <param name="Aggregation">The aggregation of a line query. Ignored for a band, which is always queried as raw samples.</param>
-/// <param name="Color">The color of a line as <see cref="HistoryChartSeriesResolver.AssignLineColors"/> returned it, which reaches the chart unchecked, or null for the next of <see cref="HistoryChartPalette.LineColors"/>.</param>
+/// <param name="Color">The color of a line as <see cref="HistoryChartSeriesResolver.AssignLineColors"/> returned it, which reaches the chart unchecked, or null for the next color of <see cref="HistoryChartPalette.GetLineColor"/>.</param>
 /// <param name="Unit">The unit of the property. A line in <see cref="StateUnit.Percent"/> is drawn in percent, except a count of samples.</param>
 /// <param name="IsNegated">Whether a line is drawn with the opposite sign. Ignored for a band.</param>
 /// <param name="IncludeValueAtStart">Whether a line also reads the value held entering the window, see <see cref="HistoryChartResult.ValuesAtStart"/>.</param>
@@ -265,7 +266,6 @@ internal static class HistoryChartQuery
         // The window ends at its newest bucket, so a window that ends on a bucket start has the bucket before as its newest.
         DateTimeOffset? newestStart = bucket is { } newestBucket ? BucketAlignment.Start(to.AddTicks(-1), newestBucket) : null;
         var newestValues = new double?[requests.Count];
-        var palette = new HistoryStatePalette();
         var lines = new List<HistoryChartLine>();
         var bands = new List<HistoryChartBand>();
         var isTruncated = false;
@@ -286,27 +286,26 @@ internal static class HistoryChartQuery
                     to,
                     result.CoverageRanges,
                     point => PropertyHistoryChartModel.FormatDiscreteValue(point, request.PropertyType));
-                // The background colors the states first, so the legend finds them in the palette.
-                var background = HistoryChartPalette.BuildBandBackground(segments, from, to, palette);
-                bands.Add(new HistoryChartBand(
-                    request.Label, segments, background, HistoryChartPalette.BuildBandLegend(segments, palette)));
+                bands.Add(new HistoryChartBand(request.Label, segments));
             }
             else
             {
                 // A raw query returns the samples whatever its aggregation.
                 var unit = bucket is null ? request.Unit : PropertyHistoryChartModel.GetPointUnit(request.Unit, request.Aggregation);
-                var isPercent = unit == StateUnit.Percent;
                 var (points, partialShares) = PropertyHistoryChartModel.HidePartialTotals(
                     result.Points, request.Aggregation, bucket, to, result.CoverageRanges);
                 newestValues[index] = GetNewestValue(points, newestStart);
-                var runs = isBars ? GetBars(points) : PropertyHistoryChartModel.SplitIntoGapRuns(points, bucket, to);
                 lines.Add(new HistoryChartLine(
-                    request.Label, request.Color ?? HistoryChartPalette.GetLineColor(lines.Count), runs, isPercent, unit,
-                    request.IsNegated, partialShares));
+                    request.Label, request.Color ?? HistoryChartPalette.GetLineColor(lines.Count), points)
+                {
+                    Unit = unit,
+                    IsNegated = request.IsNegated,
+                    PartialShares = partialShares
+                });
             }
         }
 
-        var data = new HistoryChartData(from, to, bucket, lines, bands, isBars);
+        var data = new HistoryChartData(from, to) { Bucket = bucket, Lines = lines, Bands = bands, IsBars = isBars };
         return new HistoryChartResult(data, series, isTruncated, heldAtStart, newestValues)
         {
             ReuseState = committed is { } state
@@ -514,21 +513,6 @@ internal static class HistoryChartQuery
         var coverage = HistoryCoverage.Normalize(
             HistoryCoverage.Clip(previous.CoverageRanges, new HistoryCoverage(keepFrom, queryFrom)).Concat(queried.CoverageRanges));
         return queried with { Points = ImmutableCollectionsMarshal.AsImmutableArray(points), CoverageRanges = coverage };
-    }
-
-    // The buckets with a value as one run, without the widening of a single point, which would draw another bar.
-    private static IReadOnlyList<IReadOnlyList<HistoryPoint>> GetBars(IReadOnlyList<HistoryPoint> points)
-    {
-        var bars = new List<HistoryPoint>(points.Count);
-        foreach (var point in points)
-        {
-            if (point.Number is not null)
-            {
-                bars.Add(point);
-            }
-        }
-
-        return bars.Count > 0 ? [bars] : [];
     }
 
     /// <summary>Gets whether a point of the series holds a number.</summary>

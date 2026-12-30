@@ -1,7 +1,7 @@
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components.Shared;
 using Xunit;
 
-namespace HomeBlaze.History.Blazor.Tests;
+namespace HomeBlaze.History.Components.Shared.Tests;
 
 public class HistoryChartPaletteTests
 {
@@ -9,7 +9,7 @@ public class HistoryChartPaletteTests
 
     private static DateTimeOffset At(double minutes) => Origin.AddMinutes(minutes);
 
-    private static PropertyHistoryChartModel.StateSegment Segment(
+    private static HistoryStateSegment Segment(
         double fromMinutes, double toMinutes, string? label, bool isUnknown = false) =>
         new(At(fromMinutes), At(toMinutes), label, isUnknown);
 
@@ -91,7 +91,7 @@ public class HistoryChartPaletteTests
     {
         // Arrange
         var palette = new HistoryStatePalette();
-        PropertyHistoryChartModel.StateSegment[] segments =
+        HistoryStateSegment[] segments =
             [Segment(0, 20, "Running"), Segment(20, 40, null, isUnknown: true), Segment(40, 60, "Stopped"), Segment(60, 80, null), Segment(80, 100, "Running")];
         HistoryChartPalette.BuildBandBackground(segments, At(0), At(100), palette);
 
@@ -114,8 +114,8 @@ public class HistoryChartPaletteTests
     {
         // Arrange
         var palette = new HistoryStatePalette();
-        PropertyHistoryChartModel.StateSegment[] first = [Segment(0, 50, "Running"), Segment(50, 100, "Stopped")];
-        PropertyHistoryChartModel.StateSegment[] second = [Segment(0, 50, "Error"), Segment(50, 100, "Running")];
+        HistoryStateSegment[] first = [Segment(0, 50, "Running"), Segment(50, 100, "Stopped")];
+        HistoryStateSegment[] second = [Segment(0, 50, "Error"), Segment(50, 100, "Running")];
         HistoryChartPalette.BuildBandBackground(first, At(0), At(100), palette);
         HistoryChartPalette.BuildBandBackground(second, At(0), At(100), palette);
 

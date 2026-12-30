@@ -5,6 +5,7 @@ using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.E2E.Tests.Models;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components.Shared;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Files;

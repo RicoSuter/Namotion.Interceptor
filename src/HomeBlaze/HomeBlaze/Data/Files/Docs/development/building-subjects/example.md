@@ -137,8 +137,10 @@ public enum MotorStatus
 ```
 MyModule/
 +-- MyModule/                    # Subject implementations (no UI)
-+-- MyModule.Blazor/             # Blazor components for subjects
++-- MyModule.HomeBlaze/          # Blazor components for subjects
 ```
+
+The names of the projects of HomeBlaze itself are described in [Project Structure](../../architecture/project-structure.md#naming).
 
 ### Subject Project (No UI)
 
@@ -183,25 +185,24 @@ Create a separate project for Blazor components that visualize or edit your subj
     <!-- Reference your subject project -->
     <ProjectReference Include="..\MyModule\MyModule.csproj" />
 
-    <!-- HomeBlaze UI infrastructure -->
-    <ProjectReference Include="..\HomeBlaze.Host\HomeBlaze.Host.csproj" />
+    <!-- Contracts of the HomeBlaze UI -->
+    <ProjectReference Include="..\HomeBlaze.Components.Abstractions\HomeBlaze.Components.Abstractions.csproj" />
   </ItemGroup>
 </Project>
 ```
 
-### Example: Motor Module Structure
+### Example: Sample Plugin Structure
 
 ```
-HomeBlaze.Samples/           # Subject implementations
-    Motor.cs                 # [InterceptorSubject] class
-    MotorStatus.cs          # Enum
+MyCompany.SamplePlugin1/                    # Subject implementation
+    SampleDevice1.cs                        # [InterceptorSubject] class
 
-HomeBlaze.Samples.Blazor/    # UI components (optional)
-    MotorDashboard.razor    # Custom visualization
-    MotorEditComponent.razor # Custom editor
+MyCompany.SamplePlugin1.HomeBlaze/          # UI components (optional)
+    SampleDevice1Widget.razor               # Widget
+    SampleDevice1EditComponent.razor        # Custom editor
 ```
 
-The `HomeBlaze.Samples` project has no Blazor dependencies - it can run in any .NET application. The optional `.Blazor` project adds rich UI when running in HomeBlaze
+`MyCompany.SamplePlugin1` has no Blazor dependencies and runs in any .NET application. `MyCompany.SamplePlugin1.HomeBlaze` adds its UI in HomeBlaze.
 
 ## JSON Configuration File
 

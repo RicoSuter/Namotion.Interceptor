@@ -1,10 +1,10 @@
 using System.Globalization;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.History.Abstractions;
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components.Shared;
 using Xunit;
 
-namespace HomeBlaze.History.Blazor.Tests;
+namespace HomeBlaze.History.Components.Shared.Tests;
 
 public class HistoryChartAxisTests
 {

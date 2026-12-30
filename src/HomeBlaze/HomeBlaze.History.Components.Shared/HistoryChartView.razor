@@ -1,6 +1,7 @@
 @using System.Globalization
 @using HomeBlaze.History.Abstractions
 @using HomeBlaze.Components.Abstractions.TimeZones
+@using HomeBlaze.Services.Display
 @using MudBlazor.Charts
 @using MudBlazor.Services
 @using Microsoft.JSInterop
@@ -71,11 +72,11 @@
                     <div data-testid="history-chart-band-legend" style="@BandLegendStyle" title="@(data is null ? null : _bandLegendTitles[index])">
                         @if (data is not null)
                         {
-                            var band = data.Bands[index];
+                            var legend = _bandLegends[index];
                             var swatchStyles = _bandSwatchStyles[index];
-                            @for (var entryIndex = 0; entryIndex < band.Legend.Count; entryIndex++)
+                            @for (var entryIndex = 0; entryIndex < legend.Count; entryIndex++)
                             {
-                                var entry = band.Legend[entryIndex];
+                                var entry = legend[entryIndex];
                                 <div style="@BandLegendEntryStyle">
                                     <span aria-hidden="true" style="@swatchStyles[entryIndex]"></span>
                                     <MudText Typo="Typo.caption">@entry.Label</MudText>
@@ -131,7 +132,7 @@
                         }
                         <td>@TimeZone.ToZoned(row.Segment.Start).ToString("g")</td>
                         <td>@HistoryChartPalette.DescribeSegment(row.Segment)</td>
-                        <td>@PropertyHistoryChartModel.FormatDuration(row.Segment.Duration)</td>
+                        <td>@DurationFormatter.Format(row.Segment.Duration)</td>
                     </tr>
                 }
                 </tbody>
@@ -141,7 +142,7 @@
 }
 
 @code {
-    private const string ModulePath = "./_content/HomeBlaze.History.Blazor/HistoryChartView.razor.js";
+    private const string ModulePath = "./_content/HomeBlaze.History.Components.Shared/HistoryChartView.razor.js";
     private const string BandGroupStyle = "align-self:stretch; display:flex; flex-direction:column; gap:4px;";
 
     // The margins are set by the script of this view from the plot area MudChart drew.
@@ -251,7 +252,7 @@
     private ElementReference _linesBox;
     private ElementReference? _observedLines;
     private IResizeObserver? _resizeObserver;
-    private (string Band, PropertyHistoryChartModel.StateSegment Segment)[] _stateRows = [];
+    private (string Band, HistoryStateSegment Segment)[] _stateRows = [];
 
     // Built when the data or a parameter changes rather than on every render, since the view renders on every change
     // of a value its legends show, and a band style holds the whole gradient of its band.
@@ -260,6 +261,7 @@
     private string _axesLabels = string.Empty;
     private string[] _bandStyles = [];
     private string _placeholderBandStyle = string.Empty;
+    private IReadOnlyList<HistoryChartLegendEntry>[] _bandLegends = [];
     private string[] _bandLegendTitles = [];
     private string[][] _bandSwatchStyles = [];
     private string? _rangeText;
@@ -279,7 +281,8 @@
 
     /// <summary>
     /// The data to draw. The view draws again only when it gets another instance, so its parent may render
-    /// often without redrawing the chart.
+    /// often without redrawing the chart. Data that the chart cannot draw as it is meant, see
+    /// <see cref="HistoryChartData"/>, throws an <see cref="ArgumentException"/> when it is set.
     /// </summary>
     [Parameter, EditorRequired]
     public HistoryChartData? Data { get; set; }
@@ -699,6 +702,7 @@
 
     private void Build()
     {
+        Data?.Validate();
         BuildChart();
         BuildBandStyles();
         if (_chartSeries is null)
@@ -724,20 +728,26 @@
         var bands = Data?.Bands ?? [];
         _placeholderBandStyle = $"flex:0 0 {BandHeight}px;";
         _bandStyles = new string[bands.Count];
+        _bandLegends = new IReadOnlyList<HistoryChartLegendEntry>[bands.Count];
         _bandLegendTitles = new string[bands.Count];
         _bandSwatchStyles = new string[bands.Count][];
+        var palette = new HistoryStatePalette();
         for (var index = 0; index < bands.Count; index++)
         {
-            var band = bands[index];
-            _bandStyles[index] = $"flex:0 0 {BandHeight}px; border-radius:4px; background:{band.Background};";
-            var swatchStyles = new string[band.Legend.Count];
+            // The background colors the states first, so the legend finds them in the palette.
+            var segments = bands[index].Segments;
+            var background = HistoryChartPalette.BuildBandBackground(segments, Data!.From, Data.To, palette);
+            var legend = HistoryChartPalette.BuildBandLegend(segments, palette);
+            _bandStyles[index] = $"flex:0 0 {BandHeight}px; border-radius:4px; background:{background};";
+            var swatchStyles = new string[legend.Count];
             for (var entryIndex = 0; entryIndex < swatchStyles.Length; entryIndex++)
             {
-                swatchStyles[entryIndex] = $"width:12px; height:12px; border-radius:2px; background:{band.Legend[entryIndex].Fill};";
+                swatchStyles[entryIndex] = $"width:12px; height:12px; border-radius:2px; background:{legend[entryIndex].Fill};";
             }
 
             _bandSwatchStyles[index] = swatchStyles;
-            _bandLegendTitles[index] = string.Join(", ", band.Legend.Select(entry => entry.Label));
+            _bandLegends[index] = legend;
+            _bandLegendTitles[index] = string.Join(", ", legend.Select(entry => entry.Label));
         }
     }
 
@@ -771,19 +781,17 @@
         for (var lineIndex = 0; lineIndex < data.Lines.Count; lineIndex++)
         {
             var line = data.Lines[lineIndex];
-            isPercent &= line.IsPercent || line.Runs.Count == 0;
-            foreach (var run in line.Runs)
+            isPercent &= line.IsPercent || !line.HasNumber;
+            foreach (var run in HistoryChartRuns.Split(line.Points, data.Bucket, data.To))
             {
                 var points = new List<(DateTime, double)>(run.Count);
                 for (var index = 0; index < run.Count; index++)
                 {
-                    var number = run[index].Number!.Value;
+                    var number = line.GetDrawnNumber(run[index].Number!.Value);
                     if (line.IsPercent)
                     {
                         number = HistoryChartAxis.ToPercent(number);
                     }
-
-                    number *= line.Sign;
 
                     firstValue ??= number;
                     minimum = Math.Min(minimum, number);
@@ -833,12 +841,8 @@
     // height 0, which draws nothing.
     private void BuildBars(HistoryChartData data)
     {
-        if (data.Bucket is not { } bucket)
-        {
-            return;
-        }
-
-        var starts = PropertyHistoryChartModel.GetBucketStarts(data.From, data.To, bucket);
+        var bucket = data.Bucket!.Value;
+        var starts = HistoryChartBuckets.GetStarts(data.From, data.To, bucket);
         var hasPoint = false;
         var seriesValues = new double[data.Lines.Count][];
         var minimum = 0.0;
@@ -848,25 +852,27 @@
             var line = data.Lines[lineIndex];
             var values = new double[starts.Count];
 
-            // Both are ascending, and every point of a bucketed query is at the start of its bucket.
+            // Both are ascending, so one pass finds the bucket of every point. A bar outside the drawn buckets is left out.
             var startIndex = 0;
-            foreach (var run in line.Runs)
+            foreach (var point in line.Points)
             {
-                foreach (var point in run)
+                if (!HistoryChartLine.TryGetNumber(point, out var number))
                 {
-                    hasPoint = true;
-                    while (startIndex < starts.Count && starts[startIndex] < point.Timestamp)
-                    {
-                        startIndex++;
-                    }
+                    continue;
+                }
 
-                    if (startIndex < starts.Count && starts[startIndex] == point.Timestamp)
-                    {
-                        var value = point.Number!.Value * line.Sign;
-                        values[startIndex] = value;
-                        minimum = Math.Min(minimum, value);
-                        maximum = Math.Max(maximum, value);
-                    }
+                hasPoint = true;
+                while (startIndex < starts.Count && starts[startIndex] < point.Timestamp)
+                {
+                    startIndex++;
+                }
+
+                if (startIndex < starts.Count && starts[startIndex] == point.Timestamp)
+                {
+                    var value = line.GetDrawnNumber(number);
+                    values[startIndex] = value;
+                    minimum = Math.Min(minimum, value);
+                    maximum = Math.Max(maximum, value);
                 }
             }
 
@@ -883,7 +889,7 @@
             (minimum, maximum) = HistoryChartAxis.GetStackRange(seriesValues);
         }
 
-        // All lines have one unit, see HistoryChartSeriesResolver.FindArgumentError.
+        // The lines of bars have one unit, see HistoryChartData.IsBars.
         var (factor, format) = HistoryChartAxis.GetBarUnit(data.Lines[0].Unit, minimum, maximum, AxisMinimum, AxisMaximum);
         var totals = IsStacked ? new double[starts.Count] : [];
         _barValueFormat = format;
@@ -924,7 +930,7 @@
 
         // Every bar gets a label of its own, which its tooltip names and finds it by, see RenderBarTooltip, so a format whose
         // labels repeat, such as the weekday over more than a week, gives way to a longer one.
-        string? timeFormat = HistoryChartAxis.GetTimeLabelFormat(data.To - data.From, PropertyHistoryChartModel.GetNominalLength(bucket));
+        string? timeFormat = HistoryChartAxis.GetTimeLabelFormat(data.To - data.From, HistoryChartBuckets.GetNominalLength(bucket));
         var labels = new string[starts.Count];
         var distinct = new HashSet<string>(StringComparer.Ordinal);
         do
@@ -1000,7 +1006,7 @@
 
         var range = HistoryChartAxis.GetDrawnRange(data.From, data.To, data.Bucket);
         var timeLabelSpacing = HistoryChartAxis.GetTimeLabelSpacing(
-            range, data.Bucket is { } bucket ? PropertyHistoryChartModel.GetNominalLength(bucket) : null, width);
+            range, data.Bucket is { } bucket ? HistoryChartBuckets.GetNominalLength(bucket) : null, width);
         _chartOptions = new TimeSeriesChartOptions
         {
             ChartPalette = _palette,
@@ -1040,8 +1046,8 @@
             minimum = minimum < 0 ? minimum - headroom : minimum;
         }
 
-        // Side-by-side bars reach down only to their lowest bar, so a requested minimum below 0, which
-        // HistoryChartSeriesResolver.FindArgumentError reports, counts as 0 rather than failing the render.
+        // Side-by-side bars reach down only to their lowest bar, so a requested minimum below 0 counts
+        // as 0 rather than failing the render.
         var axisMinimum = !IsStacked && _axisMinimum < 0 ? 0 : _axisMinimum;
         var valueAxis = HistoryChartAxis.GetValueAxis(minimum, maximum, height, axisMinimum, _axisMaximum);
         var suggestedMaximum = valueAxis.SuggestedMaximum ?? (maximum > _valueMaximum ? maximum : null);

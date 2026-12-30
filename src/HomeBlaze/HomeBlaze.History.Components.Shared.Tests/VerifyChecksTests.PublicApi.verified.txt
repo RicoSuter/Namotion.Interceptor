@@ -1,0 +1,110 @@
+﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.E2E.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.History.Blazor.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.History.Components.Shared.Tests")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace HomeBlaze.History.Components.Shared
+{
+    public sealed class HistoryChartBand : System.IEquatable<HomeBlaze.History.Components.Shared.HistoryChartBand>
+    {
+        public HistoryChartBand(string Label, System.Collections.Generic.IReadOnlyList<HomeBlaze.History.Components.Shared.HistoryStateSegment> Segments) { }
+        public string Label { get; init; }
+        public System.Collections.Generic.IReadOnlyList<HomeBlaze.History.Components.Shared.HistoryStateSegment> Segments { get; init; }
+    }
+    public sealed class HistoryChartData : System.IEquatable<HomeBlaze.History.Components.Shared.HistoryChartData>
+    {
+        public HistoryChartData(System.DateTimeOffset From, System.DateTimeOffset To) { }
+        public System.Collections.Generic.IReadOnlyList<HomeBlaze.History.Components.Shared.HistoryChartBand> Bands { get; init; }
+        public HomeBlaze.History.Abstractions.HistoryBucket? Bucket { get; init; }
+        public System.DateTimeOffset From { get; init; }
+        public bool IsBars { get; init; }
+        public bool IsEmpty { get; }
+        public System.Collections.Generic.IReadOnlyList<HomeBlaze.History.Components.Shared.HistoryChartLine> Lines { get; init; }
+        public System.DateTimeOffset To { get; init; }
+        public static int MaximumBarCount { get; }
+    }
+    public sealed class HistoryChartLine : System.IEquatable<HomeBlaze.History.Components.Shared.HistoryChartLine>
+    {
+        public HistoryChartLine(string Label, string Color, System.Collections.Generic.IReadOnlyList<HomeBlaze.History.Abstractions.HistoryPoint> Points) { }
+        public string Color { get; init; }
+        public bool IsNegated { get; init; }
+        public string Label { get; init; }
+        public System.Collections.Generic.IReadOnlyDictionary<System.DateTimeOffset, double>? PartialShares { get; init; }
+        public System.Collections.Generic.IReadOnlyList<HomeBlaze.History.Abstractions.HistoryPoint> Points { get; init; }
+        public HomeBlaze.Abstractions.Attributes.StateUnit Unit { get; init; }
+    }
+    public static class HistoryChartPalette
+    {
+        public static string GetLineColor(int index) { }
+    }
+    public readonly struct HistoryChartPlaceholder : System.IEquatable<HomeBlaze.History.Components.Shared.HistoryChartPlaceholder>
+    {
+        public HistoryChartPlaceholder(bool HasLines, int BandCount) { }
+        public int BandCount { get; init; }
+        public bool HasLines { get; init; }
+        public bool IsBars { get; init; }
+    }
+    public class HistoryChartView : Microsoft.AspNetCore.Components.ComponentBase, System.IAsyncDisposable
+    {
+        public HistoryChartView() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public double? AxisMaximum { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public double? AxisMinimum { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment<int>? BandHeader { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public int BandHeight { get; set; }
+        [Microsoft.AspNetCore.Components.EditorRequired]
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.History.Components.Shared.HistoryChartData? Data { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsArea { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool IsStacked { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.RenderFragment? LineLegend { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.EventCallback LinesClicked { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? LinesTitle { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public int? MaxHeight { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public int? MinHeight { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public HomeBlaze.History.Components.Shared.HistoryChartPlaceholder? Placeholder { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Microsoft.AspNetCore.Components.EventCallback<int> SeriesClicked { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool ShowAxes { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool ShowRange { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool ShowStateTable { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool ShowValues { get; set; }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public string? Style { get; set; }
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+        public System.Threading.Tasks.ValueTask DisposeAsync() { }
+        protected override System.Threading.Tasks.Task OnAfterRenderAsync(bool firstRender) { }
+        protected override void OnInitialized() { }
+        protected override void OnParametersSet() { }
+        protected override bool ShouldRender() { }
+    }
+    public readonly struct HistoryStateSegment : System.IEquatable<HomeBlaze.History.Components.Shared.HistoryStateSegment>
+    {
+        public HistoryStateSegment(System.DateTimeOffset Start, System.DateTimeOffset End, string? Label, bool IsUnknown) { }
+        public System.TimeSpan Duration { get; }
+        public System.DateTimeOffset End { get; init; }
+        public bool IsUnknown { get; init; }
+        public string? Label { get; init; }
+        public System.DateTimeOffset Start { get; init; }
+    }
+    public class _Imports
+    {
+        public _Imports() { }
+        protected void Execute() { }
+    }
+}

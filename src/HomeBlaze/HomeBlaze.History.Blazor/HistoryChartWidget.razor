@@ -528,7 +528,7 @@
             }
         }
 
-        _placeholder = new HistoryChartPlaceholder(hasLines, bandSeries.Count, hasLines && isBars);
+        _placeholder = new HistoryChartPlaceholder(hasLines, bandSeries.Count) { IsBars = hasLines && isBars };
         SetBands(_series, bandSeries.ToArray(), hasBand, new string?[_series.Count], _pendingLegendValues, []);
     }
 

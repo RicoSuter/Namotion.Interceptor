@@ -1,0 +1,57 @@
+---
+title: Working in a Fork
+navTitle: Fork and Contribute
+---
+
+# Working in a Fork
+
+This page describes how to build a device or another integration of your own in a fork of the repository, run it in your installation as a plugin, and then either keep it in the fork or contribute it to HomeBlaze. The packages of HomeBlaze are not on nuget.org, so a plugin is built inside the repository.
+
+## Set Up the Fork
+
+Fork [Namotion.Interceptor](https://github.com/RicoSuter/Namotion.Interceptor) on GitHub, clone the fork and add the original repository as `upstream`:
+
+```bash
+git remote add upstream https://github.com/RicoSuter/Namotion.Interceptor.git
+```
+
+[Running from source](../administration/installation.md#from-source) describes how to start HomeBlaze with the development data folder.
+
+## Build with an Agent
+
+A coding agent finds the rules of the repository on its own: [AGENTS.md](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/AGENTS.md) for everything and [src/HomeBlaze/AGENTS.md](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/AGENTS.md) for the projects of HomeBlaze and the API for plugins.
+
+- In Claude Code, `/create-homeblaze-library <name>` leads from the documentation of the device to the finished library with tests and a documentation page.
+- Ask any other agent to follow `.claude/commands/create-homeblaze-library.md`, which is plain text.
+- Say that you build a plugin. The library is then not registered in HomeBlaze itself, which keeps the fork easy to update.
+
+The agent goes through the [feature checklist](building-subjects.md#feature-checklist) with you. Without an agent, start with [Building Custom Subjects](building-subjects.md) and the [example](building-subjects/example.md).
+
+## Run It as a Plugin
+
+Give the subject project and the UI project the same version, for example `<Version>1.0.0</Version>`, pack both and copy the packages into the feed folder of the installation. In `Plugins.json`, list only the UI package, which brings the subject package with it. [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin) describes the pack command, the feed folder, the file and the restart.
+
+Build from the commit that the installation runs, which the [Installation](../administration/updates.md) subject shows, or from an older one.
+
+To try the plugin without an installation, [run HomeBlaze from source](../administration/installation.md#from-source): pack into `src/HomeBlaze/HomeBlaze/Plugins`, which git ignores, and list the UI package in `src/HomeBlaze/HomeBlaze/Data/Files/Plugins.json`. A source build needs no `LibraryPackageVersion`. Do not commit the change of `Plugins.json`.
+
+## Keep It in the Fork
+
+A library that is only for you can stay in the fork. When you update the installation, update the plugin with it:
+
+1. Fetch with `git fetch upstream --tags` and merge `upstream/master`, or the tag of the release you install, into the fork.
+2. Build and run the tests. The compiler shows where the API for plugins changed, and the pull request of the change lists the migration step.
+3. Raise the version, pack again and install the new packages together with the update.
+
+An older plugin keeps working as long as the API it uses did not change. Otherwise HomeBlaze starts without it and shows the reason, see [Plugin Compatibility](../architecture/design/versioning.md#plugin-compatibility-implemented).
+
+## Contribute It
+
+A device that others can use is welcome in HomeBlaze:
+
+1. Create a branch from `upstream/master` that contains only the library, its tests and its documentation page.
+2. Register the library in HomeBlaze, see the App registration line of the [checklist](building-subjects.md#project-and-registration), and remove the version from the projects.
+3. Remove everything that belongs to your installation, such as addresses, serial numbers, names and keys, also from the test data.
+4. Open a pull request and fill in its template. When the library needs a change in the API for plugins, propose that change as well.
+
+Once a version with the library is released, remove the plugin from `Plugins.json` when you update to it. The configuration files of your devices keep working, because the names of the types stay the same.
