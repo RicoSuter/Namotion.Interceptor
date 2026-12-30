@@ -6,6 +6,7 @@ using HomeBlaze.Cameras.Components.FullScreen;
 using HomeBlaze.Cameras.Components.Images;
 using HomeBlaze.Cameras.Components.LiveVideo;
 using HomeBlaze.Cameras.Components.Tests.LiveVideo;
+using HomeBlaze.Cameras.Components.Tests.Movement;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services;
 using Microsoft.AspNetCore.Components.Web;
@@ -143,6 +144,27 @@ public class CameraViewerTests : IAsyncLifetime
             "The camera did not answer. Time of the picture: 13:32",
             provider.Find("[data-testid=camera-dialog-warning]").TextContent.Trim());
         Assert.Empty(provider.FindAll("[data-testid=camera-dialog-time]"));
+    }
+
+    [Fact]
+    public async Task WhenCameraCanMove_ThenTheDialogShowsAtOnceAndGetsItsButtonsLater()
+    {
+        // Arrange
+        var camera = new TestMovableCamera();
+
+        // Act
+        var (provider, _) = await ShowAsync(camera, "Garden");
+
+        // Assert
+        Assert.Equal("Garden", provider.Find("[data-testid=camera-dialog-title]").TextContent);
+        Assert.Empty(provider.FindAll("[data-testid=camera-movement] button"));
+
+        // Act
+        camera.Capabilities.SetResult(new() { CanZoom = true });
+
+        // Assert
+        await provider.WaitForAssertionAsync(() => Assert.Equal(2, provider.FindAll("[data-testid=camera-movement] button").Count), TestTimeouts.Default);
+        Assert.Equal(1, camera.CapabilitiesRequestCount);
     }
 
     [Fact]

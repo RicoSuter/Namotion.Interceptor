@@ -1,0 +1,91 @@
+/* In a corner, where the picture of a phone usually leaves a black bar, and below the header, which grows from the top. */
+.camera-movement {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    max-width: min(100% - 24px, 400px);
+    color: #fff;
+}
+
+.camera-movement-error {
+    padding: 8px 12px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.8);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.camera-movement-buttons {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.camera-movement-cross {
+    display: grid;
+    grid-template: repeat(3, 48px) / repeat(3, 48px);
+    grid-template-areas:
+        ". up ."
+        "left . right"
+        ". down .";
+}
+
+.camera-movement-zoom {
+    display: grid;
+    gap: 8px;
+}
+
+/* A long press must neither select text nor open a menu, and the browser must not take a finger to scroll or zoom, which would
+   end the press. The dark color shows the button on a bright picture, and the border on a black bar. */
+.camera-movement-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
+    color: inherit;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.camera-movement-button[data-direction=Up] {
+    grid-area: up;
+}
+
+.camera-movement-button[data-direction=Left] {
+    grid-area: left;
+}
+
+.camera-movement-button[data-direction=Right] {
+    grid-area: right;
+}
+
+.camera-movement-button[data-direction=Down] {
+    grid-area: down;
+}
+
+/* Set by the script as long as it moves the camera. */
+.camera-movement-button[data-held] {
+    background: #fff;
+    color: #000;
+}
+
+.camera-movement-button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -4px;
+}
+
+.camera-movement-button[data-held]:focus-visible {
+    outline-color: #000;
+}

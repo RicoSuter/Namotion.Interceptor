@@ -1,0 +1,203 @@
+@* Buttons that pan, tilt and zoom a camera while they are held, over the bottom right corner of the nearest positioned element
+   around them. Shows only what the camera can do, once it has said so, and nothing when it does not. The script repeats the
+   move of a held button, so a browser that is gone moves nothing. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JavaScript
+@inject ILogger<CameraMovementControls> Logger
+
+<div @ref="_container" class="camera-movement" data-testid="camera-movement">
+    @if (_error is not null)
+    {
+        <div class="camera-movement-error" role="alert" data-testid="camera-movement-error">@_error</div>
+    }
+    @if (_capabilities is not null)
+    {
+        <div class="camera-movement-buttons" role="group" aria-label="Move the camera">
+            @if (_capabilities.CanPanAndTilt)
+            {
+                <div class="camera-movement-cross">
+                    @RenderButton(CameraMovementDirection.Up, "Tilt up", Icons.Material.Filled.KeyboardArrowUp)
+                    @RenderButton(CameraMovementDirection.Left, "Pan left", Icons.Material.Filled.KeyboardArrowLeft)
+                    @RenderButton(CameraMovementDirection.Right, "Pan right", Icons.Material.Filled.KeyboardArrowRight)
+                    @RenderButton(CameraMovementDirection.Down, "Tilt down", Icons.Material.Filled.KeyboardArrowDown)
+                </div>
+            }
+            @if (_capabilities.CanZoom)
+            {
+                <div class="camera-movement-zoom">
+                    @RenderButton(CameraMovementDirection.In, "Zoom in", Icons.Material.Filled.Add)
+                    @RenderButton(CameraMovementDirection.Out, "Zoom out", Icons.Material.Filled.Remove)
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private const string ModulePath = "./_content/HomeBlaze.Cameras.Components/Movement/CameraMovementControls.razor.js";
+
+    // Half the speed of the camera, at which a short press still moves it only a little.
+    private const double Speed = 0.5;
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private ElementReference _container;
+    private DotNetObjectReference<CameraMovementControls>? _reference;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _script;
+    private CameraMovementCapabilities? _capabilities;
+    private string? _error;
+    private bool _isMoving;
+
+    /// <summary>The camera, which must stay the same.</summary>
+    [Parameter, EditorRequired]
+    public ICameraMovementController Controller { get; set; } = null!;
+
+    /// <summary>Called by the script when a button is pressed, and about every second while it is held.</summary>
+    /// <returns>Whether the camera moves. Otherwise the cause shows, and the script does not call again for this press.</returns>
+    [JSInvokable]
+    public async Task<bool> MoveAsync(CameraMovementDirection direction)
+    {
+        if (_lifetime.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        _isMoving = true;
+        ShowError(null);
+        (double Pan, double Tilt, double Zoom) speed = direction switch
+        {
+            CameraMovementDirection.Left => (-Speed, 0, 0),
+            CameraMovementDirection.Right => (Speed, 0, 0),
+            CameraMovementDirection.Up => (0, Speed, 0),
+            CameraMovementDirection.Down => (0, -Speed, 0),
+            CameraMovementDirection.In => (0, 0, Speed),
+            CameraMovementDirection.Out => (0, 0, -Speed),
+            _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, null)
+        };
+
+        try
+        {
+            await Controller.MoveAsync(speed.Pan, speed.Tilt, speed.Zoom, CancellationToken.None);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+            return false;
+        }
+    }
+
+    /// <summary>Called by the script once after each press, however it ended.</summary>
+    [JSInvokable]
+    public async Task StopAsync()
+    {
+        _isMoving = false;
+        try
+        {
+            await Controller.StopMovementAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "A camera could not be stopped. It stops by itself 2 seconds after its last move.");
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            var capabilities = await Controller.GetMovementCapabilitiesAsync(_lifetime.Token);
+            if (capabilities is { CanPanAndTilt: false, CanZoom: false })
+            {
+                return;
+            }
+
+            // Before the buttons show, so that each of them works.
+            await StartScriptAsync();
+            _capabilities = capabilities;
+            StateHasChanged();
+        }
+        catch (Exception exception) when (_lifetime.IsCancellationRequested || exception is JSDisconnectedException)
+        {
+            // The controls or the circuit are gone.
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "It is not known what a camera can move, so there are no buttons for it.");
+        }
+    }
+
+    private async Task StartScriptAsync()
+    {
+        var module = await JavaScript.InvokeAsync<IJSObjectReference>("import", ModulePath);
+        if (_lifetime.IsCancellationRequested)
+        {
+            await module.DisposeAsync();
+            return;
+        }
+
+        _module = module;
+        _reference = DotNetObjectReference.Create(this);
+        var script = await module.InvokeAsync<IJSObjectReference>("watchButtons", _container, _reference);
+        if (_lifetime.IsCancellationRequested)
+        {
+            await ReleaseAsync(script);
+            return;
+        }
+
+        _script = script;
+    }
+
+    private void ShowError(string? error)
+    {
+        if (_error != error)
+        {
+            _error = error;
+            StateHasChanged();
+        }
+    }
+
+    // No title, because a long press would show it.
+    private static RenderFragment RenderButton(CameraMovementDirection direction, string label, string icon) =>
+        @<button type="button" class="camera-movement-button" aria-label="@label" data-direction="@direction">
+            <MudIcon Icon="@icon" />
+        </button>;
+
+    public async ValueTask DisposeAsync()
+    {
+        await _lifetime.CancelAsync();
+        _lifetime.Dispose();
+
+        // First and without the browser, which may be gone.
+        var stopping = _isMoving ? StopAsync() : Task.CompletedTask;
+        try
+        {
+            await ReleaseAsync(_script);
+            if (_module is not null)
+            {
+                await _module.DisposeAsync();
+            }
+        }
+        catch (Exception exception) when (exception is JSDisconnectedException or JSException or OperationCanceledException)
+        {
+            // The circuit is gone, and the browser released the script with the page.
+        }
+
+        _reference?.Dispose();
+        await stopping;
+    }
+
+    private static async Task ReleaseAsync(IJSObjectReference? script)
+    {
+        if (script is not null)
+        {
+            await script.InvokeVoidAsync("dispose");
+            await script.DisposeAsync();
+        }
+    }
+}

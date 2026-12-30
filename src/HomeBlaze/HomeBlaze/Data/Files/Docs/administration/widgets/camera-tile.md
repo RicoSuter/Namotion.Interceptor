@@ -5,7 +5,7 @@ navTitle: CameraTile
 
 # CameraTile
 
-A tile that shows a camera with its title: its last picture, which is replaced by a new one from time to time, or its live video. A click opens the camera in full screen, with live video if the camera has any. It works with any subject that provides images, one that implements `IImageProvider`, such as an [RTSP camera](../../devices/RtspCamera.md). Live video needs one that also implements `IVideoStreamProvider`, which an RTSP camera does. Type name: `HomeBlaze.Cameras.Components.CameraTile`.
+A tile that shows a camera with its title: its last picture, which is replaced by a new one from time to time, or its live video. A click opens the camera in full screen, with live video if the camera has any and buttons to [pan, tilt and zoom](../../devices/RtspCamera.md#pan-tilt-and-zoom) if it can do that. It works with any subject that provides images, one that implements `IImageProvider`, such as an [RTSP camera](../../devices/RtspCamera.md). Live video needs one that also implements `IVideoStreamProvider`, which an RTSP camera does. Type name: `HomeBlaze.Cameras.Components.CameraTile`.
 
 ## Arguments
 
