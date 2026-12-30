@@ -97,27 +97,7 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 
 ## Widgets
 
-A `CameraTile` on a [page](../administration/pages.md) shows the last picture of a camera with its title and time. A tile narrower than 160 pixels leaves out the time of a picture of today. A click opens the camera in full screen. Type name: `HomeBlaze.Cameras.Components.CameraTile`.
-
-| Argument | Kind of value | Default | Meaning |
-|---|---|---|---|
-| `Path` | Path (Subject) | None | The [path](../administration/widgets/basics.md#paths) of the camera |
-| `Label` | Text | The title of the camera, otherwise the path | The label of the tile |
-| `Interval` | Duration | `00:00:15` | The age at which the picture is replaced by a new one, at least 1 second |
-| `Fit` | `Crop`, `Whole` or `Stretch` | `Crop` | How the picture fills a tile of another shape: `Crop` cuts off what does not fit, `Whole` shows the whole picture with black bars, `Stretch` distorts it |
-
-For a camera stored as `Devices/Driveway.json`:
-
-~~~~markdown
-:: HomeBlaze.Cameras.Components.CameraTile Path=/Devices/Driveway Interval=00:01:00
-::
-~~~~
-
-A [Widget](../administration/widgets/widget.md) block with the path of the camera shows the same tile with the default values.
-
-A tile only asks for a picture while it is visible: not while it is scrolled out of view, the browser tab is in the background or the page is closed. All tiles and pages share the pictures of a camera, so several of them do not connect to it more often than the one with the shortest interval.
-
-When the camera provides no picture, the tile keeps the last one and shows a warning, whose tooltip names the cause. The full screen view shows the cause as text. The next attempt follows after a minute, or after the interval if that is longer, so that a wrong password does not lock the login of the camera. It follows at once when the camera has been corrected.
+A [CameraTile](../administration/widgets/camera-tile.md) on a page shows the last picture of the camera and opens it in full screen.
 
 ## Interfaces
 
