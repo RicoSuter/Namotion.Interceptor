@@ -86,7 +86,7 @@ A browser can start a video only with a key frame (also called I-frame). This is
 | `Authentication` | enum | `Digest` | **Authentication**: `Digest` or `Basic`, see [Authentication](#authentication) |
 | `ImageResolution` | enum | `Full` | **Image resolution**: `Full` or `Low`, the stream that pictures are taken from |
 | `StreamIdleTimeout` | TimeSpan | `00:00:10` | **Keep live video open (seconds)**: How long the connection for live video stays open after the last viewer left, so that coming back needs no new connection |
-| `OnvifPort` | integer | | Port of ONVIF on the host of `StreamUrl`, filled in by [Discovery](#discovery). Empty when it is not known. Video and pictures do not need it. |
+| `OnvifPort` | integer | | **ONVIF port**: Port of ONVIF on the host of `StreamUrl`, filled in by [Discovery](#discovery). Empty when it is not known. Video and pictures do not need it. |
 
 ```json
 {
