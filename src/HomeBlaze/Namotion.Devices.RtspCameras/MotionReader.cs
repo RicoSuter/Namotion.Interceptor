@@ -58,7 +58,7 @@ internal sealed class MotionReader(
 
             if (failure is not null)
             {
-                var delay = isLoginRefused ? RetryDelays.RefusedLogin : RetryDelays.Get(isLoginRefused: false, _failureCount++);
+                var delay = RetryDelays.Get(isLoginRefused, _failureCount++);
                 await Task.Delay(delay, timeProvider, stopping).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
         }
