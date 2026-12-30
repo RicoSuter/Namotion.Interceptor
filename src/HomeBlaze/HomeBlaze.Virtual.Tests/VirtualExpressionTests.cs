@@ -51,6 +51,20 @@ public class VirtualExpressionTests
         Assert.Equal(9m, property?.GetValue());
     }
 
+    [Fact]
+    public void WhenAValueDoesNotPublishItsChanges_ThenNoPropertyIsFound()
+    {
+        // Arrange
+        var graph = new VirtualTestGraph();
+        graph.Add("Total", new TestUnpublishedValue());
+
+        // Act
+        var property = VirtualExpression.ResolveProperty(graph.Resolver, "/Total/Value", graph.Root);
+
+        // Assert
+        Assert.Null(property);
+    }
+
     [Theory]
     [InlineData("/Meter/ApiKey")]
     [InlineData("/Meter[/Power")]
