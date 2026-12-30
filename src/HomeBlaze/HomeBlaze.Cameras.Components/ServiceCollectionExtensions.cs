@@ -1,4 +1,5 @@
 using HomeBlaze.Cameras.Abstractions;
+using HomeBlaze.Cameras.Components.FullScreen;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HomeBlaze.Cameras.Components;

@@ -1,6 +1,6 @@
 using Microsoft.JSInterop;
 
-namespace HomeBlaze.Cameras.Components;
+namespace HomeBlaze.Cameras.Components.Images;
 
 /// <summary>
 /// The answer of <see cref="CameraImageView.RefreshAsync"/> to its script.

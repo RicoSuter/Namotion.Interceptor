@@ -1,6 +1,8 @@
 using Bunit;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Cameras.Abstractions;
+using HomeBlaze.Cameras.Components.FullScreen;
+using HomeBlaze.Cameras.Components.Images;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,7 +13,7 @@ using Namotion.Devices.RtspCameras;
 using Namotion.Interceptor.Testing;
 using Xunit;
 
-namespace HomeBlaze.Cameras.Components.Tests;
+namespace HomeBlaze.Cameras.Components.Tests.FullScreen;
 
 // Owns the bUnit context, because the services of MudBlazor can only be disposed asynchronously.
 public class CameraViewerTests : IAsyncLifetime

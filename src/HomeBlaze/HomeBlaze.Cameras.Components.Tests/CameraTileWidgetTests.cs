@@ -1,6 +1,7 @@
 using Bunit;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Cameras.Abstractions;
+using HomeBlaze.Cameras.Components.Images;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services;

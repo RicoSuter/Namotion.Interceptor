@@ -1,7 +1,7 @@
 using System.Globalization;
 using HomeBlaze.Components.Abstractions.TimeZones;
 
-namespace HomeBlaze.Cameras.Components;
+namespace HomeBlaze.Cameras.Components.Images;
 
 /// <summary>
 /// A <see cref="CameraImageStatus"/> as text.

@@ -1,6 +1,7 @@
 using Bunit;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Cameras.Components.Images;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,7 +15,7 @@ using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Xunit;
 
-namespace HomeBlaze.Cameras.Components.Tests;
+namespace HomeBlaze.Cameras.Components.Tests.Images;
 
 /// <summary>Calls the view as its script does, which does not run here.</summary>
 public class CameraImageViewTests : BunitContext

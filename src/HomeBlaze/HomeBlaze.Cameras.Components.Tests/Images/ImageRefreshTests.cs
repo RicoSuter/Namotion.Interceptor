@@ -1,10 +1,11 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Cameras.Components.Images;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.RtspCameras;
 using Xunit;
 
-namespace HomeBlaze.Cameras.Components.Tests;
+namespace HomeBlaze.Cameras.Components.Tests.Images;
 
 public class ImageRefreshTests
 {

@@ -1,4 +1,4 @@
-namespace HomeBlaze.Cameras.Components;
+namespace HomeBlaze.Cameras.Components.Images;
 
 /// <summary>
 /// What a <see cref="CameraImageView"/> knows about the picture it shows.

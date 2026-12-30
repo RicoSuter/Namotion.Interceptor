@@ -2,7 +2,7 @@ using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Cameras.Abstractions;
 using MudBlazor;
 
-namespace HomeBlaze.Cameras.Components;
+namespace HomeBlaze.Cameras.Components.FullScreen;
 
 /// <summary>
 /// Shows an image source in the <see cref="CameraDialog"/>.

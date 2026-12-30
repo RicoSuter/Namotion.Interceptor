@@ -3,7 +3,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Cameras.Abstractions;
 
-namespace HomeBlaze.Cameras.Components;
+namespace HomeBlaze.Cameras.Components.Images;
 
 /// <summary>
 /// Decides for one viewer of one source when a new image is asked for. Viewers of a source that implements
