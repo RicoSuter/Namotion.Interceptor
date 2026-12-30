@@ -225,7 +225,7 @@ public class RegisteredSubjectProperty
 
     /// <summary>
     /// Gets the collection or dictionary items of the property, each subject once with its first key or position.
-    /// Thread-safe: Lock on the private List, which is never replaced, ensures thread-safe access.
+    /// Thread-safe.
     /// Performance: Returns cached ImmutableArray - only rebuilds when invalidated.
     /// </summary>
     public ImmutableArray<SubjectPropertyChild> Children

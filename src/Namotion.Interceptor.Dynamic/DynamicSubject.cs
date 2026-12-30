@@ -30,6 +30,7 @@ public class DynamicSubject : IInterceptorSubject
     [JsonIgnore]
     IInterceptorSubjectContext IInterceptorSubject.Context => InterceptorExecutor.GetOrCreate(ref _context, this);
 
+    // One lock, as in a generated subject, see SubjectCodeGenerator.
     [JsonIgnore] ConcurrentDictionary<(string? property, string key), object?> IInterceptorSubject.Data { get; } = new(concurrencyLevel: 1, capacity: 31);
 
     [JsonIgnore] IReadOnlyDictionary<string, SubjectPropertyMetadata> IInterceptorSubject.Properties => _properties;
