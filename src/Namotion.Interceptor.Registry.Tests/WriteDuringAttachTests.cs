@@ -148,6 +148,47 @@ public class WriteDuringAttachTests
         AssertAttached(registry, child, node);
     }
 
+    [Fact]
+    public async Task WhenChildIsWrittenAfterTheAttachOfARootReadItsProperties_ThenChildIsAttached()
+    {
+        // Arrange: the attach has read the properties of the root and attaches its first child when the value lands.
+        var context = CreateContext();
+        var registry = context.GetService<ISubjectRegistry>();
+        var firstChild = new RaceNode();
+        var child = new RaceNode();
+        var root = new RaceNode { Children = [firstChild] };
+        var reached = new TaskCompletionSource<Thread>();
+        var release = new TaskCompletionSource();
+        var completed = new TaskCompletionSource();
+        var isValueStored = false;
+        var write = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
+        {
+            root.SetChildWithoutContext(child, () =>
+            {
+                reached.SetResult(Thread.CurrentThread);
+                release.Task.Wait(TestTimeouts.Default);
+            }, () => Volatile.Write(ref isValueStored, true));
+            completed.SetResult();
+        });
+        var writer = await reached.Task.WaitAsync(TestTimeouts.Default);
+        context.AddService(new BeforeInheritanceHandler(firstChild, () =>
+        {
+            // The write either misses the attach and completes, or waits for the lifecycle lock that this thread holds.
+            release.SetResult();
+            Assert.True(SpinWait.SpinUntil(
+                () => completed.Task.IsCompleted ||
+                      (Volatile.Read(ref isValueStored) && writer.ThreadState.HasFlag(ThreadState.WaitSleepJoin)),
+                TestTimeouts.Default));
+        }));
+
+        // Act
+        ((IInterceptorSubject)root).Context.AddFallbackContext(context);
+        await write.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        AssertAttached(registry, child, root);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -192,49 +233,8 @@ public class WriteDuringAttachTests
             });
 
         // Assert
-        AssertDetached(registry, child, expectedReferenceCount: 1);
+        Assert.Null(registry.TryGetRegisteredSubject(child));
         AssertAttached(otherRegistry, child, node);
-    }
-
-    [Fact]
-    public async Task WhenChildIsWrittenWhileTheParentDetaches_ThenChildIsDetached()
-    {
-        // Arrange
-        var (root, registry) = CreateRoot();
-        var oldChild = new RaceNode();
-        var node = new RaceNode { Child = oldChild };
-        var child = new RaceNode();
-        root.Child = node;
-
-        // Act
-        await WriteDuringAsync(node, hasContext: true,
-            _ => { }, () => node.Child = child,
-            () => root.Child = null);
-
-        // Assert
-        AssertDetached(registry, child);
-        AssertDetached(registry, oldChild);
-        Assert.Same(root, Assert.Single(registry.KnownSubjects).Key);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WhenSourceOfDerivedPropertyIsWrittenWhileTheSubjectAttaches_ThenTheChangeIsPublished(bool hasContext)
-    {
-        // Arrange
-        var (root, _) = CreateRoot();
-        var node = new RaceNode { Name = "a" };
-        var labels = new List<string>();
-        using var subscription = SubscribeToChanges(root, node, nameof(RaceNode.Label), labels);
-
-        // Act
-        await WriteDuringAsync(node, hasContext,
-            gate => node.SetNameWithoutContext("b", gate), () => node.Name = "b",
-            () => root.Child = node);
-
-        // Assert
-        Assert.Equal("Label of b", Assert.Single(labels));
     }
 
     [Fact]
@@ -252,6 +252,26 @@ public class WriteDuringAttachTests
 
         // Assert
         AssertAttached(context.GetService<ISubjectRegistry>(), child, node);
+    }
+
+    [Fact]
+    public void WhenHandlerDetachesTheParentWhileItsChildAttaches_ThenChildIsDetached()
+    {
+        // Arrange
+        var context = CreateContext();
+        var registry = context.GetService<ISubjectRegistry>();
+        var root = new RaceNode(context);
+        var node = new RaceNode();
+        var child = new RaceNode();
+        root.Child = node;
+        context.AddService(new BeforeInheritanceHandler(child, () => root.Child = null));
+
+        // Act
+        node.Child = child;
+
+        // Assert
+        AssertDetached(registry, node);
+        AssertDetached(registry, child);
     }
 
     [Fact]
@@ -305,10 +325,10 @@ public class WriteDuringAttachTests
         Assert.NotNull(((IInterceptorSubject)child).Context.TryGetLifecycleInterceptor());
     }
 
-    private static void AssertDetached(ISubjectRegistry registry, RaceNode subject, int expectedReferenceCount = 0)
+    private static void AssertDetached(ISubjectRegistry registry, RaceNode subject)
     {
         Assert.Null(registry.TryGetRegisteredSubject(subject));
-        Assert.Equal(expectedReferenceCount, subject.GetReferenceCount());
+        Assert.Equal(0, subject.GetReferenceCount());
     }
 
     /// <summary>

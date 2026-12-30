@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Derived;
 using Namotion.Interceptor.Tracking.Lifecycle;
+using Namotion.Interceptor.Tracking.Tests.Derived;
 using Namotion.Interceptor.Tracking.Tests.Models;
 
 namespace Namotion.Interceptor.Tracking.Tests.Lifecycle;
@@ -67,6 +68,34 @@ public class SubjectLifecycleAttachmentsTests
 
         // Assert
         Assert.False(SubjectLifecycleAttachments.IsAttached(root));
+    }
+
+    [Fact]
+    public void WhenARootIsAttachedAndDetachedAgainWhileItsChildrenAttach_ThenTheRootIsAttached()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithContextInheritance();
+        var other = new Person(context);
+        var child = new Person();
+        var root = new Person { Father = child };
+        var statesInHandler = new List<bool>();
+        context.AddService<ILifecycleHandler>(new CallbackLifecycleHandler(change =>
+        {
+            if (change.Subject == child && change.IsContextAttach && statesInHandler.Count == 0)
+            {
+                statesInHandler.Add(SubjectLifecycleAttachments.IsAttached(root));
+                other.Mother = root;
+                other.Mother = null;
+                statesInHandler.Add(SubjectLifecycleAttachments.IsAttached(root));
+            }
+        }));
+
+        // Act
+        ((IInterceptorSubject)root).Context.AddFallbackContext(context);
+
+        // Assert
+        Assert.Equal([true, false], statesInHandler);
+        Assert.True(SubjectLifecycleAttachments.IsAttached(root));
     }
 
     [Fact]
