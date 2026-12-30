@@ -130,8 +130,8 @@ The icon of the camera is red when the status is `Unavailable` or `Error`, gray 
 |---|---|
 | `View` | **View**: Shows the camera in full screen with live video, or with a new picture every 15 seconds in a browser that cannot play it. Only for people: agents and automations cannot use it. |
 | `CaptureImage` | **Capture image**: Takes a new picture and shows it. It waits up to 15 seconds for the camera. Decoding the picture comes on top. HomeBlaze decodes one picture at a time, and a small device needs longer for it. |
-| `Move` | Pans, tilts and zooms at the given speeds for 2 seconds, or until it is called again or stopped. The dialog takes each speed as -100 to 100 %, and agents pass it as -1 to 1. Positive is right, up and in. Disabled without `OnvifPort`. |
-| `StopMovement` | Stops the movement. Disabled without `OnvifPort`. |
+| `Move` | **Move**: Pans, tilts and zooms at the given speeds for 2 seconds, or until it is called again or stopped. The dialog takes each speed as -100 to 100 %, and agents pass it as -1 to 1. Positive is right, up and in. Disabled without `OnvifPort`. |
+| `StopMovement` | **Stop**: Stops the movement. Disabled without `OnvifPort`. |
 
 ## Widgets
 
