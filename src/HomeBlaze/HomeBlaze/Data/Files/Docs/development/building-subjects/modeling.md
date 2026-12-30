@@ -154,3 +154,21 @@ var series = await registry.GetHistoryStores().QueryHistoryAsync(query, cancella
 UI component contracts: `ISubjectComponent`, `ISubjectEditComponent`, `[SubjectComponent]`, `SubjectComponentType`.
 
 See [Project Structure](../../architecture/project-structure.md) for the full dependency graph between these packages.
+
+## A New Abstraction Interface
+
+Put `[SubjectAbstraction]` and `[Description]` on a new public capability interface. The MCP tool `list_types` lists only interfaces with `[SubjectAbstraction]`, with the description, so that agents can find the subjects that implement one.
+
+```csharp
+[SubjectAbstraction]
+[Description("Reports the fill level of a tank.")]
+public interface ITankLevelSensor
+{
+    [State(Unit = StateUnit.Percent)]
+    decimal? TankLevel { get; }
+}
+```
+
+## Pairing
+
+A hub that accepts new devices during a pairing window, such as Z-Wave inclusion or Zigbee permit join, implements `IPairingController`: the state `IsPairing` and the operations `StartPairingAsync`, with an optional duration, and `StopPairingAsync`, all in the category "Pairing". Pairing with a setup code, such as Matter commissioning, is not covered.

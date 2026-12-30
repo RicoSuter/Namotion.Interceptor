@@ -55,6 +55,8 @@ Everything a device library can offer. Go through the list before you design one
 - **Headless subject project**: the subjects without any UI dependency, registered in a plain .NET host through an `Add...` extension. Every library needs it. See [Subject Project](building-subjects/example.md#subject-project-no-ui).
 - **UI project**: a separate project for the Blazor components. Needed for a widget, a Setup or an Edit component. See [UI Project](building-subjects/example.md#ui-project-blazor-components).
 - **JSON configuration file**: how a configured device is stored. Every subject that has settings needs its `[Configuration]` properties to round-trip through it. See [JSON Configuration File](building-subjects/example.md#json-configuration-file).
+- **Tests**: a test project for the device library. Every library needs it. See [Test Project](building-subjects/example.md#test-project).
+- **Documentation page**: how a user sets the device up, listed on the start page of the documentation. Every library needs it. See [Documentation Page](building-subjects/example.md#documentation-page).
 
 ### Properties
 
@@ -72,6 +74,8 @@ Everything a device library can offer. Go through the list before you design one
 ### Modeling
 
 - **Capability interfaces**: the shared interfaces for switches, lights, sensors, energy, media, vehicles, device identity and more, which let dashboards, automations and agents use the device without knowing its type. Needed for every capability that one of them describes. See [Abstraction Libraries](building-subjects/modeling.md#abstraction-libraries).
+- **New abstraction interface**: a capability that no shared interface describes yet and that several device kinds can have. See [A New Abstraction Interface](building-subjects/modeling.md#a-new-abstraction-interface).
+- **Pairing**: opening a window in which new devices are accepted. Needed for a hub that pairs devices. See [Pairing](building-subjects/modeling.md#pairing).
 - **Title and icon**: how an instance appears in the navigation. Every device needs them. See [Display Interfaces](building-subjects/modeling.md#display-interfaces).
 - **Child subjects**: a collection of typed children with stable paths. Needed for hubs, bridges and devices with several channels. See [Child Subject Collections](building-subjects/modeling.md#child-subject-collections).
 - **Shared child subjects**: one child held by several collections. Needed when a child belongs to a hub and also to a room or an access point. See [Shared Child Subjects](building-subjects/modeling.md#shared-child-subjects).
@@ -82,7 +86,7 @@ Everything a device library can offer. Go through the list before you design one
 - **Background service**: a loop that polls or listens. Needed for every device that reports values on its own. See [Background Services](building-subjects/paths-and-services.md#background-services).
 - **Configuration lifecycle**: reacting to changed settings, for example by reconnecting. See [Configuration Lifecycle](building-subjects/paths-and-services.md#configuration-lifecycle).
 - **Constructor injection**: services such as `IHttpClientFactory` and `ILogger<T>`. See [Constructor Injection](building-subjects/paths-and-services.md#constructor-injection).
-- **Data folder**: a directory for data that the library keeps itself, such as a cache of known devices. See [`IDataDirectoryProvider`](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/HomeBlaze.Abstractions/IDataDirectoryProvider.cs).
+- **Data folder**: a directory for files that the library keeps itself, such as a cache of known devices. See [Data Folder](building-subjects/paths-and-services.md#data-folder).
 - **References to other subjects**: resolving a configured path. Needed when the subject reads or controls another one. See [Referencing Other Subjects](building-subjects/paths-and-services.md#referencing-other-subjects).
 - **Path properties**: a picker for a configured path, and a link to a subject in the property panel. See [Path Properties](building-subjects/paths-and-services.md#path-properties).
 
@@ -91,6 +95,8 @@ Everything a device library can offer. Go through the list before you design one
 - **Operations and queries**: actions and requests for the UI, automations and agents. Needed for everything a device can be told to do. See [Operations](building-subjects/operations-and-events.md#operations).
 - **Confirmation and user interface requirements**: needed for actions that a person must decide on, such as unlocking or installing firmware, or that only a person can complete. See [Operations](building-subjects/operations-and-events.md#operations).
 - **Conditional operations**: disabling a button while the action does not apply. See [Conditional Operations](building-subjects/operations-and-events.md#conditional-operations-isenabled).
+- **Services in operations**: an operation that needs a service of the caller, such as one that opens a dialog. See [Services as Operation Parameters](building-subjects/operations-and-events.md#services-as-operation-parameters).
+- **Methods for child subjects**: a hub that offers operations on its children without their classes declaring them. See [Methods for Child Subjects](building-subjects/operations-and-events.md#methods-for-child-subjects).
 - **Events**: discrete occurrences, such as a button press, as opposed to state. See [Publishing Events](building-subjects/operations-and-events.md#publishing-events).
 - **Notifications**: a subject that sends messages to a person. Needed for a messaging service. See [Notifications](notifications.md).
 

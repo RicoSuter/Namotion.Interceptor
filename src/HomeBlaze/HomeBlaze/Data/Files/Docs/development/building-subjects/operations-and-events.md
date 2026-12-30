@@ -152,6 +152,42 @@ public partial class Server
 - The attribute name is `IsEnabled`, without the `HomeBlaze:` prefix of the HomeBlaze metadata: it describes the operation itself, so an external source can provide it and a connector that exports attributes shows it under this name
 - The button renders again by itself when the derived property changes, because its render read it
 
+## Services as Operation Parameters
+
+A parameter with `[FromServices]` from `HomeBlaze.Abstractions.Attributes` is resolved from the service provider of the caller instead of being asked from the user or an agent. A nullable parameter is `null` when the service is not registered, any other makes the call fail. A service that only a user interface has, such as one that opens a dialog, also needs `RequiresUserInterface = true` on the operation.
+
+```csharp
+[Operation(Title = "Create", RequiresUserInterface = true)]
+public Task CreateAsync([FromServices] ISubjectSetupService subjectSetupService, CancellationToken cancellationToken)
+```
+
+## Methods for Child Subjects
+
+A subject that implements `IChildMethodProvider` adds operations and queries to the subjects below it, as a storage adds `Delete` to the subjects stored in its files. Only the nearest provider along the chain of first parents is asked. `AddMethods` runs while the subject attaches, so it must not block or write properties that hold subjects, and it can run again for the same subject, so it checks whether the method is already there.
+
+```csharp
+public void AddMethods(IInterceptorSubject subject)
+{
+    if (subject is not Zone zone ||
+        subject.TryGetRegisteredSubject() is not { } registered ||
+        registered.TryGetProperty("Remove") is not null)
+    {
+        return;
+    }
+
+    var operation = new MethodMetadata(arguments => RemoveZoneAsync(zone, (CancellationToken)arguments![0]!))
+    {
+        Kind = MethodKind.Operation,
+        PropertyName = "Remove",
+        Title = "Remove",
+        RequiresConfirmation = true,
+        Parameters = [new MethodParameter { Name = "cancellationToken", Type = typeof(CancellationToken), IsRuntimeProvided = true }]
+    };
+
+    registered.AddProperty("Remove", typeof(MethodMetadata), _ => operation, null);
+}
+```
+
 ## Publishing Events
 
 A subject publishes events by implementing `IObservable<TEvent>` for each event type `TEvent` that implements `IEvent`. Events are discrete occurrences, such as a doorbell press, as opposed to state, which is a property. `IEventBus` relays the events of all subjects in the object graph, each with its source subject, and the Host system keeps the recent ones (see [Recent events](../../administration/monitoring.md#recent-events)).

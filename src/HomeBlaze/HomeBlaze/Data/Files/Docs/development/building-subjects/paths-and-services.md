@@ -110,6 +110,15 @@ public partial class Widget : IConfigurable
 | `ILogger<T>` | Logging |
 | `IInterceptorSubjectContext` | Interceptor context for property tracking |
 | `IEventBus` | Subscribe to the events of all subjects, see [Publishing Events](operations-and-events.md#publishing-events) |
+| `IDataDirectoryProvider` | The data folder. Not a constructor parameter, it comes from `IInterceptorSubjectContext`, see [Data Folder](#data-folder) |
+
+## Data Folder
+
+A library that keeps files of its own, such as a cache of known devices, puts them in a subfolder of the data folder, the folder of the root configuration file. `IDataDirectoryProvider` is not a constructor parameter: get it from the context of the subject. It is missing in a host that provides none, and before the subject has a context.
+
+```csharp
+var dataDirectory = ((IInterceptorSubject)this).Context.TryGetService<IDataDirectoryProvider>()?.DataDirectory;
+```
 
 ## Referencing Other Subjects
 
