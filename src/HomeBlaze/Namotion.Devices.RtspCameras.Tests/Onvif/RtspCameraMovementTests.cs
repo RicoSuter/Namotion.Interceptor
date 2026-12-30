@@ -343,6 +343,52 @@ public class RtspCameraMovementTests
     }
 
     [Fact]
+    public async Task WhenAWaitingMoveIsCanceled_ThenItIsNotSentAndCameraIsStopped()
+    {
+        // Arrange
+        var answers = new TaskCompletionSource();
+        await using var server = CreateHeldServer("ContinuousMove", answers);
+        var camera = await StartAsync(server);
+        using var cancellation = new CancellationTokenSource();
+        var sent = MoveAsync(camera, 1, 0, 0);
+        await WaitForRequestAsync(server, "ContinuousMove");
+        var waiting = MoveAsync(camera, -1, 0, 0, cancellation.Token);
+
+        // Act
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        answers.SetResult();
+        await sent;
+
+        // Assert
+        await WaitForRequestAsync(server, "Stop");
+        Assert.Equal(["ContinuousMove", "Stop"], server.ReceivedRequests.Skip(3).Select(request => request.Action));
+    }
+
+    [Fact]
+    public async Task WhenCameraIsMovedBeforeTheStopOfACanceledMoveIsSent_ThenThatStopIsNotSent()
+    {
+        // Arrange
+        var answers = new TaskCompletionSource();
+        await using var server = CreateHeldServer("ContinuousMove", answers);
+        var camera = await StartAsync(server);
+        using var cancellation = new CancellationTokenSource();
+        var canceled = MoveAsync(camera, 1, 0, 0, cancellation.Token);
+        await WaitForRequestAsync(server, "ContinuousMove");
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled); // Its stop waits for the answer now
+
+        // Act
+        var newMove = MoveAsync(camera, -1, 0, 0);
+        answers.SetResult();
+        await newMove;
+
+        // Assert
+        await MoveAsync(camera, 0.5, 0, 0); // Takes its turn after a stop that was started before
+        Assert.Equal(["ContinuousMove", "ContinuousMove", "ContinuousMove"], server.ReceivedRequests.Skip(3).Select(request => request.Action));
+    }
+
+    [Fact]
     public async Task WhenDirectionChangesRightAfterCanceling_ThenTheNewMoveIsTheLastRequest()
     {
         // Arrange

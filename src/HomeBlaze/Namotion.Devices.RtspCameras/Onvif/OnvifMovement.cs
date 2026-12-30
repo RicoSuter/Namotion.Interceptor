@@ -56,17 +56,13 @@ internal sealed class OnvifMovement
         var command = Interlocked.Increment(ref _latestCommand);
         try
         {
-            await Start(target => SendMoveAsync(target, command, pan, tilt, zoom)).WaitAsync(cancellationToken).ConfigureAwait(false);
+            await Start(target => SendMoveAsync(target, command, pan, tilt, zoom, cancellationToken)).WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
             // Aborting the request would not help, because the camera may already have received it. A later command replaces
-            // this move anyway and must neither be dropped nor stopped.
-            if (Interlocked.CompareExchange(ref _latestCommand, command + 1, command) == command)
-            {
-                _ = Start(SendStopAsync);
-            }
-
+            // this move anyway and must not be stopped, which is only certain when it is the turn of the stop.
+            _ = Start(target => IsLatest(command) ? SendStopAsync(target) : Task.CompletedTask);
             throw;
         }
     }
@@ -108,7 +104,10 @@ internal sealed class OnvifMovement
     private static InvalidOperationException CreateStoppedException(OperationCanceledException exception) =>
         new("The camera was stopped or its settings were changed.", exception);
 
-    private async Task SendMoveAsync(Target target, int command, double pan, double tilt, double zoom)
+    private bool IsLatest(int command) => command == Volatile.Read(ref _latestCommand);
+
+    private async Task SendMoveAsync(
+        Target target, int command, double pan, double tilt, double zoom, CancellationToken cancellationToken)
     {
         var (client, address, token) = GetProfile(target);
         var (canPanAndTilt, canZoom) = (target.Capabilities.CanPanAndTilt, target.Capabilities.CanZoom);
@@ -122,7 +121,8 @@ internal sealed class OnvifMovement
             throw new InvalidOperationException("The camera cannot zoom.");
         }
 
-        if (command != Volatile.Read(ref _latestCommand))
+        // The token only keeps the move from being sent and does not abort it.
+        if (cancellationToken.IsCancellationRequested || !IsLatest(command))
         {
             return;
         }
