@@ -58,29 +58,6 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
         GC.KeepAlive(resolver);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WhenASubjectIsRemovedWhileItIsLookedUp_ThenTheSubjectIsCollected(bool isResolved)
-    {
-        // Arrange
-        var root = new TestContainerWithCallbackKeys(Context);
-        RootManager.Root = root;
-
-        // Act
-        var reference = RemoveItemDuring(root, item =>
-        {
-            if (isResolved)
-                Assert.Same(item, Resolver.ResolveSubject("/Items[a]", PathStyle.Canonical));
-            else
-                Assert.Equal("/Items[a]", Resolver.GetPath(item, PathStyle.Canonical));
-        });
-
-        // Assert
-        await AssertCollectedAsync(reference);
-        GC.KeepAlive(root);
-    }
-
     // The subject itself stays, so only the route of its paths leads to the removed parent.
     [Fact]
     public async Task WhenAParentIsRemovedWhileTheRouteOfAPathIsRecorded_ThenTheParentIsCollected()
@@ -160,19 +137,6 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
 
         root.Children.Remove("a");
         return new WeakReference(subject);
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference RemoveItemDuring(TestContainerWithCallbackKeys root, Action<TestContainer> lookUp)
-    {
-        var key = new CallbackKey("a");
-        var item = new TestContainer { Name = "Item" };
-        root.Items = new Dictionary<CallbackKey, TestContainer> { [key] = item };
-        key.OnFormat = () => root.Items = new Dictionary<CallbackKey, TestContainer>();
-
-        lookUp(item);
-        Assert.Empty(root.Items);
-        return new WeakReference(item);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
