@@ -106,6 +106,26 @@ public class RtspCameraLiveTests
     }
 
     [Fact]
+    public async Task WhenIdleTimeoutIsConfigured_ThenConnectionClosesAfterIt()
+    {
+        // Arrange
+        var clock = new FakeTimeProvider();
+        await using var server = new TestRtspServer();
+        var camera = await StartAsync(server, timeProvider: clock);
+        camera.StreamIdleTimeoutSeconds = 2;
+        await camera.ApplyConfigurationAsync(CancellationToken.None);
+        var viewer = await OpenAsync(camera);
+
+        // Act
+        await viewer.DisposeAsync();
+        clock.Advance(TimeSpan.FromSeconds(2));
+
+        // Assert
+        await WaitForClosedConnectionsAsync(server);
+        await AsyncTestHelpers.WaitUntilAsync(() => !camera.IsStreaming);
+    }
+
+    [Fact]
     public async Task WhenVideoEndsWhileCaptureWaitsForItsKeyFrame_ThenCaptureConnectsItself()
     {
         // Arrange, with a camera that sends one key frame per connection

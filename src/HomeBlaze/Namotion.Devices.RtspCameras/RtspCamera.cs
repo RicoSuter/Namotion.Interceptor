@@ -52,6 +52,7 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
         Password = null;
         Authentication = RtspAuthentication.Digest;
         ImageResolution = VideoResolution.Full;
+        StreamIdleTimeoutSeconds = 10;
 
         LatestImage = null;
         IsStreaming = false;
@@ -83,10 +84,14 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
     [Configuration]
     public partial VideoResolution ImageResolution { get; set; }
 
+    /// <summary>For how many seconds a connection for live video stays open after the last viewer left, so that the next one does not wait for a new one.</summary>
+    [Configuration]
+    public partial int StreamIdleTimeoutSeconds { get; set; }
+
     [State]
     public partial Image? LatestImage { get; internal set; }
 
-    /// <summary>Whether a connection for live video is open. It closes a few seconds after the last viewer left.</summary>
+    /// <summary>Whether a connection for live video is open. It closes <see cref="StreamIdleTimeoutSeconds"/> after the last viewer left.</summary>
     [State(IsDiscrete = true)]
     public partial bool IsStreaming { get; internal set; }
 
@@ -257,7 +262,7 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
     }
 
     private CameraStream CreateStream(Uri url, CancellationToken stopping) =>
-        new(new RtspConnectionOptions(url, Username, Password, Authentication), TimeProvider, OnVideoChanged, stopping);
+        new(new RtspConnectionOptions(url, Username, Password, Authentication), StreamIdleTimeoutSeconds, TimeProvider, OnVideoChanged, stopping);
 
     private void OnVideoChanged(CameraStream stream, bool isStreaming, CameraException? failure)
     {

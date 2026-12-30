@@ -6,7 +6,7 @@ namespace Namotion.Devices.RtspCameras.Streaming;
 
 /// <summary>
 /// Live video of one stream address: at most one connection, shared by all viewers. The first viewer opens it, and it closes
-/// 10 seconds after the last one left. A lost connection is opened again as long as somebody watches.
+/// some time after the last one left. A lost connection is opened again as long as somebody watches.
 /// </summary>
 /// <remarks>
 /// A single loop, <see cref="RunAsync"/>, opens, reads and closes the connection. It starts with the first viewer and ends
@@ -20,17 +20,18 @@ namespace Namotion.Devices.RtspCameras.Streaming;
 /// </remarks>
 /// <param name="options">The camera, for the messages.</param>
 /// <param name="open">Opens a connection.</param>
+/// <param name="idleTimeout">How long the connection stays open after the last viewer left.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="onChanged">See the remarks. Must not throw.</param>
 /// <param name="stopping">Ends the video for good, with all viewers.</param>
 internal sealed class SharedStream(
     RtspConnectionOptions options,
     Func<CancellationToken, Task<IH264Source>> open,
+    TimeSpan idleTimeout,
     TimeProvider timeProvider,
     Action<bool, CameraException?> onChanged,
     CancellationToken stopping)
 {
-    private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan ProvenAfter = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan RefusedLoginDelay = TimeSpan.FromMinutes(1); // Some cameras lock a login that fails too often
     private static readonly int[] RetrySeconds = [1, 2, 4, 8, 15];
@@ -292,7 +293,7 @@ internal sealed class SharedStream(
                 viewer.Add(videoFrame, frame.Size);
             }
 
-            return _viewers.Count > 0 || timeProvider.GetElapsedTime(_idleSince) < IdleTimeout;
+            return _viewers.Count > 0 || timeProvider.GetElapsedTime(_idleSince) < idleTimeout;
         }
     }
 

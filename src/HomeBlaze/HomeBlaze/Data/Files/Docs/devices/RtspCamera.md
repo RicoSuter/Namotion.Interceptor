@@ -64,6 +64,7 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 | `Password` | string | | **Password**: Password of that user, stored as a secret |
 | `Authentication` | enum | `Digest` | **Authentication**: `Digest` or `Basic`, see [Authentication](#authentication) |
 | `ImageResolution` | enum | `Full` | **Image resolution**: `Full` or `Low`, the stream that pictures are taken from |
+| `StreamIdleTimeoutSeconds` | integer | `10` | For how many seconds the connection for live video stays open after the last viewer left, so that coming back shows the video at once |
 
 ```json
 {
@@ -74,7 +75,8 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
   "username": "homeblaze",
   "password": null,
   "authentication": "Digest",
-  "imageResolution": "Full"
+  "imageResolution": "Full",
+  "streamIdleTimeoutSeconds": 10
 }
 ```
 
@@ -83,7 +85,7 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 | Property | Description |
 |---|---|
 | `LatestImage` | The last picture that was taken. Empty after a restart and after a change of the address that pictures are taken from. |
-| `IsStreaming` | Whether a connection for live video is open. It closes about 10 seconds after the last viewer left. |
+| `IsStreaming` | Whether a connection for live video is open. It closes `StreamIdleTimeoutSeconds` after the last viewer left. |
 | `Status` | `Stopped` without a stream address, `Running` when the camera is configured and the last attempt to get a picture or video, if there was one, did not fail, `Unavailable` while the last attempt with one of the addresses failed or while live video keeps breaking off within 15 seconds (until taking a picture succeeds), `Error` when one of the addresses is not valid |
 | `StatusMessage` | The cause of the status |
 

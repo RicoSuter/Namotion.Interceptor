@@ -273,6 +273,7 @@ public class RtspCameraSetupTests
         await dialog.GetByLabel("Low resolution stream address (optional)", new() { Exact = true }).FillAsync(server.LowResolutionUrl.ToString());
         await SelectAsync(page, "Authentication", "Basic");
         await SelectAsync(page, "Image resolution", "Low");
+        await dialog.GetByLabel("Keep live video open (seconds)").FillAsync("30");
 
         // Act
         await TestButton(dialog).ClickAsync();
@@ -283,6 +284,7 @@ public class RtspCameraSetupTests
         Assert.Equal(server.LowResolutionUrl.ToString(), stored.Subject.LowResolutionStreamUrl);
         Assert.Equal(RtspAuthentication.Basic, stored.Subject.Authentication);
         Assert.Equal(VideoResolution.Low, stored.Subject.ImageResolution);
+        Assert.Equal(30, stored.Subject.StreamIdleTimeoutSeconds);
     }
 
     [Fact]

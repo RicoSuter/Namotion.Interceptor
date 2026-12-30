@@ -19,7 +19,7 @@ internal sealed class TestVideoCamera : IDisposable
     public TestVideoCamera()
     {
         var options = new RtspConnectionOptions(new Uri("rtsp://192.168.1.123:554/stream1"), null, null, RtspAuthentication.Digest);
-        Stream = new SharedStream(options, OpenAsync, Clock, (isStreaming, failure) => _changes.Enqueue((isStreaming, failure?.Message)), _stopping.Token);
+        Stream = new SharedStream(options, OpenAsync, TimeSpan.FromSeconds(10), Clock, (isStreaming, failure) => _changes.Enqueue((isStreaming, failure?.Message)), _stopping.Token);
     }
 
     public TimerRecordingTimeProvider Clock { get; } = new();
