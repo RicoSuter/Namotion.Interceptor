@@ -132,10 +132,9 @@ public sealed class ZWaveController : IAsyncDisposable
 
     /// <summary>
     /// A node's <see cref="ZWaveNode.LinkStatistics"/> changed, with <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/>
-    /// set. Raised once for the changes of a node made before it is raised, so a handler reads the snapshot then; every
-    /// event of a node has the same arguments object. Raised on the dispatch loop, one event at a time; a handler that
-    /// throws is logged and the next handlers still run. A handler must not block, as it delays every other state change
-    /// and event.
+    /// set. Raised once for the changes of a node made before it is raised, so a handler reads the snapshot then. Raised on
+    /// the dispatch loop, one event at a time; a handler that throws is logged and the next handlers still run. A handler
+    /// must not block, as it delays every other state change and event.
     /// </summary>
     public event EventHandler<ZWaveLinkStatisticsChangedEventArgs>? LinkStatisticsChanged;
 

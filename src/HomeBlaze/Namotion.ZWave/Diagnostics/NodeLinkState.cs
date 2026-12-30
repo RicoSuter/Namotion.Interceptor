@@ -18,6 +18,7 @@ internal sealed class NodeLinkState
     private const long NoReadTime = -1;
 
     private readonly ZWaveNetwork _network;
+    // Reused for every event of the node, so that raising one allocates nothing; the arguments carry only the node.
     private readonly ZWaveLinkStatisticsChangedEventArgs _changedArgs;
     private readonly Action _raiseChanged;
     private int _isChangePending;
