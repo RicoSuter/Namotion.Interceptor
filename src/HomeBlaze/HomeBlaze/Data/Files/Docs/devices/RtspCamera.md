@@ -97,7 +97,7 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 
 ## Widgets
 
-A `CameraTile` on a [page](../administration/pages.md) shows the last picture of a camera with its title and time. A click opens the camera in full screen. Type name: `HomeBlaze.Cameras.Components.CameraTile`.
+A `CameraTile` on a [page](../administration/pages.md) shows the last picture of a camera with its title and time. A tile narrower than 160 pixels leaves out the time of a picture of today. A click opens the camera in full screen. Type name: `HomeBlaze.Cameras.Components.CameraTile`.
 
 | Argument | Kind of value | Default | Meaning |
 |---|---|---|---|
@@ -115,7 +115,7 @@ For a camera stored as `Devices/Driveway.json`:
 
 A [Widget](../administration/widgets/widget.md) block with the path of the camera shows the same tile with the default values.
 
-The camera is only asked for a picture while a tile is visible: not while it is scrolled out of view, the browser tab is in the background or the page is closed. All tiles and pages share the pictures of a camera, so several of them do not connect to it more often than the one with the shortest interval.
+A tile only asks for a picture while it is visible: not while it is scrolled out of view, the browser tab is in the background or the page is closed. All tiles and pages share the pictures of a camera, so several of them do not connect to it more often than the one with the shortest interval.
 
 When the camera provides no picture, the tile keeps the last one and shows a warning, whose tooltip names the cause. The full screen view shows the cause as text. The next attempt follows after a minute, or after the interval if that is longer, so that a wrong password does not lock the login of the camera. It follows at once when the camera has been corrected.
 

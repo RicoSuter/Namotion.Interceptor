@@ -105,7 +105,7 @@ public class CameraTileTests : IAsyncLifetime
         }
 
         await ExpectNoHorizontalScrollingAsync();
-        await tiles.First.ScrollIntoViewIfNeededAsync();
+        await tiles.First.EvaluateAsync("tile => tile.scrollIntoView({ block: 'end' })");
         await RtspCameraSetupTests.SaveScreenshotAsync(page, $"{width}x{height}-tile");
 
         // Act
@@ -125,12 +125,14 @@ public class CameraTileTests : IAsyncLifetime
         // The dialog grows to its size with an animation. Then its picture has all the room that the line with the title
         // leaves, so nothing covers it or cuts it off.
         await page.Locator(".mud-dialog").EvaluateAsync("async dialog => { await Promise.all(dialog.getAnimations().map(animation => animation.finished)); }");
-        var boxes = await PageGeometry.GetBoxesAsync(Picture(dialog), dialog.GetByTestId("camera-dialog-title"), closeButton);
-        var (picture, title, close) = (boxes[0], boxes[1], boxes[2]);
+        var boxes = await PageGeometry.GetBoxesAsync(
+            Picture(dialog), dialog.GetByTestId("camera-dialog-title"), dialog.GetByTestId("camera-dialog-time"), closeButton);
+        var (picture, title, time, close) = (boxes[0], boxes[1], boxes[2], boxes[3]);
         await ExpectToBePressableAsync(closeButton);
-        Assert.InRange(title.Left, 0, close.Left);
-        Assert.InRange(title.Right, 0, close.Left);
-        Assert.InRange(title.Top, 0, picture.Top);
+        Assert.InRange(title.Left, 0, title.Right);
+        Assert.InRange(time.Left, title.Right, time.Right);
+        Assert.InRange(close.Left, time.Right, close.Right);
+        Assert.All(boxes[1..], box => Assert.InRange(box.Top, 0, picture.Top));
         Assert.Equal(0, picture.Left, tolerance: 1);
         Assert.Equal(width, picture.Right, tolerance: 1);
         Assert.Equal(close.Bottom, picture.Top, tolerance: 1);
@@ -210,7 +212,8 @@ public class CameraTileTests : IAsyncLifetime
         // Arrange
         _isServerSilent = true;
         var page = await OpenPageAsync(CreateTileBlock(LongInterval));
-        await AsyncTestHelpers.WaitUntilAsync(() => _server.ConnectionCount == 1, message: "The tile asked for no picture");
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => _server.ConnectionCount == 1 && Volatile.Read(ref _callCount) == 1, message: "The tile did not ask for one picture");
 
         // Act
         await page.EvaluateAsync("() => { for (let index = 0; index < 3; index++) { document.dispatchEvent(new Event('visibilitychange')); } }");
@@ -281,6 +284,7 @@ public class CameraTileTests : IAsyncLifetime
         await page.GetByTestId("camera-tile").SelectWidgetAsync();
 
         // Assert
+        await Assertions.Expect(TileButton(page.GetByTestId("camera-tile"))).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByRole(AriaRole.Dialog)).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
     }
 
@@ -317,8 +321,9 @@ public class CameraTileTests : IAsyncLifetime
 
     private async Task<IPage> OpenPageAsync(string content, BrowserNewContextOptions? contextOptions = null)
     {
-        await _fixture.WriteDemoPageAsync(PageName, $"---\ntitle: Cameras\n---\n\n# Cameras\n\n{content}\n");
+        // First, because it closes the page of the test before, which would show the new content and ask the new camera too.
         var page = await _fixture.CreatePageAsync(contextOptions);
+        await _fixture.WriteDemoPageAsync(PageName, $"---\ntitle: Cameras\n---\n\n# Cameras\n\n{content}\n");
         page.WebSocket += (_, webSocket) => webSocket.FrameSent += (_, frame) =>
         {
             var text = frame.Binary is { } binary ? Encoding.Latin1.GetString(binary) : frame.Text ?? string.Empty;
@@ -339,16 +344,16 @@ public class CameraTileTests : IAsyncLifetime
     }
 
     // A call or a capture that runs when the tile is hidden may end, so this waits until three short intervals pass without a
-    // new one.
+    // new one. An open connection and a new picture count as well, so that a slow capture does not look like a quiet tile.
     private Task WaitUntilNoPictureIsAskedForAsync()
     {
-        var last = (CallCount: 0, ConnectionCount: 0);
+        var last = (CallCount: 0, ConnectionCount: 0, LatestImage: _camera.Subject.LatestImage);
         var quiet = Stopwatch.StartNew();
         return AsyncTestHelpers.WaitUntilAsync(
             () =>
             {
-                var current = (Volatile.Read(ref _callCount), _server.ConnectionCount);
-                if (current != last)
+                var current = (Volatile.Read(ref _callCount), _server.ConnectionCount, _camera.Subject.LatestImage);
+                if (current != last || _server.OpenConnectionCount > 0)
                 {
                     last = current;
                     quiet.Restart();

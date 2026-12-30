@@ -9,10 +9,17 @@ public partial class HeldOperationSubject
 {
     public TaskCompletionSource Completion { get; } = new();
 
+    /// <summary>How often <see cref="ShowAsync"/> was called.</summary>
+    public int ShowCount { get; private set; }
+
     [Operation]
     public Task RunAsync() => Completion.Task;
 
     /// <summary>Stands for an operation that shows a dialog until the person closes it.</summary>
     [Operation(RequiresUserInterface = true)]
-    public Task ShowAsync() => Completion.Task;
+    public Task ShowAsync()
+    {
+        ShowCount++;
+        return Completion.Task;
+    }
 }
