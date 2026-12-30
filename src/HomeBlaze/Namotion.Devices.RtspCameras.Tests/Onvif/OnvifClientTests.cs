@@ -361,6 +361,19 @@ public class OnvifClientTests
         }
     }
 
+    [Fact]
+    public async Task WhenAStreamAddressIsLongerThan2Kilobytes_ThenItIsRefused()
+    {
+        // Arrange
+        await using var server = new TestOnvifServer { Profiles = [new("main", "H264", 640, 360, "rtsp://127.0.0.2/".PadRight(2049, 'x'))] };
+
+        // Act
+        var failure = await GetFailureAsync(server, null, null);
+
+        // Assert
+        Assert.Equal(GetMessage(server, "sent an address that cannot be used."), failure.Message);
+    }
+
     private static TestOnvifServer CreateServer(Func<string, TestOnvifServer.Answer?>? answerInstead = null) =>
         new() { Username = Username, Password = Password, Profiles = Profiles, AnswerInstead = answerInstead };
 

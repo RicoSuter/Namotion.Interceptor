@@ -15,8 +15,6 @@ internal sealed class RtspConnection : IH264Source
     private const string Stopped = "stopped sending video.";
     private const string Unreadable = "sent data that cannot be read.";
 
-    private const int MaximumEchoedLength = 2 * 1024; // Of an address or session, most of which the camera chooses
-
     private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan PacketTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan TeardownTimeout = TimeSpan.FromSeconds(1);
@@ -211,7 +209,7 @@ internal sealed class RtspConnection : IH264Source
 
     private async Task<RtspResponse> SendAuthorizedAsync(RtspRequest request, string method, string url, CancellationToken cancellationToken)
     {
-        if (url.Length > MaximumEchoedLength || _session?.Length > MaximumEchoedLength)
+        if (url.Length > RtspConnectionOptions.MaximumEchoedLength || _session?.Length > RtspConnectionOptions.MaximumEchoedLength)
         {
             throw _options.CreateException(Unreadable);
         }

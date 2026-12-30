@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Xml.Linq;
+using Namotion.Devices.RtspCameras.Rtsp;
 
 namespace Namotion.Devices.RtspCameras.Onvif;
 
@@ -96,7 +97,9 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
              """);
         var answer = await SendAsync(mediaAddress, request, cancellationToken).ConfigureAwait(false);
         var streamUrl = MoveToHost(OnvifMessage.Find(answer, "MediaUri", "Uri")?.Value, "rtsp");
-        return StreamAddress.TryParse(streamUrl.AbsoluteUri, out _, out _) ? streamUrl : throw CreateUnusableAddressException();
+        return streamUrl.AbsoluteUri.Length <= RtspConnectionOptions.MaximumEchoedLength && StreamAddress.TryParse(streamUrl.AbsoluteUri, out _, out _)
+            ? streamUrl
+            : throw CreateUnusableAddressException();
     }
 
     /// <summary>
