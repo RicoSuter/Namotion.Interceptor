@@ -38,6 +38,25 @@ public class RtspConnectionLimitTests
         Assert.Equal(server.GetMessage(UnreadableProblem), failure.Message);
     }
 
+    [Theory]
+    [InlineData("WWW-Authenticate")]
+    [InlineData("proxy-authenticate")]
+    public async Task WhenMessageThatNobodyAskedForHasLongChallenge_ThenConnectionEnds(string header)
+    {
+        // Arrange
+        var headers = string.Concat(Enumerable.Repeat($"{header}:a\n", 4000));
+        await using var server = new TestRtspServer
+        {
+            PlayInstead = [Encoding.ASCII.GetBytes($"OPTIONS * RTSP/1.0\r\nCSeq: 99\r\n{headers}\r\n")]
+        };
+
+        // Act
+        var failure = await server.GetFailureAsync();
+
+        // Assert
+        Assert.Equal(server.GetMessage(UnreadableProblem), failure.Message);
+    }
+
     [Fact]
     public async Task WhenAnswerBeforeVideoIsLongerThan32Kilobytes_ThenConnectionEnds()
     {

@@ -8,11 +8,16 @@ namespace Namotion.Devices.RtspCameras.Rtsp;
 /// <summary>Adds the login to requests, once the camera asked for one.</summary>
 internal sealed partial class RtspLogin(RtspConnectionOptions options)
 {
-    private const int MaximumChallengeLength = 4 * 1024; // SharpRTSP needs quadratic time to parse it
+    private const int MaximumChallengeLength = 4 * 1024; // SharpRTSP needs quadratic time to join and to parse it
 
     private Authentication? _authentication;
     private uint _nonceCount;
     private string _opaque = "";
+
+    /// <summary>Whether the message, wanted or not, has a challenge that is too long to be read.</summary>
+    public static bool HasLongChallenge(RtspMessage message) =>
+        (message.Headers.TryGetValue("WWW-Authenticate", out var challenge) && challenge?.Length > MaximumChallengeLength) ||
+        (message.Headers.TryGetValue("Proxy-Authenticate", out challenge) && challenge?.Length > MaximumChallengeLength);
 
     /// <summary>
     /// Takes over what the camera offers in its answer. Throws when there is no login, or when the camera offers nothing
@@ -23,11 +28,6 @@ internal sealed partial class RtspLogin(RtspConnectionOptions options)
         if (string.IsNullOrEmpty(options.Username) || !answer.Headers.TryGetValue("WWW-Authenticate", out var challenge) || challenge is null)
         {
             throw options.CreateLoginRefusedException();
-        }
-
-        if (challenge.Length > MaximumChallengeLength)
-        {
-            throw options.CreateException("sent data that cannot be read.");
         }
 
         // Prefers digest over basic.

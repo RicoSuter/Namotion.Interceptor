@@ -258,6 +258,11 @@ internal sealed class RtspConnection : IAsyncDisposable
 
     private void OnMessageReceived(object? sender, RtspChunkEventArgs e)
     {
+        if (e.Message is RtspMessage message && RtspLogin.HasLongChallenge(message))
+        {
+            throw _options.CreateException(Unreadable); // Closes the stream
+        }
+
         // Other messages count toward the limit, so a flood of them ends the connection. The video between a few of them resets it.
         if (e.Message is not RtspResponse { OriginalRequest: not null } answer)
         {
