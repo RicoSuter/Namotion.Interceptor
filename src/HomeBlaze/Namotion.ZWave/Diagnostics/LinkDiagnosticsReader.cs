@@ -18,10 +18,11 @@ internal sealed class LinkDiagnosticsReader
     private readonly Lock _lock = new();
     private readonly Channel<ZWaveNode> _order = Channel.CreateUnbounded<ZWaveNode>(new UnboundedChannelOptions { SingleReader = true });
 
-    // The reads that wait per node ID, under the lock; a node is in the order channel exactly while it is in here.
-    private readonly Dictionary<byte, PendingReads> _pending = [];
+    // The reads that wait per node, under the lock; a node is in the order channel exactly while it is in here. Keyed by the
+    // node, not its ID, so that a request of a new node with a removed node's ID is never read into the removed node.
+    private readonly Dictionary<ZWaveNode, PendingReads> _pending = [];
 
-    // Read and written only by the worker, after the constructor.
+    // Read and written only by the worker once Start started it.
     private bool _readsRoutes;
     private bool _readsNeighbors;
 
@@ -42,11 +43,21 @@ internal sealed class LinkDiagnosticsReader
     public Task Completion => _worker;
 
     /// <summary>
-    /// Requests the route and the neighbors of every node but the controller's own, in node ID order, and starts the worker;
-    /// call once, after the nodes were initialized.
+    /// Logs a function the controller does not list, requests the route and the neighbors of every node but the controller's
+    /// own, in node ID order, and starts the worker; call once, after the nodes were initialized.
     /// </summary>
     public void Start()
     {
+        if (!_readsRoutes)
+        {
+            _network.Logger.TryLog(LogLevel.Information, null, "The Z-Wave controller does not list GetPriorityRoute (0x92), so routes are not read in this connection.");
+        }
+
+        if (!_readsNeighbors)
+        {
+            _network.Logger.TryLog(LogLevel.Information, null, "The Z-Wave controller does not list GetRoutingInfo (0x80), so neighbors are not read in this connection.");
+        }
+
         foreach (var node in _network.Nodes.Values.OrderBy(node => node.Id))
         {
             if (node.Id != _network.OwnNodeId)
@@ -100,7 +111,7 @@ internal sealed class LinkDiagnosticsReader
                 return;
             }
 
-            ref var pending = ref CollectionsMarshal.GetValueRefOrAddDefault(_pending, node.Id, out var exists);
+            ref var pending = ref CollectionsMarshal.GetValueRefOrAddDefault(_pending, node, out var exists);
             pending.Reads |= reads;
             if (waiter is not null)
             {
@@ -162,7 +173,7 @@ internal sealed class LinkDiagnosticsReader
         PendingReads pending;
         lock (_lock)
         {
-            _pending.Remove(node.Id, out pending);
+            _pending.Remove(node, out pending);
         }
 
         var outcome = ReadOutcome.Failed;

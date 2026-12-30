@@ -82,11 +82,12 @@ public class LinkDiagnosticsReaderTests
     public async Task WhenGetPriorityRouteIsNotListed_ThenOnlyTheNeighborsAreRead()
     {
         // Arrange
+        var logger = new RecordingLogger();
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2));
         simulator.Unlist(FunctionId.GetPriorityRoute);
 
         // Act
-        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[2].LinkStatistics is { Neighbors: not null });
         await controller.Nodes[2].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
 
@@ -97,22 +98,28 @@ public class LinkDiagnosticsReaderTests
         Assert.Null(statistics.Route);
         Assert.Equal(simulator.Time.GetUtcNow(), statistics.LastReadTime);
         Assert.Equal<byte>([1], statistics.Neighbors!.Value);
+        Assert.Contains("does not list", Assert.Single(DiagnosticLogs(logger, FunctionId.GetPriorityRoute)).Message, StringComparison.Ordinal);
+        Assert.Empty(DiagnosticLogs(logger, FunctionId.GetRoutingInfo));
     }
 
     [Fact]
     public async Task WhenNeitherFunctionIsListed_ThenReadLinkDiagnosticsCompletesWithoutSendingAnything()
     {
         // Arrange
+        var logger = new RecordingLogger();
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2));
         simulator.Unlist(FunctionId.GetPriorityRoute, FunctionId.GetRoutingInfo);
-        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
 
         // Act
+        await controller.Nodes[2].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
         await controller.Nodes[2].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.Empty(DiagnosticFrames(simulator));
         Assert.Equal(default(ZWaveLinkStatistics), controller.Nodes[2].LinkStatistics);
+        Assert.Contains("does not list", Assert.Single(DiagnosticLogs(logger, FunctionId.GetPriorityRoute)).Message, StringComparison.Ordinal);
+        Assert.Contains("does not list", Assert.Single(DiagnosticLogs(logger, FunctionId.GetRoutingInfo)).Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -488,6 +495,39 @@ public class LinkDiagnosticsReaderTests
         Assert.Equal(ZWaveNetworkOperationOutcome.Added, result.Outcome);
         Assert.Equal([(FunctionId.GetPriorityRoute, (byte)24), (FunctionId.GetRoutingInfo, (byte)24)], DiagnosticFrames(simulator).Where(frame => frame.NodeId == 24));
         Assert.Equal<byte>([1, 20], controller.Nodes[24].LinkStatistics!.Value.Neighbors!.Value);
+    }
+
+    [Fact]
+    public async Task WhenANewNodeWithTheIdOfAWaitingNodeIsRead_ThenTheNewNodeIsReadInsteadOfTheOldOne()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        await WaitForConnectReadsAsync(controller);
+        var reader = controller.LinkDiagnostics!;
+        var oldNode = controller.Nodes[2];
+        var oldReadTime = oldNode.LinkStatistics!.Value.LastReadTime;
+        // A node that got the ID of node 2 after it was removed.
+        var newNode = new ZWaveNode(controller.Network, 2, oldNode.ProtocolInfo, ZWaveNodeStatus.Alive);
+        // The route read of node 5 waits for its response timeout, so that the reads requested next wait behind it.
+        simulator.PriorityRouteAnswer = SimulatedAnswer.Silent;
+        var waiting = controller.Nodes[5].ReadLinkDiagnosticsAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 5)) == 2 &&
+            simulator.Time.CountActiveTimers(SerialApiDriver.DiagnosticResponseTimeout) == 1);
+        reader.RequestRoute(oldNode);
+
+        // Act
+        var read = reader.ReadAsync(newNode, CancellationToken.None);
+        simulator.Time.Advance(SerialApiDriver.DiagnosticResponseTimeout);
+        await Task.WhenAll(waiting, read).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var statistics = newNode.LinkStatistics!.Value;
+        Assert.Equal<byte>([1, 5], statistics.Neighbors!.Value);
+        Assert.Equal(simulator.Time.GetUtcNow(), statistics.LastReadTime);
+        // The old node asked only for its route, which timed out for node 5 and is not read anymore.
+        Assert.Equal(oldReadTime, oldNode.LinkStatistics.Value.LastReadTime);
     }
 
     [Fact]
