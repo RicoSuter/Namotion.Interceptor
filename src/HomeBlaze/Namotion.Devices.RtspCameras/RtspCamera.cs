@@ -207,10 +207,12 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
         _stopping = isStarted ? new CancellationTokenSource() : null;
         _capture = null;
         _fullStream = _lowStream = _imageStream = null;
-        IsStreaming = false;
+
+        // The state is written after the fields, and the one that says most first, because a subscriber can throw.
         if (_stopping is null)
         {
             SetStatus(ServiceStatus.Stopped, null);
+            IsStreaming = false;
             return;
         }
 
@@ -225,6 +227,7 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
         }
 
         SetStatus(status, message);
+        IsStreaming = false;
     }
 
     // Called inside the lock.

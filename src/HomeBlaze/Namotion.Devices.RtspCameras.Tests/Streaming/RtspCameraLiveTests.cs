@@ -255,6 +255,38 @@ public class RtspCameraLiveTests
         Assert.True(camera.IsStreaming);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenSubscriberThrowsWhileSettingsAreReplaced_ThenCameraIsStillUsable(bool isChanged)
+    {
+        // Arrange
+        await using var server = new TestRtspServer();
+        var camera = await StartAsync(server);
+        await OpenAsync(camera);
+        var isThrowing = true;
+        camera.PropertyChanged += (_, args) =>
+        {
+            if (isThrowing && args.PropertyName == nameof(RtspCamera.IsStreaming))
+            {
+                isThrowing = false;
+                throw new InvalidOperationException("The subscriber failed.");
+            }
+        };
+
+        // Act
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await (isChanged ? camera.ApplyConfigurationAsync(CancellationToken.None) : camera.StopAsync(CancellationToken.None)));
+
+        // Assert
+        Assert.Equal(isChanged ? ServiceStatus.Running : ServiceStatus.Stopped, camera.Status);
+        Assert.False(camera.IsStreaming);
+        if (isChanged)
+        {
+            Assert.NotNull(await CaptureAsync(camera));
+        }
+    }
+
     [Fact]
     public async Task WhenOnlyOneOfTwoAddressesWorks_ThenStatusStaysUnavailableUntilItIsRecovered()
     {
