@@ -284,7 +284,27 @@ public class RtspCameraSetupTests
         Assert.Equal(server.LowResolutionUrl.ToString(), stored.Subject.LowResolutionStreamUrl);
         Assert.Equal(RtspAuthentication.Basic, stored.Subject.Authentication);
         Assert.Equal(VideoResolution.Low, stored.Subject.ImageResolution);
-        Assert.Equal(30, stored.Subject.StreamIdleTimeoutSeconds);
+        Assert.Equal(TimeSpan.FromSeconds(30), stored.Subject.StreamIdleTimeout);
+    }
+
+    [Fact]
+    public async Task WhenTheTimeForLiveVideoIsEmptied_ThenItsFieldShowsTheErrorAndNothingCanBeSaved()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<RtspCamera>(camera => camera.StreamUrl = "rtsp://192.168.1.123:554/stream1");
+        var (_, dialog) = await OpenEditDialogAsync(stored.Name);
+        var seconds = dialog.GetByLabel("Keep live video open (seconds)");
+        await Assertions.Expect(seconds).ToHaveValueAsync("10");
+        await seconds.FillAsync("20");
+        await Assertions.Expect(SaveButton(dialog)).ToBeEnabledAsync();
+
+        // Act
+        await seconds.FillAsync("");
+
+        // Assert
+        await Assertions.Expect(GetField(seconds)).ToContainTextAsync("Enter how many seconds, or 0 to close it at once.");
+        await Assertions.Expect(SaveButton(dialog)).ToBeDisabledAsync();
+        Assert.Equal(TimeSpan.FromSeconds(10), stored.Subject.StreamIdleTimeout);
     }
 
     [Fact]

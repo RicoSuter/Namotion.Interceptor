@@ -19,6 +19,7 @@ namespace Namotion.Devices.RtspCameras;
 [DisplayName("RTSP camera")]
 [SubjectIcon("Videocam")]
 [InterceptorSubject]
+[System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "A device root aggregates its function subjects and the capability interfaces it implements; splitting it would only spread the same dependencies across files.")]
 public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider
 {
     private const string DefaultName = "Camera";
@@ -52,7 +53,7 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
         Password = null;
         Authentication = RtspAuthentication.Digest;
         ImageResolution = VideoResolution.Full;
-        StreamIdleTimeoutSeconds = 10;
+        StreamIdleTimeout = TimeSpan.FromSeconds(10);
 
         LatestImage = null;
         IsStreaming = false;
@@ -84,14 +85,14 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
     [Configuration]
     public partial VideoResolution ImageResolution { get; set; }
 
-    /// <summary>For how many seconds a connection for live video stays open after the last viewer left, so that the next one does not wait for a new one.</summary>
+    /// <summary>How long a connection for live video stays open after the last viewer left, so that the next one does not wait for a new one.</summary>
     [Configuration]
-    public partial int StreamIdleTimeoutSeconds { get; set; }
+    public partial TimeSpan StreamIdleTimeout { get; set; }
 
     [State]
     public partial Image? LatestImage { get; internal set; }
 
-    /// <summary>Whether a connection for live video is open. It closes <see cref="StreamIdleTimeoutSeconds"/> after the last viewer left.</summary>
+    /// <summary>Whether a connection for live video is open. It stays open for the <see cref="StreamIdleTimeout"/> after the last viewer left.</summary>
     [State(IsDiscrete = true)]
     public partial bool IsStreaming { get; internal set; }
 
@@ -274,7 +275,7 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
     }
 
     private CameraStream CreateStream(Uri url, CancellationToken stopping) =>
-        new(new RtspConnectionOptions(url, Username, Password, Authentication), StreamIdleTimeoutSeconds, TimeProvider, OnVideoChanged, stopping);
+        new(new RtspConnectionOptions(url, Username, Password, Authentication), StreamIdleTimeout, TimeProvider, OnVideoChanged, stopping);
 
     private void OnVideoChanged(CameraStream stream, bool isStreaming, CameraException? failure)
     {

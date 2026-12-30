@@ -112,7 +112,7 @@ public class RtspCameraLiveTests
         var clock = new FakeTimeProvider();
         await using var server = new TestRtspServer();
         var camera = await StartAsync(server, timeProvider: clock);
-        camera.StreamIdleTimeoutSeconds = 2;
+        camera.StreamIdleTimeout = TimeSpan.FromSeconds(2);
         await camera.ApplyConfigurationAsync(CancellationToken.None);
         var viewer = await OpenAsync(camera);
 

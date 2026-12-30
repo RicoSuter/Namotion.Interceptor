@@ -91,6 +91,8 @@
                              @bind-Value:after="OnFieldChanged"
                              Label="Keep live video open (seconds)"
                              HelperText="After the last viewer left, so that coming back shows the video at once"
+                             Error="@(StreamIdleTimeoutError is not null)"
+                             ErrorText="@StreamIdleTimeoutError"
                              Min="0"
                              Max="3600"
                              Immediate="true" />
@@ -157,7 +159,7 @@
     private string? _password;
     private RtspAuthentication _authentication;
     private VideoResolution _imageResolution;
-    private int _streamIdleTimeoutSeconds;
+    private int? _streamIdleTimeoutSeconds;
     private Settings? _original;
 
     // The running test. The result of a test that is not this one anymore is discarded.
@@ -184,8 +186,14 @@
             ? "The camera has another address. Enter its password again."
             : null;
 
+    // Must change together with the value, because the field does not take over a text that stays the same.
+    private string? StreamIdleTimeoutError => _streamIdleTimeoutSeconds is null ? "Enter how many seconds, or 0 to close it at once." : null;
+
     public bool IsValid =>
-        StreamAddress.TryParse(_streamUrl, out _, out _) && GetAddressError(_lowResolutionStreamUrl) is null && PasswordError is null;
+        StreamAddress.TryParse(_streamUrl, out _, out _)
+        && GetAddressError(_lowResolutionStreamUrl) is null
+        && PasswordError is null
+        && StreamIdleTimeoutError is null;
 
     public bool IsDirty => Current != _original || EnteredPassword is not null;
 
@@ -202,7 +210,7 @@
             _username = camera.Username;
             _authentication = camera.Authentication;
             _imageResolution = camera.ImageResolution;
-            _streamIdleTimeoutSeconds = camera.StreamIdleTimeoutSeconds;
+            _streamIdleTimeoutSeconds = (int)camera.StreamIdleTimeout.TotalSeconds;
         }
 
         _original = Current;
@@ -316,7 +324,7 @@
 
             if (current.StreamIdleTimeoutSeconds != original.StreamIdleTimeoutSeconds)
             {
-                camera.StreamIdleTimeoutSeconds = current.StreamIdleTimeoutSeconds;
+                camera.StreamIdleTimeout = TimeSpan.FromSeconds(current.StreamIdleTimeoutSeconds!.Value);
             }
 
             _password = null;
@@ -344,5 +352,5 @@
         string? Username,
         RtspAuthentication Authentication,
         VideoResolution ImageResolution,
-        int StreamIdleTimeoutSeconds);
+        int? StreamIdleTimeoutSeconds);
 }

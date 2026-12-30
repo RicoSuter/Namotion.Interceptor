@@ -46,7 +46,7 @@ namespace Namotion.Devices.RtspCameras
         [HomeBlaze.Abstractions.Attributes.State]
         public string? StatusMessage { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
-        public int StreamIdleTimeoutSeconds { get; set; }
+        public System.TimeSpan StreamIdleTimeout { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? StreamUrl { get; set; }
         [Namotion.Interceptor.Attributes.Derived]
