@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
+using HomeBlaze.Abstractions.Common;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Storage;
 using HomeBlaze.Storage.Files;
@@ -244,6 +245,62 @@ public class CameraTileTests : IAsyncLifetime
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref _callCount) > 1, message: "The tile did not call again");
+    }
+
+    [Fact]
+    public async Task WhenSeveralCamerasGetPicturesAtTheSameTime_ThenEachTileShowsItsOwn()
+    {
+        // Arrange: the cameras have no address, so they keep the pictures that the test gives them and take none.
+        const int cameraCount = 6;
+        var cameras = new List<StoredSubject<RtspCamera>>();
+        try
+        {
+            for (var index = 0; index < cameraCount; index++)
+            {
+                cameras.Add(await _fixture.AddStoredSubjectAsync<RtspCamera>(camera => camera.Name = "Garden"));
+            }
+
+            SetPictures(100);
+            var tiles = cameras.Select(camera => $":: HomeBlaze.Cameras.Components.CameraTile Path=\"/{camera.Name}\" Interval={LongInterval}\n::");
+            var page = await OpenPageAsync(string.Join("\n\n", tiles), new() { ViewportSize = new() { Width = 390, Height = 1600 } });
+            await ExpectPicturesAsync(100);
+
+            // Act & Assert
+            for (var width = 200; width <= 1000; width += 100)
+            {
+                SetPictures(width);
+                await ExpectPicturesAsync(width);
+            }
+
+            async Task ExpectPicturesAsync(int width)
+            {
+                for (var index = 0; index < cameraCount; index++)
+                {
+                    await Assertions.Expect(Picture(page.GetByTestId("camera-tile").Nth(index))).ToHaveJSPropertyAsync("naturalWidth", width + index);
+                }
+            }
+        }
+        finally
+        {
+            foreach (var camera in cameras)
+            {
+                await camera.DisposeAsync();
+            }
+        }
+
+        // Each picture has a width of its own, by which the test recognizes it.
+        void SetPictures(int width)
+        {
+            for (var index = 0; index < cameraCount; index++)
+            {
+                cameras[index].Subject.LatestImage = new Image
+                {
+                    Data = Encoding.UTF8.GetBytes($"<svg xmlns='http://www.w3.org/2000/svg' width='{width + index}' height='90'><rect width='100%' height='100%' fill='teal'/></svg>"),
+                    ContentType = "image/svg+xml",
+                    CapturedAt = DateTimeOffset.UtcNow
+                };
+            }
+        }
     }
 
     [Fact]

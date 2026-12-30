@@ -2,7 +2,6 @@
    visible: its script watches that and asks for each picture, so a browser that is gone causes no request. It fills the
    nearest positioned element around it. The view is made for one source, so give it the source as @key. *@
 @using System.Runtime.InteropServices
-@using Microsoft.Extensions.Logging
 @implements IAsyncDisposable
 @inject IJSRuntime JavaScript
 @inject TimeProvider TimeProvider
@@ -113,9 +112,24 @@
         var delay = isShown ? Math.Ceiling(_refresh.GetTimeUntilDue(Source, Interval).TotalMilliseconds) : 0;
         return new CameraImageUpdate(
             GetId(image),
-            image is null || isShown ? null : GetBytes(image.Data),
             image?.ContentType,
             (int)Math.Min(delay, MaximumDelay.TotalMilliseconds));
+    }
+
+    /// <summary>Called by the script to get a picture that <see cref="RefreshAsync"/> told it about.</summary>
+    /// <param name="id">The <see cref="CameraImageUpdate.Id"/> of the picture.</param>
+    /// <returns>
+    /// The bytes of the picture, or null when the view has another one by now or is gone. Can be the array of the picture itself, so
+    /// it must not be changed.
+    /// </returns>
+    // Must stay synchronous. Blazor numbers the byte arrays of a circuit without a lock, and the result of an asynchronous
+    // method is serialized outside the dispatcher, where two tiles could get the same number and one the picture of the other.
+    // Not a stream, because a browser that stalls for 10 seconds before it fetches one loses its circuit.
+    [JSInvokable]
+    public byte[]? GetPicture(int id)
+    {
+        var image = _lifetime.IsCancellationRequested ? null : _refresh?.GetCurrent(Source);
+        return image is not null && GetId(image) == id ? GetBytes(image.Data) : null;
     }
 
     protected override void OnParametersSet() =>

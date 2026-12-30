@@ -49,14 +49,14 @@ public class CameraImageViewTests : BunitContext
 
         // Act & Assert
         var first = await RefreshAsync(view, 0);
-        Assert.Equal(latest.Data.ToArray(), first!.Data);
+        Assert.Equal(latest.Data.ToArray(), await GetPictureAsync(view, first!.Id));
         Assert.Equal("image/jpeg", first.ContentType);
         Assert.Equal(0, first.Delay);
         Assert.Equal(0, camera.CaptureCount);
 
         // Act & Assert
         var second = await RefreshAsync(view, first.Id);
-        Assert.Equal(captured.Data.ToArray(), second!.Data);
+        Assert.Equal(captured.Data.ToArray(), await GetPictureAsync(view, second!.Id));
         Assert.Equal("image/png", second.ContentType);
         Assert.NotEqual(first.Id, second.Id);
         Assert.Equal(0, second.Delay);
@@ -64,7 +64,7 @@ public class CameraImageViewTests : BunitContext
 
         // Act & Assert
         var third = await RefreshAsync(view, second.Id);
-        Assert.Null(third!.Data);
+        Assert.Equal(second.Id, third!.Id);
         Assert.Equal(15000, third.Delay);
         Assert.Equal(1, camera.CaptureCount);
     }
@@ -214,7 +214,6 @@ public class CameraImageViewTests : BunitContext
 
         // Assert
         Assert.Equal(first.Id, second!.Id);
-        Assert.Null(second.Data);
         Assert.Equal(10000, second.Delay);
         Assert.Equal(renderCount, view.RenderCount);
     }
@@ -246,13 +245,45 @@ public class CameraImageViewTests : BunitContext
         var view = RenderView(camera);
 
         // Act
-        var whole = await RefreshAsync(view, 0);
+        var update = await RefreshAsync(view, 0);
+        var whole = await GetPictureAsync(view, update!.Id);
         camera.LatestImage = new Image { Data = bytes.AsMemory(1, 2), ContentType = "image/jpeg" };
-        var part = await RefreshAsync(view, 0);
+        update = await RefreshAsync(view, 0);
+        var part = await GetPictureAsync(view, update!.Id);
 
         // Assert
-        Assert.Same(bytes, whole!.Data);
-        Assert.Equal([2, 3], part!.Data);
+        Assert.Same(bytes, whole);
+        Assert.Equal([2, 3], part);
+    }
+
+    [Fact]
+    public async Task WhenPictureIsNotTheCurrentOneAnymore_ThenItIsNotSent()
+    {
+        // Arrange
+        var camera = new TestCamera { LatestImage = TestImageProvider.CreateImage(_time.GetUtcNow()) };
+        var view = RenderView(camera);
+        var first = await RefreshAsync(view, 0);
+
+        // Act & Assert
+        camera.LatestImage = TestImageProvider.CreateImage(_time.GetUtcNow());
+        Assert.Null(await GetPictureAsync(view, first!.Id));
+
+        // Act & Assert
+        camera.LatestImage = null;
+        Assert.Null(await GetPictureAsync(view, 0));
+    }
+
+    // Blazor numbers the byte arrays of a circuit without a lock and serializes the result of an asynchronous method outside
+    // the dispatcher, so the pictures of two tiles could be swapped. That is too rare to show in a test of the tiles.
+    [Fact]
+    public void WhenScriptGetsBytes_ThenTheMethodIsSynchronous()
+    {
+        // Act
+        var methods = typeof(CameraImageView).GetMethods().Where(method => method.IsDefined(typeof(JSInvokableAttribute), false)).ToList();
+
+        // Assert
+        Assert.Equal(typeof(byte[]), Assert.Single(methods, method => method.Name == nameof(CameraImageView.GetPicture)).ReturnType);
+        Assert.DoesNotContain(typeof(CameraImageUpdate).GetProperties(), property => property.PropertyType == typeof(byte[]));
     }
 
     [Fact]
@@ -267,7 +298,8 @@ public class CameraImageViewTests : BunitContext
         var second = await RefreshAsync(view, 0);
 
         // Assert
-        Assert.NotNull(second!.Data);
+        Assert.NotEqual(0, second!.Id);
+        Assert.NotNull(await GetPictureAsync(view, second.Id));
     }
 
     [Fact]
@@ -285,7 +317,6 @@ public class CameraImageViewTests : BunitContext
 
         // Assert
         Assert.Equal(0, second!.Id);
-        Assert.Null(second.Data);
         await RefreshAsync(view, second.Id);
         Assert.Equal(string.Empty, GetStatus(view));
     }
@@ -393,4 +424,7 @@ public class CameraImageViewTests : BunitContext
 
     private static Task<CameraImageUpdate?> RefreshAsync(IRenderedComponent<CameraImageView> view, int shownId) =>
         view.InvokeAsync(() => view.Instance.RefreshAsync(shownId));
+
+    private static Task<byte[]?> GetPictureAsync(IRenderedComponent<CameraImageView> view, int id) =>
+        view.InvokeAsync(() => view.Instance.GetPicture(id));
 }
