@@ -6,9 +6,10 @@ using Namotion.Interceptor.Tracking.Lifecycle;
 namespace Namotion.Interceptor.Tracking.Derived;
 
 /// <summary>
-/// Runs once per write after the whole interceptor chain: requests the recalculation of every derived
-/// property that depends on the written property. A request raised while the thread holds a lifecycle lock is queued
-/// (<see cref="PostLockQueue"/>), and the anchor write of queued work drains it here.
+/// Runs once per write after the whole interceptor chain: first reconciles a write that may have missed the attach of
+/// its subject, then requests the recalculation of every derived property that depends on the written property. A
+/// request raised while the thread holds a lifecycle lock is queued (<see cref="PostLockQueue"/>), and the anchor write
+/// of queued work drains it here.
 /// </summary>
 internal sealed class TrackingWriteObserver : IPropertyWriteObserver
 {

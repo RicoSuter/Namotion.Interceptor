@@ -108,7 +108,7 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
     /// </summary>
     private void ExecuteObservedWrite<TProperty>(ref PropertyWriteContext<TProperty> context, Action<IInterceptorSubject, TProperty> writeValue)
     {
-        var state = CurrentState;
+        var state = CanHoldSubject<TProperty>() ? CurrentState : null;
         var depth = PropertyAccessObservation.EnterWrite();
         var hasFailed = true;
         try
