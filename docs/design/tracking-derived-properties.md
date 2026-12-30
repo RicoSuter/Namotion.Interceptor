@@ -427,9 +427,10 @@ Every dependency belongs to an attached derived property: D's detach removes D f
 |----------|-------------|------|
 | Read outside an evaluation | Zero | One thread-static load and a null check (read tap) |
 | Read during an evaluation | Zero in steady state (pooled buffers) | Data lookup or creation (none when the read repeats the last committed dependencies at its position), a full fence, a volatile read, and a scan of the frame for duplicates |
-| Write to a subject of a type without derived property data | Zero | Write depth increment and decrement, the observer call, a thread-static read (post-lock queue), a full fence (W2), the type gate (W3): a thread-static load, a type comparison and a volatile read, plus a table lookup when the thread's last gate is of another type |
+| Write to a subject of a type without derived property data | Zero | Two reads of the context state, before and after the chain (none without a context), write depth increment and decrement, the observer call, a thread-static read (post-lock queue), a full fence (W2), the type gate (W3): a thread-static load, a type comparison and a volatile read, plus a table lookup when the thread's last gate is of another type |
 | Write of a property nobody read, on a type with derived property data | Zero | Above, plus one data lookup (W3) |
 | Write of a property with dependents | Zero | Above, plus `Interlocked.Increment` (W4), a used-by snapshot read, and a request per dependent |
+| Write without a context whose type can hold a subject | Zero | The write's row above, plus the lookup of the lifecycle attachments; when the subject is attached, a reconciliation under the lifecycle lock (see [Write That Missed the Attach](tracking-lifecycle.md#write-that-missed-the-attach)) |
 | Request for an owned property | Zero | One brief `lock(data)` |
 | Graph state read outside an evaluation | Zero | One thread-static load and a type check |
 | Lifecycle change while no getter ever read any graph state | Zero | A volatile read (the [graph gate](#graph-gate)) |

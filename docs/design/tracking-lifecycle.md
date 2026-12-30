@@ -73,21 +73,21 @@ This establishes the initial baseline. Without seeding, the first `WriteProperty
 
 ### 2. Updated on every structural write
 
-Inside `WriteProperty`, after diffing and performing attach/detach operations:
+In `ReconcilePropertySubjects`, which `WriteProperty` calls under the lock, after the diff and its attach and detach operations:
 
 ```csharp
-_lastProcessedValues[context.Property] = newValue;
+_lastProcessedValues[writtenProperty] = newValue;
 ```
 
 This records: "I just processed this value. Next time, diff against this."
 
 ### 3. Read as the diff baseline
 
-On the next `WriteProperty` for the same property:
+On the next write of the same property, in `ReconcileProperty`:
 
 ```csharp
-if (!_lastProcessedValues.TryGetValue(context.Property, out var lastProcessed))
-    lastProcessed = null;  // nothing was ever processed for this property
+// null when nothing was ever processed for this property
+var lastProcessed = _lastProcessedValues.GetValueOrDefault(property);
 ```
 
 The fallback to `null` handles the rare case where no entry exists (e.g., the first write of a property that was added to the subject after its attach). Using `null` rather than `context.CurrentValue` is important: `context.CurrentValue` reflects what is *in the backing store*, not what the lifecycle *actually processed*. If the property already contains children that were never attached, `context.CurrentValue` would make them look "already processed", causing `ReferenceEquals` to skip re-discovery. `null` honestly represents "nothing was processed" and ensures the diff discovers all children in the backing store.
@@ -152,12 +152,12 @@ A write chooses its interceptors before its value lands: a subject without a con
 2. Thread A: `root.Child = node` attaches `node` and seeds `_lastProcessedValues` with the old value of `Child`
 3. Thread B: the value lands, outside every chain of the lifecycle
 
-The attaching thread cannot detect this, because B can stop before step 3 for any length of time. The writing thread therefore checks after its value landed. The write observer gets every write, with a flag (`PropertyWriteObservation.MayHaveMissedInterceptors`) that is set when the subject had no context or when its context state changed while the write ran. For such a write, `SubjectLifecycleAttachments.ReconcileMissedWrite` lets every interceptor the subject is attached to reconcile the property like a write that passed it: under its lock, from `_lastProcessedValues` to the value in the backing store. A reconciliation too many finds nothing to do.
+The attaching thread cannot detect this, because B can stop before step 3 for any length of time. The writing thread therefore checks after its value landed. The write observer gets every write, with a flag (`PropertyWriteObservation.MayHaveMissedInterceptors`) that is set when the subject had no context and the type of the property can hold a subject, or when its context state changed while the write ran. For such a write, `SubjectLifecycleAttachments.ReconcileMissedWrite` lets every interceptor the subject is attached to reconcile the property like a write that passed it: under its lock, from `_lastProcessedValues` to the value in the backing store. A reconciliation too many finds nothing to do.
 
 No interleaving is missed, because each side stores before it reads:
 
 - **No context.** The attach adds the interceptor to the attachments (interlocked) before it reads the properties. The writer stores the value, executes a full fence (W2 of [The Version Protocol](tracking-derived-properties.md#writing-w1-to-w5)) and reads the attachments. Either the attach reads the new value, or the writer finds the attachment.
-- **Context changed.** The attach publishes the new context state and adds the attachment before it reads the property, which enters the subject's `SyncRoot`. The value lands under the same lock, and the writer compares the state afterwards. If the attach read the property first, the writer's lock acquisition makes the new state and the attachment visible. This is why the write of an attached subject pays one more read of its context state, but no fence.
+- **Context changed.** The attach publishes the new context state and adds the attachment before it reads the property, which enters the subject's `SyncRoot`. The value lands under the same lock, and the writer compares the state afterwards. If the attach read the property first, the writer's lock acquisition makes the new state and the attachment visible. This is why a write with a context reads its context state twice more, before and after its chain, but needs no fence of its own.
 
 A property without an entry in `_lastProcessedValues` is skipped. The writer waits for the lock, so for another thread's attach this means that the subject was detached again. For an attach on the same thread, where a lifecycle handler made the write before the subject inherited the context, it means that the attach has not read the property yet and will read this value itself. Reconciling it here would attach the child without handlers, since the subject has no context to take them from.
 
@@ -221,7 +221,7 @@ Derived property tracking hooks into the lifecycle at two points: the lifecycle 
 
 `PostLockQueue` defers the work that arises while a thread holds a lifecycle lock until the operation that took the lock completed, so it runs outside every lifecycle lock. It is per thread and needs no synchronization.
 
-**Lock count.** Each of the four lock entries of `LifecycleInterceptor` (the reconciliation of a structural write, `AttachSubjectToContext`, `DetachSubjectFromContext`, `TryRunWhileAttached`) counts the lifecycle locks the thread holds, before it takes its monitor and again after it released it. The count covers the locks of all graphs: a handler that attaches a subject to another graph (for example through `ContextInheritanceHandler`) takes a second lock and counts it.
+**Lock count.** Each of the five lock entries of `LifecycleInterceptor` (the reconciliation of a structural write, `ReconcileMissedWrite`, `AttachSubjectToContext`, `DetachSubjectFromContext`, `TryRunWhileAttached`) counts the lifecycle locks the thread holds, before it takes its monitor and again after it released it. The count covers the locks of all graphs: a handler that attaches a subject to another graph (for example through `ContextInheritanceHandler`) takes a second lock and counts it.
 
 **Anchor.** The lock entry that raises the count from 0 to 1 decides when the queued work runs. In `WriteProperty`, the write becomes the anchor: its depth on the thread (`PropertyAccessObservation.WriteDepth`, 1 for the outermost write) is recorded, and the queued work runs when that write completes, after its whole chain announced it. Otherwise the release of the lock that made the count 0 again is the anchor. A second lifecycle interceptor in the same chain (aggregated contexts) takes its own lock for the same write after the first released it; it finds the anchor depth of the running write and shares its segment. The anchor write is completed by the write observer of Tracking (`TrackingWriteObserver`); if another write observer was installed in its place, the release of the lock is the anchor instead.
 
