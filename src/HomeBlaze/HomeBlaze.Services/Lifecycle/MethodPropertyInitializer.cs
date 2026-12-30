@@ -19,7 +19,7 @@ public class MethodPropertyInitializer : ILifecycleHandler
 {
     // Per subject type, as the class method that implements an interface method decides. Weak, so that the types of
     // an unloaded plugin are not kept alive.
-    private static readonly ConditionalWeakTable<Type, SubjectTypeMethods> MethodsBySubjectType = new();
+    private static readonly ConditionalWeakTable<Type, SubjectTypeMethod[]> MethodsBySubjectType = new();
 
     public void HandleLifecycleChange(SubjectLifecycleChange change)
     {
@@ -28,7 +28,7 @@ public class MethodPropertyInitializer : ILifecycleHandler
             var registeredSubject = change.Subject.TryGetRegisteredSubject()
                 ?? throw new InvalidOperationException("Subject not registered");
 
-            var methods = MethodsBySubjectType.GetValue(change.Subject.GetType(), static type => new SubjectTypeMethods(type)).Methods;
+            var methods = MethodsBySubjectType.GetValue(change.Subject.GetType(), static type => new SubjectTypeMethodFinder(type).FindMethods());
             registeredSubject.AddProperties(
             [
                 .. methods
@@ -99,60 +99,55 @@ public class MethodPropertyInitializer : ILifecycleHandler
     /// <summary>
     /// A discovered method of one subject type.
     /// </summary>
-    private sealed record SubjectTypeMethod(MethodInfo Method, string PropertyName, SubjectMethodAttribute Attribute, MethodTraits Traits)
+    private sealed class SubjectTypeMethod(MethodInfo method, string propertyName, SubjectMethodAttribute attribute, MethodTraits traits)
     {
-        private readonly Type? _resultType = GetUnwrappedResultType(Method.ReturnType);
-        private readonly Attribute[] _attributes = [.. Method.GetCustomAttributes<Attribute>()];
+        private readonly Type? _resultType = GetUnwrappedResultType(method.ReturnType);
+        private readonly Attribute[] _attributes = [.. method.GetCustomAttributes<Attribute>()];
+
+        public string PropertyName => propertyName;
 
         public SubjectPropertyDefinition CreateProperty(IInterceptorSubject subject)
         {
-            var operationAttribute = Attribute as OperationAttribute;
-            var metadata = new MethodMetadata(subject, Method)
+            var operationAttribute = attribute as OperationAttribute;
+            var metadata = new MethodMetadata(subject, method)
             {
                 // A query that implements or overrides an operation requiring confirmation or a user interface runs as that
                 // operation, so it cannot be invoked as a query either.
-                Kind = operationAttribute is not null || Traits.RequiresConfirmation || Traits.RequiresUserInterface
+                Kind = operationAttribute is not null || traits.RequiresConfirmation || traits.RequiresUserInterface
                     ? MethodKind.Operation
                     : MethodKind.Query,
-                PropertyName = PropertyName,
-                Title = Attribute.Title ?? PropertyName,
-                Description = Attribute.Description,
-                Icon = Attribute.Icon,
-                Position = Attribute.Position,
-                Category = Traits.Category,
-                RequiresConfirmation = Traits.RequiresConfirmation,
-                RequiresUserInterface = Traits.RequiresUserInterface,
-                Purpose = GetPurpose(operationAttribute, Traits.Parameters),
-                IsBrowsable = Traits.IsBrowsable,
-                Parameters = Traits.Parameters,
+                PropertyName = propertyName,
+                Title = attribute.Title ?? propertyName,
+                Description = attribute.Description,
+                Icon = attribute.Icon,
+                Position = attribute.Position,
+                Category = traits.Category,
+                RequiresConfirmation = traits.RequiresConfirmation,
+                RequiresUserInterface = traits.RequiresUserInterface,
+                Purpose = GetPurpose(operationAttribute, traits.Parameters),
+                IsBrowsable = traits.IsBrowsable,
+                Parameters = traits.Parameters,
                 ResultType = _resultType,
             };
 
-            return new SubjectPropertyDefinition(PropertyName, typeof(MethodMetadata), _ => metadata, null, _attributes);
+            return new SubjectPropertyDefinition(propertyName, typeof(MethodMetadata), _ => metadata, null, _attributes);
         }
     }
 
-    /// <summary>The discovered methods of a subject type, computed once.</summary>
-    private sealed class SubjectTypeMethods
+    /// <summary>Finds the methods of a subject type. Used once per type and not kept, unlike what it finds.</summary>
+    private sealed class SubjectTypeMethodFinder(Type subjectType)
     {
-        private readonly InterfaceMapping[] _interfaceMaps;
+        private readonly InterfaceMapping[] _interfaceMaps = Array.ConvertAll(subjectType.GetInterfaces(), subjectType.GetInterfaceMap);
 
-        public SubjectTypeMethods(Type subjectType)
-        {
-            var interfaces = subjectType.GetInterfaces();
-            _interfaceMaps = Array.ConvertAll(interfaces, subjectType.GetInterfaceMap);
-
+        /// <summary>One method per property name: overloaded methods register only once.</summary>
+        public SubjectTypeMethod[] FindMethods() =>
             // The interfaces after the concrete type, for default interface implementations and attributes on an interface.
-            Methods = [.. interfaces
+            [.. subjectType.GetInterfaces()
                 .Prepend(subjectType)
                 .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
                 .Select(TryCreateMethod)
                 .OfType<SubjectTypeMethod>()
                 .DistinctBy(method => method.PropertyName)];
-        }
-
-        /// <summary>One method per property name: overloaded methods register only once.</summary>
-        public SubjectTypeMethod[] Methods { get; }
 
         private SubjectTypeMethod? TryCreateMethod(MethodInfo method)
         {
