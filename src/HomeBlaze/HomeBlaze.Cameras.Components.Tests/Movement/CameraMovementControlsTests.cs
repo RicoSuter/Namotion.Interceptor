@@ -56,6 +56,7 @@ public class CameraMovementControlsTests : BunitContext
 
         // Assert
         await controls.WaitForAssertionAsync(() => Assert.Equal("Move the camera", FindToggle(controls).GetAttribute("aria-label")), TestTimeouts.Default);
+        Assert.Equal("Move the camera", FindToggle(controls).GetAttribute("title"));
         Assert.Equal("false", FindToggle(controls).GetAttribute("aria-pressed"));
         Assert.Empty(controls.FindAll(MoveButtons));
 
