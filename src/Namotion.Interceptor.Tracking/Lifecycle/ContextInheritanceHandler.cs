@@ -17,7 +17,10 @@ public class ContextInheritanceHandler : ILifecycleHandler
             // (IsContextAttach ensures we don't add fallback for subjects already in graph via context)
             if (change is { ReferenceCount: 1, IsContextAttach: true })
             {
-                change.Subject.Context.AddFallbackContext(change.Property.Value.Subject.Context);
+                if (GetCurrentParent(change.Interceptor, change.Subject, change.Property.Value.Subject) is { } parent)
+                {
+                    change.Subject.Context.AddFallbackContext(parent.Context);
+                }
             }
             else if (change is { ReferenceCount: 0, IsPropertyReferenceRemoved: true })
             {
@@ -38,6 +41,19 @@ public class ContextInheritanceHandler : ILifecycleHandler
                 InheritFromRemainingParent(context, change.Property.Value.Subject, interceptor.GetPropertyReferences(change.Subject));
             }
         }
+    }
+
+    // An earlier handler of this change may have released the subject or moved it to another parent.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static IInterceptorSubject? GetCurrentParent(LifecycleInterceptor? interceptor, IInterceptorSubject subject, IInterceptorSubject announcedParent)
+    {
+        if (interceptor is null)
+        {
+            return announcedParent;
+        }
+
+        var references = interceptor.GetPropertyReferences(subject);
+        return references.ContainsSubject(announcedParent) ? announcedParent : references.First.Subject;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

@@ -189,7 +189,7 @@ public class WriteDuringAttachTests
     [InlineData(true)]
     public async Task WhenChildIsWrittenBeforeAChildThatHoldsTheRootAttachesIt_ThenTheOldChildIsDetached(bool hasNewChild)
     {
-        // Arrange: the holder attaches the root as its child, which reads the properties again while the write waits.
+        // Arrange: the holder attaches the root as its child, which reads its properties again while the write waits.
         var context = CreateContext();
         var registry = context.GetService<ISubjectRegistry>();
         var oldChild = new RaceNode();
@@ -217,7 +217,7 @@ public class WriteDuringAttachTests
     [Fact]
     public async Task WhenChildIsWrittenAgainAfterAHandlerWroteItAndAChildAttachedTheRoot_ThenOnlyTheLastChildIsAttached()
     {
-        // Arrange: the attach reads the first child, the holder attaches the second one and the last one waits.
+        // Arrange: a handler replaces the first child, the holder attaches the root again and the last write waits.
         var context = CreateContext();
         var registry = context.GetService<ISubjectRegistry>();
         var firstChild = new RaceNode();
@@ -267,6 +267,34 @@ public class WriteDuringAttachTests
         // Assert
         AssertAttached(registry, newChild, node);
         AssertDetached(registry, oldChild);
+    }
+
+    [Fact]
+    public async Task WhenAChildThatASecondAttachFindsReleasesItsParent_ThenNoneOfThemStaysAttached()
+    {
+        // Arrange: the second attach finds the value of the waiting write and attaches the new child.
+        var context = CreateContext();
+        var registry = context.GetService<ISubjectRegistry>();
+        var root = new RaceNode(context);
+        var newChild = new RaceNode();
+        var node = new RaceNode();
+        root.Child = node;
+        var trigger = new RaceNode();
+        var write = Task.CompletedTask;
+        context.OnAttach(newChild, isAfterInheritance: true, () => root.Child = null);
+        context.OnAttach(trigger, isAfterInheritance: true, () =>
+        {
+            write = StartWriteThatWaitsForTheLock(() => node.Child = newChild, () => node.Child == newChild);
+            ((IInterceptorSubject)node).Context.AddFallbackContext(context);
+        });
+
+        // Act
+        root.Children = [trigger];
+        await write.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        AssertDetached(registry, node);
+        AssertDetached(registry, newChild);
     }
 
     [Theory]

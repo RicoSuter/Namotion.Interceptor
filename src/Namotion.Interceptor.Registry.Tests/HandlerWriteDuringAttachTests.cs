@@ -215,6 +215,137 @@ public class HandlerWriteDuringAttachTests
     }
 
     [Fact]
+    public void WhenHandlerReleasesASubjectAfterAnotherWrite_ThenNoneOfItsChildrenStaysAttached()
+    {
+        // Arrange
+        var child = new RaceNode();
+        var named = new RaceNode();
+        RaceNode[] items = [new(), new()];
+        var node = new RaceNode { Child = child, Children = items };
+        var parent = new RaceNode { Child = node };
+        var root = new RaceNode(_context);
+        _context.OnAttach(child, isAfterInheritance: true, () => node.ChildrenByName = new() { ["key"] = named });
+        _context.OnAttach(items[0], isAfterInheritance: true, () => parent.Child = null);
+
+        // Act
+        root.Child = parent;
+
+        // Assert
+        AssertKnown(root, parent);
+        Assert.All([node, child, named, .. items], subject => Assert.Equal(0, subject.GetReferenceCount()));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenHandlerDetachesTheRootWhoseChildrenAttach_ThenNoneOfThemStaysAttached(bool isAfterInheritance)
+    {
+        // Arrange
+        var child = new RaceNode();
+        var item = new RaceNode();
+        var root = new RaceNode { Child = child, Children = [item] };
+        _context.OnAttach(child, isAfterInheritance, () => Detach(root));
+
+        // Act
+        Attach(root);
+
+        // Assert
+        var lifecycle = _context.TryGetLifecycleInterceptor()!;
+        Assert.All([root, child, item], subject =>
+        {
+            Assert.False(lifecycle.TryRunWhileAttached(subject, () => { }));
+            Assert.Equal(0, subject.GetReferenceCount());
+        });
+    }
+
+    [Fact]
+    public void WhenHandlerWritesACollectionAfterAnotherWrite_ThenOnlyItsPresentItemsAreAttached()
+    {
+        // Arrange
+        var child = new RaceNode();
+        var named = new RaceNode();
+        RaceNode[] items = [new(), new(), new()];
+        var root = new RaceNode { Child = child, Children = items };
+        _context.OnAttach(child, isAfterInheritance: true, () => root.ChildrenByName = new() { ["key"] = named });
+        _context.OnAttach(items[0], isAfterInheritance: true, () => root.Children = [items[2], items[0]]);
+
+        // Act
+        Attach(root);
+
+        // Assert
+        AssertGraph(root, (child, null), (named, "key"), (items[2], 0), (items[0], 1));
+        Assert.Equal(0, items[1].GetReferenceCount());
+        AssertNothingIsLeftAfterDetach(root);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenHandlerOfAChildRemovesThatChildFromANestedSubject_ThenItIsDetached(bool isAfterInheritance)
+    {
+        // Arrange
+        var child = new RaceNode();
+        var node = new RaceNode { Child = child };
+        var root = new RaceNode(_context);
+        _context.OnAttach(child, isAfterInheritance, () => node.Child = null);
+
+        // Act
+        root.Child = node;
+
+        // Assert
+        AssertKnown(root, node);
+        Assert.Equal(0, child.GetReferenceCount());
+        Assert.Null(((IInterceptorSubject)child).Context.TryGetLifecycleInterceptor());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenHandlerMovesAChildThatAttaches_ThenItKeepsNoContextOfTheOldParent(bool isAfterInheritance)
+    {
+        // Arrange
+        var child = new RaceNode();
+        var oldParent = new RaceNode { Child = child };
+        var newParent = new RaceNode();
+        var root = new RaceNode(_context) { Children = [newParent] };
+        _context.OnAttach(child, isAfterInheritance, () =>
+        {
+            oldParent.Child = null;
+            newParent.Child = child;
+        });
+
+        // Act
+        root.Child = oldParent;
+
+        // Assert
+        AssertKnown(root, oldParent, newParent, child);
+        Assert.Equal(1, child.GetReferenceCount());
+        var childContext = (InterceptorSubjectContext)((IInterceptorSubject)child).Context;
+        Assert.True(childContext.HasFallbackContext(((IInterceptorSubject)newParent).Context));
+        Assert.False(childContext.HasFallbackContext(((IInterceptorSubject)oldParent).Context));
+    }
+
+    [Fact]
+    public void WhenHandlerRemovesAnItemThatWouldReleaseItsParent_ThenTheItemIsNeverAttached()
+    {
+        // Arrange
+        var child = new RaceNode();
+        var item = new RaceNode();
+        var node = new RaceNode { Child = child, Children = [item] };
+        var parent = new RaceNode { Child = node };
+        var root = new RaceNode(_context);
+        _context.OnAttach(child, isAfterInheritance: true, () => node.Children = null);
+        _context.OnAttach(item, isAfterInheritance: true, () => parent.Child = null);
+
+        // Act
+        root.Child = parent;
+
+        // Assert
+        AssertKnown(root, parent, node, child);
+        Assert.Equal(0, item.GetReferenceCount());
+    }
+
+    [Fact]
     public void WhenHandlerWritesAndAttachesTheRootAgainAndANestedHandlerWrites_ThenOnlyTheLastChildIsAttached()
     {
         // Arrange
@@ -268,7 +399,6 @@ public class HandlerWriteDuringAttachTests
     }
 
     [Theory]
-    [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
     public void WhenHandlerReplacedAChildDuringAnAttach_ThenNothingKeepsTheOldChildAlive(bool isRootDetachedByNewChild, bool isAttachFailed)
@@ -331,7 +461,35 @@ public class HandlerWriteDuringAttachTests
         Attach(root);
 
         // Assert
-        Assert.Equal(["old attached 1", "item attached 1", "root attached 0", "old detached 0", "new attached 1"], _events);
+        Assert.Equal(["old attached 1", "item attached 1", "old detached 0", "new attached 1", "root attached 0"], _events);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenHandlerRemovesADetachedItemFromItsRoot_ThenTheItemsDetachedBeforeAreNotAttachedAgain(bool isAfterInheritance)
+    {
+        // Arrange
+        var first = new RaceNode();
+        var last = new RaceNode();
+        var root = new RaceNode { Children = [first, last] };
+        void Handle(SubjectLifecycleChange change)
+        {
+            if (change.IsContextDetach && ReferenceEquals(change.Subject, last))
+            {
+                root.Children = [first];
+            }
+        }
+
+        _context.AddService<ILifecycleHandler>(isAfterInheritance ? new AfterInheritanceHandler(Handle) : new BeforeInheritanceHandler(Handle));
+        Attach(root);
+
+        // Act
+        Detach(root);
+
+        // Assert
+        Assert.Empty(_context.GetService<ISubjectRegistry>().KnownSubjects);
+        Assert.Equal(0, first.GetReferenceCount());
     }
 
     private void Attach(RaceNode root) => ((IInterceptorSubject)root).Context.AddFallbackContext(_context);

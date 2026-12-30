@@ -100,7 +100,7 @@ public class SubjectLifecycleAttachmentsTests
     }
 
     [Fact]
-    public void WhenARootLosesItsContextWhileItsChildrenAttach_ThenTheRootIsAttachedNevertheless()
+    public void WhenARootLosesItsLastReferenceWhileItsChildrenAttach_ThenTheRootIsNotAttached()
     {
         // Arrange
         var context = InterceptorSubjectContext.Create().WithContextInheritance();
@@ -124,7 +124,7 @@ public class SubjectLifecycleAttachmentsTests
 
         // Assert
         Assert.Equal([true, false], statesInHandler);
-        Assert.True(SubjectLifecycleAttachments.IsAttached(root));
+        Assert.False(SubjectLifecycleAttachments.IsAttached(root));
     }
 
     [Fact]
