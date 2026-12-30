@@ -35,7 +35,7 @@ HomeBlaze ships no sample camera, so the tile of this sample has no `Path` and s
 
 ## Behavior and Limits
 
-- **Only while visible**: A tile asks for no picture while it is scrolled out of view, the browser tab is in the background or the page is closed. In full screen, only the full screen view asks, every 15 seconds.
+- **Only while visible**: A tile asks for no picture while it is scrolled out of view, the browser tab is in the background or the page is closed. In full screen, the tile that was clicked pauses, and the full screen view asks every 15 seconds. Other tiles on the page go on.
 - **Shared pictures**: All tiles and pages share the pictures of a camera, so several of them do not connect to it more often than the one with the shortest interval.
 - **Time**: The time of day for a picture of today, otherwise also the date. A tile narrower than 160 pixels leaves out the time of a picture of today.
 - **Camera fails**: The tile keeps the last picture and shows a warning, whose tooltip names the cause. The full screen view shows the cause as text. The next attempt follows after a minute, or after the interval if that is longer, so that a wrong password does not lock the login of the camera. It follows at once when the camera has been corrected.
