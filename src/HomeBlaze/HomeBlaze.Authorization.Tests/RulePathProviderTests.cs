@@ -36,6 +36,20 @@ public class RulePathProviderTests
     }
 
     [Fact]
+    public void WhenAStateDoesNotPublishItsChanges_ThenARuleStillNamesIt()
+    {
+        // Arrange
+        var member = new PartlyPublishedThing(TestContext.Create()).TryGetRegisteredSubject()!.TryGetProperty(nameof(PartlyPublishedThing.Unpublished))!;
+
+        // Act
+        var isNamed = RulePathProvider.Instance.TryGetPropertySegment(member, out var segment);
+
+        // Assert
+        Assert.True(isNamed);
+        Assert.Equal(nameof(PartlyPublishedThing.Unpublished), segment);
+    }
+
+    [Fact]
     public void WhenAnAttributeIsNoState_ThenItIsNamedWithItsPropertyAndNotLikeASiblingProperty()
     {
         // Arrange

@@ -99,8 +99,8 @@ public class MarkdownShortFormTests
 
         // Assert
         Assert.Empty(PageErrorBoxes.FindSortedByLine(page));
-        Assert.Equal(Describe(expectedPage.Children.Values, serializer), Describe(page.Children.Values, serializer));
-        Assert.Contains(PageErrorBoxes.Flatten(page.Children.Values), subject => subject is Card);
+        Assert.Equal(Describe(expectedPage.Children.Items, serializer), Describe(page.Children.Items, serializer));
+        Assert.Contains(PageErrorBoxes.Flatten(page.Children.Items), subject => subject is Card);
     }
 
     [Fact]
@@ -113,11 +113,11 @@ public class MarkdownShortFormTests
         var page = await fixture.AddPageAsync("Short.md", LayoutInTheShortForm);
 
         // Assert
-        var layout = Assert.IsType<TabLayout>(Assert.Single(page.Children.Values, child => child is not HtmlSegment));
+        var layout = Assert.IsType<TabLayout>(Assert.Single(page.Children.Values));
         Assert.Equal(["Pumps", "Conveyor Belt"], layout.Tabs.Select(tab => tab.Title));
 
         var pumps = Assert.IsType<MarkdownFragment>(layout.Tabs[0].Content);
-        var flow = Assert.IsType<FlowLayout>(Assert.Single(pumps.Children.Values, child => child is not HtmlSegment));
+        var flow = Assert.IsType<FlowLayout>(Assert.Single(pumps.Children.Values));
         Assert.Equal(320, flow.MinWidth);
         Assert.Equal(2, flow.Items.Length);
 
@@ -126,17 +126,17 @@ public class MarkdownShortFormTests
         for (var index = 0; index < flow.Items.Length; index++)
         {
             var item = Assert.IsType<MarkdownFragment>(flow.Items[index]);
-            var card = Assert.IsType<Card>(Assert.Single(item.Children.Values, child => child is not HtmlSegment));
+            var card = Assert.IsType<Card>(Assert.Single(item.Children.Values));
             Assert.Equal(expectedTitles[index], card.Title);
             Assert.Null(card.Footer);
 
             var content = Assert.IsType<MarkdownFragment>(card.Content);
-            var widget = Assert.IsType<Widget>(Assert.Single(content.Children.Values, child => child is not HtmlSegment));
+            var widget = Assert.IsType<Widget>(Assert.Single(content.Children.Values));
             Assert.Equal(expectedPaths[index], widget.Path);
         }
 
         var belt = Assert.IsType<MarkdownFragment>(layout.Tabs[1].Content);
-        Assert.Equal("../Conveyor/CurrentSpeed", Assert.Single(belt.Children.Values.OfType<RenderExpression>()).Text);
+        Assert.Equal("../Conveyor/CurrentSpeed", Assert.Single(belt.Children.Items.OfType<RenderExpression>()).Text);
         Assert.Same(layout.Tabs[1], ((IPathScope)page).TryGetNamedSubject("belt"));
     }
 
@@ -237,13 +237,13 @@ public class MarkdownShortFormTests
     /// Gets everything the subjects show, at every depth: the HTML as it is, the path of an expression,
     /// and for every other subject its type, its configuration and what is in each of its slots.
     /// </summary>
-    private static string Describe(IEnumerable<IInterceptorSubject?> subjects, ConfigurableSubjectSerializer serializer, int depth = 0)
+    private static string Describe(IEnumerable<object?> items, ConfigurableSubjectSerializer serializer, int depth = 0)
     {
         var description = new StringBuilder();
         var indentation = new string(' ', depth * 2);
-        foreach (var subject in subjects)
+        foreach (var item in items)
         {
-            switch (subject)
+            switch (item)
             {
                 case HtmlSegment html:
                     description.Append(indentation).Append("html ").Append(html.Html.Replace("\n", "\\n")).Append('\n');
@@ -254,13 +254,10 @@ public class MarkdownShortFormTests
                     break;
 
                 case MarkdownFragment fragment:
-                    description.Append(Describe(fragment.Children.Values, serializer, depth));
+                    description.Append(Describe(fragment.Children.Items, serializer, depth));
                     break;
 
-                case null:
-                    break;
-
-                default:
+                case IInterceptorSubject subject:
                     description.Append(indentation).Append(serializer.Serialize(subject, ConfigurationNaming.CSharpProperty).ReplaceLineEndings(" ")).Append('\n');
                     foreach (var slot in subject.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
                     {

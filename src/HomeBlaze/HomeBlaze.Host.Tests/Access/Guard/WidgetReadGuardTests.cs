@@ -121,7 +121,6 @@ public partial class WidgetReadGuardTests
         [typeof(ILinkScope)] = "Resolves a link that is written on a block for the page that holds it.",
         [typeof(HtmlSegment)] = PageTextReason,
         [typeof(MarkdownFragment)] = PageTextReason,
-        [typeof(RenderExpression)] = PageTextReason,
     };
 
     // The reads of single widgets, each with the reason.

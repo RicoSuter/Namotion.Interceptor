@@ -36,7 +36,7 @@ namespace HomeBlaze.Components
     [System.ComponentModel.Category("Dashboard")]
     [System.ComponentModel.Description("A calculation with a name, for the expressions and widgets of a page")]
     [System.ComponentModel.DisplayName("Calculated value")]
-    public class CalculatedValue : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Services.Display.ICalculatedValue, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class CalculatedValue : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public CalculatedValue(HomeBlaze.Services.SubjectPathResolver pathResolver, HomeBlaze.Authorization.AuthorizationService authorizationService) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -44,7 +44,6 @@ namespace HomeBlaze.Components
         public string? Title { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public HomeBlaze.Abstractions.Attributes.StateUnit Unit { get; set; }
-        [Namotion.Interceptor.Attributes.Derived]
         public object? Value { get; }
         [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Value", "HomeBlaze:State")]

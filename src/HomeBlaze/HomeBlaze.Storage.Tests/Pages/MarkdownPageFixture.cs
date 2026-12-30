@@ -7,6 +7,7 @@ using HomeBlaze.Services;
 using HomeBlaze.Services.Messaging;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
+using HomeBlaze.Storage.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -179,8 +180,8 @@ public sealed class MarkdownPageFixture
         return await reader.ReadToEndAsync();
     }
 
-    public static string Html(IEnumerable<KeyValuePair<string, IInterceptorSubject>> children) =>
-        string.Concat(children.Select(child => child.Value is HtmlSegment html ? html.Html : string.Empty));
+    public static string Html(MarkdownContent content) =>
+        string.Concat(content.Items.OfType<HtmlSegment>().Select(segment => segment.Html));
 
     /// <summary>Writes the file without telling the page, like a change that the file watcher has not reported yet.</summary>
     public async Task WriteAsync(string name, string content)

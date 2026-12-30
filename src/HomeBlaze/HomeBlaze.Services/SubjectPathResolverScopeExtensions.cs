@@ -109,32 +109,34 @@ public static class SubjectPathResolverScopeExtensions
     /// <summary>
     /// Resolves a property for showing its value, for example in a page expression or a value widget: the same as
     /// <see cref="ResolveScopedProperty"/>, except that a property that is not
-    /// <see cref="SubjectRegistryExtensions.IsDisplayable"/>, such as a secret configuration property, resolves to null,
+    /// <see cref="SubjectRegistryExtensions.IsRenderable"/>, such as a secret configuration property, resolves to null,
     /// as if it did not exist. The property itself is not checked; <see cref="ResolveReadableProperty"/> checks it as well.
     /// </summary>
+    /// <remarks>Only for a render. A subject that reads a value for itself uses <see cref="ResolveScopedValue"/>.</remarks>
     /// <param name="resolver">The path resolver.</param>
     /// <param name="path">The path of the property.</param>
     /// <param name="style">Path style (Canonical or Route).</param>
     /// <param name="from">The subject the path is relative to, through its scope.</param>
     /// <param name="permissions">The permissions of the viewer, see <see cref="ResolveScopedSubject"/>.</param>
-    public static RegisteredSubjectProperty? ResolveScopedDisplayableProperty(
+    public static RegisteredSubjectProperty? ResolveScopedRenderableProperty(
         this SubjectPathResolver resolver,
         string path,
         PathStyle style,
         IInterceptorSubject from,
         IUserPermissions permissions)
     {
-        return resolver.ResolveScopedProperty(path, style, from, permissions).AsDisplayable();
+        return resolver.ResolveScopedProperty(path, style, from, permissions).AsRenderable();
     }
 
     /// <summary>
     /// Resolves the property a canonical path ends at for showing its value to a viewer, for example in a page expression
-    /// or a value widget: the displayable property that
-    /// <see cref="ResolveScopedDisplayableProperty"/> finds, when the viewer may read every member the path reads through,
+    /// or a value widget: the property that
+    /// <see cref="ResolveScopedRenderableProperty"/> finds, when the viewer may read every member the path reads through,
     /// see <see cref="ResolveScopedSubject"/>,
     /// and is shown its value, see <see cref="IUserPermissions.CanRead(RegisteredSubjectProperty)"/>; otherwise null. The one place
     /// where a path that shows a value to a viewer is checked.
     /// </summary>
+    /// <remarks>Only for a render. A subject that reads a value for itself uses <see cref="ResolveScopedValue"/>.</remarks>
     /// <param name="resolver">The path resolver.</param>
     /// <param name="path">The canonical path of the property.</param>
     /// <param name="from">The subject the path is relative to, through its scope.</param>
@@ -145,13 +147,14 @@ public static class SubjectPathResolverScopeExtensions
         IInterceptorSubject from,
         IUserPermissions permissions)
     {
-        var property = resolver.ResolveScopedDisplayableProperty(path, PathStyle.Canonical, from, permissions);
+        var property = resolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, from, permissions);
         return property is not null && resolver.CanRead(property, permissions) ? property : null;
     }
 
     /// <summary>
     /// Resolves the value of the property that <see cref="ResolveReadableProperty"/> finds for the canonical path, as the
-    /// viewer is shown it, see <see cref="IUserPermissions.GetValue"/>; null when that property does not resolve.
+    /// viewer is shown it, see <see cref="IUserPermissions.GetValue"/>; null when that property does not resolve or is not <see cref="SubjectRegistryExtensions.IsDisplayable"/>. For a
+    /// subject that takes the path from its configuration.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>
     /// <param name="path">The canonical path of the property.</param>
@@ -162,7 +165,7 @@ public static class SubjectPathResolverScopeExtensions
         string path,
         IInterceptorSubject from,
         IUserPermissions permissions) =>
-        resolver.ResolveReadableProperty(path, from, permissions) is { } property ? permissions.GetValue(property) : null;
+        resolver.ResolveReadableProperty(path, from, permissions) is { } property && property.IsDisplayable() ? permissions.GetValue(property) : null;
 
     // A name stands for a subject somewhere below the scope, so a path through it reads the members that hold the subject
     // on the way up to the scope. A subject held by more than one parent tries each link the viewer may read.

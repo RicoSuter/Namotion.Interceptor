@@ -175,10 +175,6 @@ public sealed class PageTestGraph
         return await reader.ReadToEndAsync();
     }
 
-    /// <summary>Gets the expression of a page; there must be exactly one.</summary>
-    public static RenderExpression GetExpression(MarkdownFile page) =>
-        page.Children.Values.OfType<RenderExpression>().Single();
-
     private RegisteredSubjectProperty GetProperty(string name) =>
         Door.TryGetRegisteredSubject()!.TryGetProperty(name)!;
 }

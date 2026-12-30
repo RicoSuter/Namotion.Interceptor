@@ -88,6 +88,20 @@ public class AutomationEvaluationTests
         Assert.True(result);
     }
 
+    [Fact]
+    public void WhenAValueDoesNotPublishItsChanges_ThenItIsMissing()
+    {
+        // Arrange: a trigger on it would never fire
+        var evaluation = CreateEvaluation();
+
+        // Act
+        var result = evaluation.EvaluateCondition(Parse("/Total/Value > 1"));
+
+        // Assert
+        Assert.Null(result);
+        Assert.Equal(["/Total/Value"], evaluation.MissingPaths.ToArray());
+    }
+
     [Theory]
     [InlineData("event/Token")]
     [InlineData("event/Raw")]
