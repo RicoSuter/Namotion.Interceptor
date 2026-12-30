@@ -12,6 +12,13 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
     private readonly Dictionary<IInterceptorSubject, PropertyReferenceSet> _attachedSubjects = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<PropertyReference, object?> _lastProcessedValues = new(PropertyReference.Comparer);
 
+    // The roots whose children attach now, more than one when a handler attaches another root.
+    private int _attachingRootCount;
+
+    // While a root attaches, the properties whose reconciliation was skipped, with the value the attach read. Null
+    // otherwise, so it keeps no subject alive.
+    private Dictionary<PropertyReference, object?>? _skippedWrites;
+
     [ThreadStatic]
     private static Stack<List<(IInterceptorSubject subject, PropertyReference property, object? index)>>? _listPool;
 
@@ -93,50 +100,98 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
         {
             lock (_attachedSubjects)
             {
-                var isRoot = !_attachedSubjects.ContainsKey(subject);
-                var areChildrenAttached = false;
-                if (isRoot)
+                using var suspension = SubjectLifecycleAttachments.SuspendDerivedRecording();
+                if (_attachedSubjects.ContainsKey(subject))
                 {
-                    // Before the properties are read, so a write that lands afterwards finds the attachment, see
-                    // SubjectLifecycleAttachments.ReconcileMissedWrite.
-                    SubjectLifecycleAttachments.Add(subject, this);
+                    AttachWithChildren(subject, collectedSubjects);
                 }
-
-                try
+                else
                 {
-                    using var suspension = SubjectLifecycleAttachments.SuspendDerivedRecording();
-                    FindSubjectsInProperties(subject, collectedSubjects, null, LastProcessedValuesMode.Seed);
-
-                    foreach (var child in collectedSubjects)
-                    {
-                        AttachToProperty(child.subject, subject.Context, child.property, child.index);
-                    }
-
-                    areChildrenAttached = true;
-                    if (!_attachedSubjects.ContainsKey(subject))
-                    {
-                        AttachToContext(subject, subject.Context);
-                    }
-                }
-                finally
-                {
-                    if (isRoot && !areChildrenAttached && !_attachedSubjects.ContainsKey(subject))
-                    {
-                        SubjectLifecycleAttachments.BeginDetach(subject, this).Dispose();
-                    }
-
-                    // The attach of a child (a handler or an attach evaluation) threw before the root attached, after a
-                    // child's registry handler may have registered it.
-                    if (isRoot && !areChildrenAttached)
-                    {
-                        TrackingWriteObserver.OnGraphChanged(subject);
-                    }
+                    AttachRoot(subject, collectedSubjects);
                 }
             }
         }
         finally
         {
             ReturnList(collectedSubjects);
+        }
+    }
+
+    private void AttachRoot(
+        IInterceptorSubject subject,
+        List<(IInterceptorSubject subject, PropertyReference property, object? index)> collectedSubjects)
+    {
+        // Before the properties are read, so a write that lands afterwards finds the attachment, see
+        // SubjectLifecycleAttachments.ReconcileMissedWrite.
+        SubjectLifecycleAttachments.Add(subject, this);
+        _attachingRootCount++;
+        var isCompleted = false;
+        try
+        {
+            AttachWithChildren(subject, collectedSubjects);
+
+            // A handler may have moved the root to another graph, whose handlers must not run for its writes here.
+            if (_skippedWrites is { } skippedWrites && subject.Context.GetServices<ILifecycleInterceptor>().Contains(this))
+            {
+                ReconcileSkippedWrites(subject, skippedWrites);
+            }
+
+            isCompleted = true;
+        }
+        finally
+        {
+            if (--_attachingRootCount == 0)
+            {
+                _skippedWrites = null;
+            }
+
+            // The attach of a child (a handler or an attach evaluation) threw before the root attached, after a child's
+            // registry handler may have registered it.
+            if (!isCompleted && !_attachedSubjects.ContainsKey(subject))
+            {
+                // Not only Remove: the subject may have left its other graphs meanwhile, which left its derived
+                // properties to this one.
+                SubjectLifecycleAttachments.BeginDetach(subject, this).Dispose();
+                TrackingWriteObserver.OnGraphChanged(subject);
+            }
+        }
+    }
+
+    private void AttachWithChildren(
+        IInterceptorSubject subject,
+        List<(IInterceptorSubject subject, PropertyReference property, object? index)> collectedSubjects)
+    {
+        FindSubjectsInProperties(subject, collectedSubjects, null, LastProcessedValuesMode.Seed);
+
+        foreach (var child in collectedSubjects)
+        {
+            AttachToProperty(child.subject, subject.Context, child.property, child.index);
+        }
+
+        if (!_attachedSubjects.ContainsKey(subject))
+        {
+            AttachToContext(subject, subject.Context);
+        }
+    }
+
+    /// <summary>
+    /// Reconciles the properties of a root that lifecycle handlers wrote while its children attached, which
+    /// <see cref="ReconcileProperty"/> skipped because the root was not attached yet.
+    /// </summary>
+    private void ReconcileSkippedWrites(IInterceptorSubject root, Dictionary<PropertyReference, object?> skippedWrites)
+    {
+        foreach (var (name, metadata) in root.Properties)
+        {
+            var property = new PropertyReference(root, name);
+            if (skippedWrites.Remove(property, out var attachedValue) &&
+                metadata.GetValue is { } getValue &&
+                _attachedSubjects.ContainsKey(root))
+            {
+                // A child that holds the root attaches it as well, which seeds the value again after the write. The
+                // children attached before are those of the value read first.
+                _lastProcessedValues[property] = attachedValue;
+                ReconcileProperty(property, getValue(root));
+            }
         }
     }
 
@@ -459,7 +514,7 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
     /// </summary>
     internal void ReconcileMissedWrite(PropertyReference property, Func<IInterceptorSubject, object?> getValue)
     {
-        using var lifecycleLock = SubjectLifecycleAttachments.EnterLifecycleLock(isWriteReconciliation: false);
+        using var lifecycleLock = SubjectLifecycleAttachments.EnterLifecycleLock(isWriteReconciliation: true);
         lock (_attachedSubjects)
         {
             // Without an entry, an attach on this thread (a handler made the write) has not read the property yet.
@@ -474,17 +529,22 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
 
     private void ReconcileProperty(PropertyReference property, object? newValue)
     {
-        // The subject left this graph before the write reconciles, or its attach as a root has not completed. It may be
-        // in another graph by now, whose handlers the attach and the undo of a child would run.
-        if (!_attachedSubjects.ContainsKey(property.Subject))
-        {
-            return;
-        }
-
         var lastProcessed = _lastProcessedValues.GetValueOrDefault(property);
         if (ReferenceEquals(lastProcessed, newValue) ||
             (IsScalarValue(lastProcessed) && IsScalarValue(newValue)))
         {
+            return;
+        }
+
+        // Not attached: the subject left this graph before the write reconciles, or is a root that still attaches its
+        // children. Its context may be another graph's by now, whose handlers must not run for this write.
+        if (!_attachedSubjects.ContainsKey(property.Subject))
+        {
+            if (_attachingRootCount != 0)
+            {
+                (_skippedWrites ??= new(PropertyReference.Comparer)).TryAdd(property, lastProcessed);
+            }
+
             return;
         }
 

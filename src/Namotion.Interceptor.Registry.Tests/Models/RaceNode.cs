@@ -1,5 +1,6 @@
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Interceptors;
+using Namotion.Interceptor.Registry.Abstractions;
 
 namespace Namotion.Interceptor.Registry.Tests.Models;
 
@@ -10,6 +11,8 @@ namespace Namotion.Interceptor.Registry.Tests.Models;
 [InterceptorSubject]
 public partial class RaceNode
 {
+    public partial string? Name { get; set; }
+
     public partial RaceNode? Child { get; set; }
 
     public partial RaceNode[]? Children { get; set; }
@@ -18,6 +21,9 @@ public partial class RaceNode
 
     [Derived]
     public bool HasChild => Child is not null;
+
+    [Derived]
+    public string ChildState => Child is not { } child ? "none" : child.TryGetRegisteredSubject() is null ? "not registered" : "registered";
 
     public void SetChildWithoutContext(RaceNode? value, Action beforeStore, Action? afterStore = null) =>
         SetWithoutContext(nameof(Child), value, beforeStore, static (node, newValue) => node._Child = newValue, afterStore);

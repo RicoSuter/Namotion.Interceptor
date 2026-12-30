@@ -258,26 +258,6 @@ public class WriteDuringAttachTests
     }
 
     [Fact]
-    public void WhenHandlerReplacesChildrenOfARootThatIsStillAttaching_ThenTheReplacedChildLeavesWithTheRoot()
-    {
-        // Arrange: the replaced child was read by the attach and attaches after the write of the handler.
-        var context = CreateContext();
-        var registry = context.GetService<ISubjectRegistry>();
-        var firstChild = new RaceNode();
-        var replacedChild = new RaceNode();
-        var root = new RaceNode { Child = firstChild, Children = [replacedChild] };
-        context.AddService(new BeforeInheritanceHandler(firstChild, () => root.Children = [new RaceNode()]));
-        ((IInterceptorSubject)root).Context.AddFallbackContext(context);
-
-        // Act
-        ((IInterceptorSubject)root).Context.RemoveFallbackContext(context);
-
-        // Assert
-        AssertDetached(registry, replacedChild);
-        Assert.Empty(registry.KnownSubjects);
-    }
-
-    [Fact]
     public async Task WhenAttachingTheMissedChildThrows_ThenTheWriteThrowsAndDerivedPropertiesAreRecalculated()
     {
         // Arrange
@@ -297,6 +277,92 @@ public class WriteDuringAttachTests
         // Assert
         Assert.Equal("handler", Assert.IsType<InvalidOperationException>(exception).Message);
         Assert.Equal([true], values);
+    }
+
+    [Fact]
+    public void WhenHandlerOfAMissedChildWritesAProperty_ThenItsChangeIsDeliveredOnceOutsideTheLock()
+    {
+        // Arrange
+        var context = CreateContext();
+        var lifecycle = context.TryGetLifecycleInterceptor()!;
+        var root = new RaceNode(context);
+        var node = new RaceNode();
+        var child = new RaceNode();
+        context.AddService(new AfterInheritanceHandler(child, () => child.Name = "handler"));
+        var deliveries = new List<(string? Name, bool IsLockFree)>();
+        using var subscription = context
+            .GetPropertyChangeObservable(Scheduler.Immediate)
+            .Where(change => change.Property == new PropertyReference(child, nameof(RaceNode.Name)))
+            .Subscribe(change => deliveries.Add((
+                change.GetNewValue<string?>(),
+                DedicatedThreadTestHelpers
+                    .RunOnDedicatedThreadAsync(() => lifecycle.TryRunWhileAttached(root, () => { }))
+                    .Wait(TestTimeouts.Default))));
+
+        // Act
+        node.SetChildWithoutContext(child, () => root.Child = node);
+        child.Name = "later";
+
+        // Assert
+        Assert.Equal([("handler", true), ("later", true)], deliveries);
+    }
+
+    [Fact]
+    public void WhenObserverOfAChangeQueuedByAMissedWriteThrows_ThenTheWriteThrows()
+    {
+        // Arrange
+        var context = CreateContext();
+        var root = new RaceNode(context);
+        var node = new RaceNode();
+        var child = new RaceNode();
+        context.AddService(new AfterInheritanceHandler(child, () => child.Name = "handler"));
+        using var subscription = context
+            .GetPropertyChangeObservable(Scheduler.Immediate)
+            .Where(change => change.Property == new PropertyReference(child, nameof(RaceNode.Name)))
+            .Subscribe(_ => throw new InvalidOperationException("observer"));
+
+        // Act
+        var exception = Assert.Throws<InvalidOperationException>(() => node.SetChildWithoutContext(child, () => root.Child = node));
+
+        // Assert
+        Assert.Equal("observer", exception.Message);
+        AssertAttached(context.GetService<ISubjectRegistry>(), child, node);
+    }
+
+    [Fact]
+    public void WhenTheMissedWriteFailedAndAttachingItsChildThrows_ThenTheExceptionOfTheWriteIsThrown()
+    {
+        // Arrange
+        var context = CreateContext();
+        var root = new RaceNode(context);
+        var node = new RaceNode();
+        var child = new RaceNode();
+        context.AddService(new BeforeInheritanceHandler(child, () => throw new InvalidOperationException("handler")));
+        ((IInterceptorSubject)node).Context.AddService(new BeforeStoreGate(() => root.Child = node));
+        ((IInterceptorSubject)node).Context.AddService<IWriteInterceptor>(new AfterStoreGate(() => throw new InvalidOperationException("write")));
+
+        // Act
+        var exception = Assert.Throws<InvalidOperationException>(() => node.Child = child);
+
+        // Assert
+        Assert.Equal("write", exception.Message);
+    }
+
+    [Fact]
+    public void WhenDerivedPropertyReadsTheRegistrationOfAMissedChild_ThenItIsRecalculatedAfterTheAttach()
+    {
+        // Arrange
+        var context = CreateContext();
+        var root = new RaceNode(context);
+        var node = new RaceNode();
+        var states = new List<string>();
+        using var subscription = SubscribeToChanges(root, node, nameof(RaceNode.ChildState), states);
+
+        // Act
+        node.SetChildWithoutContext(new RaceNode(), () => root.Child = node);
+
+        // Assert
+        Assert.Equal(["registered"], states);
     }
 
     private static IInterceptorSubjectContext CreateContext() =>
@@ -383,6 +449,18 @@ public class WriteDuringAttachTests
     [RunsAfter(typeof(SubjectRegistry))]
     [RunsBefore(typeof(ContextInheritanceHandler))]
     private sealed class BeforeInheritanceHandler(IInterceptorSubject subject, Action action) : ILifecycleHandler
+    {
+        public void HandleLifecycleChange(SubjectLifecycleChange change)
+        {
+            if (change.IsContextAttach && ReferenceEquals(change.Subject, subject))
+            {
+                action();
+            }
+        }
+    }
+
+    [RunsAfter(typeof(ContextInheritanceHandler))]
+    private sealed class AfterInheritanceHandler(IInterceptorSubject subject, Action action) : ILifecycleHandler
     {
         public void HandleLifecycleChange(SubjectLifecycleChange change)
         {

@@ -72,6 +72,34 @@ public class SubjectLifecycleAttachmentsTests
     }
 
     [Fact]
+    public void WhenHandlerRemovesARootFromItsOtherGraphAndFailsItsAttach_ThenItsDerivedPropertiesAreDetached()
+    {
+        // Arrange
+        var first = InterceptorSubjectContext.Create().WithFullPropertyTracking();
+        var second = InterceptorSubjectContext.Create().WithFullPropertyTracking();
+        var child = new Person();
+        var root = new Person(first) { Mother = child };
+        var fullName = new PropertyReference(root, nameof(Person.FullName)).TryGetDerivedPropertyData()!;
+        var wasAttached = fullName.IsAttached;
+        second.AddService<ILifecycleHandler>(new CallbackLifecycleHandler(change =>
+        {
+            if (change.Subject == child && change.IsContextAttach)
+            {
+                ((IInterceptorSubject)root).Context.RemoveFallbackContext(first);
+                throw new InvalidOperationException("handler");
+            }
+        }));
+
+        // Act
+        Assert.Throws<InvalidOperationException>(() => ((IInterceptorSubject)root).Context.AddFallbackContext(second));
+
+        // Assert
+        Assert.True(wasAttached);
+        Assert.False(SubjectLifecycleAttachments.IsAttached(root));
+        Assert.False(fullName.IsAttached);
+    }
+
+    [Fact]
     public void WhenARootIsAttachedAndDetachedAgainWhileItsChildrenAttach_ThenTheRootIsAttached()
     {
         // Arrange
