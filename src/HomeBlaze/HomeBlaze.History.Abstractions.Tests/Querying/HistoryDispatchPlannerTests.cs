@@ -11,8 +11,12 @@ public sealed class HistoryDispatchPlannerTests
 
     private static HistoryQuery TenMinuteQuery(
         int fromMinutes, int toMinutes, string aggregation = HistoryAggregations.Last) =>
-        new("/Sensor/Temperature", At(fromMinutes), At(toMinutes), TimeSpan.FromMinutes(10),
-            aggregation, MaxPoints: 100);
+        new("/Sensor/Temperature", At(fromMinutes), At(toMinutes))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = aggregation,
+            MaxPoints = 100
+        };
 
     private static IReadOnlyList<PlannedSegment> Plan(HistoryQuery query, params FakeHistoryStore[] stores) =>
         HistoryDispatchPlanner.PlanBucketed(
@@ -39,8 +43,12 @@ public sealed class HistoryDispatchPlannerTests
         // so the plan is many segments rather than one.
         var from = new DateTimeOffset(2026, 6, 22, 0, 0, 0, TimeSpan.Zero);
         var to = from.AddDays(1);
-        var query = new HistoryQuery(
-            "/Sensor/Temperature", from, to, TimeSpan.FromMinutes(1), HistoryAggregations.Last, maxPoints);
+        var query = new HistoryQuery("/Sensor/Temperature", from, to)
+        {
+            Bucket = TimeSpan.FromMinutes(1),
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = maxPoints
+        };
 
         var high = new FakeHistoryStore { Priority = 100, CoverageRanges = Alternating(from, to, offset: 0) };
         var low = new FakeHistoryStore { Priority = 50, CoverageRanges = Alternating(from, to, offset: 1) };

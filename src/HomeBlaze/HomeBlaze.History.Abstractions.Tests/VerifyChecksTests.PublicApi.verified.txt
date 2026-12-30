@@ -123,7 +123,7 @@ namespace HomeBlaze.History.Abstractions
     }
     public class HistoryQuery : System.IEquatable<HomeBlaze.History.Abstractions.HistoryQuery>
     {
-        public HistoryQuery(string PropertyPath, System.DateTimeOffset From, System.DateTimeOffset To, HomeBlaze.History.Abstractions.HistoryBucket? Bucket = default, string Aggregation = "Last", int MaxPoints = 10000, HomeBlaze.History.Abstractions.HistoryPoint? CarrySeed = null) { }
+        public HistoryQuery(string PropertyPath, System.DateTimeOffset From, System.DateTimeOffset To) { }
         public string Aggregation { get; init; }
         public HomeBlaze.History.Abstractions.HistoryBucket? Bucket { get; init; }
         public HomeBlaze.History.Abstractions.HistoryPoint? CarrySeed { get; init; }
@@ -146,7 +146,6 @@ namespace HomeBlaze.History.Abstractions
         public static System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> GetHistoryStores(this Namotion.Interceptor.Registry.Abstractions.ISubjectRegistry registry) { }
         public static System.Threading.Tasks.Task<HomeBlaze.History.Abstractions.HistoryPoint?> GetValueAtAsync(this System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> stores, string propertyPath, System.DateTimeOffset asOf, System.Threading.CancellationToken cancellationToken) { }
         public static System.Threading.Tasks.Task<HomeBlaze.History.Abstractions.HistorySeries> QueryHistoryAsync(this System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> stores, HomeBlaze.History.Abstractions.HistoryQuery query, System.Threading.CancellationToken cancellationToken) { }
-        public static System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HomeBlaze.History.Abstractions.HistorySeries>> QueryHistoryAsync(this System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> stores, System.Collections.Generic.IReadOnlyList<string> propertyPaths, System.DateTimeOffset from, System.DateTimeOffset to, HomeBlaze.History.Abstractions.HistoryBucket? bucket, string aggregation, int maxPoints, System.Threading.CancellationToken cancellationToken) { }
     }
     public interface IHistoryRecorder
     {

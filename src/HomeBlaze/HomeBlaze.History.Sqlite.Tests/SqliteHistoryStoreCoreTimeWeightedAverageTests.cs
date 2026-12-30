@@ -27,8 +27,13 @@ public sealed class SqliteHistoryStoreCoreTimeWeightedAverageTests : IDisposable
     }
 
     private static HistoryQuery Twa(int fromSecond, int toSecond, HistoryPoint? carrySeed = null) =>
-        new("/a/Value", Base.AddSeconds(fromSecond), Base.AddSeconds(toSecond), Bucket,
-            HistoryAggregations.TimeWeightedAverage, MaxPoints: 1000, CarrySeed: carrySeed);
+        new("/a/Value", Base.AddSeconds(fromSecond), Base.AddSeconds(toSecond))
+        {
+            Bucket = Bucket,
+            Aggregation = HistoryAggregations.TimeWeightedAverage,
+            MaxPoints = 1000,
+            CarrySeed = carrySeed
+        };
 
     public void Dispose()
     {
@@ -147,8 +152,12 @@ public sealed class SqliteHistoryStoreCoreTimeWeightedAverageTests : IDisposable
         await core.FlushAsync(CancellationToken.None);
 
         // Act
-        var point = core.Query(new HistoryQuery("/new/Value", Base, Base.AddSeconds(10), Bucket,
-            HistoryAggregations.TimeWeightedAverage, MaxPoints: 1000)).Points.Single();
+        var point = core.Query(new HistoryQuery("/new/Value", Base, Base.AddSeconds(10))
+        {
+            Bucket = Bucket,
+            Aggregation = HistoryAggregations.TimeWeightedAverage,
+            MaxPoints = 1000
+        }).Points.Single();
 
         // Assert
         Assert.Equal(12d, point.Number!.Value, 6);
@@ -165,8 +174,12 @@ public sealed class SqliteHistoryStoreCoreTimeWeightedAverageTests : IDisposable
         await core.FlushAsync(CancellationToken.None);
 
         // Act
-        var series = core.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(50), Bucket,
-            HistoryAggregations.TimeWeightedAverage, MaxPoints: 2));
+        var series = core.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(50))
+        {
+            Bucket = Bucket,
+            Aggregation = HistoryAggregations.TimeWeightedAverage,
+            MaxPoints = 2
+        });
 
         // Assert
         Assert.True(series.IsTruncated);
@@ -197,8 +210,12 @@ public sealed class SqliteHistoryStoreCoreTimeWeightedAverageTests : IDisposable
         await core.FlushAsync(CancellationToken.None);
 
         // Act - one TWA point per day, each equal to that day's held value (10..23).
-        var series = core.Query(new HistoryQuery("/a/Value", dayStart, dayStart.AddDays(dayCount), dayBucket,
-            HistoryAggregations.TimeWeightedAverage, MaxPoints: 1000));
+        var series = core.Query(new HistoryQuery("/a/Value", dayStart, dayStart.AddDays(dayCount))
+        {
+            Bucket = dayBucket,
+            Aggregation = HistoryAggregations.TimeWeightedAverage,
+            MaxPoints = 1000
+        });
 
         // Assert
         Assert.Equal(
@@ -225,8 +242,12 @@ public sealed class SqliteHistoryStoreCoreTimeWeightedAverageTests : IDisposable
         await core.FlushAsync(CancellationToken.None);
 
         // Act
-        var point = core.Query(new HistoryQuery("/a/Value", from, to, bucket,
-            HistoryAggregations.TimeWeightedAverage, MaxPoints: 1000)).Points.Single();
+        var point = core.Query(new HistoryQuery("/a/Value", from, to)
+        {
+            Bucket = bucket,
+            Aggregation = HistoryAggregations.TimeWeightedAverage,
+            MaxPoints = 1000
+        }).Points.Single();
 
         // Assert - the scan holds A from bucketStart and B from Monday, each up to the next event or
         // the bucket end: 10 over [Sun,Mon)=1 day, 30 over [Mon,Wed)=2 days: TWA = (10*1 + 30*2) / 3 = 70/3.

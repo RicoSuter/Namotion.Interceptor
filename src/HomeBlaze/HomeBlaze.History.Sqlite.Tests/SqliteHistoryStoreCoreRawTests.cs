@@ -105,7 +105,7 @@ public sealed class SqliteHistoryStoreCoreRawTests : IDisposable
         await core.FlushAsync(CancellationToken.None);
 
         // Act
-        var series = core.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(100), MaxPoints: 2));
+        var series = core.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(100)) { MaxPoints = 2 });
 
         // Assert
         Assert.True(series.IsTruncated);

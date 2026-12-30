@@ -37,6 +37,8 @@ New capabilities are added as new interfaces, not changes to existing ones. A pl
 
 An abstractions package holds contracts, the helpers that read them (the metadata, paths and history of properties, also paths relative to a page) and small helpers that device libraries share, such as `AtomicFile`. Formatting for display and editing belong to the host.
 
+A new option of an existing record or class is an init property, and a new variant of a method is an overload. A further parameter of a constructor or method, also an optional one, breaks every compiled plugin that calls it.
+
 A new value of an enum is added at the end, and the number of an existing value never changes. A compiled plugin holds the numbers, so a value that is inserted in the middle silently gives an old plugin another meaning, which the check at load does not find.
 
 ## Plugin Compatibility [Implemented]
