@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.RtspCameras.Onvif;
 using Namotion.Devices.RtspCameras.Tests.Testing;
 using Namotion.Interceptor.Testing;
@@ -57,13 +58,36 @@ public class RtspCameraSetupTests
         Assert.Equal($"The camera at 127.0.0.1:{server.Port} {problem}", failure.Message);
     }
 
+    [Fact]
+    public async Task WhenManySlowAnswersTakeTooLong_ThenReadingEndsAfter30Seconds()
+    {
+        // Arrange
+        var timeProvider = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var server = new TestOnvifServer
+        {
+            Profiles = [.. Enumerable.Range(1, 10).Select(index => Profile($"stream{index}", "H264", 640, 360))],
+            AnswerInstead = _ =>
+            {
+                timeProvider.Advance(TimeSpan.FromSeconds(8)); // Less than one answer may take
+                return null;
+            }
+        };
+
+        // Act
+        var failure = await Assert.ThrowsAsync<CameraException>(() => ReadAsync(server, timeProvider));
+
+        // Assert
+        Assert.Equal($"The camera at 127.0.0.1:{server.Port} took longer than 30 seconds to answer.", failure.Message);
+        Assert.Equal(["GetCapabilities", "GetProfiles", "GetStreamUri", "GetStreamUri"], server.ReceivedRequests.Select(request => request.Action));
+    }
+
     private static TestOnvifServer CreateServer(params TestOnvifServer.Profile[] profiles) =>
         new() { Username = "viewer", Password = "correct-horse-battery", Profiles = profiles };
 
     private static TestOnvifServer.Profile Profile(string name, string? codec, int width, int height) =>
         new(name, codec, width, height, $"rtsp://127.0.0.2:554/{name}");
 
-    private static Task<RtspCameraStreams> ReadAsync(TestOnvifServer server) =>
-        RtspCameraSetup.ReadStreamsAsync("127.0.0.1", server.Port, server.Username, server.Password, CancellationToken.None)
+    private static Task<RtspCameraStreams> ReadAsync(TestOnvifServer server, TimeProvider? timeProvider = null) =>
+        RtspCameraSetup.ReadStreamsAsync("127.0.0.1", server.Port, server.Username, server.Password, timeProvider ?? TimeProvider.System, CancellationToken.None)
             .WaitAsync(TestTimeouts.Default);
 }
