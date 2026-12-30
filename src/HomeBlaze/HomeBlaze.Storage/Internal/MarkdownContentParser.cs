@@ -815,20 +815,16 @@ public sealed partial class MarkdownContentParser
         /// <summary>Records that this parse applied configuration to the subject.</summary>
         public void AddAppliedSubject(IInterceptorSubject subject) => (_appliedSubjects ??= []).Add(subject);
 
-        /// <summary>The text of the page that this parse reads.</summary>
-        public string Source => _source;
-
         /// <summary>
-        /// Gets where the lines of the block are in <see cref="Source"/>, from its head line to its last line. False
+        /// Gets the lines of the block as a part of the text of the page, from its head line to its last line. False
         /// on a page with a lone carriage return, whose line numbers are not the ones counted here.
         /// </summary>
-        public bool TryGetBlockSpan(MarkdownBlock block, out int start, out int length)
+        public bool TryGetBlockText(MarkdownBlock block, out ReadOnlyMemory<char> text)
         {
             _hasLoneCarriageReturn ??= MarkdownBlockWriter.HasLoneCarriageReturn(_source);
             if (_hasLoneCarriageReturn.Value)
             {
-                start = 0;
-                length = 0;
+                text = default;
                 return false;
             }
 
@@ -841,8 +837,7 @@ public sealed partial class MarkdownContentParser
                 }
             }
 
-            start = GetLineStart(block.Line);
-            length = GetLineStart(block.EndLine + 1) - start;
+            text = _source.AsMemory(GetLineStart(block.Line)..GetLineStart(block.EndLine + 1));
             return true;
         }
 
