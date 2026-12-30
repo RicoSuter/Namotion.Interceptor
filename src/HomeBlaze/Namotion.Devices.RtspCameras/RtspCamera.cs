@@ -351,57 +351,48 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
 
     private void OnVideoChanged(CameraStream stream, bool isStreaming, CameraException? failure)
     {
-        try
-        {
-            UpdateVideoState(stream, isStreaming, failure);
-        }
-        catch (Exception exception)
-        {
-            // Somebody who is told about the state failed, which must not end the video of the others.
-            _logger.LogError(exception, "The state of the camera could not be updated.");
-        }
-    }
-
-    private void UpdateVideoState(CameraStream stream, bool isStreaming, CameraException? failure)
-    {
         var isNewProblem = false;
-        lock (_lock)
-        {
-            if (!IsCurrent(stream))
+        UpdateState(
+            stream,
+            () =>
             {
-                return;
-            }
-
-            stream.IsStreaming = isStreaming;
-            IsStreaming = _fullStream!.IsStreaming || _lowStream!.IsStreaming;
-
-            // Closing the video when nobody watches is no attempt. The write above can have stopped the camera.
-            if ((isStreaming || failure is not null) && IsCurrent(stream))
-            {
-                isNewProblem = SetProblem(stream, failure?.Message);
-            }
-        }
-
+                stream.IsStreaming = isStreaming;
+                IsStreaming = _fullStream!.IsStreaming || _lowStream!.IsStreaming;
+            },
+            // Closing the video when nobody watches is no attempt.
+            () => isNewProblem = (isStreaming || failure is not null) && SetProblem(stream, failure?.Message));
         if (failure is not null && isNewProblem)
         {
             _logger.LogWarning(failure, "{Message}", failure.Message);
         }
     }
 
-    private void OnMotionChanged(CameraStream stream, bool? isMotion, string? problem)
-    {
-        lock (_lock)
-        {
-            if (IsCurrent(stream))
-            {
-                IsPresent = isMotion;
-            }
+    private void OnMotionChanged(CameraStream stream, bool? isMotion, string? problem) =>
+        UpdateState(stream, () => IsPresent = isMotion, () => MotionStatusMessage = problem);
 
-            // The write above can have stopped the camera.
-            if (IsCurrent(stream))
+    /// <summary>
+    /// Writes the state one after the other, as long as the stream belongs to the applied configuration, because each write can
+    /// stop the camera. Does not throw.
+    /// </summary>
+    private void UpdateState(CameraStream stream, params ReadOnlySpan<Action> writes)
+    {
+        try
+        {
+            lock (_lock)
             {
-                MotionStatusMessage = problem;
+                foreach (var write in writes)
+                {
+                    if (IsCurrent(stream))
+                    {
+                        write();
+                    }
+                }
             }
+        }
+        catch (Exception exception)
+        {
+            // Somebody who is told about the state failed, which must not end the video of the others or the reading.
+            _logger.LogError(exception, "The state of the camera could not be updated.");
         }
     }
 

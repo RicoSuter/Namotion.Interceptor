@@ -11,7 +11,7 @@ namespace Namotion.Devices.RtspCameras;
 /// <param name="logger">Gets each new problem once.</param>
 /// <param name="onChanged">
 /// Called one call after the other after each answer: with whether there is motion, or with null and the problem when it is not
-/// known. Can also be called right after <paramref name="stopping"/> is canceled.
+/// known. Can also be called right after <paramref name="stopping"/> is canceled. Must not throw.
 /// </param>
 /// <param name="stopping">Ends the running request and the subscription.</param>
 internal sealed class MotionReader(
@@ -36,7 +36,7 @@ internal sealed class MotionReader(
     {
         if (client is null)
         {
-            Report(null, OnvifClient.InvalidPortMessage);
+            onChanged(null, OnvifClient.InvalidPortMessage);
             return;
         }
 
@@ -76,7 +76,7 @@ internal sealed class MotionReader(
             while (!stopping.IsCancellationRequested)
             {
                 var askedAt = timeProvider.GetTimestamp();
-                Report(await events.PullAsync(waitTime, stopping).ConfigureAwait(false), null);
+                onChanged(await events.PullAsync(waitTime, stopping).ConfigureAwait(false), null);
                 waitTime = WaitTime;
 
                 var rest = RequestInterval - timeProvider.GetElapsedTime(askedAt);
@@ -124,24 +124,11 @@ internal sealed class MotionReader(
 
     private void ReportFailure(CameraException failure)
     {
-        Report(null, failure.Message);
+        onChanged(null, failure.Message);
         if (failure.Message != _loggedProblem)
         {
             _loggedProblem = failure.Message;
             logger.LogWarning(failure, "{Message}", failure.Message);
-        }
-    }
-
-    private void Report(bool? isMotion, string? problem)
-    {
-        try
-        {
-            onChanged(isMotion, problem);
-        }
-        catch (Exception exception)
-        {
-            // Somebody who is told about the state failed, which must not end the reading.
-            logger.LogError(exception, "The state of the camera could not be updated.");
         }
     }
 }
