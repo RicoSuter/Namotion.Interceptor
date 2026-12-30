@@ -184,7 +184,7 @@ public partial class ZWaveHub
             if (eventArgs.Node.LinkStatistics is { } statistics &&
                 Devices.TryGetValue(eventArgs.Node.Id, out var device))
             {
-                device.ApplyLinkStatistics(statistics);
+                device.Link?.Apply(statistics);
             }
         }
     }

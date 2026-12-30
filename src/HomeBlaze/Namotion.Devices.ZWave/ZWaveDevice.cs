@@ -482,9 +482,6 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
 
     internal void ApplyFacts(ZWaveNodeFacts facts) => _facts = facts;
 
-    /// <summary>Takes the link statistics of the node of the current connection.</summary>
-    internal void ApplyLinkStatistics(ZWaveLinkStatistics statistics) => Link?.Apply(statistics);
-
     /// <summary>Takes whether the node's lifeline contains the controller, null when it is unknown.</summary>
     internal void ApplyLifeline(bool? isControllerInLifeline)
     {

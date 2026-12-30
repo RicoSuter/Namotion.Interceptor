@@ -73,7 +73,8 @@ public partial class ZWaveHub : IPairingController
 
     [Derived]
     [PropertyAttribute("ReadAllLinkDiagnostics", KnownAttributes.IsEnabled)]
-    public bool ReadAllLinkDiagnostics_IsEnabled => IsConnected && HasLink();
+    // Follows the connection, not the configured flag, which a change applies only at the reconnect.
+    public bool ReadAllLinkDiagnostics_IsEnabled => IsConnected && Devices.Values.Any(static device => device.Link is not null);
 
     /// <summary>Gets or sets the connected controller, or null; tracked, unlike <see cref="Controller"/>, for the derived properties.</summary>
     internal partial ZWaveController? OperationController { get; set; }
@@ -170,9 +171,6 @@ public partial class ZWaveHub : IPairingController
 
         return (await Task.WhenAll(reads)).Contains(true);
     }
-
-    // Follows the connection, not the configured flag, which a change applies only at the reconnect.
-    private bool HasLink() => Devices.Values.Any(static device => device.Link is not null);
 
     private void OnNetworkManagementStateChanged(object? sender, EventArgs eventArgs) => Operations.RefreshState();
 }
