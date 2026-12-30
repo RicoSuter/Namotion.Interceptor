@@ -562,24 +562,6 @@ public class RtspCameraMovementTests
     }
 
     [Fact]
-    public async Task WhenLoginIsWrong_ThenTheMessageSaysSoWithoutTheLoginAndItIsTriedOnce()
-    {
-        // Arrange
-        await using var server = CreateServer(Profile("main", Everything));
-        var camera = CreateCamera(server.Port);
-        camera.Password = "wrong-password";
-        await camera.StartAsync(CancellationToken.None);
-
-        // Act
-        var failure = await Assert.ThrowsAsync<CameraException>(() => MoveAsync(camera, 1, 0, 0));
-
-        // Assert
-        Assert.Equal(GetMessage(server, "refused the login."), failure.Message);
-        Assert.All([Username, "wrong-password", "stream1"], secret => Assert.DoesNotContain(secret, failure.ToString(), StringComparison.Ordinal));
-        Assert.Equal(["GetSystemDateAndTime", "GetCapabilities"], server.ReceivedRequests.Select(request => request.Action));
-    }
-
-    [Fact]
     public async Task WhenLoginIsRefused_ThenItIsTriedAgainOnlyAfterOneMinute()
     {
         // Arrange
@@ -605,6 +587,7 @@ public class RtspCameraMovementTests
 
         // Assert
         Assert.All(failures, failure => Assert.Equal(GetMessage(server, "refused the login."), failure.Message));
+        Assert.All([Username, "wrong-password", "stream1"], secret => Assert.DoesNotContain(secret, failures[0].ToString(), StringComparison.Ordinal));
         Assert.Equal((1, 2), (countBefore, CountRequests(server, "GetCapabilities")));
     }
 
