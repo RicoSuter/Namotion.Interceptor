@@ -262,6 +262,14 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
             {
                 using var suspension = SubjectLifecycleAttachments.SuspendDerivedRecording();
                 _lastProcessedValuesVersion++;
+
+                // A root whose children still attach: attached first, so that the handlers that already know it as the
+                // parent of a child see it leave.
+                if (!_attachedSubjects.ContainsKey(subject) && SubjectLifecycleAttachments.Contains(subject, this))
+                {
+                    AttachToContext(subject, subject.Context);
+                }
+
                 TakeSubjectsInProperties(subject, collectedSubjects);
 
                 foreach (var child in collectedSubjects)

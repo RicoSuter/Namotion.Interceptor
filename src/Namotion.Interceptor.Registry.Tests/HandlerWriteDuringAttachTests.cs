@@ -356,8 +356,8 @@ public class HandlerWriteDuringAttachTests
         _context.OnAttach(second, isAfterInheritance: true, () => root.Child = last);
         _context.OnAttach(first, isAfterInheritance: true, () =>
         {
-            root.Child = second;
             Detach(root);
+            root.Child = second;
             Attach(root);
         });
 
@@ -490,6 +490,29 @@ public class HandlerWriteDuringAttachTests
         // Assert
         Assert.Empty(_context.GetService<ISubjectRegistry>().KnownSubjects);
         Assert.Equal(0, first.GetReferenceCount());
+    }
+
+    [Fact]
+    public void WhenHandlerRemovesTheContextOfARootWhileItsChildrenAttach_ThenTheRegistryIsEmpty()
+    {
+        // Arrange
+        var root = new RaceNode { Child = new RaceNode(), Children = [new RaceNode()] };
+        var isRemoved = false;
+        _context.GetService<LifecycleInterceptor>().SubjectAttached += _ =>
+        {
+            if (!isRemoved)
+            {
+                isRemoved = true;
+                Detach(root);
+            }
+        };
+
+        // Act
+        Attach(root);
+
+        // Assert
+        Assert.True(isRemoved);
+        AssertKnown();
     }
 
     private void Attach(RaceNode root) => ((IInterceptorSubject)root).Context.AddFallbackContext(_context);

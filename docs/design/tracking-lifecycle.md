@@ -315,7 +315,7 @@ Pinned by `RegistryHandlerOrderTests`, and for the derived-getter path by `Regis
 After all concurrent `WriteProperty` / `DetachFromProperty` / `AttachSubjectToContext` / `DetachSubjectFromContext` operations complete:
 
 1. **Reachable → Registered**: Every subject reachable from the root through intercepted properties is in `_attachedSubjects`. Properties that are not intercepted, such as non-partial `[Derived]` getters, never attach the subjects they return, so they do not make a subject reachable.
-2. **Not reachable → Not registered**: Every subject NOT reachable from the root through intercepted properties is NOT in `_attachedSubjects`. A known limitation: a root that a handler of its child releases, or whose attach throws, stays in the registry when that child registered it, until the root is attached and detached again
+2. **Not reachable → Not registered**: Every subject NOT reachable from the root through intercepted properties is NOT in `_attachedSubjects`. A root whose context a handler of its child removes is attached first and then detached as usual, so that every handler that knows it already as the parent of that child sees it leave. A known limitation: a root whose attach throws stays in the registry when a child registered it, until the root is attached and detached again
 3. **`_lastProcessedValues` matches attachment state**: For every attached subject, `_lastProcessedValues` entries exist for all structural properties that have been written or seeded
 4. **No dangling entries**: No `_lastProcessedValues` entries exist for detached subjects. A root whose attach threw keeps its entries until it is removed from the context
 
