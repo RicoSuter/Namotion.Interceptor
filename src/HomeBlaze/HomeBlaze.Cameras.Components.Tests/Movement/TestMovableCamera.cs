@@ -17,9 +17,6 @@ public partial class TestMovableCamera : IImageProvider, ICameraMovementControll
     /// <summary>The speeds of each move, and "Stop" for each stop.</summary>
     public List<string> Calls { get; } = [];
 
-    /// <summary>What a move waits for before the camera answers it.</summary>
-    public Task Answering { get; set; } = Task.CompletedTask;
-
     /// <summary>What a call throws, or null.</summary>
     public Exception? Failure { get; set; }
 
@@ -31,12 +28,8 @@ public partial class TestMovableCamera : IImageProvider, ICameraMovementControll
         return Capabilities.Task.WaitAsync(cancellationToken);
     }
 
-    public async Task MoveAsync(decimal pan, decimal tilt, decimal zoom, CancellationToken cancellationToken)
-    {
-        var recorded = Record(string.Create(CultureInfo.InvariantCulture, $"{pan} {tilt} {zoom}"));
-        await Answering;
-        await recorded;
-    }
+    public Task MoveAsync(decimal pan, decimal tilt, decimal zoom, CancellationToken cancellationToken) =>
+        Record(string.Create(CultureInfo.InvariantCulture, $"{pan} {tilt} {zoom}"));
 
     public Task StopMovementAsync(CancellationToken cancellationToken) => Record("Stop");
 

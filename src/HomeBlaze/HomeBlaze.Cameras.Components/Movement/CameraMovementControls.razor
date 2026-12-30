@@ -3,7 +3,6 @@
    move of a held button, so a browser that is gone moves nothing. *@
 @implements IAsyncDisposable
 @inject IJSRuntime JavaScript
-@inject TimeProvider TimeProvider
 @inject ILogger<CameraMovementControls> Logger
 
 <div @ref="_container" class="camera-movement" data-testid="camera-movement">
@@ -49,9 +48,6 @@
     // Half the speed of the camera, at which a short press still moves it only a little.
     private const decimal Speed = 0.5m;
 
-    // After this time the camera ends a move by itself.
-    private static readonly TimeSpan MoveDuration = TimeSpan.FromSeconds(2);
-
     private readonly CancellationTokenSource _lifetime = new();
     private ElementReference _container;
     private DotNetObjectReference<CameraMovementControls>? _reference;
@@ -59,10 +55,7 @@
     private IJSObjectReference? _script;
     private CameraMovementCapabilities? _capabilities;
     private string? _error;
-
-    // Until when the camera can move because of the latest move that was not followed by a stop, unlimited until it has answered.
-    private DateTimeOffset _movingUntil;
-    private int _latestMove;
+    private bool _isMoving;
 
     /// <summary>The camera, which must stay the same.</summary>
     [Parameter, EditorRequired]
@@ -78,8 +71,7 @@
             return false;
         }
 
-        var move = ++_latestMove;
-        _movingUntil = DateTimeOffset.MaxValue;
+        _isMoving = true;
         ShowError(null);
         (decimal Pan, decimal Tilt, decimal Zoom) speed = direction switch
         {
@@ -102,21 +94,13 @@
             ShowError(exception.Message);
             return false;
         }
-        finally
-        {
-            // Also after a failure, because the camera can have received the move.
-            if (move == _latestMove && _movingUntil == DateTimeOffset.MaxValue)
-            {
-                _movingUntil = TimeProvider.GetUtcNow() + MoveDuration;
-            }
-        }
     }
 
     /// <summary>Called by the script once after each press, however it ended.</summary>
     [JSInvokable]
     public async Task StopAsync()
     {
-        _movingUntil = default;
+        _isMoving = false;
         try
         {
             await Controller.StopMovementAsync(CancellationToken.None);
@@ -198,9 +182,8 @@
         await _lifetime.CancelAsync();
         _lifetime.Dispose();
 
-        // First and without the browser, which may be gone. Only while the last move can still run, because the stop for it can have
-        // been lost with the connection long ago, and by now another person can be moving the camera.
-        var stopping = TimeProvider.GetUtcNow() < _movingUntil ? StopAsync() : Task.CompletedTask;
+        // First and without the browser, which may be gone.
+        var stopping = _isMoving ? StopAsync() : Task.CompletedTask;
         try
         {
             await ReleaseAsync(_script);

@@ -157,7 +157,6 @@ public class CameraMovementTests : IAsyncLifetime
     [InlineData("the pointer leaves the button")]
     [InlineData("the window loses the focus")]
     [InlineData("the page goes to the background")]
-    [InlineData("the button disappears")]
     [InlineData("the main mouse button is released before another one")]
     [InlineData("another page opens")]
     [InlineData("Escape closes the dialog")]
@@ -166,14 +165,7 @@ public class CameraMovementTests : IAsyncLifetime
         // Arrange
         var dialog = await OpenDialogAsync();
         var page = dialog.Page;
-        var button = Button(dialog, "Pan right");
-        if (reason == "the button disappears")
-        {
-            // As in Safari, which gives a clicked button no focus that it could lose.
-            await button.EvaluateAsync("button => button.addEventListener('mousedown', event => event.preventDefault())");
-        }
-
-        await HoldWithMouseAsync(button);
+        await HoldWithMouseAsync(Button(dialog, "Pan right"));
         await WaitForMovesAsync(1);
 
         // Act
@@ -183,7 +175,6 @@ public class CameraMovementTests : IAsyncLifetime
             "the window loses the focus" => page.EvaluateAsync("() => window.dispatchEvent(new Event('blur'))"),
             "the page goes to the background" => page.EvaluateAsync(
                 "() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }"),
-            "the button disappears" => button.EvaluateAsync("button => button.remove()"),
             "the main mouse button is released before another one" => ReleaseMainButtonFirstAsync(),
             "another page opens" => page.EvaluateAsync("() => Blazor.navigateTo('/pages/Demo/Anchors.md')"),
             "Escape closes the dialog" => page.Keyboard.PressAsync("Escape"),
@@ -313,6 +304,31 @@ public class CameraMovementTests : IAsyncLifetime
         await ExpectNoFurtherMoveAsync();
     }
 
+    [Fact]
+    public async Task WhenTheKeyThatMovedTheFocusIsReleasedDuringAPress_ThenThePressGoesOn()
+    {
+        // Arrange
+        var dialog = await OpenDialogAsync();
+        var keyboard = dialog.Page.Keyboard;
+        await Button(dialog, "Tilt up").FocusAsync();
+
+        // Act
+        await keyboard.DownAsync("Tab");
+        await keyboard.DownAsync("Space");
+        await WaitForMovesAsync(1);
+        await keyboard.UpAsync("Tab");
+
+        // Assert
+        await WaitForMovesAsync(3);
+        Assert.DoesNotContain(Stop, GetMovements());
+
+        // Act
+        await keyboard.UpAsync("Space");
+
+        // Assert
+        await WaitForStopAsync();
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -404,30 +420,6 @@ public class CameraMovementTests : IAsyncLifetime
         // Assert
         await WaitForStopAsync();
         Assert.Equal([Move, Stop], GetMovements());
-    }
-
-    [Fact]
-    public async Task WhenNoAnswerArrives_ThenThePressEndsAfterTheTimeThatACameraHasForIt()
-    {
-        // Arrange: the clock of the page goes on by itself and can be moved forward.
-        var dialog = await OpenDialogAsync();
-        var held = dialog.Locator("[data-held]");
-        _isSlow = true;
-        await dialog.Page.Clock.InstallAsync();
-
-        // Act
-        await HoldWithMouseAsync(Button(dialog, "Pan right"));
-        await WaitForMovesAsync(1);
-        await dialog.Page.Clock.FastForwardAsync(10_000);
-
-        // Assert
-        await Assertions.Expect(held).ToHaveCountAsync(1);
-
-        // Act
-        await dialog.Page.Clock.FastForwardAsync(5_000);
-
-        // Assert: not later, because the server gives up the camera by then and answers.
-        await Assertions.Expect(held).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
     }
 
     /// <summary>Opens the full screen dialog of a camera that can do everything, or what is given, and waits for its buttons.</summary>

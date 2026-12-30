@@ -1,10 +1,6 @@
 // The camera ends a move by itself after 2 seconds, in milliseconds.
 const repeatDelay = 1000;
 
-// An answer is lost when the connection to the server breaks before it arrives, and its promise then stays open. This is longer
-// than the 10 seconds that a camera has to answer, in milliseconds.
-const answerTimeout = 15000;
-
 // Moves the camera of CameraMovementControls while one of its buttons is held with the mouse, a finger or the keyboard, and
 // stops it once when that ends for any reason. Returns a handle with dispose(), after which the server stops the camera.
 export function watchButtons(container, server) {
@@ -23,14 +19,15 @@ export function watchButtons(container, server) {
         }
     };
 
-    // The next move waits for the answer to this one, so none queue up when the camera or the connection is slow.
+    // The next move waits for the answer to this one, so none queue up when the camera or the connection is slow. An answer that
+    // is lost with the connection never arrives, and no move follows.
     const move = async current => {
         const startedAt = performance.now();
         let isMoving = false;
         try {
-            isMoving = current.button.isConnected && await waitForAnswer(server.invokeMethodAsync('MoveAsync', current.button.dataset.direction));
+            isMoving = await server.invokeMethodAsync('MoveAsync', current.button.dataset.direction);
         } catch {
-            // The connection is broken or the camera takes too long.
+            // The server could not handle the call.
         }
 
         if (press !== current) {
@@ -81,8 +78,10 @@ export function watchButtons(container, server) {
         }
     });
 
+    const isPressKey = event => event.key === ' ' || event.key === 'Enter';
+
     on(window, 'keydown', event => {
-        const button = event.key === ' ' || event.key === 'Enter' ? findButton(event.target) : null;
+        const button = isPressKey(event) ? findButton(event.target) : null;
         if (button) {
             event.preventDefault();
         }
@@ -94,7 +93,14 @@ export function watchButtons(container, server) {
         }
     });
 
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'keyup']) {
+    // Not for every key, because the one that moved the focus to the button can be released after the press has started.
+    on(window, 'keyup', event => {
+        if (isPressKey(event)) {
+            end();
+        }
+    });
+
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
         on(window, type, end);
     }
 
@@ -119,16 +125,4 @@ export function watchButtons(container, server) {
             press = null;
         }
     };
-}
-
-async function waitForAnswer(answer) {
-    let timer;
-    try {
-        return await Promise.race([
-            answer,
-            new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('No answer')), answerTimeout); })
-        ]);
-    } finally {
-        clearTimeout(timer);
-    }
 }

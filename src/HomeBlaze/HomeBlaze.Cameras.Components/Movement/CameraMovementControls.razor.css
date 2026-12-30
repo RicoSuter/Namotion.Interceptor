@@ -75,7 +75,7 @@
     grid-area: down;
 }
 
-/* Set by the script during a press, until it is released or a move fails or gets no answer. */
+/* Set by the script during a press. */
 .camera-movement-button[data-held] {
     background: #fff;
     color: #000;
