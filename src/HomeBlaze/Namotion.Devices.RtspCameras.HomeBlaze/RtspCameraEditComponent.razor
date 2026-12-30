@@ -347,6 +347,11 @@
                 _readMessage = streams.Low is null
                     ? "The stream address comes from the camera, which names no other stream of this video in H.264."
                     : "The addresses below come from the camera.";
+                if (streams.Low is null && Normalize(_lowResolutionStreamUrl) is not null)
+                {
+                    _readMessage += " The low resolution address below was not changed.";
+                }
+
                 NotifyChanged();
             };
         },

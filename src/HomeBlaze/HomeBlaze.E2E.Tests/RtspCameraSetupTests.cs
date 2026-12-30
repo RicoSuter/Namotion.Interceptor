@@ -502,23 +502,25 @@ public class RtspCameraSetupTests
             (stored.Subject.StreamUrl, stored.Subject.LowResolutionStreamUrl, stored.Subject.OnvifPort));
     }
 
-    [Fact]
-    public async Task WhenCameraHasOnlyOneStream_ThenTheMessageSaysSoAndTheTypedLowResolutionAddressStays()
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("rtsp://127.0.0.1/typed-low", " The low resolution address below was not changed.")]
+    public async Task WhenCameraHasOnlyOneStream_ThenTheMessageSaysSoAndTheTypedLowResolutionAddressStays(string typed, string addition)
     {
         // Arrange
         await using var onvif = new TestOnvifServer { Profiles = [new("main", "H264", 640, 360, "rtsp://127.0.0.2/live")] };
         var page = await _fixture.CreatePageAsync();
         var dialog = await PickDiscoveredCameraAsync(page, onvif);
-        await LowResolutionStreamAddressField(dialog).FillAsync("rtsp://127.0.0.1/typed-low");
+        await LowResolutionStreamAddressField(dialog).FillAsync(typed);
 
         // Act
         await ReadButton(dialog).ClickAsync();
 
         // Assert
         await Assertions.Expect(dialog.GetByTestId("camera-addresses-read")).ToHaveTextAsync(
-            "The stream address comes from the camera, which names no other stream of this video in H.264. Select Test to see its picture.");
+            $"The stream address comes from the camera, which names no other stream of this video in H.264.{addition} Select Test to see its picture.");
         await Assertions.Expect(StreamAddressField(dialog)).ToHaveValueAsync("rtsp://127.0.0.1/live");
-        await Assertions.Expect(LowResolutionStreamAddressField(dialog)).ToHaveValueAsync("rtsp://127.0.0.1/typed-low");
+        await Assertions.Expect(LowResolutionStreamAddressField(dialog)).ToHaveValueAsync(typed);
     }
 
     [Fact]
