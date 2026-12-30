@@ -3,11 +3,13 @@ using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.Channels;
 using System.Xml.Linq;
 using HomeBlaze.Cameras.Abstractions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace Namotion.Devices.RtspCameras.Tests.Testing;
@@ -24,8 +26,11 @@ public sealed class TestOnvifServer : IAsyncDisposable
     private const string DevicePath = "/onvif/device_service";
     private const string MediaPath = "/onvif/media_service";
     private const string MovementPath = "/onvif/ptz_service";
+    private const string EventsPath = "/onvif/event_service";
+    private const string SubscriptionPath = "/event-1";
 
     private static readonly TimeSpan ClockTolerance = TimeSpan.FromSeconds(30);
+    private static readonly Answer WaitsForNotifications = new(HttpStatusCode.OK, []);
 
     private static readonly XNamespace Envelope = "http://www.w3.org/2003/05/soap-envelope";
     private static readonly XNamespace Security = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd";
@@ -33,24 +38,37 @@ public sealed class TestOnvifServer : IAsyncDisposable
     private static readonly XNamespace Device = "http://www.onvif.org/ver10/device/wsdl";
     private static readonly XNamespace Media = "http://www.onvif.org/ver10/media/wsdl";
     private static readonly XNamespace MovementService = "http://www.onvif.org/ver20/ptz/wsdl";
+    private static readonly XNamespace Events = "http://www.onvif.org/ver10/events/wsdl";
+    private static readonly XNamespace Notifications = "http://docs.oasis-open.org/wsn/b-2";
     private static readonly XNamespace Schema = "http://www.onvif.org/ver10/schema";
 
     private readonly WebApplication _application;
     private readonly TaskCompletionSource _stopping = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ConcurrentQueue<Request> _receivedRequests = new();
     private readonly ConcurrentDictionary<string, bool> _nonces = new();
+    private readonly Channel<string> _notifications = Channel.CreateUnbounded<string>();
+    private CancellationTokenSource _pulling = new(); // The request that waits for notifications
 
     public TestOnvifServer()
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
-        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0));
+        builder.WebHost.UseKestrelCore().ConfigureKestrel(options =>
+        {
+            options.Listen(IPAddress.Loopback, 0);
+            options.Listen(IPAddress.Loopback, 0);
+        });
         _application = builder.Build();
         _application.Run(AnswerAsync);
         _application.Start();
-        Port = new Uri(_application.Urls.Single()).Port;
+        var ports = _application.Urls.Select(url => new Uri(url).Port).ToList();
+        Port = ports[0];
+        SubscriptionPort = ports[1];
     }
 
     public int Port { get; }
+
+    /// <summary>The port in the address of a subscription, which is another one, as with some cameras.</summary>
+    public int SubscriptionPort { get; }
 
     public Uri DeviceAddress => new($"http://127.0.0.1:{Port}{DevicePath}");
 
@@ -72,6 +90,12 @@ public sealed class TestOnvifServer : IAsyncDisposable
 
     /// <summary>The address of the service for pan, tilt and zoom in the answer of the camera, empty for a camera without it.</summary>
     public string? MovementAddress { get; init; }
+
+    /// <summary>The address of the service for events in the answer of the camera, empty for a camera without it.</summary>
+    public string? EventsAddress { get; init; }
+
+    /// <summary>The address of a subscription in the answer of the camera.</summary>
+    public string? SubscriptionAddress { get; init; }
 
     /// <summary>What to answer to an action in place of the usual answer, or null for that.</summary>
     public Func<string, Answer?>? AnswerInstead { get; init; }
@@ -106,10 +130,28 @@ public sealed class TestOnvifServer : IAsyncDisposable
          <e:Reason><e:Text xml:lang="en">Refused</e:Text></e:Reason></e:Fault>
          """, status);
 
+    /// <summary>A notification about a topic, with one value and the rule that reports it.</summary>
+    public static string CreateNotification(string topic, string name, string value, string rule = "rule1", string operation = "Changed") =>
+        $"""
+         <n:NotificationMessage xmlns:n="{Notifications}" xmlns:tns1="http://www.onvif.org/ver10/topics" xmlns:t="{Schema}">
+         <n:Topic Dialect="http://www.onvif.org/ver10/tev/topicExpression/ConcreteSet">{topic}</n:Topic>
+         <n:Message><t:Message UtcTime="2026-01-01T00:00:00Z" PropertyOperation="{operation}">
+         <t:Source><t:SimpleItem Name="VideoSourceConfigurationToken" Value="source1"/><t:SimpleItem Name="Rule" Value="{rule}"/></t:Source>
+         <t:Data><t:SimpleItem Name="{name}" Value="{value}"/></t:Data>
+         </t:Message></n:Message></n:NotificationMessage>
+         """;
+
+    /// <summary>
+    /// Answers the request for notifications that waits, or the next one, with the given ones. Each request waits until this is
+    /// called, whatever time it names.
+    /// </summary>
+    public void Notify(params ReadOnlySpan<string> notifications) => _notifications.Writer.TryWrite(string.Concat(notifications));
+
     public async ValueTask DisposeAsync()
     {
         _stopping.TrySetResult();
-        await _application.StopAsync();
+        _notifications.Writer.Complete();
+        await _application.StopAsync(CancellationToken.None);
         await _application.DisposeAsync();
     }
 
@@ -117,9 +159,10 @@ public sealed class TestOnvifServer : IAsyncDisposable
     {
         using var reader = new StreamReader(context.Request.Body, Encoding.UTF8);
         var text = await reader.ReadToEndAsync(context.RequestAborted);
-        var path = context.Request.Path.ToString();
+        var url = new Uri(context.Request.GetEncodedUrl());
         var action = XDocument.Parse(text).Root!.Element(Envelope + "Body")!.Elements().Single();
-        _receivedRequests.Enqueue(new Request(path, action.Name.LocalName, context.Request.ContentType, text));
+        var pulling = action.Name == Events + "PullMessages" ? await StartPullingAsync() : CancellationToken.None;
+        _receivedRequests.Enqueue(new Request(url.AbsolutePath, action.Name.LocalName, context.Request.ContentType, text));
         if (action.Name.LocalName == Ignores)
         {
             await _stopping.Task;
@@ -132,7 +175,21 @@ public sealed class TestOnvifServer : IAsyncDisposable
             await AnswersAfter(action.Name.LocalName);
         }
 
-        var answer = AnswerInstead?.Invoke(action.Name.LocalName) ?? CreateAnswer(path, action);
+        var answer = AnswerInstead?.Invoke(action.Name.LocalName) ?? CreateAnswer(url, action);
+        if (ReferenceEquals(answer, WaitsForNotifications))
+        {
+            try
+            {
+                answer = CreateAnswer($"""<PullMessagesResponse xmlns="{Events}">{await _notifications.Reader.ReadAsync(pulling)}</PullMessagesResponse>""");
+            }
+            catch (Exception exception) when (exception is OperationCanceledException or ChannelClosedException)
+            {
+                // Notifications were asked for again, or the server is disposed.
+                context.Abort();
+                return;
+            }
+        }
+
         context.Response.StatusCode = (int)answer.Status;
         context.Response.ContentType = "application/soap+xml; charset=utf-8";
         context.Response.ContentLength = answer.Body.Length;
@@ -140,8 +197,20 @@ public sealed class TestOnvifServer : IAsyncDisposable
         await context.Response.Body.WriteAsync(answer.Body, context.RequestAborted);
     }
 
-    private Answer CreateAnswer(string path, XElement action)
+    /// <summary>
+    /// Ends the request that waits for notifications, because its client has usually left it, which can show here only later, and
+    /// it would take the next notifications.
+    /// </summary>
+    private async Task<CancellationToken> StartPullingAsync()
     {
+        var pulling = new CancellationTokenSource();
+        await Interlocked.Exchange(ref _pulling, pulling).CancelAsync();
+        return pulling.Token;
+    }
+
+    private Answer CreateAnswer(Uri url, XElement action)
+    {
+        var path = url.AbsolutePath;
         if (path == DevicePath && action.Name == Device + "GetSystemDateAndTime")
         {
             return CreateAnswer(CreateTime());
@@ -165,18 +234,34 @@ public sealed class TestOnvifServer : IAsyncDisposable
                 Profiles.Any(profile => profile.Movement is not null && profile.Token == action.Element(MovementService + "ProfileToken")?.Value)
                     ? CreateAnswer($"""<{name.LocalName}Response xmlns="{MovementService}"/>""")
                     : CreateFault("NoPTZProfile"),
+            (EventsPath, var name) when name == Events + "CreatePullPointSubscription" =>
+                CreateAnswer($"""<CreatePullPointSubscriptionResponse xmlns="{Events}"><SubscriptionReference><Address xmlns="http://www.w3.org/2005/08/addressing">{SubscriptionAddress ?? $"http://{AnnouncedHost}:{SubscriptionPort}{SubscriptionPath}?id=1"}</Address></SubscriptionReference></CreatePullPointSubscriptionResponse>"""),
+            (SubscriptionPath, var name) when url.Port == SubscriptionPort && url.Query == "?id=1" => CreateSubscriptionAnswer(name),
             _ => CreateFault("ActionNotSupported")
         };
+    }
+
+    private static Answer CreateSubscriptionAnswer(XName action)
+    {
+        if (action == Events + "PullMessages")
+        {
+            return WaitsForNotifications;
+        }
+
+        return action == Notifications + "Renew" || action == Notifications + "Unsubscribe"
+            ? CreateAnswer($"""<{action.LocalName}Response xmlns="{Notifications}"/>""")
+            : CreateFault("ActionNotSupported");
     }
 
     private string CreateCapabilities(string? category)
     {
         var media = $"""<Media xmlns="{Schema}"><XAddr>{MediaAddress ?? $"http://{AnnouncedHost}:{Port}{MediaPath}"}</XAddr></Media>""";
         var movement = $"""<PTZ xmlns="{Schema}"><XAddr>{MovementAddress ?? $"http://{AnnouncedHost}:{Port}{MovementPath}"}</XAddr></PTZ>""";
+        var events = $"""<Events xmlns="{Schema}"><XAddr>{EventsAddress ?? $"http://{AnnouncedHost}:{Port}{EventsPath}"}</XAddr></Events>""";
         return category switch
         {
             "Media" => media,
-            "All" => media + movement,
+            "All" => media + movement + events,
             _ => ""
         };
     }

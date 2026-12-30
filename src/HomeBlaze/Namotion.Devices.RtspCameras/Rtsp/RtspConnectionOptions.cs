@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Namotion.Devices.RtspCameras.Rtsp;
 
 /// <summary>Where a stream is and how to log in. The text form contains only the host and the port.</summary>
@@ -15,6 +17,15 @@ internal sealed record RtspConnectionOptions(Uri Url, string? Username, string? 
     private const int DefaultPort = 554;
 
     public int Port => Url.Port > 0 ? Url.Port : DefaultPort;
+
+    /// <summary>Returns false with a message for the user when the address is not valid, see <see cref="StreamAddress"/>.</summary>
+    public static bool TryCreate(
+        string? streamUrl, string? username, string? password, RtspAuthentication authentication,
+        [NotNullWhen(true)] out RtspConnectionOptions? options, [NotNullWhen(false)] out string? error)
+    {
+        options = StreamAddress.TryParse(streamUrl, out var url, out error) ? new RtspConnectionOptions(url, username, password, authentication) : null;
+        return options is not null;
+    }
 
     public override string ToString() => $"{Url.Host}:{Port}";
 
