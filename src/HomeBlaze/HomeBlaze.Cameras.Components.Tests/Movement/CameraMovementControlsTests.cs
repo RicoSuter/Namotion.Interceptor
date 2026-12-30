@@ -4,6 +4,7 @@ using HomeBlaze.Cameras.Components.Movement;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.JSInterop;
 using Namotion.Devices.RtspCameras;
 using Namotion.Interceptor.Testing;
@@ -18,20 +19,24 @@ public class CameraMovementControlsTests : BunitContext
     private readonly TestScript _module;
     private readonly TestMovableCamera _camera = new();
     private readonly RecordingLogger _log = new();
+    private readonly FakeTimeProvider _time = new();
 
     public CameraMovementControlsTests()
     {
         _module = new TestScript { Result = _script };
         Services.AddSingleton<ILogger<CameraMovementControls>>(_log);
+        Services.AddSingleton<TimeProvider>(_time);
         Services.AddSingleton<IJSRuntime>(new TestScript { Result = _module });
         SetRendererInfo(new RendererInfo("Server", isInteractive: true));
     }
 
     [Theory]
-    [InlineData(true, true, "Tilt up,Pan left,Pan right,Tilt down,Zoom in,Zoom out")]
-    [InlineData(true, false, "Tilt up,Pan left,Pan right,Tilt down")]
-    [InlineData(false, true, "Zoom in,Zoom out")]
-    public async Task WhenCameraCanMove_ThenItGetsTheButtonsForItOnceTheScriptRuns(bool canPanAndTilt, bool canZoom, string expected)
+    [InlineData(true, true, true, "Tilt up,Pan left,Pan right,Tilt down,Zoom in,Zoom out")]
+    [InlineData(true, true, false, "Tilt up,Pan left,Pan right,Tilt down")]
+    [InlineData(true, false, false, "Pan left,Pan right")]
+    [InlineData(false, true, true, "Tilt up,Tilt down,Zoom in,Zoom out")]
+    [InlineData(false, false, true, "Zoom in,Zoom out")]
+    public async Task WhenCameraCanMove_ThenItGetsTheButtonsForItOnceTheScriptRuns(bool canPan, bool canTilt, bool canZoom, string expected)
     {
         // Arrange
         var start = new TaskCompletionSource();
@@ -39,7 +44,7 @@ public class CameraMovementControlsTests : BunitContext
         var controls = RenderControls();
 
         // Act
-        _camera.Capabilities.SetResult(new() { CanPanAndTilt = canPanAndTilt, CanZoom = canZoom });
+        _camera.Capabilities.SetResult(new() { CanPan = canPan, CanTilt = canTilt, CanZoom = canZoom });
 
         // Assert: a button that does nothing yet would be worse than none.
         await AsyncTestHelpers.WaitUntilAsync(() => _module.Calls.Contains("watchButtons"));
@@ -159,6 +164,48 @@ public class CameraMovementControlsTests : BunitContext
         Assert.Contains("dispose", _script.Calls);
     }
 
+    [Theory]
+    [InlineData(1.9, true)]
+    [InlineData(2, false)]
+    public async Task WhenControlsAreGoneAndNoStopArrived_ThenTheCameraIsStoppedOnlyWhileItsMoveCanStillRun(double seconds, bool isStopped)
+    {
+        // Arrange: the connection broke before the button was released.
+        var controls = await RenderButtonsAsync();
+        await controls.InvokeAsync(() => controls.Instance.MoveAsync(CameraMovementDirection.Up));
+        _time.Advance(TimeSpan.FromSeconds(seconds));
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert: later, another person can be moving the camera.
+        Assert.Equal(isStopped, _camera.Calls.Contains("Stop"));
+    }
+
+    [Fact]
+    public async Task WhenControlsAreGoneBeforeTheLastMoveIsAnswered_ThenTheCameraIsStoppedHoweverLongItTakes()
+    {
+        // Arrange: a first press is answered while the camera has not answered the second one.
+        var controls = await RenderButtonsAsync();
+        var firstAnswer = new TaskCompletionSource();
+        var secondAnswer = new TaskCompletionSource();
+        _camera.Answering = firstAnswer.Task;
+        var firstMove = controls.InvokeAsync(() => controls.Instance.MoveAsync(CameraMovementDirection.Up));
+        await controls.InvokeAsync(controls.Instance.StopAsync);
+        _camera.Answering = secondAnswer.Task;
+        var secondMove = controls.InvokeAsync(() => controls.Instance.MoveAsync(CameraMovementDirection.Down));
+        firstAnswer.SetResult();
+        await firstMove;
+        _time.Advance(TimeSpan.FromSeconds(10));
+
+        // Act
+        await DisposeComponentsAsync();
+        secondAnswer.SetResult();
+        await secondMove;
+
+        // Assert
+        Assert.Equal(["0 0.5 0", "Stop", "0 -0.5 0", "Stop"], _camera.Calls);
+    }
+
     [Fact]
     public async Task WhenControlsAreGoneAfterTheCameraStopped_ThenItIsNotStoppedAgain()
     {
@@ -206,7 +253,7 @@ public class CameraMovementControlsTests : BunitContext
 
     private async Task<IRenderedComponent<CameraMovementControls>> RenderButtonsAsync()
     {
-        _camera.Capabilities.SetResult(new() { CanPanAndTilt = true, CanZoom = true });
+        _camera.Capabilities.SetResult(new() { CanPan = true, CanTilt = true, CanZoom = true });
         var controls = RenderControls();
         await controls.WaitForAssertionAsync(() => controls.Find("button"), TestTimeouts.Default);
         return controls;

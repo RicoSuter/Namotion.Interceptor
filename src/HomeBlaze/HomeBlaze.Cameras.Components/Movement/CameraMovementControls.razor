@@ -3,6 +3,7 @@
    move of a held button, so a browser that is gone moves nothing. *@
 @implements IAsyncDisposable
 @inject IJSRuntime JavaScript
+@inject TimeProvider TimeProvider
 @inject ILogger<CameraMovementControls> Logger
 
 <div @ref="_container" class="camera-movement" data-testid="camera-movement">
@@ -13,13 +14,22 @@
     @if (_capabilities is not null)
     {
         <div class="camera-movement-buttons" role="group" aria-label="Move the camera">
-            @if (_capabilities.CanPanAndTilt)
+            @if (_capabilities.CanPan || _capabilities.CanTilt)
             {
                 <div class="camera-movement-cross">
-                    @RenderButton(CameraMovementDirection.Up, "Tilt up", Icons.Material.Filled.KeyboardArrowUp)
-                    @RenderButton(CameraMovementDirection.Left, "Pan left", Icons.Material.Filled.KeyboardArrowLeft)
-                    @RenderButton(CameraMovementDirection.Right, "Pan right", Icons.Material.Filled.KeyboardArrowRight)
-                    @RenderButton(CameraMovementDirection.Down, "Tilt down", Icons.Material.Filled.KeyboardArrowDown)
+                    @if (_capabilities.CanTilt)
+                    {
+                        @RenderButton(CameraMovementDirection.Up, "Tilt up", Icons.Material.Filled.KeyboardArrowUp)
+                    }
+                    @if (_capabilities.CanPan)
+                    {
+                        @RenderButton(CameraMovementDirection.Left, "Pan left", Icons.Material.Filled.KeyboardArrowLeft)
+                        @RenderButton(CameraMovementDirection.Right, "Pan right", Icons.Material.Filled.KeyboardArrowRight)
+                    }
+                    @if (_capabilities.CanTilt)
+                    {
+                        @RenderButton(CameraMovementDirection.Down, "Tilt down", Icons.Material.Filled.KeyboardArrowDown)
+                    }
                 </div>
             }
             @if (_capabilities.CanZoom)
@@ -37,7 +47,10 @@
     private const string ModulePath = "./_content/HomeBlaze.Cameras.Components/Movement/CameraMovementControls.razor.js";
 
     // Half the speed of the camera, at which a short press still moves it only a little.
-    private const double Speed = 0.5;
+    private const decimal Speed = 0.5m;
+
+    // After this time the camera ends a move by itself.
+    private static readonly TimeSpan MoveDuration = TimeSpan.FromSeconds(2);
 
     private readonly CancellationTokenSource _lifetime = new();
     private ElementReference _container;
@@ -46,7 +59,10 @@
     private IJSObjectReference? _script;
     private CameraMovementCapabilities? _capabilities;
     private string? _error;
-    private bool _isMoving;
+
+    // Until when the camera can move because of the latest move that was not followed by a stop, unlimited until it has answered.
+    private DateTimeOffset _movingUntil;
+    private int _latestMove;
 
     /// <summary>The camera, which must stay the same.</summary>
     [Parameter, EditorRequired]
@@ -62,9 +78,10 @@
             return false;
         }
 
-        _isMoving = true;
+        var move = ++_latestMove;
+        _movingUntil = DateTimeOffset.MaxValue;
         ShowError(null);
-        (double Pan, double Tilt, double Zoom) speed = direction switch
+        (decimal Pan, decimal Tilt, decimal Zoom) speed = direction switch
         {
             CameraMovementDirection.Left => (-Speed, 0, 0),
             CameraMovementDirection.Right => (Speed, 0, 0),
@@ -85,13 +102,21 @@
             ShowError(exception.Message);
             return false;
         }
+        finally
+        {
+            // Also after a failure, because the camera can have received the move.
+            if (move == _latestMove && _movingUntil == DateTimeOffset.MaxValue)
+            {
+                _movingUntil = TimeProvider.GetUtcNow() + MoveDuration;
+            }
+        }
     }
 
     /// <summary>Called by the script once after each press, however it ended.</summary>
     [JSInvokable]
     public async Task StopAsync()
     {
-        _isMoving = false;
+        _movingUntil = default;
         try
         {
             await Controller.StopMovementAsync(CancellationToken.None);
@@ -112,7 +137,7 @@
         try
         {
             var capabilities = await Controller.GetMovementCapabilitiesAsync(_lifetime.Token);
-            if (capabilities is { CanPanAndTilt: false, CanZoom: false })
+            if (capabilities is { CanPan: false, CanTilt: false, CanZoom: false })
             {
                 return;
             }
@@ -128,7 +153,7 @@
         }
         catch (Exception exception)
         {
-            Logger.LogWarning(exception, "It is not known what a camera can move, so there are no buttons for it.");
+            Logger.LogWarning(exception, "There are no buttons to move a camera, because it did not say what it can do or their script failed.");
         }
     }
 
@@ -173,8 +198,9 @@
         await _lifetime.CancelAsync();
         _lifetime.Dispose();
 
-        // First and without the browser, which may be gone.
-        var stopping = _isMoving ? StopAsync() : Task.CompletedTask;
+        // First and without the browser, which may be gone. Only while the last move can still run, because the stop for it can have
+        // been lost with the connection long ago, and by now another person can be moving the camera.
+        var stopping = TimeProvider.GetUtcNow() < _movingUntil ? StopAsync() : Task.CompletedTask;
         try
         {
             await ReleaseAsync(_script);

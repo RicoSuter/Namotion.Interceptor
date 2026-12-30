@@ -114,7 +114,7 @@ public class CameraMovementTests : IAsyncLifetime
     public async Task WhenCameraCanDoOnlyAPart_ThenOnlyItsButtonsShow(bool canPanAndTilt, bool canZoom, int count)
     {
         // Act
-        var dialog = await OpenDialogAsync(new() { CanPanAndTilt = canPanAndTilt, CanZoom = canZoom });
+        var dialog = await OpenDialogAsync(new() { CanPan = canPanAndTilt, CanTilt = canPanAndTilt, CanZoom = canZoom });
 
         // Assert
         await Assertions.Expect(Buttons(dialog)).ToHaveCountAsync(count);
@@ -167,6 +167,12 @@ public class CameraMovementTests : IAsyncLifetime
         var dialog = await OpenDialogAsync();
         var page = dialog.Page;
         var button = Button(dialog, "Pan right");
+        if (reason == "the button disappears")
+        {
+            // As in Safari, which gives a clicked button no focus that it could lose.
+            await button.EvaluateAsync("button => button.addEventListener('mousedown', event => event.preventDefault())");
+        }
+
         await HoldWithMouseAsync(button);
         await WaitForMovesAsync(1);
 
@@ -242,7 +248,15 @@ public class CameraMovementTests : IAsyncLifetime
         var debugger = await page.Context.NewCDPSessionAsync(page);
         var button = Button(dialog, "Tilt down");
         var (x, y) = await GetCenterAsync(button);
-        await page.EvaluateAsync("() => { window.openedMenus = 0; window.addEventListener('contextmenu', event => { window.openedMenus += event.defaultPrevented ? 0 : 1; }); }");
+        await page.EvaluateAsync(
+            """
+            () => {
+                window.openedMenus = 0;
+                window.addEventListener('contextmenu', event => { window.openedMenus += event.defaultPrevented ? 0 : 1; });
+                window.preventedTouches = [];
+                window.addEventListener('touchstart', event => { window.preventedTouches.push(event.defaultPrevented); });
+            }
+            """);
 
         // Act
         await debugger.SendAsync("Input.dispatchTouchEvent", new() { ["type"] = "touchStart", ["touchPoints"] = new[] { new { x, y } } });
@@ -254,6 +268,7 @@ public class CameraMovementTests : IAsyncLifetime
         Assert.DoesNotContain(Stop, GetMovements());
         Assert.Equal(0, await page.EvaluateAsync<int>("() => window.openedMenus"));
         Assert.Equal("", await page.EvaluateAsync<string>("() => getSelection().toString()"));
+        Assert.Equal("true", await page.EvaluateAsync<string>("() => window.preventedTouches.join()"));
         await Assertions.Expect(button).ToHaveCSSAsync("user-select", "none");
         await Assertions.Expect(button).ToHaveCSSAsync("touch-action", "none");
 
@@ -262,6 +277,12 @@ public class CameraMovementTests : IAsyncLifetime
 
         // Assert
         await WaitForStopAsync();
+
+        // Act
+        await dialog.GetByTestId("camera-video").TapAsync();
+
+        // Assert: only the buttons take a touch from the browser.
+        Assert.Equal("true,false", await page.EvaluateAsync<string>("() => window.preventedTouches.join()"));
     }
 
     [Theory]
@@ -385,6 +406,30 @@ public class CameraMovementTests : IAsyncLifetime
         Assert.Equal([Move, Stop], GetMovements());
     }
 
+    [Fact]
+    public async Task WhenNoAnswerArrives_ThenThePressEndsAfterTheTimeThatACameraHasForIt()
+    {
+        // Arrange: the clock of the page goes on by itself and can be moved forward.
+        var dialog = await OpenDialogAsync();
+        var held = dialog.Locator("[data-held]");
+        _isSlow = true;
+        await dialog.Page.Clock.InstallAsync();
+
+        // Act
+        await HoldWithMouseAsync(Button(dialog, "Pan right"));
+        await WaitForMovesAsync(1);
+        await dialog.Page.Clock.FastForwardAsync(10_000);
+
+        // Assert
+        await Assertions.Expect(held).ToHaveCountAsync(1);
+
+        // Act
+        await dialog.Page.Clock.FastForwardAsync(5_000);
+
+        // Assert: not later, because the server gives up the camera by then and answers.
+        await Assertions.Expect(held).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+    }
+
     /// <summary>Opens the full screen dialog of a camera that can do everything, or what is given, and waits for its buttons.</summary>
     private async Task<ILocator> OpenDialogAsync(
         CameraMovementCapabilities? capabilities = null, BrowserNewContextOptions? contextOptions = null)
@@ -393,7 +438,7 @@ public class CameraMovementTests : IAsyncLifetime
         {
             Username = Username,
             Password = Password,
-            Profiles = [new("main", "H264", 640, 360, _server.Url.ToString(), capabilities ?? new() { CanPanAndTilt = true, CanZoom = true })],
+            Profiles = [new("main", "H264", 640, 360, _server.Url.ToString(), capabilities ?? new() { CanPan = true, CanTilt = true, CanZoom = true })],
             AnswerInstead = action => action == Move ? _answer : null,
             AnswersAfter = action =>
             {

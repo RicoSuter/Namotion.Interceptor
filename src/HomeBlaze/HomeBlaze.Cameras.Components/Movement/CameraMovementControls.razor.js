@@ -1,6 +1,10 @@
 // The camera ends a move by itself after 2 seconds, in milliseconds.
 const repeatDelay = 1000;
 
+// An answer is lost when the connection to the server breaks before it arrives, and its promise then stays open. This is longer
+// than the 10 seconds that a camera has to answer, in milliseconds.
+const answerTimeout = 15000;
+
 // Moves the camera of CameraMovementControls while one of its buttons is held with the mouse, a finger or the keyboard, and
 // stops it once when that ends for any reason. Returns a handle with dispose(), after which the server stops the camera.
 export function watchButtons(container, server) {
@@ -9,7 +13,7 @@ export function watchButtons(container, server) {
     // The current press, a new object for each one, so that what an earlier one still waits for has no effect.
     let press = null;
 
-    const on = (target, type, handler) => target.addEventListener(type, handler, { signal: listeners.signal, capture: true });
+    const on = (target, type, handler) => target.addEventListener(type, handler, { signal: listeners.signal, capture: true, passive: false });
 
     const end = () => {
         if (press) {
@@ -24,9 +28,9 @@ export function watchButtons(container, server) {
         const startedAt = performance.now();
         let isMoving = false;
         try {
-            isMoving = current.button.isConnected && await server.invokeMethodAsync('MoveAsync', current.button.dataset.direction);
+            isMoving = current.button.isConnected && await waitForAnswer(server.invokeMethodAsync('MoveAsync', current.button.dataset.direction));
         } catch {
-            // The connection failed.
+            // The connection is broken or the camera takes too long.
         }
 
         if (press !== current) {
@@ -102,10 +106,29 @@ export function watchButtons(container, server) {
     on(document, 'visibilitychange', end);
     on(container, 'contextmenu', event => event.preventDefault());
 
+    // An iPhone opens its text magnifier when a hold follows a tap, also where no text can be selected. The pointer events go on.
+    on(container, 'touchstart', event => {
+        if (findButton(event.target)) {
+            event.preventDefault();
+        }
+    });
+
     return {
         dispose: () => {
             listeners.abort();
             press = null;
         }
     };
+}
+
+async function waitForAnswer(answer) {
+    let timer;
+    try {
+        return await Promise.race([
+            answer,
+            new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('No answer')), answerTimeout); })
+        ]);
+    } finally {
+        clearTimeout(timer);
+    }
 }
