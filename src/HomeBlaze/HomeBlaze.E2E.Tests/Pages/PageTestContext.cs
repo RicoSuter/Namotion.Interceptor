@@ -65,7 +65,10 @@ internal sealed class PageTestContext : IAsyncDisposable
 
     public FluentStorageContainer Storage => (FluentStorageContainer)_context.Services.GetRequiredService<RootManager>().Root!;
 
-    /// <summary>Completes with the first exception that no component handled, which would end the circuit.</summary>
+    /// <summary>
+    /// Completes with the first exception that no component handled, which would end the circuit. Read it before the next
+    /// event of the page, which starts it again.
+    /// </summary>
     public Task<Exception> UnhandledException => _context.Renderer.UnhandledException;
 
     public static async Task<PageTestContext> StartAsync()

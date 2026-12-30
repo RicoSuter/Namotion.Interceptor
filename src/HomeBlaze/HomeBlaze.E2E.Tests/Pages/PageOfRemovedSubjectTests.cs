@@ -101,7 +101,7 @@ public class PageOfRemovedSubjectTests
     [Theory]
     [InlineData("Shown.md")]
     [InlineData("Shown.json")]
-    public async Task WhenTheFileIsGoneBeforeItsEditorReadsIt_ThenItCannotBeSavedAndThePageIsNotFoundOnceTheStorageNotices(string name)
+    public async Task WhenTheFileIsGoneBeforeItsEditorReadsIt_ThenThePageIsNotFoundOnceTheStorageNotices(string name)
     {
         // Arrange
         await using var context = await PageTestContext.StartAsync();
@@ -111,13 +111,30 @@ public class PageOfRemovedSubjectTests
         // Act
         File.Delete(context.GetFilePath(name));
         await context.SelectEditModeAsync(page, "Source");
-        await context.ClickSaveAsync(page);
         await context.Storage.ReconcileAsync();
 
         // Assert
-        Assert.EndsWith("is not loaded.", Assert.Single(context.GetMessages()));
         await WaitUntilRenderedAsync(page, NotFound);
         Assert.False(context.UnhandledException.IsCompleted);
+    }
+
+    [Theory]
+    [InlineData("Shown.md")]
+    [InlineData("Shown.json")]
+    public async Task WhenTheTextOfTheFileIsNotLoaded_ThenASaveSaysSo(string name)
+    {
+        // Arrange
+        await using var context = await PageTestContext.StartAsync();
+        await context.WriteFileAsync(name, "[1]\n");
+        var page = context.OpenPage(name);
+        File.Delete(context.GetFilePath(name));
+        await context.SelectEditModeAsync(page, "Source");
+
+        // Act
+        await context.ClickSaveAsync(page);
+
+        // Assert
+        Assert.EndsWith("is not loaded.", Assert.Single(context.GetMessages()));
     }
 
     [Theory]
