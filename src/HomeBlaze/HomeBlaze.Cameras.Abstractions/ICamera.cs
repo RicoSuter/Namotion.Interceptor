@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
-using HomeBlaze.Abstractions.Sensors;
 
 namespace HomeBlaze.Cameras.Abstractions;
 

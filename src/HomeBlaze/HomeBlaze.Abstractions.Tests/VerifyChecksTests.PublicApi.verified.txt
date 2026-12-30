@@ -310,6 +310,12 @@ namespace HomeBlaze.Abstractions.Common
         public double Longitude { get; init; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Provides an image on demand.")]
+    public interface IImageProvider
+    {
+        System.Threading.Tasks.Task<HomeBlaze.Abstractions.Common.Image?> GetImageAsync(HomeBlaze.Abstractions.Common.ImageRequest request, System.Threading.CancellationToken cancellationToken);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Subject that tracks when it was last updated.")]
     public interface ILastUpdatedProvider
     {
@@ -1297,12 +1303,6 @@ namespace HomeBlaze.Abstractions.Sensors
     {
         [HomeBlaze.Abstractions.Attributes.State(Position=210, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         decimal? Humidity { get; }
-    }
-    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Provides an image on demand.")]
-    public interface IImageProvider
-    {
-        System.Threading.Tasks.Task<HomeBlaze.Abstractions.Common.Image?> GetImageAsync(HomeBlaze.Abstractions.Common.ImageRequest request, System.Threading.CancellationToken cancellationToken);
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Reports illuminance level in lux.")]

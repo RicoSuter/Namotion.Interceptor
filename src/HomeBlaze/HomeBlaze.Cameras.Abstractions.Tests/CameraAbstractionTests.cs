@@ -1,5 +1,4 @@
 using HomeBlaze.Abstractions.Common;
-using HomeBlaze.Abstractions.Sensors;
 
 namespace HomeBlaze.Cameras.Abstractions.Tests;
 

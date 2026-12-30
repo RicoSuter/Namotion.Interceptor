@@ -128,6 +128,7 @@ Core platform interfaces and attributes:
 | Paths | `ISubjectPathResolver` with `ResolveSubject`, `GetPath`, `ResolveReadableProperty` for a property whose value is read or shown, `ResolveValue` for a value, and `ResolveProperty` for any property, also a secret one. `ResolveScopedSubject`, `ResolveScopedReadableProperty`, `ResolveScopedValue` and `ResolveScopedProperty` do the same from the page a subject is on |
 | Metadata of properties | `TryGetStateMetadata`, `TryGetConfigurationMetadata`, `GetDisplayName`, `IsConfigurationProperty`, `IsReadable`, which says whether a value may be read and shown, and `IsExpressionReadable`, which says whether it also publishes its changes |
 | Files | `AtomicFile`, which replaces a file as a whole |
+| Images | `IImageProvider`, a subject of any kind that gives a picture on demand, and `Image`, the data of a picture with its content type |
 | Lifecycle | `IConfigurable`, `IMonitoredService`, `IServerSubject` |
 | Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
 | Security | `IAuthenticatedSubject` |

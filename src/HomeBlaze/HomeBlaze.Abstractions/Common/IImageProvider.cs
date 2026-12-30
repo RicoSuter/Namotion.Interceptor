@@ -1,8 +1,7 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions.Attributes;
-using HomeBlaze.Abstractions.Common;
 
-namespace HomeBlaze.Abstractions.Sensors;
+namespace HomeBlaze.Abstractions.Common;
 
 /// <summary>
 /// Implemented by subjects that provide an image on demand.
