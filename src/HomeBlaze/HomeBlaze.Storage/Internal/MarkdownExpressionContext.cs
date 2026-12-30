@@ -36,7 +36,7 @@ internal readonly struct MarkdownExpressionContext(
         RegisteredSubjectProperty? property;
         try
         {
-            property = pathResolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, page);
+            property = pathResolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, page);
         }
         catch
         {

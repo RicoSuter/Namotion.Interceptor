@@ -1,4 +1,5 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.History.Abstractions.Tests")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace HomeBlaze.History.Abstractions
 {
@@ -82,10 +83,20 @@ namespace HomeBlaze.History.Abstractions
     {
         public static double Step(double previous, double current) { }
     }
+    public static class HistoryEligibility
+    {
+        public static bool HasHistory(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
+        public static bool IsRecordedAsJson(System.Type propertyType) { }
+    }
     public class HistoryIntegralPoint : HomeBlaze.History.Abstractions.HistoryPoint, System.IEquatable<HomeBlaze.History.Abstractions.HistoryIntegralPoint>
     {
         public HistoryIntegralPoint(System.DateTimeOffset Timestamp, double? Number, System.TimeSpan KnownDuration) { }
         public System.TimeSpan KnownDuration { get; init; }
+    }
+    public static class HistoryIntegralUnits
+    {
+        public static string UnitNames { get; }
+        public static bool TryGetIntegralUnit(HomeBlaze.Abstractions.Attributes.StateUnit unit, out HomeBlaze.Abstractions.Attributes.StateUnit integralUnit) { }
     }
     public readonly struct HistoryMove : System.IEquatable<HomeBlaze.History.Abstractions.HistoryMove>
     {
@@ -97,6 +108,11 @@ namespace HomeBlaze.History.Abstractions
     public static class HistoryMoveChain
     {
         public static System.Collections.Generic.List<HomeBlaze.History.Abstractions.HistoryChainLeg> Resolve(System.Collections.Generic.IReadOnlyList<HomeBlaze.History.Abstractions.HistoryMove> moves, string currentPath) { }
+    }
+    public static class HistoryPaths
+    {
+        public static string? GetHistoryPath(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, HomeBlaze.Abstractions.ISubjectPathResolver resolver) { }
+        public static string Join(string subjectPath, string propertyName) { }
     }
     public class HistoryPoint : System.IEquatable<HomeBlaze.History.Abstractions.HistoryPoint>
     {
@@ -124,6 +140,13 @@ namespace HomeBlaze.History.Abstractions
         public bool IsTruncated { get; init; }
         public System.Collections.Immutable.ImmutableArray<HomeBlaze.History.Abstractions.HistoryPoint> Points { get; init; }
         public string PropertyPath { get; init; }
+    }
+    public static class HistoryStoreExtensions
+    {
+        public static System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> GetHistoryStores(this Namotion.Interceptor.Registry.Abstractions.ISubjectRegistry registry) { }
+        public static System.Threading.Tasks.Task<HomeBlaze.History.Abstractions.HistoryPoint?> GetValueAtAsync(this System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> stores, string propertyPath, System.DateTimeOffset asOf, System.Threading.CancellationToken cancellationToken) { }
+        public static System.Threading.Tasks.Task<HomeBlaze.History.Abstractions.HistorySeries> QueryHistoryAsync(this System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> stores, HomeBlaze.History.Abstractions.HistoryQuery query, System.Threading.CancellationToken cancellationToken) { }
+        public static System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HomeBlaze.History.Abstractions.HistorySeries>> QueryHistoryAsync(this System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> stores, System.Collections.Generic.IReadOnlyList<string> propertyPaths, System.DateTimeOffset from, System.DateTimeOffset to, HomeBlaze.History.Abstractions.HistoryBucket? bucket, string aggregation, int maxPoints, System.Threading.CancellationToken cancellationToken) { }
     }
     public interface IHistoryRecorder
     {

@@ -1,6 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Components;
-using HomeBlaze.History;
+using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services;
 using MudBlazor;
 using Namotion.Interceptor;

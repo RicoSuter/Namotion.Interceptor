@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
-using HomeBlaze.History.Abstractions;
+using HomeBlaze.History.Abstractions.Querying;
 
-namespace HomeBlaze.History.Tests;
+namespace HomeBlaze.History.Abstractions.Tests.Querying;
 
 public sealed class HistoryDispatchPlannerTests
 {

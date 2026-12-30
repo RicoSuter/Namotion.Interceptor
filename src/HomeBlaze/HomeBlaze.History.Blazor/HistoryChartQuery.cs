@@ -79,7 +79,7 @@ internal static class HistoryChartQuery
 {
     /// <summary>Gets the history stores that <paramref name="registry"/> knows, none without a registry.</summary>
     public static IHistoryStore[] GetStores(ISubjectRegistry? registry) =>
-        registry?.KnownSubjects.Keys.OfType<IHistoryStore>().ToArray() ?? [];
+        registry?.GetHistoryStores().ToArray() ?? [];
 
     /// <summary>Gets the aggregations that at least one of the stores supports.</summary>
     public static IReadOnlySet<string> GetSupportedAggregations(IEnumerable<IHistoryStore> stores)

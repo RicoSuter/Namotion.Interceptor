@@ -132,6 +132,8 @@ public class HostEventsTests
 
         await first.StartAsync(CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => bus.ObserverCount == 1, message: "The first capture did not subscribe");
+        // Running only once the first host waits for events: an event before that blocks its start, and so its stop too.
+        await AsyncTestHelpers.WaitUntilAsync(() => first.Status == ServiceStatus.Running, message: "The first Host system did not run");
         bus.Publish(new SubjectEvent(source, new ConverterEvent(Moment, "Release", 1)));
         await blockingResolver.Entered.Task.WaitAsync(TestTimeouts.Default);
 

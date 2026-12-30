@@ -4,7 +4,7 @@ using HomeBlaze.Services.Tests.Models;
 
 namespace HomeBlaze.Services.Tests;
 
-public class SubjectPathResolverExtensionsResolveRenderablePropertyFromTests : SubjectPathResolverTestBase
+public class SubjectPathResolverReadablePropertyTests : SubjectPathResolverTestBase
 {
     [Fact]
     public void WhenPathIsAPropertyName_ThenThePropertyOfTheSubjectIsResolved()
@@ -13,7 +13,7 @@ public class SubjectPathResolverExtensionsResolveRenderablePropertyFromTests : S
         var subject = new TestContainer(Context) { Name = "Subject" };
 
         // Act
-        var property = Resolver.ResolveRenderablePropertyFrom(nameof(TestContainer.Name), PathStyle.Canonical, subject);
+        var property = Resolver.ResolveReadableProperty(nameof(TestContainer.Name), PathStyle.Canonical, subject);
 
         // Assert
         Assert.NotNull(property);
@@ -29,7 +29,7 @@ public class SubjectPathResolverExtensionsResolveRenderablePropertyFromTests : S
         var subject = new TestContainer(Context) { Name = "Subject", Child = child };
 
         // Act
-        var property = Resolver.ResolveRenderablePropertyFrom("Child/Name", PathStyle.Canonical, subject);
+        var property = Resolver.ResolveReadableProperty("Child/Name", PathStyle.Canonical, subject);
 
         // Assert
         Assert.NotNull(property);
@@ -38,14 +38,14 @@ public class SubjectPathResolverExtensionsResolveRenderablePropertyFromTests : S
     }
 
     [Fact]
-    public void WhenPropertyIsNotDisplayable_ThenNullIsResolved()
+    public void WhenAPropertyIsNotReadable_ThenNullIsResolved()
     {
         // Arrange
         var subject = new SecretConfigTestSubject(Context) { SecretKey = "s3cr3t" };
 
         // Act
-        var plain = Resolver.ResolveRenderablePropertyFrom(nameof(SecretConfigTestSubject.PlainText), PathStyle.Canonical, subject);
-        var excluded = Resolver.ResolveRenderablePropertyFrom(nameof(SecretConfigTestSubject.RawSource), PathStyle.Canonical, subject);
+        var plain = Resolver.ResolveReadableProperty(nameof(SecretConfigTestSubject.PlainText), PathStyle.Canonical, subject);
+        var excluded = Resolver.ResolveReadableProperty(nameof(SecretConfigTestSubject.RawSource), PathStyle.Canonical, subject);
 
         // Assert
         Assert.Null(plain);
@@ -62,7 +62,7 @@ public class SubjectPathResolverExtensionsResolveRenderablePropertyFromTests : S
         var subject = new TestContainer(Context) { Name = "Subject", Child = new TestContainer(Context) { Name = "Child" } };
 
         // Act
-        var property = Resolver.ResolveRenderablePropertyFrom(path, PathStyle.Canonical, subject);
+        var property = Resolver.ResolveReadableProperty(path, PathStyle.Canonical, subject);
 
         // Assert
         Assert.Null(property);
@@ -75,7 +75,7 @@ public class SubjectPathResolverExtensionsResolveRenderablePropertyFromTests : S
         var subject = new TestContainer(Context) { Name = "Subject" };
 
         // Act
-        var property = Resolver.ResolveRenderablePropertyFrom("Nothing/Name", PathStyle.Canonical, subject);
+        var property = Resolver.ResolveReadableProperty("Nothing/Name", PathStyle.Canonical, subject);
 
         // Assert
         Assert.Null(property);

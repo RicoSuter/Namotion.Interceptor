@@ -2,18 +2,12 @@ using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
-using HomeBlaze.History.Abstractions;
 using Namotion.Interceptor.Registry.Abstractions;
 
-namespace HomeBlaze.History;
+namespace HomeBlaze.History.Abstractions;
 
 /// <summary>
-/// Single source of truth for whether a property is recorded and whether the UI offers the history action.
-/// <see cref="RegisteredSubjectProperty"/> has no IsState member, so "is state" is the HomeBlaze:State registry
-/// attribute, and "is historized" is IsHistorized on its merged StateMetadata.
-///
-/// It lives here rather than in HomeBlaze.History.Abstractions because it is the one piece of
-/// eligibility that needs the object graph, and that assembly is deliberately graph-free.
+/// Decides which properties history records. Recording, queries and pages share it, so that they cannot disagree.
 /// </summary>
 public static class HistoryEligibility
 {
@@ -30,7 +24,7 @@ public static class HistoryEligibility
         // The type checks first: the attribute lookup walks the properties of the subject.
         if (property.CanContainSubjects) return false;                             // structural (v1.1)
         if (!IsHistorizableType(property.Type)) return false;
-        return property.TryGetAttribute(KnownAttributes.State)?.GetValue() is StateMetadata { IsHistorized: true, PublishesChanges: true };
+        return property.TryGetStateMetadata() is { IsHistorized: true, PublishesChanges: true };
     }
 
     /// <summary>Returns true if history records a value of <paramref name="propertyType"/> as JSON: a historizable type that is not a known scalar.</summary>

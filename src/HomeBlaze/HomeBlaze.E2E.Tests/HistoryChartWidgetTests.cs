@@ -3,7 +3,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.E2E.Tests.Models;
-using HomeBlaze.History;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Blazor;
 using HomeBlaze.Samples;
@@ -97,7 +96,7 @@ public class HistoryChartWidgetTests
 
                 if (lookup is null || lookup.IsCompleted)
                 {
-                    lookup = registry.GetValueAtAsync(path, DateTimeOffset.UtcNow, CancellationToken.None);
+                    lookup = registry.GetHistoryStores().GetValueAtAsync(path, DateTimeOffset.UtcNow, CancellationToken.None);
                 }
 
                 return false;
@@ -781,7 +780,7 @@ public class HistoryChartWidgetTests
                 if (query is null || query.IsCompleted)
                 {
                     var now = DateTimeOffset.UtcNow;
-                    query = registry.KnownSubjects.Keys.OfType<IHistoryStore>().ToArray().QueryHistoryAsync(
+                    query = registry.GetHistoryStores().ToArray().QueryHistoryAsync(
                         new HistoryQuery(path, now.AddMinutes(-2), now, bucket, HistoryAggregations.Integral),
                         CancellationToken.None);
                 }
