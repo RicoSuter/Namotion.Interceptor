@@ -334,11 +334,19 @@ namespace HomeBlaze.Abstractions.Common
         [HomeBlaze.Abstractions.Attributes.State(Position=400)]
         System.TimeSpan? Uptime { get; }
     }
+    [System.Text.Json.Serialization.JsonConverter(typeof(HomeBlaze.Abstractions.Common.ImageJsonConverter))]
     public sealed class Image : System.IEquatable<HomeBlaze.Abstractions.Common.Image>
     {
         public Image() { }
+        public System.DateTimeOffset? CapturedAt { get; init; }
         public required string ContentType { get; init; }
         public required System.ReadOnlyMemory<byte> Data { get; init; }
+    }
+    public sealed class ImageRequest : System.IEquatable<HomeBlaze.Abstractions.Common.ImageRequest>
+    {
+        public ImageRequest() { }
+        public int? MaximumHeight { get; init; }
+        public int? MaximumWidth { get; init; }
     }
 }
 namespace HomeBlaze.Abstractions.Devices.Covers
@@ -1288,6 +1296,12 @@ namespace HomeBlaze.Abstractions.Sensors
     {
         [HomeBlaze.Abstractions.Attributes.State(Position=210, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
         decimal? Humidity { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Provides an image on demand.")]
+    public interface IImageProvider
+    {
+        System.Threading.Tasks.Task<HomeBlaze.Abstractions.Common.Image?> GetImageAsync(HomeBlaze.Abstractions.Common.ImageRequest request, System.Threading.CancellationToken cancellationToken);
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Reports illuminance level in lux.")]

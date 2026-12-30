@@ -8,12 +8,12 @@ namespace HomeBlaze.Cameras.Abstractions;
 /// State interface for cameras.
 /// </summary>
 [SubjectAbstraction]
-[Description("Reports the current captured image from a camera.")]
+[Description("Reports the latest captured image from a camera.")]
 public interface ICameraState
 {
     /// <summary>
-    /// The current captured image.
+    /// The last image that was captured, which can be old. <see cref="Image.CapturedAt"/> says how old.
     /// </summary>
-    [State(Position = 270)]
-    Image? CurrentImage { get; }
+    [State(Position = 270, IsHistorized = false)]
+    Image? LatestImage { get; }
 }
