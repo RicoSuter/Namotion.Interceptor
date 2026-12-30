@@ -35,7 +35,9 @@ As domains stabilize, extract focused packages:
 
 New capabilities are added as new interfaces, not changes to existing ones. A plugin that does not implement a new interface simply does not provide that capability.
 
-An abstractions package holds contracts, the helpers that read them (the metadata, paths and history of properties) and small helpers that device libraries share, such as `AtomicFile`. Formatting for display, editing and the resolution relative to a page belong to the host.
+An abstractions package holds contracts, the helpers that read them (the metadata, paths and history of properties, also paths relative to a page) and small helpers that device libraries share, such as `AtomicFile`. Formatting for display and editing belong to the host.
+
+A new value of an enum is added at the end, and the number of an existing value never changes. A compiled plugin holds the numbers, so a value that is inserted in the middle silently gives an old plugin another meaning, which the check at load does not find.
 
 ## Plugin Compatibility [Implemented]
 

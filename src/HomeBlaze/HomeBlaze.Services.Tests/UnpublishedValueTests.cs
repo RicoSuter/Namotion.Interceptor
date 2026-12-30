@@ -13,13 +13,13 @@ public class UnpublishedValueTests
     [Theory]
     [InlineData(nameof(UnpublishedValueSubject.Published), true)]
     [InlineData(nameof(UnpublishedValueSubject.Unpublished), false)]
-    public void WhenAPlainPropertyHasStateMetadata_ThenOnlyAPublishedOneIsDisplayableAndBothAreReadable(string name, bool isDisplayable)
+    public void WhenAPlainPropertyHasStateMetadata_ThenOnlyAPublishedOneIsExpressionReadableAndBothAreReadable(string name, bool isExpressionReadable)
     {
         // Arrange
         var property = CreateSubject(out _).TryGetRegisteredProperty(name)!;
 
         // Act & Assert
-        Assert.Equal(isDisplayable, property.IsDisplayable());
+        Assert.Equal(isExpressionReadable, property.IsExpressionReadable());
         Assert.True(property.IsReadable());
     }
 

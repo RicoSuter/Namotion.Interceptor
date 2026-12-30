@@ -90,8 +90,8 @@ Storage.Abs.   Components.Abs.   Abstractions
 - `KnownAttributes` - Well-known attribute names (e.g., `IsEnabled`)
 - `[Operation]` - Mark methods as executable operations
 - `[Query]` - Mark methods as read-only queries
-- `ISubjectPathResolver` - Paths of subjects and properties (`ResolveSubject`, `GetPath`, `ResolveProperty`)
-- `PropertyMetadataExtensions` - The state and configuration metadata of a property (`TryGetStateMetadata`, `TryGetConfigurationMetadata`)
+- `ISubjectPathResolver` - Paths of subjects and properties (`ResolveSubject`, `GetPath`, `ResolveProperty`), also from the page a subject is on (`ResolveScopedSubject`)
+- `PropertyMetadataExtensions` - The state and configuration metadata of a property (`TryGetStateMetadata`, `TryGetConfigurationMetadata`), and who may read its value (`IsReadable`, `IsExpressionReadable`)
 - `AtomicFile` - Files that are replaced as a whole
 
 **Dependencies**: `Namotion.Interceptor`, `Namotion.Interceptor.Registry` (the metadata is stored as registry attributes)

@@ -50,10 +50,10 @@ internal static class SubjectPathResolverAutomationExtensions
 
     private static bool MayExpressionRead(RegisteredSubjectProperty property, GraphRouteBuilder? recorder)
     {
-        var isDisplayable = property.IsDisplayable();
+        var isExpressionReadable = property.IsExpressionReadable();
         if (recorder is null)
         {
-            return isDisplayable;
+            return isExpressionReadable;
         }
 
         // Added at run time, a secret configuration hides the property and state metadata shows a plain one.
@@ -63,13 +63,13 @@ internal static class SubjectPathResolverAutomationExtensions
             AddAttribute(property, ConfigurationNames, CreateConfigurationName, recorder);
         }
 
-        if (!isDisplayable && configuration?.GetValue() is not ConfigurationMetadata { IsSecret: true } &&
+        if (!isExpressionReadable && configuration?.GetValue() is not ConfigurationMetadata { IsSecret: true } &&
             property.TryGetAttribute(KnownAttributes.State) is null)
         {
             AddAttribute(property, StateNames, CreateStateName, recorder);
         }
 
-        return isDisplayable;
+        return isExpressionReadable;
     }
 
     // A route that reached the subject through one of its parents records the attribute on the subject of that parent,

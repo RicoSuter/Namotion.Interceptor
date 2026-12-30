@@ -302,7 +302,7 @@ public class SubjectRegistryExtensionsTests
     }
 
     [Fact]
-    public void WhenAnInterfaceDefaultStatePropertyIsDerived_ThenItIsDisplayableAndFollowsItsSource()
+    public void WhenAnInterfaceDefaultStatePropertyIsDerived_ThenItIsExpressionReadableAndFollowsItsSource()
     {
         // Arrange
         var context = CreateContext();
@@ -313,7 +313,7 @@ public class SubjectRegistryExtensionsTests
         subject.DoorState = DoorState.Closed;
 
         // Assert
-        Assert.True(property.IsDisplayable());
+        Assert.True(property.IsExpressionReadable());
         Assert.Equal(true, property.GetValue());
     }
 
