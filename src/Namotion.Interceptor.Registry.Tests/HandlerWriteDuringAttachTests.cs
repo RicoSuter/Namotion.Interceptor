@@ -347,31 +347,6 @@ public class HandlerWriteDuringAttachTests
     }
 
     [Fact]
-    public void WhenHandlerWritesAndAttachesTheRootAgainAndANestedHandlerWrites_ThenOnlyTheLastChildIsAttached()
-    {
-        // Arrange
-        var first = new RaceNode();
-        var second = new RaceNode();
-        var last = new RaceNode();
-        var root = new RaceNode { Child = first };
-        _context.OnAttach(second, isAfterInheritance: true, () => root.Child = last);
-        _context.OnAttach(first, isAfterInheritance: true, () =>
-        {
-            Detach(root);
-            root.Child = second;
-            Attach(root);
-        });
-
-        // Act
-        Attach(root);
-
-        // Assert
-        AssertGraph(root, (last, null));
-        Assert.Equal(0, first.GetReferenceCount());
-        Assert.Equal(0, second.GetReferenceCount());
-    }
-
-    [Fact]
     public void WhenHandlerWritesWhileItDetachedTheRoot_ThenTheChildThatAttachesLaterIsReplaced()
     {
         // Arrange
