@@ -941,8 +941,8 @@ Core platform interfaces and attributes:
 |------|----------|
 | Attributes | `[Configuration]`, `[State]`, `[Operation]`, `[Query]`, `[Slot]`, `[SubjectPath]`, `[SubjectIcon]`, `[ExcludeFromCreation]`, `[SingleInstance]`, `StateUnit` |
 | Display | `ITitleProvider`, `IIconProvider` |
-| Paths | `ISubjectPathResolver` with `ResolveSubject`, `GetPath`, `ResolveReadableProperty` for a property whose value is read or shown, and `ResolveProperty` for any property, also a secret one |
-| Metadata of properties | `TryGetStateMetadata`, `TryGetConfigurationMetadata`, `IsConfigurationProperty`, and `IsReadable`, which says whether a value may be read and shown |
+| Paths | `ISubjectPathResolver` with `ResolveSubject`, `GetPath`, `ResolveReadableProperty` for a property whose value is read or shown, `ResolveValue` for a value, and `ResolveProperty` for any property, also a secret one. `ResolveScopedSubject`, `ResolveScopedReadableProperty`, `ResolveScopedValue` and `ResolveScopedProperty` do the same from the page a subject is on |
+| Metadata of properties | `TryGetStateMetadata`, `TryGetConfigurationMetadata`, `IsConfigurationProperty`, `IsReadable`, which says whether a value may be read and shown, and `IsExpressionReadable`, which says whether it also publishes its changes |
 | Files | `AtomicFile`, which replaces a file as a whole |
 | Lifecycle | `IConfigurable`, `IMonitoredService`, `IServerSubject` |
 | Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
@@ -988,13 +988,13 @@ Subjects can inject services via constructor. The system uses `ActivatorUtilitie
 [InterceptorSubject]
 public partial class Widget : IConfigurable
 {
-    private readonly SubjectPathResolver _pathResolver;
+    private readonly ISubjectPathResolver _pathResolver;
     private readonly RootManager _rootManager;
 
     [Configuration]
     public partial string Path { get; set; }
 
-    public Widget(SubjectPathResolver pathResolver, RootManager rootManager)
+    public Widget(ISubjectPathResolver pathResolver, RootManager rootManager)
     {
         _pathResolver = pathResolver;
         _rootManager = rootManager;
@@ -1012,8 +1012,8 @@ public partial class Widget : IConfigurable
 
 | Service | Purpose |
 |---------|---------|
-| `ISubjectPathResolver` | Resolve subjects and properties from paths and get the paths of subjects; from `HomeBlaze.Abstractions`, so the one for plugins |
-| `SubjectPathResolver` | The same with the page-aware and displayable resolutions of `HomeBlaze.Services` |
+| `ISubjectPathResolver` | Resolve subjects, properties and values from paths, also relative to a page, and get the paths of subjects |
+| `SubjectPathResolver` | The same in `HomeBlaze.Services`, with `PathsVersion` for a component that resolves a path in its render. Not for plugins without UI |
 | `RootManager` | Access root subject |
 | `SubjectTypeRegistry` | Resolve types by name |
 | `ConfigurableSubjectSerializer` | Serialize/deserialize subjects |
@@ -1035,7 +1035,7 @@ Use paths to reference subjects in the object graph. See [Paths](../administrati
 | `../` (parent) | `../Sibling/Property` |
 | Brackets | `/Devices[0]` (for non-inlined collection indices) |
 
-Use `SubjectPathResolver` to resolve paths in code. A subject that takes a path from its configuration calls `ResolveScopedSubject` and passes itself:
+Use `ISubjectPathResolver` to resolve paths in code. A subject that takes a path from its configuration calls `ResolveScopedSubject` and passes itself:
 
 ```csharp
 [Derived]
@@ -1051,7 +1051,7 @@ private IInterceptorSubject? ResolveSubject()
 }
 ```
 
-`ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Services`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` and `ResolveValue` with the subject as the third argument. `ResolveScopedValue` gives null for a value that only pages can read, such as the `Value` of a [CalculatedValue](../administration/widgets/calculated-value.md), whose state metadata has `PublishesChanges = false`. A component that shows a value in its render uses `ResolveScopedReadableProperty` instead, which finds it.
+`ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Abstractions`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` and `ResolveValue` with the subject as the third argument. `ResolveScopedValue` gives null for a value that only pages can read, such as the `Value` of a [CalculatedValue](../administration/widgets/calculated-value.md), whose state metadata has `PublishesChanges = false`. A component that shows a value in its render uses `ResolveScopedReadableProperty` instead, which finds it.
 
 In a `[Derived]` getter, a resolution depends on what its path passes through: the property is computed again when a subject or property on the path changes, or when a target appears where the path stopped resolving, such as a property added at run time, but not when subjects are attached, moved or detached elsewhere in the graph, unless the search for a path meets a cycle, a subject outside the root or a property that is not intercepted, or an absolute path or a subject's path is resolved while no root is set, where it is computed again on every such change. A resolution in a component's render depends on `PathsVersion` instead, which changes on every such change.
 

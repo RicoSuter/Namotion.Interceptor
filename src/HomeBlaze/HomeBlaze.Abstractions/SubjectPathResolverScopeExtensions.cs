@@ -1,11 +1,10 @@
-using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking.Parent;
 
-namespace HomeBlaze.Services;
+namespace HomeBlaze.Abstractions;
 
 /// <summary>
 /// Path resolution that starts at the nearest <see cref="IPathScope"/> of a subject.
@@ -18,7 +17,7 @@ public static class SubjectPathResolverScopeExtensions
     /// Without a scope this is <c>ResolveSubject</c> relative to <paramref name="from"/>.
     /// </summary>
     public static IInterceptorSubject? ResolveScopedSubject(
-        this SubjectPathResolver resolver,
+        this ISubjectPathResolver resolver,
         string path,
         PathStyle style,
         IInterceptorSubject from)
@@ -58,7 +57,7 @@ public static class SubjectPathResolverScopeExtensions
     /// and the part before it is resolved by <see cref="ResolveScopedSubject"/>.
     /// </summary>
     public static RegisteredSubjectProperty? ResolveScopedProperty(
-        this SubjectPathResolver resolver,
+        this ISubjectPathResolver resolver,
         string path,
         PathStyle style,
         IInterceptorSubject from)
@@ -93,22 +92,22 @@ public static class SubjectPathResolverScopeExtensions
     /// </summary>
     /// <remarks>Only for a render. A subject that reads a value for itself uses <see cref="ResolveScopedValue"/>.</remarks>
     public static RegisteredSubjectProperty? ResolveScopedReadableProperty(
-        this SubjectPathResolver resolver,
+        this ISubjectPathResolver resolver,
         string path,
         PathStyle style,
         IInterceptorSubject from)
     {
-        return resolver.ResolveScopedProperty(path, style, from).AsReadable();
+        return resolver.ResolveScopedProperty(path, style, from) is { } property && property.IsReadable() ? property : null;
     }
 
     /// <summary>
     /// Resolves the value of the property that <see cref="ResolveScopedProperty"/> finds for the path, for a subject that takes
-    /// the path from its configuration. A property that is not <see cref="SubjectRegistryExtensions.IsDisplayable"/> gives null.
+    /// the path from its configuration. A property that is not <see cref="PropertyMetadataExtensions.IsExpressionReadable"/> gives null.
     /// </summary>
     public static object? ResolveScopedValue(
-        this SubjectPathResolver resolver,
+        this ISubjectPathResolver resolver,
         string path,
         PathStyle style,
         IInterceptorSubject from) =>
-        resolver.ResolveScopedProperty(path, style, from).AsDisplayable()?.GetValue();
+        resolver.ResolveScopedProperty(path, style, from) is { } property && property.IsExpressionReadable() ? property.GetValue() : null;
 }

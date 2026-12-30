@@ -568,7 +568,7 @@ public class CalculatedValueTests
         var property = FindValue(page, "solar").TryGetRegisteredProperty(nameof(CalculatedValue.Value))!;
         Assert.Equal(StateUnit.Watt, property.TryGetStateMetadata()!.Unit);
         Assert.True(property.IsReadable());
-        Assert.False(property.IsDisplayable());
+        Assert.False(property.IsExpressionReadable());
         Assert.Null(resolver.ResolveScopedValue("solar/Value", PathStyle.Canonical, page));
     }
 }

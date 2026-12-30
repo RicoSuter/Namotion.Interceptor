@@ -100,6 +100,14 @@ namespace HomeBlaze.Abstractions
     {
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveProperty(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo = null) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveReadableProperty(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo = null) { }
+        public static object? ResolveValue(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo = null) { }
+    }
+    public static class SubjectPathResolverScopeExtensions
+    {
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedProperty(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedReadableProperty(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
+        public static Namotion.Interceptor.IInterceptorSubject? ResolveScopedSubject(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
+        public static object? ResolveScopedValue(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
     }
 }
 namespace HomeBlaze.Abstractions.Attributes
@@ -1110,6 +1118,7 @@ namespace HomeBlaze.Abstractions.Metadata
     public static class PropertyMetadataExtensions
     {
         public static bool IsConfigurationProperty(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
+        public static bool IsExpressionReadable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static bool IsReadable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static HomeBlaze.Abstractions.Metadata.ConfigurationMetadata? TryGetConfigurationMetadata(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static HomeBlaze.Abstractions.Metadata.StateMetadata? TryGetStateMetadata(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }

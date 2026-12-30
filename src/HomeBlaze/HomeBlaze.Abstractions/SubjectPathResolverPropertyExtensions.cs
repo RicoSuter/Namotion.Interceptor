@@ -6,7 +6,7 @@ using Namotion.Interceptor.Registry.Abstractions;
 namespace HomeBlaze.Abstractions;
 
 /// <summary>
-/// Resolves properties from paths.
+/// Resolves properties and their values from paths.
 /// </summary>
 public static class SubjectPathResolverPropertyExtensions
 {
@@ -65,4 +65,16 @@ public static class SubjectPathResolverPropertyExtensions
         PathStyle style,
         IInterceptorSubject? relativeTo = null) =>
         resolver.ResolveProperty(path, style, relativeTo) is { } property && property.IsReadable() ? property : null;
+
+    /// <summary>
+    /// Resolves the value of the property that <see cref="ResolveProperty"/> finds for the path.
+    /// </summary>
+    /// <returns>The value, or null when the path leads to no property or the property is not
+    /// <see cref="PropertyMetadataExtensions.IsExpressionReadable"/>, such as a secret configuration property.</returns>
+    public static object? ResolveValue(
+        this ISubjectPathResolver resolver,
+        string path,
+        PathStyle style,
+        IInterceptorSubject? relativeTo = null) =>
+        resolver.ResolveProperty(path, style, relativeTo) is { } property && property.IsExpressionReadable() ? property.GetValue() : null;
 }

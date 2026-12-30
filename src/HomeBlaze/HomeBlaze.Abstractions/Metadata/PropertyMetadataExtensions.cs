@@ -36,8 +36,9 @@ public static class PropertyMetadataExtensions
     /// <see cref="ExcludeFromExpressionsAttribute"/>.
     /// </summary>
     /// <remarks>
-    /// The value may have no change notifications: whatever waits for a change of the property must also check that
-    /// <see cref="StateMetadata.PublishesChanges"/> is not false. The value itself can be a subject or an object with secret
+    /// A plain public property without state metadata is registered as well, but it can hold internal data, such as the text
+    /// of an answer while an agent writes it. The value of a readable property may have no change notifications: whatever
+    /// waits for a change uses <see cref="IsExpressionReadable"/>. The value can also be a subject or an object with secret
     /// members: do not serialize it as a whole, and check each property of a subject that is read.
     /// </remarks>
     public static bool IsReadable(this RegisteredSubjectProperty property)
@@ -61,4 +62,18 @@ public static class PropertyMetadataExtensions
 
         return isDerived || property.Reference.Metadata.IsIntercepted || property.TryGetStateMetadata() is not null;
     }
+
+    /// <summary>
+    /// Gets whether an expression or a subject may read the value of the property and wait for its changes: the property is
+    /// <see cref="IsReadable"/>, and it is an intercepted (partial) property, a derived property or a property whose
+    /// <see cref="StateMetadata"/> says that it publishes its changes.
+    /// </summary>
+    /// <remarks>
+    /// What only renders a page uses <see cref="IsReadable"/>. The value itself can hold secret members, as described there.
+    /// </remarks>
+    public static bool IsExpressionReadable(this RegisteredSubjectProperty property) =>
+        property.IsReadable() &&
+        // The metadata is only read where it can say no: a reader that is derived would depend on it.
+        (property.Reference.Metadata is { IsIntercepted: true } or { IsDerived: true } ||
+         property.TryGetStateMetadata()?.PublishesChanges != false);
 }

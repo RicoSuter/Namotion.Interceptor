@@ -1,8 +1,6 @@
 using System.Globalization;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Abstractions.Metadata;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Tracking;
@@ -11,24 +9,6 @@ namespace HomeBlaze.Services;
 
 public static class SubjectPathResolverExtensions
 {
-    /// <summary>
-    /// Resolves a property value from a path. The value of a property that is not
-    /// <see cref="SubjectRegistryExtensions.IsDisplayable"/>, such as a secret configuration property, is never returned.
-    /// </summary>
-    /// <param name="resolver">The path resolver.</param>
-    /// <param name="path">Path to resolve (e.g., "/Demo/Conveyor/Temperature" or "motor/Speed").</param>
-    /// <param name="style">Path style (Canonical or Route).</param>
-    /// <param name="relativeTo">Base subject for relative paths.</param>
-    /// <returns>Resolved property value, or null if not found or not displayable.</returns>
-    public static object? ResolveValue(
-        this SubjectPathResolver resolver,
-        string path,
-        PathStyle style,
-        IInterceptorSubject? relativeTo = null)
-    {
-        return resolver.ResolveProperty(path, style, relativeTo).AsDisplayable()?.GetValue();
-    }
-
     /// <summary>
     /// Finds a child subject by index in a collection/dictionary property.
     /// Used by SubjectBrowser and other navigation components.
