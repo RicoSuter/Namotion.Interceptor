@@ -133,6 +133,9 @@ internal sealed class CameraStreamHandler
             await SendAsync(socket, Encoding.ASCII.GetBytes($"video/mp4; codecs=\"{format.Codec}\""), WebSocketMessageType.Text, viewing);
             await SendAsync(socket, FragmentedMp4.CreateHeader(format.ParameterSets, format.Width, format.Height), WebSocketMessageType.Binary, viewing);
 
+            // Used again for each picture, which the socket no longer reads once it is sent. A new array per picture and viewer
+            // would be most of the garbage of live video.
+            var fragment = new ArrayBufferWriter<byte>();
             VideoFrame? previous = null;
             var sequenceNumber = 0;
             var decodeTime = 0L;
@@ -144,7 +147,7 @@ internal sealed class CameraStreamHandler
                 {
                     // At most a second, so that a lost connection leaves no gap in which the player would stop.
                     var duration = (int)Math.Clamp(GetTime(frame) - GetTime(previous), 1, FragmentedMp4.TimeScale);
-                    var fragment = new ArrayBufferWriter<byte>();
+                    fragment.ResetWrittenCount();
                     FragmentedMp4.WriteFragment(fragment, ++sequenceNumber, decodeTime, duration, previous.Units, previous.IsKeyFrame);
                     await SendAsync(socket, fragment.WrittenMemory, WebSocketMessageType.Binary, viewing);
                     decodeTime += duration;

@@ -18,6 +18,7 @@ public class CameraVideoBenchmark
     private const int PayloadSize = 1400;
 
     private readonly H264FrameReader _reader = new(new H264Format([0x67], [0x68], 2560, 1440, "avc1.4d0032"));
+    private readonly ArrayBufferWriter<byte> _fragment = new();
     private byte[][] _payloads = null!;
     private ReadOnlyMemory<byte>[] _slices = null!;
     private uint _timestamp;
@@ -51,5 +52,9 @@ public class CameraVideoBenchmark
     }
 
     [Benchmark]
-    public void WriteFragment() => FragmentedMp4.WriteFragment(new ArrayBufferWriter<byte>(), 1, 6000, 6000, _slices, isKeyFrame: true);
+    public void WriteFragment()
+    {
+        _fragment.ResetWrittenCount();
+        FragmentedMp4.WriteFragment(_fragment, 1, 6000, 6000, _slices, isKeyFrame: true);
+    }
 }
