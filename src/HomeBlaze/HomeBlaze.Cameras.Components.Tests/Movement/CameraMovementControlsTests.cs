@@ -93,6 +93,29 @@ public class CameraMovementControlsTests : BunitContext
     }
 
     [Fact]
+    public async Task WhenCameraCannotMoveButSaysWhatToDo_ThenTheToggleShowsThatWithoutButtonsAndScript()
+    {
+        // Arrange
+        var controls = RenderControls();
+
+        // Act
+        await controls.InvokeAsync(() => _camera.Capabilities.SetResult(new() { Hint = "Turn on ONVIF." }));
+
+        // Assert
+        await controls.WaitForAssertionAsync(() => FindToggle(controls), TestTimeouts.Default);
+        Assert.Empty(controls.FindAll("[role=alert]"));
+
+        // Act
+        await FindToggle(controls).ClickAsync(new MouseEventArgs());
+
+        // Assert
+        Assert.Equal("Turn on ONVIF.", controls.Find("[role=alert]").TextContent.Trim());
+        Assert.Empty(controls.FindAll(MoveButtons));
+        Assert.Empty(controls.FindAll("[role=group]"));
+        Assert.Empty(_module.Calls);
+    }
+
+    [Fact]
     public async Task WhenCameraDoesNotSayWhatItCanMove_ThenThereAreNoButtonsAndTheCauseIsLogged()
     {
         // Arrange

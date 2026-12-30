@@ -11,6 +11,7 @@ using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using MudBlazor;
 using MudBlazor.Services;
@@ -144,6 +145,30 @@ public class CameraViewerTests : IAsyncLifetime
             "The camera did not answer. Time of the picture: 13:32",
             provider.Find("[data-testid=camera-dialog-warning]").TextContent.Trim());
         Assert.Empty(provider.FindAll("[data-testid=camera-dialog-time]"));
+    }
+
+    [Fact]
+    public async Task WhenCameraHasNoOnvifPort_ThenTheToggleSaysWhatIsMissing()
+    {
+        // Arrange
+        var camera = new RtspCamera(NullLogger<RtspCamera>.Instance) { StreamUrl = "rtsp://192.168.1.123:554/stream1" };
+        _home.Video = camera;
+
+        // Act
+        var (provider, _) = await ShowAsync(camera);
+        await provider.WaitForAssertionAsync(() => provider.Find("[data-testid=camera-movement-toggle]"), TestTimeouts.Default);
+
+        // Assert
+        Assert.Empty(provider.FindAll("[data-testid=camera-movement-error]"));
+
+        // Act
+        await provider.Find("[data-testid=camera-movement-toggle]").ClickAsync(new());
+
+        // Assert
+        Assert.Equal(
+            "If this camera can be moved, enter its ONVIF port in its settings and open this view again.",
+            provider.Find("[data-testid=camera-movement-error]").TextContent.Trim());
+        Assert.Empty(provider.FindAll("[data-testid=camera-movement] button"));
     }
 
     [Fact]

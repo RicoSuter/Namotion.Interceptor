@@ -185,13 +185,16 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
         GetStream(request.Resolution).Video.OpenAsync(cancellationToken);
 
     /// <summary>
-    /// Gets what the camera can move, which is nothing without an <see cref="OnvifPort"/>. The camera is asked once for a
+    /// Gets what the camera can move. Without an <see cref="OnvifPort"/>, it is nothing and has a
+    /// <see cref="CameraMovementCapabilities.Hint"/>, also while the camera is not started. Otherwise the camera is asked once for a
     /// configuration, but again after an attempt that failed, and one minute after a refused login. Throws
     /// <see cref="CameraException"/> when it does not say it, and <see cref="InvalidOperationException"/> when the camera is
     /// not started, has no valid address or has several video sources and does not name the one of <see cref="StreamUrl"/>.
     /// </summary>
     public Task<CameraMovementCapabilities> GetMovementCapabilitiesAsync(CancellationToken cancellationToken) =>
-        GetStream(VideoResolution.Full).Movement.GetCapabilitiesAsync(cancellationToken);
+        OnvifPort is null
+            ? Task.FromResult(new CameraMovementCapabilities { Hint = "If this camera can be moved, enter its ONVIF port in its settings and open this view again." })
+            : GetStream(VideoResolution.Full).Movement.GetCapabilitiesAsync(cancellationToken);
 
     /// <inheritdoc />
     [Category("Movement")]

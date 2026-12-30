@@ -8,6 +8,7 @@ namespace HomeBlaze.Cameras.Abstractions
         public bool CanPan { get; init; }
         public bool CanTilt { get; init; }
         public bool CanZoom { get; init; }
+        public string? Hint { get; init; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Combined camera with state and capture operations.")]

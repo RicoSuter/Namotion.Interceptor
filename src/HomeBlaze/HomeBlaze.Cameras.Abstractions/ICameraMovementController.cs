@@ -8,8 +8,10 @@ namespace HomeBlaze.Cameras.Abstractions;
 /// </summary>
 /// <remarks>
 /// Every method throws <see cref="InvalidOperationException"/> when another attempt is of no use before something changes,
-/// for example because the camera is not running or cannot move that way. Any other exception is a failed attempt with a
-/// message for the user. When the camera is stopped or its settings change during a call, a new call uses the new settings.
+/// for example because the camera is not running or cannot move that way. <see cref="GetMovementCapabilitiesAsync"/> can
+/// return a <see cref="CameraMovementCapabilities.Hint"/> that says what is missing instead. Any other exception is a failed
+/// attempt with a message for the user. When the camera is stopped or its settings change during a call, a new call uses the
+/// new settings.
 /// </remarks>
 [SubjectAbstraction]
 [Description("Pans, tilts and zooms a camera.")]
