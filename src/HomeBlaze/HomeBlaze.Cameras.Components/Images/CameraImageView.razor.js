@@ -10,7 +10,7 @@ const replacedDelay = 1000;
 
 // Asks the server for the picture of a CameraImageView while the view is visible: scrolled into view, in the foreground tab.
 // Returns a handle with refresh(), which asks now if the view is visible, and dispose().
-export function watchImage(container, image, server) {
+export function watchImage(server, container, image) {
     let isInView = false;
     let isDisposed = false;
     let isRefreshing = false;

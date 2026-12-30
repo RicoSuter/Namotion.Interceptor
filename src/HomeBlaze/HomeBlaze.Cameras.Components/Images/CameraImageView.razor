@@ -33,14 +33,12 @@
     private static readonly TimeSpan MaximumDelay = TimeSpan.FromMinutes(5);
 
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly ViewScript _script = new();
     private ImageRefresh? _refresh;
     private CameraImageStatus _status = new(null, null);
     private DateOnly _day;
     private ElementReference _container;
     private ElementReference _image;
-    private DotNetObjectReference<CameraImageView>? _reference;
-    private IJSObjectReference? _module;
-    private IJSObjectReference? _script;
 
     // The picture that has the id. Weak, so that a hidden view does not keep the bytes of a picture that its camera replaced.
     private WeakReference<Image>? _identified;
@@ -155,11 +153,11 @@
         {
             if (firstRender)
             {
-                await StartScriptAsync();
+                await _script.StartAsync(JavaScript, ModulePath, "watchImage", this, _container, _image);
             }
-            else if (_script is not null)
+            else if (_script.IsRunning)
             {
-                await _script.InvokeVoidAsync("refresh");
+                await _script.CallAsync("refresh");
             }
         }
         catch (Exception exception) when (exception is JSException || (firstRender && IsLostWhileAlive(exception)))
@@ -167,31 +165,10 @@
             // Without a start there is no script that later renders could call.
             Logger.LogWarning(exception, "The script of a camera picture failed, so the picture is not refreshed.");
         }
-        catch (Exception exception) when (IsInteropFailure(exception))
+        catch (Exception exception) when (ViewScript.IsFailure(exception))
         {
             // The circuit is gone.
         }
-    }
-
-    private async Task StartScriptAsync()
-    {
-        var module = await JavaScript.InvokeAsync<IJSObjectReference>("import", ModulePath);
-        if (_lifetime.IsCancellationRequested)
-        {
-            await module.DisposeAsync();
-            return;
-        }
-
-        _module = module;
-        _reference = DotNetObjectReference.Create(this);
-        var script = await module.InvokeAsync<IJSObjectReference>("watchImage", _container, _image, _reference);
-        if (_lifetime.IsCancellationRequested)
-        {
-            await ReleaseAsync(script);
-            return;
-        }
-
-        _script = script;
     }
 
     // A picture gets another id than the ones before it, and none has the id 0.
@@ -226,33 +203,9 @@
     {
         await _lifetime.CancelAsync();
         _lifetime.Dispose();
-        _reference?.Dispose();
-        try
-        {
-            await ReleaseAsync(_script);
-            if (_module is not null)
-            {
-                await _module.DisposeAsync();
-            }
-        }
-        catch (Exception exception) when (IsInteropFailure(exception))
-        {
-            // The circuit is gone, and the browser released the script with the page.
-        }
-    }
-
-    private static async Task ReleaseAsync(IJSObjectReference? script)
-    {
-        if (script is not null)
-        {
-            await script.InvokeVoidAsync("dispose");
-            await script.DisposeAsync();
-        }
+        await _script.DisposeAsync();
     }
 
     private bool IsLostWhileAlive(Exception exception) =>
         exception is OperationCanceledException && !_lifetime.IsCancellationRequested;
-
-    private static bool IsInteropFailure(Exception exception) =>
-        exception is JSDisconnectedException or JSException or OperationCanceledException;
 }
