@@ -23,7 +23,7 @@ namespace Namotion.Devices.RtspCameras.Tests;
 [Collection(nameof(NonParallelCollection))]
 public class RtspCameraTests
 {
-    private const string CanceledMessage = "The capture was canceled, because the camera was changed, stopped or removed.";
+    private const string StoppedMessage = "The camera is not running.";
 
     [Fact]
     public async Task WhenImageIsCaptured_ThenLatestImageIsSetAndConnectionCloses()
@@ -472,9 +472,9 @@ public class RtspCameraTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task WhenCameraLosesItsAddressOrIsStoppedWhilePictureIsDecoded_ThenImageIsNotSet(bool losesAddress)
+    [InlineData(true, "No stream address is configured.")]
+    [InlineData(false, StoppedMessage)]
+    public async Task WhenCameraLosesItsAddressOrIsStoppedWhilePictureIsDecoded_ThenImageIsNotSet(bool losesAddress, string expected)
     {
         // Arrange
         await using var server = new TestRtspServer();
@@ -491,8 +491,8 @@ public class RtspCameraTests
 
             // Assert, while the decoder is still held
             Assert.True(change.IsCompletedSuccessfully);
-            var exception = await Assert.ThrowsAsync<CameraException>(() => capture);
-            Assert.Equal(CanceledMessage, exception.Message);
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => capture);
+            Assert.Equal(expected, exception.Message);
         }
         finally
         {
@@ -533,8 +533,8 @@ public class RtspCameraTests
             KeyFrameDecoder.Gate.Release();
 
             // Assert
-            var exception = await Assert.ThrowsAsync<CameraException>(() => capture);
-            Assert.Equal(CanceledMessage, exception.Message);
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => capture);
+            Assert.Equal(StoppedMessage, exception.Message);
             await Record.ExceptionAsync(() => first);
         }
         finally
@@ -670,7 +670,7 @@ public class RtspCameraTests
 
         // Assert
         await WaitForClosedConnectionAsync(server);
-        await Assert.ThrowsAsync<CameraException>(() => capture);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => capture);
         await AsyncTestHelpers.WaitUntilAsync(() => camera.Status == ServiceStatus.Stopped);
         await handler.StopAsync(CancellationToken.None);
     }

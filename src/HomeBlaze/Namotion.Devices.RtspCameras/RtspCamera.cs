@@ -251,20 +251,13 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         {
             return await image.WaitAsync(leaving.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException exception)
+        catch (OperationCanceledException)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            lock (_lock)
-            {
-                if (_options is null)
-                {
-                    throw new CameraException("The capture was canceled, because the camera was changed, stopped or removed.", exception);
-                }
-            }
         }
 
-        // The settings were changed, so nobody wants the old picture or its failure. This cannot loop, because each
-        // repetition needs another change.
+        // The settings were changed or the camera was stopped, so nobody wants the old picture or its failure. This cannot
+        // loop, because each repetition needs another change.
         return await CaptureAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
