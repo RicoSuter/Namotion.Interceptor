@@ -321,11 +321,7 @@
             Write(password, camera.Password, value => camera.Password = value);
             Write(current.Authentication, original.Authentication, value => camera.Authentication = value);
             Write(current.ImageResolution, original.ImageResolution, value => camera.ImageResolution = value);
-
-            if (current.StreamIdleTimeoutSeconds != original.StreamIdleTimeoutSeconds)
-            {
-                camera.StreamIdleTimeout = TimeSpan.FromSeconds(current.StreamIdleTimeoutSeconds!.Value);
-            }
+            Write(current.StreamIdleTimeoutSeconds, original.StreamIdleTimeoutSeconds, value => camera.StreamIdleTimeout = TimeSpan.FromSeconds(value!.Value));
 
             _password = null;
             _original = current;
