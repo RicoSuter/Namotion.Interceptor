@@ -1,6 +1,5 @@
 // An answer is lost when the connection to the server breaks before it arrives, and its promise then stays open. This is
-// longer than a camera takes for a picture, in milliseconds. The download after the answer has no limit: it fails by itself
-// when the connection breaks.
+// longer than a camera takes for a picture and its way to the browser, in milliseconds.
 const answerTimeout = 60000;
 
 // The wait after a call that failed or got no answer, in milliseconds.
@@ -17,9 +16,9 @@ export function watchImage(container, image, server) {
     let url = null;
     let timer;
 
-    const show = (update, data) => {
+    const show = update => {
         const previousUrl = url;
-        url = data ? URL.createObjectURL(new Blob([data], { type: update.contentType })) : null;
+        url = update.data ? URL.createObjectURL(new Blob([update.data], { type: update.contentType })) : null;
         if (url) {
             image.src = url;
         } else {
@@ -31,12 +30,6 @@ export function watchImage(container, image, server) {
         if (previousUrl) {
             URL.revokeObjectURL(previousUrl);
         }
-    };
-
-    // The answer includes the start of the download, whose message can be lost as well.
-    const ask = async () => {
-        const update = await server.invokeMethodAsync('RefreshAsync', shownId);
-        return { update, stream: update?.data ? await update.data.stream() : null };
     };
 
     const waitForAnswer = async answer => {
@@ -54,10 +47,9 @@ export function watchImage(container, image, server) {
     // Returns the milliseconds until the next call, or null when the server says when to call.
     const loadAndShow = async () => {
         try {
-            const { update, stream } = await waitForAnswer(ask());
-            const data = stream ? await new Response(stream).arrayBuffer() : null;
+            const update = await waitForAnswer(server.invokeMethodAsync('RefreshAsync', shownId));
             if (!isDisposed && update && update.id !== shownId) {
-                show(update, data);
+                show(update);
             }
 
             return update ? update.delay : null;

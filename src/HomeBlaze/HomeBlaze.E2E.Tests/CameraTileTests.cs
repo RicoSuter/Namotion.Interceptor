@@ -6,6 +6,7 @@ using HomeBlaze.Storage;
 using HomeBlaze.Storage.Files;
 using Microsoft.Playwright;
 using Namotion.Devices.RtspCameras;
+using Namotion.Devices.RtspCameras.H264;
 using Namotion.Devices.RtspCameras.Tests.Testing;
 using Namotion.Interceptor.Testing;
 
@@ -42,13 +43,12 @@ public class CameraTileTests : IAsyncLifetime
     private readonly PlaywrightFixture _fixture;
     private readonly TestRtspServer _server;
     private StoredSubject<RtspCamera> _camera = null!;
-    private volatile bool _isServerSilent;
     private int _callCount;
 
     public CameraTileTests(PlaywrightFixture fixture)
     {
         _fixture = fixture;
-        _server = new TestRtspServer { Username = "viewer", Password = Password, AnswerInstead = _ => _isServerSilent ? [] : null };
+        _server = new TestRtspServer { Username = "viewer", Password = Password };
     }
 
     public async Task InitializeAsync() =>
@@ -209,27 +209,66 @@ public class CameraTileTests : IAsyncLifetime
     [Fact]
     public async Task WhenTileHasToRefreshDuringACall_ThenTheNextCallWaitsForItsAnswer()
     {
-        // Arrange
-        _isServerSilent = true;
-        var page = await OpenPageAsync(CreateTileBlock(LongInterval));
-        await AsyncTestHelpers.WaitUntilAsync(
-            () => _server.ConnectionCount == 1 && Volatile.Read(ref _callCount) == 1, message: "The tile did not ask for one picture");
+        // Arrange: the call has no answer while the decoder is held, however long the test takes.
+        await KeyFrameDecoder.Gate.WaitAsync();
+        try
+        {
+            var page = await OpenPageAsync(CreateTileBlock(LongInterval));
+            await WaitForFirstCallAsync();
 
-        // Act
-        await page.EvaluateAsync("() => { for (let index = 0; index < 3; index++) { document.dispatchEvent(new Event('visibilitychange')); } }");
+            // Act
+            await page.EvaluateAsync("() => { for (let index = 0; index < 3; index++) { document.dispatchEvent(new Event('visibilitychange')); } }");
 
-        // Assert: the click is sent to the server after any call of the tile, so once it is answered, all calls are counted.
-        // Only one click, because the camera library gives up on the silent camera after 10 seconds, which ends the call.
-        await page.GetByTestId("edit-mode-menu").ClickAsync();
-        await Assertions.Expect(page.Locator(".mud-popover-open")).ToBeVisibleAsync();
-        Assert.Equal(1, Volatile.Read(ref _callCount));
-
-        // Act
-        _isServerSilent = false;
-        _server.DropConnections();
+            // Assert: the click is sent to the server after any call of the tile, so once it is answered, all calls are counted.
+            await page.GetByTestId("edit-mode-menu").ClickAsync();
+            await Assertions.Expect(page.Locator(".mud-popover-open")).ToBeVisibleAsync();
+            Assert.Equal(1, Volatile.Read(ref _callCount));
+        }
+        finally
+        {
+            // Act
+            KeyFrameDecoder.Gate.Release();
+        }
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => Volatile.Read(ref _callCount) > 1, message: "The tile did not call again");
+    }
+
+    [Fact]
+    public async Task WhenBrowserStallsWhileAPictureIsOnItsWay_ThenThePageGoesOnAfterwards()
+    {
+        // Arrange
+        IPage page;
+        ICDPSession debugger;
+        await KeyFrameDecoder.Gate.WaitAsync();
+        try
+        {
+            page = await OpenPageAsync(CreateTileBlock(LongInterval));
+            await WaitForFirstCallAsync();
+            debugger = await page.Context.NewCDPSessionAsync(page);
+            await debugger.SendAsync("Debugger.enable");
+
+            // Act: the script of the page stands still, as on a suspended phone.
+            await debugger.SendAsync("Debugger.pause");
+        }
+        finally
+        {
+            KeyFrameDecoder.Gate.Release();
+        }
+
+        await AsyncTestHelpers.WaitUntilAsync(() => _camera.Subject.LatestImage is not null, message: "The camera took no picture");
+
+        // A fixed wait, because ASP.NET Core gives a browser 10 seconds to fetch a stream and has no setting for it.
+        await Task.Delay(TimeSpan.FromSeconds(11));
+        await debugger.SendAsync("Debugger.resume");
+        await debugger.DetachAsync();
+
+        // Assert
+        await RtspCameraSetupTests.ExpectPictureAsync(Picture(page.GetByTestId("camera-tile")));
+        await Assertions.Expect(page.Locator("#blazor-error-ui")).ToBeHiddenAsync();
+        var source = await GetPictureSourceAsync(page);
+        await _camera.Subject.CaptureImageAsync(CancellationToken.None);
+        await ExpectNewPictureAsync(page, source);
     }
 
     [Fact]
@@ -333,6 +372,9 @@ public class CameraTileTests : IAsyncLifetime
         await page.WaitUntilInteractiveAsync();
         return page;
     }
+
+    private Task WaitForFirstCallAsync() => AsyncTestHelpers.WaitUntilAsync(
+        () => _server.ConnectionCount == 1 && Volatile.Read(ref _callCount) == 1, message: "The tile did not ask for one picture");
 
     private static Task<string?> GetPictureSourceAsync(IPage page) => Picture(page.GetByTestId("camera-tile")).GetAttributeAsync("src");
 

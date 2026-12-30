@@ -110,7 +110,7 @@
         var delay = isShown ? Math.Ceiling(_refresh.GetTimeUntilDue(Source, Interval).TotalMilliseconds) : 0;
         return new CameraImageUpdate(
             GetId(image),
-            image is null || isShown ? null : new DotNetStreamReference(OpenRead(image.Data)),
+            image is null || isShown ? null : GetBytes(image.Data),
             image?.ContentType,
             (int)Math.Min(delay, int.MaxValue));
     }
@@ -193,10 +193,9 @@
         return _id;
     }
 
-    private static MemoryStream OpenRead(ReadOnlyMemory<byte> data) =>
-        MemoryMarshal.TryGetArray(data, out var bytes)
-            ? new MemoryStream(bytes.Array!, bytes.Offset, bytes.Count, writable: false)
-            : new MemoryStream(data.ToArray(), writable: false);
+    // A copy only when the array holds more than the picture.
+    private static byte[] GetBytes(ReadOnlyMemory<byte> data) =>
+        MemoryMarshal.TryGetArray(data, out var bytes) && bytes.Count == bytes.Array!.Length ? bytes.Array : data.ToArray();
 
     private static string GetStyle(ImageFit fit) => fit switch
     {

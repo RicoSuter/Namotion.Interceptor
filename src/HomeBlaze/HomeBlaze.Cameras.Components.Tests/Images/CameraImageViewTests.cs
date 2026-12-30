@@ -49,15 +49,15 @@ public class CameraImageViewTests : BunitContext
 
         // Act & Assert
         var first = await RefreshAsync(view, 0);
-        Assert.Equal(latest.Data.ToArray(), await ReadAsync(first));
-        Assert.Equal("image/jpeg", first!.ContentType);
+        Assert.Equal(latest.Data.ToArray(), first!.Data);
+        Assert.Equal("image/jpeg", first.ContentType);
         Assert.Equal(0, first.Delay);
         Assert.Equal(0, camera.CaptureCount);
 
         // Act & Assert
         var second = await RefreshAsync(view, first.Id);
-        Assert.Equal(captured.Data.ToArray(), await ReadAsync(second));
-        Assert.Equal("image/png", second!.ContentType);
+        Assert.Equal(captured.Data.ToArray(), second!.Data);
+        Assert.Equal("image/png", second.ContentType);
         Assert.NotEqual(first.Id, second.Id);
         Assert.Equal(0, second.Delay);
         Assert.Equal(1, camera.CaptureCount);
@@ -173,6 +173,24 @@ public class CameraImageViewTests : BunitContext
         Assert.Equal(first.Id, second!.Id);
         Assert.Null(second.Data);
         Assert.Equal(10000, second.Delay);
+    }
+
+    [Fact]
+    public async Task WhenPictureIsSent_ThenItsArrayIsUsedUnlessItHoldsMore()
+    {
+        // Arrange
+        byte[] bytes = [1, 2, 3, 4];
+        var camera = new TestCamera { LatestImage = new Image { Data = bytes, ContentType = "image/jpeg" } };
+        var view = RenderView(camera);
+
+        // Act
+        var whole = await RefreshAsync(view, 0);
+        camera.LatestImage = new Image { Data = bytes.AsMemory(1, 2), ContentType = "image/jpeg" };
+        var part = await RefreshAsync(view, 0);
+
+        // Assert
+        Assert.Same(bytes, whole!.Data);
+        Assert.Equal([2, 3], part!.Data);
     }
 
     [Fact]
@@ -313,12 +331,4 @@ public class CameraImageViewTests : BunitContext
 
     private static Task<CameraImageUpdate?> RefreshAsync(IRenderedComponent<CameraImageView> view, int shownId) =>
         view.InvokeAsync(() => view.Instance.RefreshAsync(shownId));
-
-    private static async Task<byte[]> ReadAsync(CameraImageUpdate? update)
-    {
-        Assert.NotNull(update?.Data);
-        using var content = new MemoryStream();
-        await update.Data.Stream.CopyToAsync(content);
-        return content.ToArray();
-    }
 }
