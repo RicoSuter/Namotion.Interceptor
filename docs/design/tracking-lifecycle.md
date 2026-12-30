@@ -144,14 +144,14 @@ The detach removed the entry, so the update of the entry finds out without anoth
 
 ## Changes While the Children Attach
 
-A lifecycle handler that runs for a child can write the properties of the subject whose children attach now, or attach the subject a second time: as a child of its own child, or to another context. The attach read the properties before, so it may hold children that are no longer in them. Every such change is part of a reconciliation or a context detach, which count `_lastProcessedValuesVersion` up. `TryAttachChildren` compares it after every child, and does nothing else while it stays the same.
+A lifecycle handler that runs for a child can write the properties of the subject whose children attach now, or attach the subject a second time: as a child of its own child, or to another context. The attach read the properties before, so it may hold children that are no longer in them. Every such change is part of a reconciliation or a context detach, which count `_lastProcessedValuesVersion` up. `TryAttachChildren` compares it after the properties are read and after every child, and does nothing else while it stays the same.
 
 When it changed, `TryReconcileChildren` takes over and goes through the structural properties one by one. The entry always names the children that the lifecycle attached or is about to attach, so it reads the property, attaches the children in it that are not attached yet, and compares the entry with that value after every child:
 
 - **The entry holds another value.** The rest of the old value is not attached. The property is read again and gone through from the start, because the diff of the write took children that both values hold for attached.
 - **The entry is gone.** A handler released the subject. No further child is attached, and a root is not attached either.
 
-A second attach finds the entries of the first one, so it uses `TryReconcileChildren` as well and reconciles each property from its entry. This also covers a write that waits for the lock, whose value it reads. A handler must not write a property that is being reconciled (see the remarks of `WriteProperty`). A property whose children attach for the first time is not one of these, so a handler may write it; one that a second attach reconciles is.
+A second attach finds the entries of the first one, so it uses `TryReconcileChildren` as well and reconciles each property from its entry. This also covers a write that waits for the lock, whose value it reads. A handler must not write a property that is being reconciled (see the remarks of `WriteProperty`). A property whose children attach for the first time is not one of these, so a handler may write it. One that a second attach reconciles is, and so is one that another thread wrote while its children attached.
 
 ## Write That Missed the Attach
 

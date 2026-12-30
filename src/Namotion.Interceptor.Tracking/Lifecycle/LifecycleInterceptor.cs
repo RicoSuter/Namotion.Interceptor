@@ -137,12 +137,13 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
         IInterceptorSubject subject,
         List<(IInterceptorSubject subject, PropertyReference property, object? index)> children)
     {
-        if (!TrySeedLastProcessedValues(subject, children))
+        // Before the properties are read, because a read interceptor or a getter can write one that was read before.
+        var version = _lastProcessedValuesVersion;
+        if (!TrySeedLastProcessedValues(subject, children) || _lastProcessedValuesVersion != version)
         {
             return TryReconcileChildren(subject, children);
         }
 
-        var version = _lastProcessedValuesVersion;
         for (var i = 0; i < children.Count; i++)
         {
             var (child, property, index) = children[i];
