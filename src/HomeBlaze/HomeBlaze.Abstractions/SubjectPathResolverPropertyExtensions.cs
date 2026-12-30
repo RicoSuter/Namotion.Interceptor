@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -19,8 +20,8 @@ public static class SubjectPathResolverPropertyExtensions
     /// <param name="relativeTo">The subject a relative path starts at, or null for the root.</param>
     /// <returns>The property, or null when the path leads to none.</returns>
     /// <remarks>
-    /// Every property is found, also a secret one. Check <see cref="Metadata.ConfigurationMetadata.IsSecret"/> before the
-    /// value is shown or passed on.
+    /// Every property is found, also one that is secret or holds secrets. Check
+    /// <see cref="PropertyMetadataExtensions.IsDisplayable"/> before the value is shown or passed on.
     /// </remarks>
     public static RegisteredSubjectProperty? ResolveProperty(
         this ISubjectPathResolver resolver,
@@ -33,19 +34,16 @@ public static class SubjectPathResolverPropertyExtensions
             return null;
         }
 
-        var lastSlash = path.LastIndexOf('/');
-        var propertyName = path[(lastSlash + 1)..];
-        if (propertyName.Length == 0)
+        // The slash stays with the subject part, because "./" is a path and "." is not.
+        var nameStart = path.LastIndexOf('/') + 1;
+        if (nameStart == path.Length)
         {
             return null;
         }
 
-        var subject = lastSlash switch
-        {
-            < 0 => relativeTo ?? resolver.ResolveSubject("/", style),
-            0 => resolver.ResolveSubject("/", style),
-            _ => resolver.ResolveSubject(path[..lastSlash], style, relativeTo)
-        };
-        return subject?.TryGetRegisteredProperty(propertyName);
+        var subject = nameStart == 0 && relativeTo is not null
+            ? relativeTo
+            : resolver.ResolveSubject(nameStart == 0 ? "/" : path[..nameStart], style, relativeTo);
+        return subject?.TryGetRegisteredProperty(path[nameStart..]);
     }
 }

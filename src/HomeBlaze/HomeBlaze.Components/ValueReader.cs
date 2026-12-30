@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
@@ -63,7 +64,7 @@ public static class ValueReader
     /// <param name="resolver">The resolver of the paths of the cases.</param>
     /// <param name="subject">The subject that has the property, for example a row of a table.</param>
     /// <param name="propertyName">The name of the property. Null, empty, unknown or a property that is not
-    /// <see cref="HomeBlaze.Services.SubjectRegistryExtensions.IsRenderable"/>, as for a path, gives a missing reading.</param>
+    /// <see cref="PropertyMetadataExtensions.IsRenderable"/>, as for a path, gives a missing reading.</param>
     /// <param name="valueMap">The resolved map, or null for none.</param>
     /// <param name="timeZone">The time zone of the viewer for dates, or null for that of the server.</param>
     public static ValueReading ReadProperty(

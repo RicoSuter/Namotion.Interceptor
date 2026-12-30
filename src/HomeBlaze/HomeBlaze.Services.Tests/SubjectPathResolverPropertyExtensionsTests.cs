@@ -9,6 +9,7 @@ public class SubjectPathResolverPropertyExtensionsTests : SubjectPathResolverTes
     [InlineData("/Name", "Root")]
     [InlineData("/Child/Name", "Child")]
     [InlineData("Name", "Child")]
+    [InlineData("./Name", "Child")]
     [InlineData("../Name", "Root")]
     public void WhenAPathLeadsToAProperty_ThenItIsResolved(string path, string expectedValue)
     {

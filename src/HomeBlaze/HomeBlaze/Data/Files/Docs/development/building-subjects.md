@@ -822,7 +822,7 @@ MyModule/
 
 ### Subject Project (No UI)
 
-The subject project should only depend on `Namotion.Interceptor` and optionally `HomeBlaze.Abstractions`:
+The subject project should only depend on `Namotion.Interceptor` and the abstraction packages it needs, such as `HomeBlaze.Abstractions` (see [Abstraction Libraries](#abstraction-libraries)):
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -941,6 +941,9 @@ Core platform interfaces and attributes:
 |------|----------|
 | Attributes | `[Configuration]`, `[State]`, `[Operation]`, `[Query]`, `[Slot]`, `[SubjectPath]`, `[SubjectIcon]`, `[ExcludeFromCreation]`, `[SingleInstance]`, `StateUnit` |
 | Display | `ITitleProvider`, `IIconProvider` |
+| Paths | `ISubjectPathResolver` with `ResolveSubject`, `GetPath` and `ResolveProperty` |
+| Metadata of properties | `TryGetStateMetadata`, `TryGetConfigurationMetadata`, `IsConfigurationProperty`, and `IsDisplayable`, which says whether a value may be shown or passed on |
+| Files | `AtomicFile`, which replaces a file as a whole |
 | Lifecycle | `IConfigurable`, `IMonitoredService`, `IServerSubject` |
 | Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
 | Security | `IAuthenticatedSubject` |
@@ -955,6 +958,15 @@ Device interfaces compose small capability interfaces, split into state and cont
 ### HomeBlaze.Storage.Abstractions
 
 Storage contracts: `IStorageContainer`, `IStorageFile`, `IConfigurationWriter`, `IMetadataStore`, `StorageStatus`, `[FileExtension]`.
+
+### HomeBlaze.History.Abstractions
+
+Recorded values: `IHistoryStore`, `HistoryQuery`, `HasHistory` and `GetHistoryPath` for a property, and in the namespace `HomeBlaze.History.Abstractions.Querying` the extensions `QueryHistoryAsync` and `GetValueAtAsync`, which read across all stores:
+
+```csharp
+var stores = registry.KnownSubjects.Keys.OfType<IHistoryStore>();
+var series = await stores.QueryHistoryAsync(query, cancellationToken);
+```
 
 ### HomeBlaze.Components.Abstractions
 

@@ -1,8 +1,7 @@
 using System.Collections.Immutable;
 using HomeBlaze.Abstractions.Attributes;
-using HomeBlaze.History.Abstractions;
 
-namespace HomeBlaze.History;
+namespace HomeBlaze.History.Abstractions;
 
 /// <summary>
 /// The unit of the <see cref="HistoryAggregations.Integral"/> of a property: the unit of its value times hours.

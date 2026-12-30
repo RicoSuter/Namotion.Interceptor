@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -87,7 +88,7 @@ public static class SubjectPathResolverScopeExtensions
     /// <summary>
     /// Resolves a property for showing its value, for example in a page expression or a value widget: the same as
     /// <see cref="ResolveScopedProperty"/>, except that a property that is not
-    /// <see cref="SubjectRegistryExtensions.IsRenderable"/>, such as a secret configuration property, resolves to null,
+    /// <see cref="PropertyMetadataExtensions.IsRenderable"/>, such as a secret configuration property, resolves to null,
     /// as if it did not exist.
     /// </summary>
     /// <remarks>Only for a render. A subject that reads a value for itself uses <see cref="ResolveScopedValue"/>.</remarks>
@@ -102,7 +103,7 @@ public static class SubjectPathResolverScopeExtensions
 
     /// <summary>
     /// Resolves the value of the property that <see cref="ResolveScopedProperty"/> finds for the path, for a subject that takes
-    /// the path from its configuration. A property that is not <see cref="SubjectRegistryExtensions.IsDisplayable"/> gives null.
+    /// the path from its configuration. A property that is not <see cref="PropertyMetadataExtensions.IsDisplayable"/> gives null.
     /// </summary>
     public static object? ResolveScopedValue(
         this SubjectPathResolver resolver,

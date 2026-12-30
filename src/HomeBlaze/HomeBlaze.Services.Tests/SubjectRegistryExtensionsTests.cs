@@ -54,7 +54,7 @@ public class SubjectRegistryExtensionsTests
     }
 
     [Fact]
-    public void GetStateMetadata_ReturnsMetadata_ForStateProperty()
+    public void WhenAPropertyIsState_ThenItsMetadataIsFound()
     {
         // Arrange
         var context = CreateContext();
@@ -73,7 +73,7 @@ public class SubjectRegistryExtensionsTests
     }
 
     [Fact]
-    public void GetStateMetadata_ReturnsNull_ForNonStateProperty()
+    public void WhenAPropertyIsNotState_ThenItHasNoStateMetadata()
     {
         // Arrange
         var context = CreateContext();

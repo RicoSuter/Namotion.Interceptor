@@ -12,9 +12,4 @@ namespace HomeBlaze.History
         public System.Threading.Tasks.ValueTask RecordBatch(System.ReadOnlyMemory<Namotion.Interceptor.Tracking.Change.SubjectPropertyChange> changes) { }
         public static bool IsEligible(Namotion.Interceptor.PropertyReference propertyReference) { }
     }
-    public static class HistoryIntegralUnits
-    {
-        public static string UnitNames { get; }
-        public static bool TryGetIntegralUnit(HomeBlaze.Abstractions.Attributes.StateUnit unit, out HomeBlaze.Abstractions.Attributes.StateUnit integralUnit) { }
-    }
 }

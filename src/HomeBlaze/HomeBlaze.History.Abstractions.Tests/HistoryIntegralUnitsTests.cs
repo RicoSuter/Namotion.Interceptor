@@ -1,6 +1,6 @@
 using HomeBlaze.Abstractions.Attributes;
 
-namespace HomeBlaze.History.Tests;
+namespace HomeBlaze.History.Abstractions.Tests;
 
 public class HistoryIntegralUnitsTests
 {
