@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.RtspCameras.Tests.Testing;
 using Namotion.Interceptor.Testing;
@@ -41,6 +42,30 @@ public class RtspConnectionTeardownTests
         Assert.Equal(server.GetMessage("answered with error 500."), failure.Message);
         Assert.Contains(server.ReceivedRequests, request => request.StartsWith("SETUP "));
         Assert.Equal(0, server.SessionCount);
+    }
+
+    [Theory]
+    [InlineData($"WWW-Authenticate: {TestRtspServer.DigestChallenge}\r\n")]
+    [InlineData("")]
+    public async Task WhenLoginIsRefusedAfterSetup_ThenItIsNotSentAgainToEndTheSession(string challenge)
+    {
+        // Arrange
+        var sequenceNumber = 3; // After DESCRIBE without and with the login and SETUP
+        await using var server = new TestRtspServer
+        {
+            Username = "admin",
+            Password = "secret",
+            AnswerInstead = method => method == "PLAY"
+                ? [Encoding.ASCII.GetBytes($"RTSP/1.0 401 Unauthorized\r\nCSeq: {++sequenceNumber}\r\n{challenge}\r\n")]
+                : null
+        };
+
+        // Act
+        var failure = await server.GetFailureAsync();
+
+        // Assert
+        Assert.True(failure.IsLoginRefused);
+        Assert.StartsWith("PLAY ", server.ReceivedRequests[^1]);
     }
 
     [Fact]

@@ -33,6 +33,7 @@ internal sealed class RtspConnection : IAsyncDisposable
     private string _streamUrl = "";
     private string? _session;
     private Task _keepingAlive = Task.CompletedTask;
+    private bool _isLoginRefused; // Read only after _keepingAlive has ended
     private Task _writing = Task.CompletedTask;
     private volatile VideoTrack? _track;
     private volatile TaskCompletionSource<RtspResponse?>? _pendingAnswer; // Null when the connection ends
@@ -161,7 +162,7 @@ internal sealed class RtspConnection : IAsyncDisposable
     /// <summary>Some cameras keep a session after the connection is closed, and allow only a few of them.</summary>
     private async Task TeardownAsync()
     {
-        if (_session is null || _failure is not null)
+        if (_session is null || _failure is not null || _isLoginRefused)
         {
             return;
         }
@@ -194,17 +195,21 @@ internal sealed class RtspConnection : IAsyncDisposable
         var answer = await SendAuthorizedAsync(request, method, url, cancellationToken).ConfigureAwait(false);
         if (answer.ReturnCode == 401)
         {
-            // Once per request, because the camera can also want a new login after a while.
+            // Once per request, because the camera can also want a new login after a while. Without a new challenge that is
+            // the refusal, and Accept throws.
+            _isLoginRefused = true;
             _login.Accept(answer);
+            _isLoginRefused = false;
             answer = await SendAuthorizedAsync(request, method, url, cancellationToken).ConfigureAwait(false);
         }
 
-        return answer.ReturnCode switch
+        if (answer.ReturnCode is 401 or 403)
         {
-            >= 200 and < 300 => answer,
-            401 or 403 => throw _options.CreateLoginRefusedException(),
-            _ => throw _options.CreateException($"answered with error {answer.ReturnCode}.")
-        };
+            _isLoginRefused = true;
+            throw _options.CreateLoginRefusedException();
+        }
+
+        return answer.ReturnCode is >= 200 and < 300 ? answer : throw _options.CreateException($"answered with error {answer.ReturnCode}.");
     }
 
     private async Task<RtspResponse> SendAuthorizedAsync(RtspRequest request, string method, string url, CancellationToken cancellationToken)

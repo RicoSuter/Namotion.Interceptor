@@ -556,6 +556,25 @@ public class RtspConnectionTests
     }
 
     [Fact]
+    public async Task WhenKeepAliveWasRefused_ThenLoginIsNotSentAgainAtDisposal()
+    {
+        // Arrange
+        var timeProvider = new FakeTimeProvider();
+        await using var server = CreateServer(TestRtspServer.DigestChallenge);
+        await using var connection = await server.OpenAsync(timeProvider: timeProvider);
+        server.Password = "changed";
+        await AdvanceWhilePlayingAsync(connection, timeProvider, 24);
+        await AsyncTestHelpers.WaitUntilAsync(() => server.ReceivedRequests.Count(request => request.StartsWith("OPTIONS ")) == 2);
+        await connection.ReadFramesAsync(15); // So that the last refusal has arrived as well
+
+        // Act
+        await connection.DisposeAsync();
+
+        // Assert
+        Assert.DoesNotContain(server.ReceivedRequests, request => request.StartsWith("TEARDOWN "));
+    }
+
+    [Fact]
     public async Task WhenKeepAliveIsAnsweredWithError_ThenVideoAndKeepAliveContinue()
     {
         // Arrange
