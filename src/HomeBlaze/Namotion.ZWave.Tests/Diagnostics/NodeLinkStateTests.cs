@@ -288,6 +288,55 @@ public class NodeLinkStateTests
         Assert.Same(events[0], events[1]);
     }
 
+    [Fact]
+    public async Task WhenTheDispatchLoopChangesTheStatisticsWhileAnotherThreadReadsThem_ThenEverySnapshotIsConsistent()
+    {
+        // Arrange
+        const int Changes = 20_000;
+        const int Reads = 200_000;
+        await using var controller = await ConnectWithLinkDiagnosticsAsync(CreateSimulator());
+        var link = controller.Nodes[20].Link!;
+        var noAck = new SendDataResult(true, ZWaveTransmitStatus.NoAck, null);
+        var ok = new SendDataResult(true, ZWaveTransmitStatus.Ok, null);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Act
+        var reader = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
+        {
+            started.Task.Wait(TestTimeouts.Default);
+            var inconsistent = 0;
+            for (var read = 0; read < Reads; read++)
+            {
+                // A failed attempt is followed by an acknowledged one, so a failure count ahead of the transmit count
+                // goes with the status NoAck and an equal one with Ok.
+                var statistics = link.Snapshot;
+                var isFailureAhead = statistics.TransmitFailureCount == statistics.TransmitCount + 1;
+                var isEqual = statistics.TransmitFailureCount == statistics.TransmitCount;
+                if (!(isFailureAhead && statistics.LastTransmitStatus == ZWaveTransmitStatus.NoAck) &&
+                    !(isEqual && statistics.LastTransmitStatus is null or ZWaveTransmitStatus.Ok))
+                {
+                    inconsistent++;
+                }
+            }
+
+            return inconsistent;
+        });
+        await controller.Network.InvokeAsync(() =>
+        {
+            started.TrySetResult();
+            for (var change = 0; change < Changes; change++)
+            {
+                link.OnTransmitted(noAck);
+                link.OnTransmitted(ok);
+            }
+        }).WaitAsync(TestTimeouts.Default);
+        var inconsistentSnapshots = await reader.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(0, inconsistentSnapshots);
+        Assert.Equal(Changes, link.Snapshot.TransmitFailureCount);
+    }
+
     // Without routes and neighbors, which the connect would read in the background.
     private static SimulatedController CreateSimulator()
     {

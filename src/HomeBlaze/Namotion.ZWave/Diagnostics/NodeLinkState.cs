@@ -8,7 +8,7 @@ namespace Namotion.ZWave.Diagnostics;
 /// <summary>
 /// The link statistics of one node in the current connection. The On methods are called only on the dispatch loop; the
 /// changes they make before a queued <see cref="ZWaveController.LinkStatisticsChanged"/> runs raise it once.
-/// <see cref="Snapshot"/> may be read from any thread.
+/// <see cref="Snapshot"/> may be read from any thread and is consistent across its values.
 /// </summary>
 internal sealed class NodeLinkState
 {
@@ -21,6 +21,10 @@ internal sealed class NodeLinkState
     private readonly ZWaveLinkStatisticsChangedEventArgs _changedArgs;
     private readonly Action _raiseChanged;
     private int _isChangePending;
+
+    // A sequence lock with the dispatch loop as its only writer: odd while an On method writes the fields below, so that
+    // a reader on another thread retries instead of mixing the values of two changes.
+    private int _version;
 
     private long _transmitCount;
     private long _transmitFailureCount;
@@ -44,31 +48,26 @@ internal sealed class NodeLinkState
         _raiseChanged = RaiseChanged;
     }
 
-    /// <summary>
-    /// Gets the current statistics. Read while the dispatch loop changes them, the values may come from consecutive changes.
-    /// </summary>
+    /// <summary>Gets the current statistics, all of them from the same change.</summary>
     public ZWaveLinkStatistics Snapshot
     {
         get
         {
-            var lastTransmitStatus = Volatile.Read(ref _lastTransmitStatus);
-            var signalStrength = Volatile.Read(ref _signalStrength);
-            var lastFailedHop = Volatile.Read(ref _lastFailedHop);
-            var neighbors = Volatile.Read(ref _neighbors);
-            var lastReadUtcTicks = Volatile.Read(ref _lastReadUtcTicks);
-            return new ZWaveLinkStatistics(
-                Volatile.Read(ref _transmitCount),
-                Volatile.Read(ref _transmitFailureCount),
-                Volatile.Read(ref _commandFailureCount),
-                Volatile.Read(ref _responseTimeoutCount),
-                Volatile.Read(ref _receivedCount),
-                Volatile.Read(ref _receiveErrorCount),
-                lastTransmitStatus == NoTransmitStatus ? null : (ZWaveTransmitStatus)lastTransmitStatus,
-                signalStrength == NoSignalStrength ? null : new ZWaveRssi((sbyte)signalStrength),
-                Volatile.Read(ref _route),
-                lastFailedHop == NoFailedHop ? null : ((byte)(lastFailedHop >> 8), (byte)lastFailedHop),
-                neighbors is null ? null : ImmutableCollectionsMarshal.AsImmutableArray(neighbors),
-                lastReadUtcTicks == NoReadTime ? null : new DateTimeOffset(lastReadUtcTicks, TimeSpan.Zero));
+            var spinWait = default(SpinWait);
+            while (true)
+            {
+                var version = Volatile.Read(ref _version);
+                if ((version & 1) == 0)
+                {
+                    var statistics = Read();
+                    if (Volatile.Read(ref _version) == version)
+                    {
+                        return statistics;
+                    }
+                }
+
+                spinWait.SpinOnce();
+            }
         }
     }
 
@@ -79,7 +78,10 @@ internal sealed class NodeLinkState
     /// </summary>
     public void OnTransmitted(SendDataResult result)
     {
+        // Allocated before the write begins, so that nothing between BeginWrite and EndWrite can throw.
+        var route = result.Report is { } report ? report.ToRoute(_route) : _route;
         var status = result.TransmitStatus;
+        BeginWrite();
         if (status == ZWaveTransmitStatus.Ok)
         {
             Increment(ref _transmitCount);
@@ -92,7 +94,7 @@ internal sealed class NodeLinkState
         Volatile.Write(ref _lastTransmitStatus, (int)status);
         if (result.Report is { } value)
         {
-            Volatile.Write(ref _route, value.ToRoute(_route));
+            Volatile.Write(ref _route, route);
             Volatile.Write(ref _lastFailedHop, value.FailedHop is var (lastWorking, firstFailed) ? (lastWorking << 8) | firstFailed : NoFailedHop);
 
             if (value.AckRssi is { } rssi)
@@ -101,54 +103,92 @@ internal sealed class NodeLinkState
             }
         }
 
+        EndWrite();
         OnChanged();
     }
 
     /// <summary>Counts a command that failed after all attempts.</summary>
     public void OnCommandFailed()
     {
+        BeginWrite();
         Increment(ref _commandFailureCount);
+        EndWrite();
         OnChanged();
     }
 
     /// <summary>Counts an acknowledged Get that got no report.</summary>
     public void OnResponseTimeout()
     {
+        BeginWrite();
         Increment(ref _responseTimeoutCount);
+        EndWrite();
         OnChanged();
     }
 
     /// <summary>Counts a received command, and a receive error when it was malformed.</summary>
     public void OnReceived(bool isMalformed)
     {
+        BeginWrite();
         Increment(ref _receivedCount);
         if (isMalformed)
         {
             Increment(ref _receiveErrorCount);
         }
 
+        EndWrite();
         OnChanged();
     }
 
     /// <summary>Sets the route read from the controller, null when it knows none, and the time of the read.</summary>
     public void OnRouteRead(ZWaveRoute? route, DateTimeOffset time)
     {
+        BeginWrite();
         Volatile.Write(ref _route, route);
         Volatile.Write(ref _lastReadUtcTicks, time.UtcTicks);
+        EndWrite();
         OnChanged();
     }
 
     /// <summary>Sets the neighbors read from the controller and the time of the read.</summary>
     public void OnNeighborsRead(ImmutableArray<byte> neighbors, DateTimeOffset time)
     {
+        BeginWrite();
         Volatile.Write(ref _neighbors, ImmutableCollectionsMarshal.AsArray(neighbors));
         Volatile.Write(ref _lastReadUtcTicks, time.UtcTicks);
+        EndWrite();
         OnChanged();
     }
 
-    // Only the dispatch loop writes, so the plain read of the own field is current; the volatile write publishes the long
-    // without tearing to readers on other threads.
+    // Only the dispatch loop writes, so the plain reads of its own fields are current. The volatile writes keep the field
+    // writes between the two version writes, where a reader sees the odd version or a changed one.
+    private void BeginWrite() => Volatile.Write(ref _version, _version + 1);
+
+    private void EndWrite() => Volatile.Write(ref _version, _version + 1);
+
     private static void Increment(ref long counter) => Volatile.Write(ref counter, counter + 1);
+
+    // The reads are volatile, so that none of them moves after the second read of the version.
+    private ZWaveLinkStatistics Read()
+    {
+        var lastTransmitStatus = Volatile.Read(ref _lastTransmitStatus);
+        var signalStrength = Volatile.Read(ref _signalStrength);
+        var lastFailedHop = Volatile.Read(ref _lastFailedHop);
+        var neighbors = Volatile.Read(ref _neighbors);
+        var lastReadUtcTicks = Volatile.Read(ref _lastReadUtcTicks);
+        return new ZWaveLinkStatistics(
+            Volatile.Read(ref _transmitCount),
+            Volatile.Read(ref _transmitFailureCount),
+            Volatile.Read(ref _commandFailureCount),
+            Volatile.Read(ref _responseTimeoutCount),
+            Volatile.Read(ref _receivedCount),
+            Volatile.Read(ref _receiveErrorCount),
+            lastTransmitStatus == NoTransmitStatus ? null : (ZWaveTransmitStatus)lastTransmitStatus,
+            signalStrength == NoSignalStrength ? null : new ZWaveRssi((sbyte)signalStrength),
+            Volatile.Read(ref _route),
+            lastFailedHop == NoFailedHop ? null : ((byte)(lastFailedHop >> 8), (byte)lastFailedHop),
+            neighbors is null ? null : ImmutableCollectionsMarshal.AsImmutableArray(neighbors),
+            lastReadUtcTicks == NoReadTime ? null : new DateTimeOffset(lastReadUtcTicks, TimeSpan.Zero));
+    }
 
     private static int Average(int current, ZWaveRssi rssi)
     {

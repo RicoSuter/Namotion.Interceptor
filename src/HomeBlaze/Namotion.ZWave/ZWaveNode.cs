@@ -102,7 +102,7 @@ public sealed class ZWaveNode
     /// The link statistics of the current connection: transmissions and received commands counted from the connect on,
     /// the last known signal strength, route and neighbors; <see cref="ZWaveController.LinkStatisticsChanged"/> reports
     /// changes. Null unless <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is set. Each read returns a new
-    /// snapshot; read while the dispatch loop changes the statistics, its values may come from consecutive changes.
+    /// snapshot whose values all come from the same change.
     /// </summary>
     public ZWaveLinkStatistics? LinkStatistics => Link?.Snapshot;
 
