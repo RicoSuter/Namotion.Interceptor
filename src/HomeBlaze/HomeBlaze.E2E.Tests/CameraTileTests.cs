@@ -104,6 +104,15 @@ public class CameraTileTests : IAsyncLifetime
             await ExpectToBePressableAsync(TileButton(tile));
         }
 
+        if (width == 390)
+        {
+            // Only here the tiles of the grid are narrower than 160 pixels, where a date stays but a time of today does not.
+            var time = tiles.First.GetByTestId("camera-tile-time");
+            await Assertions.Expect(time).ToBeHiddenAsync();
+            await time.EvaluateAsync("time => time.classList.add('camera-tile-date')");
+            await Assertions.Expect(time).ToBeVisibleAsync();
+        }
+
         await ExpectNoHorizontalScrollingAsync();
         await tiles.First.EvaluateAsync("tile => tile.scrollIntoView({ block: 'end' })");
         await RtspCameraSetupTests.SaveScreenshotAsync(page, $"{width}x{height}-tile");
@@ -127,11 +136,11 @@ public class CameraTileTests : IAsyncLifetime
         await page.Locator(".mud-dialog").EvaluateAsync("async dialog => { await Promise.all(dialog.getAnimations().map(animation => animation.finished)); }");
         var boxes = await PageGeometry.GetBoxesAsync(
             Picture(dialog), dialog.GetByTestId("camera-dialog-title"), dialog.GetByTestId("camera-dialog-time"), closeButton);
-        var (picture, title, time, close) = (boxes[0], boxes[1], boxes[2], boxes[3]);
+        var (picture, title, timeBox, close) = (boxes[0], boxes[1], boxes[2], boxes[3]);
         await ExpectToBePressableAsync(closeButton);
         Assert.InRange(title.Left, 0, title.Right);
-        Assert.InRange(time.Left, title.Right, time.Right);
-        Assert.InRange(close.Left, time.Right, close.Right);
+        Assert.InRange(timeBox.Left, title.Right, timeBox.Right);
+        Assert.InRange(close.Left, timeBox.Right, close.Right);
         Assert.All(boxes[1..], box => Assert.InRange(box.Top, 0, picture.Top));
         Assert.Equal(0, picture.Left, tolerance: 1);
         Assert.Equal(width, picture.Right, tolerance: 1);
@@ -166,6 +175,9 @@ public class CameraTileTests : IAsyncLifetime
 
         // Act & Assert
         await ExpectNewPictureAsync(page, source);
+        Assert.False(
+            await page.EvaluateAsync<bool>("source => fetch(source).then(() => true, () => false)", source),
+            "The browser still holds the picture before.");
     }
 
     [Fact]
