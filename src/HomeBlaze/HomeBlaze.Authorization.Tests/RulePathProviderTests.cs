@@ -9,6 +9,8 @@ using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Attributes;
 using Namotion.Interceptor.Registry.Paths;
+using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Recorder;
 using Xunit;
 
 namespace HomeBlaze.Authorization.Tests;
@@ -35,18 +37,23 @@ public class RulePathProviderTests
         Assert.Equal(expectedSegment, segment);
     }
 
-    [Fact]
-    public void WhenAStateDoesNotPublishItsChanges_ThenARuleStillNamesIt()
+    [Theory]
+    [InlineData(nameof(PartlyPublishedThing.Published))]
+    [InlineData(nameof(PartlyPublishedThing.Unpublished))]
+    public void WhenAStateIsNamed_ThenItsMetadataIsNotReadAndItsPathDoesNotDependOnPublishedChanges(string propertyName)
     {
         // Arrange
-        var member = new PartlyPublishedThing(TestContext.Create()).TryGetRegisteredSubject()!.TryGetProperty(nameof(PartlyPublishedThing.Unpublished))!;
+        var member = new PartlyPublishedThing(TestContext.Create().WithReadPropertyRecorder()).TryGetRegisteredSubject()!.TryGetProperty(propertyName)!;
+        var scope = ReadPropertyRecorder.Start();
 
         // Act
         var isNamed = RulePathProvider.Instance.TryGetPropertySegment(member, out var segment);
+        var reads = scope.GetPropertiesAndDispose();
 
         // Assert
         Assert.True(isNamed);
-        Assert.Equal(nameof(PartlyPublishedThing.Unpublished), segment);
+        Assert.Equal(propertyName, segment);
+        Assert.Empty(reads);
     }
 
     [Fact]
