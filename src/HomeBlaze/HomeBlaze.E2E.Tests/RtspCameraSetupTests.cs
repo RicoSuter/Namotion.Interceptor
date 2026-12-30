@@ -518,7 +518,7 @@ public class RtspCameraSetupTests
 
         // Assert
         await Assertions.Expect(dialog.GetByTestId("camera-addresses-read")).ToHaveTextAsync(
-            $"The stream address comes from the camera, which names no other stream of this video in H.264.{addition} Select Test to see its picture.");
+            $"The stream address comes from the camera, which names no other stream of this video in H.264.{addition} Select Test to see a picture of the camera.");
         await Assertions.Expect(StreamAddressField(dialog)).ToHaveValueAsync("rtsp://127.0.0.1/live");
         await Assertions.Expect(LowResolutionStreamAddressField(dialog)).ToHaveValueAsync(typed);
     }
