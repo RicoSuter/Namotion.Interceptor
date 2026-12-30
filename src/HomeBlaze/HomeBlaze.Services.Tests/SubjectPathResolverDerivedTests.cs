@@ -60,6 +60,22 @@ public class SubjectPathResolverDerivedTests : SubjectPathResolverTestBase
         Assert.Same(graph.Target, watcher.LastResult);
     }
 
+    // The getter resolves the path once, because only a path that is not cached yet is checked against the registry.
+    [Fact]
+    public void WhenAPropertyOfTheTargetChanges_ThenADerivedPropertyThatReadsItAfterResolvingIsEvaluatedAgain()
+    {
+        // Arrange
+        var graph = CreateGraph();
+        var watcher = CreateWatcher(
+            () => (Resolver.ResolveSubject("/Child/Child", PathStyle.Canonical) as TestContainer)?.Name, isServedFromCache: false);
+
+        // Act
+        graph.Target.Name = "Renamed";
+
+        // Assert
+        Assert.Equal("Renamed", watcher.LastResult);
+    }
+
     [Theory]
     [InlineData("Absolute", false)]
     [InlineData("Absolute", true)]
