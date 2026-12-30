@@ -465,11 +465,7 @@
             Write(current.ImageResolution, original.ImageResolution, value => camera.ImageResolution = value);
             Write(current.StreamIdleTimeoutSeconds, original.StreamIdleTimeoutSeconds, value => camera.StreamIdleTimeout = TimeSpan.FromSeconds(value!.Value));
             Write(current.OnvifPort, original.OnvifPort, value => camera.OnvifPort = value);
-
-            if (current.DetectMotion != original.DetectMotion)
-            {
-                camera.DetectMotion = current.DetectMotion;
-            }
+            Write(current.DetectMotion, original.DetectMotion, value => camera.DetectMotion = value);
 
             _password = null;
             _original = current;
