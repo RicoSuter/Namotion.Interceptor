@@ -28,7 +28,7 @@ public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycl
 {
     // Per property dictionary of a subject type, which all its instances share until a property is added. Weak, so that
     // the types of an unloaded plugin are not kept alive.
-    private static readonly ConditionalWeakTable<IReadOnlyDictionary<string, SubjectPropertyMetadata>, SubjectPropertyDefinition[]> DefinitionsByProperties = new();
+    private static readonly ConditionalWeakTable<IReadOnlyDictionary<string, SubjectPropertyMetadata>, SubjectPropertyMetadata[]> DefinitionsByProperties = new();
 
     // All attributes of a subject at once, as each addition copies the properties of the subject.
     public void HandleLifecycleChange(SubjectLifecycleChange change)
@@ -40,7 +40,8 @@ public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycl
             {
                 definitions = CreateDefinitions(registeredSubject, out var isShared);
 
-                // Another thread that added an attribute meanwhile may have hidden a definition that the type needs.
+                // Not when another thread added a property meanwhile: an attribute may have hidden a definition that the other
+                // subjects of the type need. This protects only what they share, not the addition to this subject.
                 if (isShared && ReferenceEquals(change.Subject.Properties, properties))
                 {
                     DefinitionsByProperties.TryAdd(properties, definitions);
@@ -57,7 +58,7 @@ public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycl
         if (change.Property.Metadata.IsDynamic &&
             change.Subject.TryGetRegisteredProperty(change.Property.Name) is { } property)
         {
-            List<SubjectPropertyDefinition>? definitions = null;
+            List<SubjectPropertyMetadata>? definitions = null;
             AddDefinitions(property, ref definitions);
             if (definitions is not null)
             {
@@ -70,10 +71,10 @@ public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycl
     {
     }
 
-    private static SubjectPropertyDefinition[] CreateDefinitions(RegisteredSubject registeredSubject, out bool isShared)
+    private static SubjectPropertyMetadata[] CreateDefinitions(RegisteredSubject registeredSubject, out bool isShared)
     {
         isShared = true;
-        List<SubjectPropertyDefinition>? definitions = null;
+        List<SubjectPropertyMetadata>? definitions = null;
         foreach (var property in registeredSubject.Properties)
         {
             if (property.Reference.Metadata.IsDynamic)
@@ -90,7 +91,7 @@ public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycl
     }
 
     // Defines the attributes that the property has not got yet. False when it logged a conflict, which each subject reports.
-    private static bool AddDefinitions(RegisteredSubjectProperty property, ref List<SubjectPropertyDefinition>? definitions)
+    private static bool AddDefinitions(RegisteredSubjectProperty property, ref List<SubjectPropertyMetadata>? definitions)
     {
         var hasState = false;
         bool? isSecretConfiguration = null;
@@ -149,8 +150,7 @@ public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycl
             {
                 IsSecret = isSecret
             };
-            (definitions ??= []).Add(SubjectPropertyDefinition.CreateAttribute(
-                property.Name, KnownAttributes.Configuration, typeof(ConfigurationMetadata), _ => metadata));
+            (definitions ??= []).Add(ConstantProperty.CreateAttribute(property.Name, KnownAttributes.Configuration, metadata));
         }
 
         // Fail closed on the [State] + secret [Configuration] conflict: a secret must never be
@@ -192,8 +192,7 @@ public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycl
                 IsHistorized = isHistorized ?? true,
                 Category = categoryAttribute.GetNormalizedCategory(),
             };
-            (definitions ??= []).Add(SubjectPropertyDefinition.CreateAttribute(
-                property.Name, KnownAttributes.State, typeof(StateMetadata), _ => stateMetadata));
+            (definitions ??= []).Add(ConstantProperty.CreateAttribute(property.Name, KnownAttributes.State, stateMetadata));
         }
 
         return true;

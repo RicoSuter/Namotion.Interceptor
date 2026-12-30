@@ -28,7 +28,7 @@ namespace Namotion.Interceptor.Registry.Abstractions
         public Namotion.Interceptor.IInterceptorSubject Subject { get; }
         public Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty AddDerivedProperty(string name, System.Type type, System.Func<Namotion.Interceptor.IInterceptorSubject, object?>? getValue, System.Action<Namotion.Interceptor.IInterceptorSubject, object?>? setValue = null, params System.Attribute[] attributes) { }
         public Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty AddDerivedProperty<TProperty>(string name, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty?>? getValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty?>? setValue = null, params System.Attribute[] attributes) { }
-        public Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty[] AddProperties([System.Runtime.CompilerServices.ParamCollection] System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.Registry.Abstractions.SubjectPropertyDefinition> definitions) { }
+        public Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty[] AddProperties([System.Runtime.CompilerServices.ParamCollection] System.Collections.Generic.IReadOnlyList<Namotion.Interceptor.SubjectPropertyMetadata> properties) { }
         public Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty AddProperty(string name, System.Type type, System.Func<Namotion.Interceptor.IInterceptorSubject, object?>? getValue, System.Action<Namotion.Interceptor.IInterceptorSubject, object?>? setValue, params System.Attribute[] attributes) { }
         public Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty AddProperty<TProperty>(string name, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty?>? getValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty?>? setValue = null, params System.Attribute[] attributes) { }
         public System.Collections.Generic.IEnumerable<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty> GetPropertyAttributes(string propertyName) { }
@@ -71,11 +71,6 @@ namespace Namotion.Interceptor.Registry.Abstractions
     {
         public object? Index { get; init; }
         public Namotion.Interceptor.IInterceptorSubject Subject { get; init; }
-    }
-    public sealed class SubjectPropertyDefinition
-    {
-        public SubjectPropertyDefinition(string name, System.Type type, System.Func<Namotion.Interceptor.IInterceptorSubject, object?>? getValue, System.Action<Namotion.Interceptor.IInterceptorSubject, object?>? setValue = null, params System.Attribute[] attributes) { }
-        public static Namotion.Interceptor.Registry.Abstractions.SubjectPropertyDefinition CreateAttribute(string propertyName, string attributeName, System.Type type, System.Func<Namotion.Interceptor.IInterceptorSubject, object?>? getValue, System.Action<Namotion.Interceptor.IInterceptorSubject, object?>? setValue = null, params System.Attribute[] attributes) { }
     }
     public readonly struct SubjectPropertyParent : System.IEquatable<Namotion.Interceptor.Registry.Abstractions.SubjectPropertyParent>
     {

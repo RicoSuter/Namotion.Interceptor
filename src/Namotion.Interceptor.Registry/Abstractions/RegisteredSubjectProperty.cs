@@ -300,7 +300,7 @@ public class RegisteredSubjectProperty
         Action<IInterceptorSubject, object?>? setValue, 
         params Attribute[] attributes)
     {
-        var propertyName = SubjectPropertyDefinition.GetAttributePropertyName(Name, name);
+        var propertyName = $"{Name}@{name}";
         
         var attribute = Parent.AddProperty(
             propertyName,
@@ -329,7 +329,7 @@ public class RegisteredSubjectProperty
         Action<IInterceptorSubject, object?>? setValue, 
         params Attribute[] attributes)
     {
-        var propertyName = SubjectPropertyDefinition.GetAttributePropertyName(Name, name);
+        var propertyName = $"{Name}@{name}";
         
         var attribute = Parent.AddDerivedProperty(
             propertyName,

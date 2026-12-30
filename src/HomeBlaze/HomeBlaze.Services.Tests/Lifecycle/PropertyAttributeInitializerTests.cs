@@ -214,7 +214,11 @@ public partial class InterruptedTestSubjectBase
     public partial string? Second { get; set; }
 }
 
-/// <summary>Runs <see cref="Interruption"/> once, at the second read of its properties after <see cref="IsAttaching"/> is set.</summary>
+/// <summary>
+/// Runs <see cref="Interruption"/> once, at the second read of its properties after <see cref="IsAttaching"/> is set. The
+/// initializer reads them first as the key of the shared definitions and then for each property that it defines attributes
+/// for, so the second read is the first one between the key and the definitions.
+/// </summary>
 public class InterruptedTestSubject : InterruptedTestSubjectBase, IInterceptorSubject
 {
     private int _reads;
