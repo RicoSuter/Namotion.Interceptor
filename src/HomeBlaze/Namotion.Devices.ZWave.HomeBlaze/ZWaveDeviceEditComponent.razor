@@ -87,6 +87,10 @@
             <div data-testid="zwave-device-edit-link-tab">
                 @if (Device.Link is { } link)
                 {
+                    @if (!Device.ReadLinkDiagnostics_IsEnabled)
+                    {
+                        <MudText Typo="Typo.caption" Class="d-block mb-2 mud-text-secondary">The stick is not connected; these are the last known values.</MudText>
+                    }
                     <MudText Typo="Typo.subtitle2">Route</MudText>
                     <MudText Typo="Typo.body2">@(link.Route ?? "-")</MudText>
                     <MudText Typo="Typo.body2" Class="mt-1">Speed: @(link.RouteSpeed ?? "-"), failed hop: @(link.FailedHop ?? "-")</MudText>
@@ -277,15 +281,13 @@
         _linkError = null;
         try
         {
-            var lastReadTime = device.Link?.LastReadTime;
-            await device.ReadLinkDiagnosticsAsync(_disposeCancellation.Token);
-            if (device.Link?.LastReadTime == lastReadTime)
+            if (await device.ReadLinkDiagnosticsAsync(_disposeCancellation.Token))
             {
-                Snackbar.Add("Nothing was read: the stick does not provide routes or neighbors, see the log.", Severity.Warning);
+                Snackbar.Add("Link diagnostics read.", Severity.Info);
             }
             else
             {
-                Snackbar.Add("Link diagnostics read.", Severity.Info);
+                Snackbar.Add("Nothing was read: the stick does not provide routes or neighbors, see the log.", Severity.Warning);
             }
         }
         catch (OperationCanceledException) when (_disposeCancellation.IsCancellationRequested)

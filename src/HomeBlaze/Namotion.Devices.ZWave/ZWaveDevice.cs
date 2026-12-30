@@ -397,14 +397,15 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
 
     /// <summary>
     /// Reads the node's route and neighbors from the stick's memory into <see cref="Link"/>, without sending anything to
-    /// the node, so a sleeping node is read as well. Returns when the reads are done; <see cref="Link"/> shows them right
-    /// after.
+    /// the node, so a sleeping node is read as well. Returns when the reads are done, with true when at least one of them
+    /// was read and false when the stick provides neither, as it does not list the function or stopped answering it in
+    /// this connection; <see cref="Link"/> shows them right after.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The device is no longer part of the hub, the stick is not connected, or the device has no link because the connection does not read link diagnostics.</exception>
+    /// <exception cref="InvalidOperationException">The device is no longer part of the hub, the stick is not connected, the device has no link because the connection does not read link diagnostics, or the reads of this connection stopped after an unexpected error, which is logged.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection while the reads ran, as it reconnected or stopped.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed while the reads ran.</exception>
-    [Operation(Title = "Read Link Diagnostics", Icon = "Route", Position = 6, Description = "Reads the route and the neighbors of the device from the stick's memory, without sending anything to the device.")]
-    public async Task ReadLinkDiagnosticsAsync(CancellationToken cancellationToken)
+    [Operation(Title = "Read Link Diagnostics", Icon = "Route", Position = 6, Description = "Reads the route and the neighbors of the device from the stick's memory, without sending anything to the device, and returns whether the stick provided either.")]
+    public async Task<bool> ReadLinkDiagnosticsAsync(CancellationToken cancellationToken)
     {
         var node = GetNode();
         if (Link is null)
@@ -412,7 +413,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
             throw new InvalidOperationException("The hub does not read link diagnostics.");
         }
 
-        await node.ReadLinkDiagnosticsAsync(cancellationToken);
+        return await node.ReadLinkDiagnosticsAsync(cancellationToken);
     }
 
     /// <summary>

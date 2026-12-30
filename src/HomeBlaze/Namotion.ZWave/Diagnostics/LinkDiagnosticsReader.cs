@@ -75,21 +75,21 @@ internal sealed class LinkDiagnosticsReader
     public void RequestAll(ZWaveNode node) => Request(node, LinkReads.All, waiter: null);
 
     /// <summary>
-    /// Reads the node's route and neighbors; completes when both were read or skipped. Canceling stops waiting, the reads
-    /// still run.
+    /// Reads the node's route and neighbors; completes when both were read or skipped, with true when at least one of them
+    /// was read and false when both were skipped. Canceling stops waiting, the reads still run.
     /// </summary>
     /// <exception cref="ObjectDisposedException">The network was disposed.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed.</exception>
     /// <exception cref="InvalidOperationException">The reads of this connection stopped after an unexpected error.</exception>
     /// <exception cref="OperationCanceledException">The <paramref name="cancellationToken"/> was canceled.</exception>
-    public async Task ReadAsync(ZWaveNode node, CancellationToken cancellationToken)
+    public async Task<bool> ReadAsync(ZWaveNode node, CancellationToken cancellationToken)
     {
         var waiter = new TaskCompletionSource<ReadOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
         Request(node, LinkReads.All, waiter);
         var outcome = await waiter.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-        if (outcome == ReadOutcome.Read)
+        if (outcome is ReadOutcome.Read or ReadOutcome.Skipped)
         {
-            return;
+            return outcome == ReadOutcome.Read;
         }
 
         if (outcome == ReadOutcome.Failed && !_network.Stopping.IsCancellationRequested)
@@ -177,14 +177,14 @@ internal sealed class LinkDiagnosticsReader
         var outcome = ReadOutcome.Failed;
         try
         {
-            await ReadPendingAsync(node, pending.Reads, stopping).ConfigureAwait(false);
-            if (pending.Waiters is not null)
+            var hasRead = await ReadPendingAsync(node, pending.Reads, stopping).ConfigureAwait(false);
+            if (hasRead && pending.Waiters is not null)
             {
                 // Runs after the coalesced LinkStatisticsChanged the reads queued, so that a waiter sees its handlers' work.
                 await _network.InvokeAsync(static () => { }).ConfigureAwait(false);
             }
 
-            outcome = ReadOutcome.Read;
+            outcome = hasRead ? ReadOutcome.Read : ReadOutcome.Skipped;
         }
         catch (Exception exception) when (_network.IsStoppedException(exception))
         {
@@ -197,56 +197,64 @@ internal sealed class LinkDiagnosticsReader
         }
     }
 
-    // Throws when the network stopped, and otherwise only for an unexpected error.
-    private async Task ReadPendingAsync(ZWaveNode node, LinkReads reads, CancellationToken stopping)
+    // Returns whether at least one of the reads was taken into the node's statistics. Throws when the network stopped, and
+    // otherwise only for an unexpected error.
+    private async Task<bool> ReadPendingAsync(ZWaveNode node, LinkReads reads, CancellationToken stopping)
     {
+        var hasRead = false;
         if ((reads & LinkReads.Route) != 0 && _readsRoutes)
         {
-            await ReadRouteAsync(node, stopping).ConfigureAwait(false);
+            hasRead = await ReadRouteAsync(node, stopping).ConfigureAwait(false);
         }
 
         if ((reads & LinkReads.Neighbors) != 0 && _readsNeighbors)
         {
-            await ReadNeighborsAsync(node, stopping).ConfigureAwait(false);
+            hasRead |= await ReadNeighborsAsync(node, stopping).ConfigureAwait(false);
         }
+
+        return hasRead;
     }
 
-    private async Task ReadRouteAsync(ZWaveNode node, CancellationToken stopping)
+    // Returns false when the function was disabled instead.
+    private async Task<bool> ReadRouteAsync(ZWaveNode node, CancellationToken stopping)
     {
         var payload = await TrySendAsync(FunctionId.GetPriorityRoute, LinkDiagnosticsFrames.GetPriorityRouteRequest(node.Id), stopping).ConfigureAwait(false);
         if (payload is null)
         {
-            return;
+            return false;
         }
 
         if (!LinkDiagnosticsFrames.TryParsePriorityRoute(payload, node.Id, out var route))
         {
             Disable(FunctionId.GetPriorityRoute, null);
-            return;
+            return false;
         }
 
         var time = _network.Options.TimeProvider.GetUtcNow();
         var link = node.Link!;
         await _network.InvokeAsync(() => link.OnRouteRead(route, time)).ConfigureAwait(false);
+        return true;
     }
 
-    private async Task ReadNeighborsAsync(ZWaveNode node, CancellationToken stopping)
+    // Returns false when the function was disabled instead.
+    private async Task<bool> ReadNeighborsAsync(ZWaveNode node, CancellationToken stopping)
     {
         var payload = await TrySendAsync(FunctionId.GetRoutingInfo, LinkDiagnosticsFrames.GetRoutingInfoRequest(node.Id), stopping).ConfigureAwait(false);
         if (payload is null)
         {
-            return;
+            return false;
         }
 
         if (!LinkDiagnosticsFrames.TryParseNeighbors(payload, out var neighbors))
         {
             Disable(FunctionId.GetRoutingInfo, null);
-            return;
+            return false;
         }
 
         var time = _network.Options.TimeProvider.GetUtcNow();
         var link = node.Link!;
         await _network.InvokeAsync(() => link.OnNeighborsRead(neighbors, time)).ConfigureAwait(false);
+        return true;
     }
 
     // Returns null, and disables the function, when the controller did not answer in time or refused the request.
@@ -298,10 +306,12 @@ internal sealed class LinkDiagnosticsReader
         All = Route | Neighbors
     }
 
-    // How a waiter completes: the reads were done, the network stopped, or the reads stopped after an unexpected error.
+    // How a waiter completes: at least one read was done, both were skipped, the network stopped, or the reads stopped
+    // after an unexpected error.
     private enum ReadOutcome : byte
     {
         Read,
+        Skipped,
         Stopped,
         Failed
     }

@@ -561,16 +561,37 @@ public class ZWaveLinkDiagnosticsTests
         var isEnabled = device.ReadLinkDiagnostics_IsEnabled;
 
         // Act
-        await device.ReadLinkDiagnosticsAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+        var hasRead = await device.ReadLinkDiagnosticsAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
         Assert.True(isEnabled);
+        Assert.True(hasRead);
         var frames = simulator.Stick.ReceivedDataFrames.Skip(framesBefore).ToList();
         Assert.Equal(
             [(FunctionId.GetPriorityRoute, (byte)20), (FunctionId.GetRoutingInfo, (byte)20)],
             frames.Where(frame => frame.Function is FunctionId.GetPriorityRoute or FunctionId.GetRoutingInfo).Select(frame => (frame.Function, frame.Payload[0])));
         Assert.DoesNotContain(frames, frame => frame.Function == FunctionId.SendData && frame.Payload[0] == 20);
         Assert.Equal($"via {hub.Devices[21].Title}", device.Link!.Route);
+    }
+
+    [Fact]
+    public async Task WhenTheStickProvidesNeitherRoutesNorNeighbors_ThenTheDeviceReadReturnsFalse()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        simulator.Unlist(FunctionId.GetPriorityRoute, FunctionId.GetRoutingInfo);
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 20, 0);
+        var device = hub.Devices[20];
+
+        // Act
+        var hasRead = await device.ReadLinkDiagnosticsAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.False(hasRead);
+        Assert.Null(device.Link!.LastReadTime);
+        Assert.DoesNotContain(simulator.Stick.ReceivedDataFrames, frame => frame.Function is FunctionId.GetPriorityRoute or FunctionId.GetRoutingInfo);
     }
 
     [Fact]

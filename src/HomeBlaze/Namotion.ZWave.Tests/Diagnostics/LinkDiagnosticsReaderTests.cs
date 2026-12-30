@@ -65,9 +65,10 @@ public class LinkDiagnosticsReaderTests
         simulator.PriorityRoutes[2] = [2, 0x01, 3, 0x00, 0x00, 0x00, 0x03];
 
         // Act
-        await node.ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        var hasRead = await node.ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
 
         // Assert
+        Assert.True(hasRead);
         Assert.Equal(2, DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 2)));
         Assert.Equal(2, DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetRoutingInfo, 2)));
         var statistics = node.LinkStatistics!.Value;
@@ -112,10 +113,12 @@ public class LinkDiagnosticsReaderTests
         await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
 
         // Act
-        await controller.Nodes[2].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
-        await controller.Nodes[2].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        var firstHasRead = await controller.Nodes[2].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        var secondHasRead = await controller.Nodes[2].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
 
         // Assert
+        Assert.False(firstHasRead);
+        Assert.False(secondHasRead);
         Assert.Empty(DiagnosticFrames(simulator));
         Assert.Equal(default(ZWaveLinkStatistics), controller.Nodes[2].LinkStatistics);
         Assert.Contains("does not list", Assert.Single(DiagnosticLogs(logger, FunctionId.GetPriorityRoute)).Message, StringComparison.Ordinal);
@@ -143,6 +146,27 @@ public class LinkDiagnosticsReaderTests
         Assert.Equal(3, DiagnosticFrames(simulator).Count(frame => frame.Function == FunctionId.GetRoutingInfo));
         Assert.Null(controller.Nodes[2].LinkStatistics!.Value.Route);
         Assert.Single(DiagnosticLogs(logger, FunctionId.GetPriorityRoute));
+    }
+
+    [Fact]
+    public async Task WhenBothFunctionsAnswerSomethingInvalid_ThenReadLinkDiagnosticsReturnsFalseAndANodeReadBeforeKeepsItsValues()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5));
+        simulator.PriorityRoutes[5] = [0xFF];
+        simulator.RoutingInfoResponses[5] = new byte[28];
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+
+        // Act
+        // Merged into the connect's read of node 5, or made after it: either way both functions are disabled by then.
+        var hasRead = await controller.Nodes[5].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        var otherHasRead = await controller.Nodes[2].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.False(hasRead);
+        Assert.False(otherHasRead);
+        Assert.Null(controller.Nodes[5].LinkStatistics!.Value.LastReadTime);
+        Assert.NotNull(controller.Nodes[2].LinkStatistics!.Value.Route);
     }
 
     [Fact]

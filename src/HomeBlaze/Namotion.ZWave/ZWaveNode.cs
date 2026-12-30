@@ -203,8 +203,9 @@ public sealed class ZWaveNode
     /// Reads the node's route and neighbors from the controller's memory into <see cref="LinkStatistics"/>, after the reads
     /// requested before; nothing is sent to the node, so a sleeping node is read as well. Completes when both reads are done
     /// or skipped, after the <see cref="ZWaveController.LinkStatisticsChanged"/> they raise: a function the controller does
-    /// not list, or one that it did not answer in time, refused or answered with something invalid earlier in this
-    /// connection, is skipped, and its value stays as it is.
+    /// not list, or one that it did not answer in time, refused or answered with something invalid in this connection, is
+    /// skipped, and its value stays as it is. Returns true when at least one of the two was read, and false when both were
+    /// skipped.
     /// </summary>
     /// <param name="cancellationToken">Stops waiting; the reads still run.</param>
     /// <exception cref="InvalidOperationException">
@@ -215,7 +216,7 @@ public sealed class ZWaveNode
     /// <exception cref="ObjectDisposedException">The task faults with it when the controller was disposed before the reads ended.</exception>
     /// <exception cref="ZWaveConnectionException">The task faults with it when the connection failed before the reads ended.</exception>
     /// <exception cref="OperationCanceledException">The task faults with it when the <paramref name="cancellationToken"/> was canceled.</exception>
-    public Task ReadLinkDiagnosticsAsync(CancellationToken cancellationToken = default)
+    public Task<bool> ReadLinkDiagnosticsAsync(CancellationToken cancellationToken = default)
     {
         var reader = Network.Controller.LinkDiagnostics
             ?? throw new InvalidOperationException("Link diagnostics are not read; set ZWaveControllerOptions.ReadLinkDiagnostics.");
