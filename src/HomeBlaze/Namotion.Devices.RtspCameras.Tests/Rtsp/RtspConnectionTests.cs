@@ -535,6 +535,27 @@ public class RtspConnectionTests
     }
 
     [Fact]
+    public async Task WhenPasswordChangesDuringPlay_ThenVideoContinuesWithoutFurtherKeepAlive()
+    {
+        // Arrange
+        var timeProvider = new FakeTimeProvider();
+        await using var server = CreateServer(TestRtspServer.DigestChallenge);
+        await using var connection = await server.OpenAsync(timeProvider: timeProvider);
+        server.Password = "changed";
+
+        // Act
+        await AdvanceWhilePlayingAsync(connection, timeProvider, 24);
+        await AsyncTestHelpers.WaitUntilAsync(() => CountKeepAlives() == 2); // With the kept login and with a new one
+        await AdvanceWhilePlayingAsync(connection, timeProvider, 48);
+
+        // Assert
+        await Assert.ThrowsAsync<TimeoutException>(() => AsyncTestHelpers.WaitUntilAsync(() => CountKeepAlives() > 2, TimeSpan.FromMilliseconds(500)));
+        await connection.ReadFramesAsync(1);
+
+        int CountKeepAlives() => server.ReceivedRequests.Count(request => request.StartsWith("OPTIONS "));
+    }
+
+    [Fact]
     public async Task WhenKeepAliveIsAnsweredWithError_ThenVideoAndKeepAliveContinue()
     {
         // Arrange

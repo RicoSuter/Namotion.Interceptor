@@ -146,6 +146,11 @@ internal sealed class RtspConnection : IAsyncDisposable
                 using var sending = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
                 await SendAsync("OPTIONS", _streamUrl, sending.Token).ConfigureAwait(false);
             }
+            catch (CameraException exception) when (exception.IsLoginRefused)
+            {
+                // Repeating it could lock the account of the camera. The video plays on until the camera ends the session.
+                return;
+            }
             catch (Exception)
             {
                 // Some cameras play on without answering. When the video ends, the limit without packets notices it.
@@ -197,7 +202,7 @@ internal sealed class RtspConnection : IAsyncDisposable
         return answer.ReturnCode switch
         {
             >= 200 and < 300 => answer,
-            401 or 403 => throw _options.CreateException("refused the login."),
+            401 or 403 => throw _options.CreateLoginRefusedException(),
             _ => throw _options.CreateException($"answered with error {answer.ReturnCode}.")
         };
     }

@@ -52,7 +52,7 @@ public sealed partial class TestRtspServer : IAsyncDisposable
     /// <summary>Without a username, no login is needed.</summary>
     public string? Username { get; init; }
 
-    public string? Password { get; init; }
+    public string? Password { get; set; }
 
     /// <summary>The offered logins, each in its own header.</summary>
     public IReadOnlyList<string> Challenges { get; set; } = [DigestChallenge];

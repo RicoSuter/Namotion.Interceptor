@@ -12,4 +12,6 @@ internal sealed record RtspConnectionOptions(Uri Url, string? Username, string? 
     /// <summary>A failure with a message for the user: the camera, followed by the problem as the rest of the sentence.</summary>
     public CameraException CreateException(string problem, Exception? innerException = null) =>
         new($"The camera at {this} {problem}", innerException);
+
+    public CameraException CreateLoginRefusedException() => new($"The camera at {this} refused the login.") { IsLoginRefused = true };
 }

@@ -22,7 +22,7 @@ internal sealed partial class RtspLogin(RtspConnectionOptions options)
     {
         if (string.IsNullOrEmpty(options.Username) || !answer.Headers.TryGetValue("WWW-Authenticate", out var challenge) || challenge is null)
         {
-            throw options.CreateException("refused the login.");
+            throw options.CreateLoginRefusedException();
         }
 
         if (challenge.Length > MaximumChallengeLength)
