@@ -25,6 +25,9 @@
 
   <ItemGroup>
     <Compile Include="..\Namotion.Devices.RtspCameras.Tests\Testing\TestCameraViewer.cs" Link="TestCameraViewer.cs" />
+    <Compile Include="..\Namotion.Devices.RtspCameras.Tests\Testing\H264Fixture.cs" Link="Streaming\H264Fixture.cs" />
+    <Compile Include="..\Namotion.Devices.RtspCameras.Tests\Testing\TestRtspServer.cs" Link="Streaming\TestRtspServer.cs" />
+    <None Include="..\Namotion.Devices.RtspCameras.Tests\Fixtures\*" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

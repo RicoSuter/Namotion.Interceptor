@@ -32,6 +32,15 @@ public class FragmentedMp4Tests
     }
 
     [Theory]
+    [InlineData((byte)0x67)]
+    [InlineData((byte)0x68)]
+    public void WhenParameterSetIsMissing_ThenThrows(byte onlyHeader)
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => FragmentedMp4.CreateHeader([new byte[] { onlyHeader, 0x4D, 0x00, 0x32 }], 640, 360));
+    }
+
+    [Theory]
     [InlineData(true, (byte)0x02, (byte)0x00)]
     [InlineData(false, (byte)0x01, (byte)0x01)]
     public void WhenFragmentIsWrittenIntoUsedMemory_ThenTimesSizeAndFlagsAreWritten(bool isKeyFrame, byte dependency, byte nonSync)

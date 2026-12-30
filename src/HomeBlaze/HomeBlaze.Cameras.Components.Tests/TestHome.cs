@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions.Attributes;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 
 namespace HomeBlaze.Cameras.Components.Tests;
@@ -18,4 +19,7 @@ public partial class TestHome
 
     [State]
     public TestHome Broken => throw new InvalidOperationException("The property cannot be read.");
+
+    [State]
+    public partial IInterceptorSubject? Video { get; set; }
 }
