@@ -24,6 +24,18 @@ Lifecycle handlers see this order. The attach of a new subject is reported durin
 
 Re-keying the link to the parent that finally binds the subject was implemented and rejected. Staging-parent keying is what keeps the fallback chain acyclic. In an address space where two subjects reference each other, re-keying makes each one's context delegate to the other's, and the next context resolution throws the delegation cycle error from `InterceptorSubjectContext`. `OpcUaSubjectLoaderTests.WhenAddressSpaceHasCycle_ThenLoaderTerminatesWithoutInfiniteRecursion` is the test that catches it.
 
+## A subject of the model can lose its services in a cyclic graph
+
+A subject inherits the services, the registry among them, through the context of one of its parents. When that parent releases it, `ContextInheritanceHandler` picks another parent, without knowing whether the root still reaches that one. In a cyclic address space whose references changed, it can be a parent that only a cycle outside of the model still holds. The subject then stays attached and in the model, but reaches the registry no more: a write to it bypasses the lifecycle, and a load skips it and everything below it. No detach is reported, so its claims stay.
+
+`OpcUaLoadContext` links such a subject to the context of the root subject. It does so when the load reuses the subject, before a write of the commit or of its rollback to a subject without services, and once after the last binding. The context of the root is used because the one of a parent can lead back to the subject, which is the cycle described above. The link is removed when the last property releases the subject. Only a subject that its property still holds is linked, so one that the application detached stays detached.
+
+Repeating the load, or loading into new subjects, were considered instead. A repeated load starts from the same model and fails in the same way, and new subjects would replace instances that the application holds.
+
+## An existing subject stands for one node
+
+A reference keeps its subject and a collection reuses its subjects by position, whatever node is behind them now. When a node that two properties share is replaced at one of them, both still hold the same subject. `OpcUaLoadContext.TryReuseSubject` therefore reuses a subject for the first node only, and the other property gets the subject of its own node. Otherwise the second node would not be loaded, and the model would show the values of the first one in its place.
+
 ## The commit order is load-bearing
 
 `Commit` applies claims before bindings, so an observer that sees a new child appear finds that child's leaves already source-owned, and applies bindings deepest level first, so a subject becomes reachable from the root only once its own subtree is bound. Neither order is an implementation detail to be reversed.

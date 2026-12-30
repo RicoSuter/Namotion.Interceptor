@@ -26,6 +26,8 @@ internal sealed class OpcUaLoadContext : IDisposable
     private readonly List<(RegisteredSubjectProperty Property, object? ExpectedValue, object? Value)> _pendingBindings = new();
     private readonly List<(IInterceptorSubject Subject, IInterceptorSubjectContext ParentContext)> _stagedSubjects = new();
     private readonly Dictionary<NodeId, IInterceptorSubject> _subjectsByNodeId = new();
+    private readonly Dictionary<IInterceptorSubject, NodeId> _nodeIdsBySubject = new(ReferenceEqualityComparer.Instance);
+    private readonly List<(IInterceptorSubject Subject, PropertyReference Property)> _reusedSubjects = new();
     private readonly List<(IInterceptorSubject Subject, PropertyReference Property)> _sharedSubjects = new();
 
     public OpcUaLoadContext(
@@ -104,6 +106,28 @@ internal sealed class OpcUaLoadContext : IDisposable
     public void AddSubject(NodeId nodeId, IInterceptorSubject subject)
     {
         _subjectsByNodeId.TryAdd(nodeId, subject);
+        _nodeIdsBySubject.TryAdd(subject, nodeId);
+    }
+
+    /// <summary>
+    /// Returns the subject that <paramref name="property"/> already holds for the node, or null if there is none or
+    /// the load uses it for another node, because a subject can represent only one.
+    /// </summary>
+    public IInterceptorSubject? TryReuseSubject(IInterceptorSubject? existingSubject, NodeId nodeId, PropertyReference property)
+    {
+        if (existingSubject is null ||
+            (_nodeIdsBySubject.TryGetValue(existingSubject, out var usedNodeId) && usedNodeId != nodeId))
+        {
+            return null;
+        }
+
+        if (existingSubject.TryGetRegisteredSubject() is null)
+        {
+            LinkToRoot(existingSubject, property);
+        }
+
+        _reusedSubjects.Add((existingSubject, property));
+        return existingSubject;
     }
 
     /// <summary>
@@ -300,8 +324,10 @@ internal sealed class OpcUaLoadContext : IDisposable
                 }
 
                 appliedBindings.Add((property, expectedValue, value));
-                property.SetValueFromSource(_source, null, null, value);
+                Bind(property, value);
             }
+
+            LinkReusedSubjects();
 
             // Again, for a detach during the commit.
             ThrowIfASharedSubjectWasDetached();
@@ -329,7 +355,7 @@ internal sealed class OpcUaLoadContext : IDisposable
                     continue;
                 }
 
-                try { property.SetValueFromSource(_source, null, null, previousValue); }
+                try { Bind(property, previousValue); }
                 catch (Exception restoreException)
                 {
                     _logger.LogWarning(restoreException,
@@ -341,6 +367,46 @@ internal sealed class OpcUaLoadContext : IDisposable
             MonitoredItems.Clear();
             throw;
         }
+    }
+
+    private void Bind(RegisteredSubjectProperty property, object? value)
+    {
+        // The lifecycle would not see a write to a subject that lost its services.
+        if (property.Subject.TryGetRegisteredSubject() is null)
+        {
+            LinkReusedSubjects();
+        }
+
+        property.SetValueFromSource(_source, null, null, value);
+    }
+
+    private void LinkReusedSubjects()
+    {
+        // In the order of discovery, so that a parent is linked before its children are checked.
+        foreach (var (subject, property) in _reusedSubjects)
+        {
+            if (subject.TryGetRegisteredSubject() is null)
+            {
+                LinkToRoot(subject, property);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Links a subject that no longer reaches the registry to the context of the root subject, if the property still
+    /// holds it. In a cyclic graph a write can leave a subject of the model with the context of a parent that only a
+    /// cycle outside of the model still holds. The reasoning is in docs/design/opcua-client-loader.md.
+    /// </summary>
+    private void LinkToRoot(IInterceptorSubject subject, PropertyReference property)
+    {
+        _lifecycle.TryRunWhileAttached(subject, () =>
+        {
+            // Not one that the application detached.
+            if (property.TryGetRegisteredProperty()?.Children.Any(child => ReferenceEquals(child.Subject, subject)) == true)
+            {
+                subject.Context.AddFallbackContext(_source.RootSubject.Context);
+            }
+        });
     }
 
     /// <summary>

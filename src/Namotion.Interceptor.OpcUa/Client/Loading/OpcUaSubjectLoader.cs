@@ -474,10 +474,11 @@ internal sealed class OpcUaSubjectLoader
             return null;
         }
 
-        var subjectToLoad = existingSubject
+        var reusableSubject = context.TryReuseSubject(existingSubject, resolvedNodeId, property.Reference);
+        var subjectToLoad = reusableSubject
             ?? await _configuration.SubjectFactory.CreateSubjectAsync(property, nodeReference, context.Session, context.CancellationToken).ConfigureAwait(false);
 
-        if (existingSubject is null)
+        if (reusableSubject is null)
         {
             context.RegisterStagedSubject(subjectToLoad, parentSubject.Context);
             context.QueueBinding(property, currentValue, subjectToLoad);
@@ -691,7 +692,7 @@ internal sealed class OpcUaSubjectLoader
                 factoryIndex = i;
             }
 
-            childSubject ??= context.TryGetSharedSubject(nodeId, property.Reference);
+            childSubject = context.TryReuseSubject(childSubject, nodeId, property.Reference) ?? context.TryGetSharedSubject(nodeId, property.Reference);
 
             var isFreshlyCreated = childSubject is null;
             childSubject ??= await _configuration.SubjectFactory.CreateCollectionSubjectAsync(
