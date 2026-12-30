@@ -146,7 +146,7 @@ public partial class ZWaveHub : IPairingController
     /// <exception cref="InvalidOperationException">The stick is not connected, no device has a link because link diagnostics are off or every device is hidden, a device was removed meanwhile, or the reads of this connection stopped after an unexpected error, which is logged.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection while the reads ran, as it reconnected or stopped.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed while the reads ran.</exception>
-    [Operation(Title = "Read Link Diagnostics", Icon = "Route", Position = 6, Description = "Reads the routes and the neighbors of all devices from the stick's memory, without sending anything to the devices. The result is False when the stick provides neither.")]
+    [Operation(Title = "Read Link Diagnostics", Icon = "Route", Position = 6, Description = "Reads the routes and the neighbors of all devices from the stick's memory, without sending anything to the devices. The result is false when the stick provides neither.")]
     [Category("Diagnostics")]
     public async Task<bool> ReadAllLinkDiagnosticsAsync(CancellationToken cancellationToken)
     {

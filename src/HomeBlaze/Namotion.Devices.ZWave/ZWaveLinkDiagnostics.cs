@@ -103,15 +103,15 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
     public partial string? SignalStrengthText { get; internal set; }
 
     /// <summary>Gets the node IDs of the repeaters of the last known route in order; empty for a direct route, null when unknown.</summary>
-    [State(Position = 110, IsHistorized = false)]
+    [State(Position = 111, IsHistorized = false)]
     public partial int[]? RepeaterNodeIds { get; internal set; }
 
     /// <summary>Gets the node IDs of the node's neighbors; empty when it has none, null when unknown.</summary>
-    [State(Position = 111, IsHistorized = false)]
+    [State(Position = 112, IsHistorized = false)]
     public partial int[]? NeighborNodeIds { get; internal set; }
 
     /// <summary>Gets the data rate of the last known route, such as "100 kbit/s"; null when unknown.</summary>
-    [State(Position = 112, IsHistorized = false)]
+    [State(Position = 91, IsHistorized = false)]
     public partial string? RouteSpeed { get; internal set; }
 
     /// <summary>
@@ -119,13 +119,13 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
     /// and Node 7 (hidden)"; null when that transmission failed at no hop, and when the stick sends no transmit reports.
     /// </summary>
     [Derived]
-    [State(Position = 113, IsHistorized = false)]
+    [State(Position = 92, IsHistorized = false)]
     public string? FailedHop => FailedHopNodeIds is var (lastWorking, firstFailed)
         ? $"between {_hub.GetNodeName(lastWorking)} and {_hub.GetNodeName(firstFailed)}"
         : null;
 
     /// <summary>Gets when the route or the neighbors were last read; null when never.</summary>
-    [State(Position = 114, IsHistorized = false)]
+    [State(Position = 110, IsHistorized = false)]
     public partial DateTimeOffset? LastReadTime { get; internal set; }
 
     /// <summary>
@@ -143,7 +143,7 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
 
     /// <summary>Gets the neighbors of the node by name, such as "Controller, Hallway Plug (3)", or "None"; null when unknown.</summary>
     [Derived]
-    [State(Position = 91, IsHistorized = false)]
+    [State(Position = 93, IsHistorized = false)]
     public string? Neighbors => NeighborNodeIds switch
     {
         null => null,
