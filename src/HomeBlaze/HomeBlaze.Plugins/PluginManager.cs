@@ -1,14 +1,23 @@
+using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Plugins.Models;
 using Namotion.Interceptor.Attributes;
+using Namotion.Interceptor.Registry.Attributes;
 using Namotion.NuGet.Plugins;
 
 namespace HomeBlaze.Plugins;
 
+[Category("System")]
+[Description("Loads plugins from NuGet feeds")]
+[DisplayName("Plugin manager")]
+[SubjectIcon("Extension")]
+[SingleInstance]
 [InterceptorSubject]
 public partial class PluginManager : IConfigurable, ITitleProvider, IIconProvider
 {
+    private readonly string? _cacheDirectory;
+
     public string? Title => "Plugins";
 
     public string? IconName => "Extension";
@@ -19,6 +28,7 @@ public partial class PluginManager : IConfigurable, ITitleProvider, IIconProvide
 
     public PluginManager(PluginLoader pluginLoader)
     {
+        _cacheDirectory = pluginLoader.CacheDirectory;
         Plugins = [];
         Feeds = [];
         HostPackages = [];
@@ -89,14 +99,17 @@ public partial class PluginManager : IConfigurable, ITitleProvider, IIconProvide
     [Configuration]
     public partial string? HostIdentifier { get; set; }
 
+    [Configuration]
+    public partial string? CacheDirectory { get; set; }
+
     [State]
     public partial Dictionary<string, Plugin> LoadedPlugins { get; internal set; }
 
-    // Plugin configuration changes (feeds, packages, host packages) take effect
+    // Plugin configuration changes (feeds, packages, host packages, cache folder) take effect
     // after a restart. Runtime hot-reload of plugins is not supported.
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    [Operation(Title = "Add Plugin")]
+    [Operation(Title = "Add Plugin", RequiresConfirmation = true)]
     public void AddPlugin(string packageName, string version)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageName);
@@ -108,6 +121,25 @@ public partial class PluginManager : IConfigurable, ITitleProvider, IIconProvide
         }
 
         Plugins = [.. Plugins, new PluginEntry { PackageName = packageName, Version = version }];
+    }
+
+    [Derived]
+    [PropertyAttribute(nameof(ClearCache), KnownAttributes.IsEnabled)]
+    public bool ClearCache_IsEnabled => _cacheDirectory != null;
+
+    [Operation(
+        Title = "Clear cache",
+        Icon = "DeleteSweep",
+        RequiresConfirmation = true,
+        Description = "Deletes the unpacked plugin packages at the next start, so a rebuilt package with the same version is loaded again.")]
+    public void ClearCache()
+    {
+        if (_cacheDirectory == null)
+        {
+            throw new InvalidOperationException("No plugin cache folder is configured.");
+        }
+
+        PluginCacheMarker.Request(_cacheDirectory);
     }
 
     // TODO: Implement runtime plugin unloading. This requires:

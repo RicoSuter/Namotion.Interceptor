@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Services;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 
@@ -6,16 +8,16 @@ namespace HomeBlaze.OpcUa;
 
 public class StateAttributeOpcUaPathProvider : PathProviderBase
 {
-    public override bool IsPropertyIncluded(RegisteredSubjectProperty property)
-        => property.TryGetAttribute(KnownAttributes.State) is not null || property.CanContainSubjects;
-
-    public override string? TryGetPropertySegment(RegisteredSubjectProperty property)
+    public override bool TryGetPropertySegment(RegisteredSubjectProperty property, [NotNullWhen(true)] out string? segment)
     {
-        if (property.TryGetAttribute(KnownAttributes.State) is not null)
+        // Nothing outside of a page can follow such a value, and its type object would let it pass as one that holds a subject.
+        if (property.GetStateMetadata() is { PublishesChanges: false })
         {
-            return property.Name;
+            segment = null;
+            return false;
         }
 
-        return property.CanContainSubjects ? property.Name : null;
+        segment = property.TryGetAttribute(KnownAttributes.State) is not null || property.CanContainSubjects ? property.Name : null;
+        return segment is not null;
     }
 }

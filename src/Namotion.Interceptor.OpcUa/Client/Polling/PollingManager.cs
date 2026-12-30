@@ -19,14 +19,14 @@ internal sealed class PollingManager : IAsyncDisposable
 {
     private readonly OpcUaSubjectClientSource _source;
     private readonly ILogger _logger;
-    private readonly Func<ISession?> _sessionProvider;
+    private readonly Func<(ISession? Session, CancellationToken Lifetime)> _sessionProvider;
     private readonly SubjectPropertyWriter _propertyWriter;
     private readonly OpcUaClientConfiguration _configuration;
     private readonly CircuitBreaker _circuitBreaker;
     private readonly PollingMetrics _metrics;
     private readonly Action<Exception> _reportError;
 
-    private readonly ConcurrentDictionary<string, PollingItem> _pollingItems = new();
+    private readonly ConcurrentDictionary<(PropertyReference Property, NodeId NodeId), PollingItem> _pollingItems = new();
     private readonly Lock _pollingItemsMutationLock = new();
     private readonly PeriodicTimer _timer;
     private readonly CancellationTokenSource _cts = new();
@@ -38,7 +38,7 @@ internal sealed class PollingManager : IAsyncDisposable
     private int _disposed;
 
     public PollingManager(OpcUaSubjectClientSource source,
-        Func<ISession?> sessionProvider,
+        Func<(ISession? Session, CancellationToken Lifetime)> sessionProvider,
         SubjectPropertyWriter propertyWriter,
         OpcUaClientConfiguration configuration,
         PollingMetrics metrics,
@@ -121,12 +121,10 @@ internal sealed class PollingManager : IAsyncDisposable
     /// </summary>
     public void AddItem(MonitoredItem monitoredItem)
     {
-        var key = monitoredItem.StartNodeId.ToString();
-
         // Extract RegisteredSubjectProperty from handle
         if (monitoredItem.Handle is not RegisteredSubjectProperty property)
         {
-            _logger.LogWarning("Cannot add item {NodeId} to polling - invalid handle", key);
+            _logger.LogWarning("Cannot add item {NodeId} to polling - invalid handle", monitoredItem.StartNodeId);
             return;
         }
 
@@ -136,9 +134,9 @@ internal sealed class PollingManager : IAsyncDisposable
             LastValue: null
         );
 
-        if (TryAddPollingItem(key, pollingItem))
+        if (TryAddPollingItem(pollingItem))
         {
-            _logger.LogInformation("Added node {NodeId} to polling fallback (subscription not supported)", key);
+            _logger.LogInformation("Added node {NodeId} to polling fallback (subscription not supported)", monitoredItem.StartNodeId);
         }
     }
 
@@ -149,7 +147,7 @@ internal sealed class PollingManager : IAsyncDisposable
     {
         foreach (var kvp in _pollingItems)
         {
-            if (kvp.Value.Property.Reference.Subject == subject)
+            if (kvp.Key.Property.Subject == subject)
             {
                 TryRemovePollingItem(kvp.Key);
             }
@@ -220,7 +218,7 @@ internal sealed class PollingManager : IAsyncDisposable
             return;
         }
 
-        var session = _sessionProvider();
+        var (session, sessionLifetime) = _sessionProvider();
         if (session is null || !session.Connected)
         {
             _logger.LogDebug("No active session available for polling (null: {IsNull}, connected: {Connected})",
@@ -248,15 +246,21 @@ internal sealed class PollingManager : IAsyncDisposable
             // Get snapshot of items to poll
             var itemsToRead = _pollingItems.Values.ToArray();
 
-            // Process in batches using direct indexing
-            for (int i = 0; i < itemsToRead.Length; i += _configuration.PollingBatchSize)
+            // Each batch is one read, so it may not exceed the server's read limit.
+            var batchLimit = OpcUaValueReader.GetNodesPerRead(session, _configuration.PollingBatchSize);
+
+            // Stops once the session is no longer current: its remaining batches would fail at once, and the next
+            // poll detects the session change and reads every item again.
+            for (int i = 0; i < itemsToRead.Length && !sessionLifetime.IsCancellationRequested; i += batchLimit)
             {
-                var batchSize = Math.Min(_configuration.PollingBatchSize, itemsToRead.Length - i);
+                var batchSize = Math.Min(batchLimit, itemsToRead.Length - i);
                 var batch = new ArraySegment<PollingItem>(itemsToRead, i, batchSize);
-                await ReadBatchAsync(session, batch, cancellationToken).ConfigureAwait(false);
+                await ReadBatchAsync(session, sessionLifetime, batch, cancellationToken).ConfigureAwait(false);
             }
 
-            pollSucceeded = true;
+            // An ended session is neither a failure nor a slow poll: the next poll reads every item on the new session.
+            pollCancelled = sessionLifetime.IsCancellationRequested;
+            pollSucceeded = !pollCancelled;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -300,8 +304,7 @@ internal sealed class PollingManager : IAsyncDisposable
         // Use TryUpdate to handle concurrent removal safely (matching pattern in ProcessValueChange)
         foreach (var item in _pollingItems.Values.ToArray())
         {
-            var key = item.NodeId.ToString();
-            _pollingItems.TryUpdate(key, item with { LastValue = null }, item);
+            _pollingItems.TryUpdate(item.Key, item with { LastValue = null }, item);
             // If TryUpdate fails, item was removed or modified concurrently - skip silently
         }
     }
@@ -320,7 +323,7 @@ internal sealed class PollingManager : IAsyncDisposable
         return Equals(a, b);
     }
 
-    private async Task ReadBatchAsync(ISession session, ArraySegment<PollingItem> batch, CancellationToken cancellationToken)
+    private async Task ReadBatchAsync(ISession session, CancellationToken sessionLifetime, ArraySegment<PollingItem> batch, CancellationToken cancellationToken)
     {
         try
         {
@@ -335,20 +338,15 @@ internal sealed class PollingManager : IAsyncDisposable
                 });
             }
 
-            // Execute read
-            var response = await session.ReadAsync(
-                requestHeader: null,
-                maxAge: 0,
-                timestampsToReturn: TimestampsToReturn.Both,
-                nodesToRead,
-                cancellationToken).ConfigureAwait(false);
+            var results = await OpcUaValueReader.ReadAsync(
+                session, sessionLifetime, nodesToRead, TimestampsToReturn.Both, cancellationToken).ConfigureAwait(false);
 
             // Process results - count metrics per item for accurate monitoring
-            for (var i = 0; i < Math.Min(response.Results.Count, batch.Count); i++)
+            for (var i = 0; i < results.Count; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var dataValue = response.Results[i];
+                var dataValue = results[i];
                 var pollingItem = batch[i];
 
                 if (StatusCode.IsGood(dataValue.StatusCode))
@@ -367,6 +365,10 @@ internal sealed class PollingManager : IAsyncDisposable
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
             throw new OperationCanceledException(cancellationToken);
+        }
+        catch (Exception ex) when (sessionLifetime.IsCancellationRequested && ex is not OpcUaResponseMismatchException)
+        {
+            _logger.LogDebug(ex, "Skipped a batch of {Count} polled items because its session is no longer current.", batch.Count);
         }
         catch (Exception ex)
         {
@@ -391,36 +393,28 @@ internal sealed class PollingManager : IAsyncDisposable
         {
             // Update cached value atomically - only if item still exists and hasn't changed
             // This prevents resurrection of items removed between snapshot and processing
-            var key = pollingItem.NodeId.ToString();
             var updatedItem = pollingItem with { LastValue = newValue };
 
-            if (!_pollingItems.TryUpdate(key, updatedItem, pollingItem))
+            if (!_pollingItems.TryUpdate(pollingItem.Key, updatedItem, pollingItem))
             {
                 // Item was removed or modified concurrently - skip notification
                 _logger.LogTrace("Skipping update for concurrently modified/removed item {NodeId}", pollingItem.NodeId);
                 return;
             }
 
-            // Create update record (same pattern as subscription manager)
-            var update = new PropertyUpdate
-            {
-                Property = pollingItem.Property,
-                Value = newValue,
-                Timestamp = dataValue.SourceTimestamp
-            };
-
-            // Queue update using same pattern as subscriptions
-            var state = (source: _source, manager: this, update, receivedTimestamp, logger: _logger);
+            var state = (source: _source, manager: this, property: pollingItem.Property, value: newValue,
+                timestamp: (DateTimeOffset)dataValue.SourceTimestamp, receivedTimestamp, logger: _logger);
             _propertyWriter.Write(state, static s =>
             {
                 try
                 {
-                    s.update.Property.SetValueFromSource(s.source, s.update.Timestamp, s.receivedTimestamp, s.update.Value);
+                    var propertyValue = s.manager._configuration.ValueConverter.ConvertToPropertyValue(s.value, s.property);
+                    s.property.SetValueFromSource(s.source, s.timestamp, s.receivedTimestamp, propertyValue);
                 }
                 catch (Exception e)
                 {
                     s.manager.ReportErrorIfRunning(e);
-                    s.logger.LogError(e, "Failed to apply polled value change for {Path}", s.update.Property.Name);
+                    s.logger.LogError(e, "Failed to apply polled value change for {Path}", s.property.Name);
                 }
             });
 
@@ -442,11 +436,11 @@ internal sealed class PollingManager : IAsyncDisposable
         }
     }
 
-    private bool TryAddPollingItem(string key, PollingItem item)
+    private bool TryAddPollingItem(PollingItem item)
     {
         lock (_pollingItemsMutationLock)
         {
-            if (Volatile.Read(ref _disposed) == 1 || !_pollingItems.TryAdd(key, item))
+            if (Volatile.Read(ref _disposed) == 1 || !_pollingItems.TryAdd(item.Key, item))
             {
                 return false;
             }
@@ -456,7 +450,7 @@ internal sealed class PollingManager : IAsyncDisposable
         }
     }
 
-    private void TryRemovePollingItem(string key)
+    private void TryRemovePollingItem((PropertyReference Property, NodeId NodeId) key)
     {
         lock (_pollingItemsMutationLock)
         {
@@ -513,5 +507,9 @@ internal sealed class PollingManager : IAsyncDisposable
         NodeId NodeId,
         RegisteredSubjectProperty Property,
         object? LastValue
-    );
+    )
+    {
+        // Not the node or the property alone: properties can share a node, and a property can match several nodes.
+        public (PropertyReference Property, NodeId NodeId) Key => (Property.Reference, NodeId);
+    }
 }

@@ -19,7 +19,7 @@ public partial class TestHost
     public static (LuxtronikHeatPump HeatPump, IInterceptorSubjectContext Context) CreateAttachedHeatPump()
     {
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithLifecycle();
-        var heatPump = new LuxtronikHeatPump(NullLogger<LuxtronikHeatPump>.Instance);
+        var heatPump = new LuxtronikHeatPump(NullLogger<LuxtronikHeatPump>.Instance) { ConnectRequestDelay = TimeSpan.Zero };
         _ = new TestHost(context) { HeatPump = heatPump };
         return (heatPump, context);
     }

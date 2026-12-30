@@ -23,14 +23,21 @@ namespace HomeBlaze.History.Sqlite;
 /// </summary>
 [Category("History")]
 [Description("Persists [State] history to partitioned SQLite files (priority 50).")]
+[DisplayName("SQLite history")]
+[SubjectIcon("History")]
 [InterceptorSubject]
 public partial class SqliteHistoryStoreSubject :
     BackgroundService, IConfigurable, ITitleProvider, IHistoryStore, ILifecycleHandler
 {
     private readonly ILogger<SqliteHistoryStoreSubject> _logger;
 
-    private HistoryChangeRecorder? _recorder;
-    private SqliteHistoryStore? _engine;
+    // Null while the store is not running, so a stopped store keeps neither the disposed engine nor its unflushed
+    // samples reachable.
+    private volatile HistoryChangeRecorder? _recorder;
+
+    // Null while the store is not running, so queries never reach a disposed engine. Read once per call: a
+    // query still holding the engine when stop disposes it gets empty results (see SqliteHistoryStore.Dispose).
+    private volatile SqliteHistoryStore? _engine;
 
     public SqliteHistoryStoreSubject(ILogger<SqliteHistoryStoreSubject> logger)
     {
@@ -91,7 +98,7 @@ public partial class SqliteHistoryStoreSubject :
     public partial string DatabasePath { get; set; }
 
     /// <summary>
-    /// Maximum JSON value size in characters; larger string values are recorded as an oversize placeholder.
+    /// Maximum JSON value size in characters; larger JSON values (a string, enum or historizable value) are recorded as an oversize placeholder.
     /// </summary>
     [Configuration]
     public partial int MaxJsonSize { get; set; }
@@ -114,12 +121,14 @@ public partial class SqliteHistoryStoreSubject :
     /// Total number of samples recorded since start.
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial long RecordedCount { get; set; }
 
     /// <summary>
-    /// Number of oversize string values replaced with a placeholder.
+    /// Number of oversize JSON values (a string, enum or historizable value) replaced with a placeholder.
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial long OversizeCount { get; set; }
 
     /// <summary>
@@ -132,6 +141,7 @@ public partial class SqliteHistoryStoreSubject :
     /// Cumulative number of samples dropped after the pending persistence queue reached its limit.
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial long DropCount { get; set; }
 
     /// <summary>
@@ -153,15 +163,29 @@ public partial class SqliteHistoryStoreSubject :
     public partial long EstimatedStorageSize { get; set; }
 
     /// <summary>
+    /// Open database connections of this store, partitions and the metadata database together.
+    /// </summary>
+    [State]
+    public partial int OpenConnectionCount { get; set; }
+
+    /// <summary>
+    /// Memory SQLite holds in this process, for every SQLite database the process uses, not only this store.
+    /// </summary>
+    [State(Unit = StateUnit.Byte)]
+    public partial long SqliteMemorySize { get; set; }
+
+    /// <summary>
     /// Average incoming changes per second (eligible [State] changes observed).
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial double IncomingChangesPerSecond { get; set; }
 
     /// <summary>
     /// Average recorded changes per second (samples written to the engine).
     /// </summary>
     [State]
+    [Category("Statistics")]
     public partial double RecordedChangesPerSecond { get; set; }
 
     // IHistoryStore
@@ -171,6 +195,9 @@ public partial class SqliteHistoryStoreSubject :
         _engine?.CoverageRanges ?? ImmutableArray<HistoryCoverage>.Empty;
 
     /// <inheritdoc />
+    public bool IsRecording => ExecuteTask is { } run ? !run.IsCompleted : IsEnabled;
+
+    /// <inheritdoc />
     public IReadOnlySet<string> SupportedAggregations => SqliteHistoryStore.AllAggregations;
 
     /// <inheritdoc />
@@ -178,17 +205,10 @@ public partial class SqliteHistoryStoreSubject :
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (_engine is null)
-        {
-            return Task.FromResult(
-                new HistorySeries(
-                    query.PropertyPath,
-                    ImmutableArray<HistoryPoint>.Empty,
-                    false,
-                    ImmutableArray<HistoryCoverage>.Empty));
-        }
-
-        return _engine.QueryAsync(query, cancellationToken);
+        var engine = _engine;
+        return engine is null
+            ? Task.FromResult(SqliteHistoryStore.EmptySeries(query.PropertyPath))
+            : engine.QueryAsync(query, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -199,10 +219,23 @@ public partial class SqliteHistoryStoreSubject :
         return new ValueTask<HistoryPoint?>(_engine?.GetSampleAtOrBefore(propertyPath, asOf));
     }
 
+    /// <inheritdoc />
+    public ValueTask<HistoryPoint?> GetLastNumericSampleBeforeAsync(
+        string propertyPath, DateTimeOffset before, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return new ValueTask<HistoryPoint?>(_engine?.GetLastNumericSampleBefore(propertyPath, before));
+    }
+
+    /// <summary>
+    /// Test-only hook that returns the engine of the running store, or null while it is not running.
+    /// </summary>
+    internal SqliteHistoryStore? Engine => _engine;
+
     /// <summary>
     /// Test-only hook that forces the engine to flush its pending samples immediately, so queued
     /// changes become queryable without waiting for the interval flush. Returns a completed task
-    /// (no-op) before the engine is built.
+    /// (no-op) while the store is not running.
     /// </summary>
     internal Task FlushNowAsync(CancellationToken cancellationToken = default)
     {
@@ -254,48 +287,59 @@ public partial class SqliteHistoryStoreSubject :
             return;
         }
 
-        // The change-queue subscription is live from construction, before the first await. The
-        // coverage session starts only afterwards, so no change can fall inside claimed coverage
-        // without reaching the engine.
-        var recorder = new HistoryChangeRecorder(engine, resolver);
-        _recorder = recorder;
-
-        // A recorder is not a sink that can fall behind the model, so the settled condition never holds
-        // for it. Under the other rule a source-applied value does not retire an older commit, which is
-        // what keeps both points in the series.
-        using var processor = new ChangeQueueProcessor(
-            this,
-            context,
-            HistoryChangeRecorder.IsEligible,
-            (changes, _) => recorder.RecordBatch(changes),
-            ChangeDeliveryRule.SourceValuesMayBeStale,
-            bufferTime: TimeSpan.FromMilliseconds(BufferTimeMilliseconds),
-            maxQueueDepth: null,
-            logger: _logger);
-
-        engine.BeginCoverageSession();
-        _engine = engine;
-
-        _logger.LogInformation("Recording SQLite history to {Directory}.", directory);
-
-        LastError = null;
-        Status = "Running";
-
-        var flushTask = RunFlushLoopAsync(engine, stoppingToken);
+        // Starts right after the engine is built, so any throw from here on still disposes it.
+        HistoryChangeRecorder? recorder = null;
+        var flushTask = Task.CompletedTask;
+        var isEnginePublished = false;
+        Exception? failure = null;
         try
         {
+            // The change-queue subscription is live from construction, before the first await. The
+            // coverage session starts only afterwards, so no change can fall inside claimed coverage
+            // without reaching the engine.
+            recorder = new HistoryChangeRecorder(engine, resolver, _logger);
+            _recorder = recorder;
+
+            // A recorder is not a sink that can fall behind the model, so the settled condition never holds
+            // for it. Under the other rule a source-applied value does not retire an older commit, which is
+            // what keeps both points in the series.
+            using var processor = new ChangeQueueProcessor(
+                this,
+                context,
+                HistoryChangeRecorder.IsEligible,
+                (changes, _) => recorder.RecordBatch(changes),
+                ChangeDeliveryRule.SourceValuesMayBeStale,
+                bufferTime: TimeSpan.FromMilliseconds(BufferTimeMilliseconds),
+                maxQueueDepth: null,
+                logger: _logger);
+
+            engine.BeginCoverageSession();
+            _engine = engine;
+            isEnginePublished = true;
+
+            _logger.LogInformation("Recording SQLite history to {Directory}.", directory);
+
+            LastError = null;
+            Status = "Running";
+
+            flushTask = RunFlushLoopAsync(engine, stoppingToken);
             await processor.ProcessAsync(stoppingToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
+        }
+        catch (Exception exception)
+        {
+            failure = exception;
+            throw;
         }
         finally
         {
             await flushTask.ConfigureAwait(false);
 
             // Final shutdown flush so the un-flushed tail is persisted. The stopping token is already
-            // cancelled here, so a fresh bounded token gives the flush a chance to complete (the engine
-            // keeps pending samples on failure, so a timeout simply leaves them for the next start).
+            // cancelled here, so a fresh bounded token gives the flush a chance to complete; the engine is
+            // discarded below, so samples a failed or timed-out flush leaves pending are lost.
             using var shutdownCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             try
             {
@@ -306,9 +350,29 @@ public partial class SqliteHistoryStoreSubject :
                 _logger.LogError(exception, "Final history flush on shutdown failed; pending samples were not persisted.");
             }
 
-            RefreshMetrics(engine);
+            // Compared, so a run finishing after a restart leaves the newer run's engine, recorder, status and
+            // metrics alone.
+            var ownsState = Interlocked.CompareExchange(ref _engine, null, engine) == engine || !isEnginePublished;
             engine.Dispose();
-            Status = "Stopped";
+
+            if (ownsState)
+            {
+                // After disposing, so a stopped store reports no open connections.
+                RefreshMetrics(engine);
+                if (failure is null)
+                {
+                    Status = "Stopped";
+                }
+                else
+                {
+                    // After the refresh, which would replace the message with the engine's own error.
+                    Status = "Error";
+                    LastError = failure.Message;
+                }
+            }
+
+            // After the refresh, which reads the rates of this run's recorder.
+            Interlocked.CompareExchange(ref _recorder, null, recorder);
         }
     }
 
@@ -378,10 +442,15 @@ public partial class SqliteHistoryStoreSubject :
         QueueDepth = engine.QueueDepth;
         DropCount = engine.DropCount;
         EstimatedStorageSize = engine.EstimatedStorageBytes;
+        OpenConnectionCount = engine.OpenConnectionCount;
         LastFlushUtc = engine.LastFlushUtc;
         LastError = engine.LastError;
-        IncomingChangesPerSecond = _recorder?.IncomingChangesPerSecond ?? 0;
-        RecordedChangesPerSecond = _recorder?.RecordedChangesPerSecond ?? 0;
+        var recorder = _recorder;
+        IncomingChangesPerSecond = recorder?.IncomingChangesPerSecond ?? 0;
+        RecordedChangesPerSecond = recorder?.RecordedChangesPerSecond ?? 0;
+
+        // Last, so a throwing native call cannot skip the values above.
+        SqliteMemorySize = SQLitePCL.raw.sqlite3_memory_used();
     }
 
     // ILifecycleHandler

@@ -1,37 +1,36 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
-using HomeBlaze.Abstractions.Devices.Energy;
+using HomeBlaze.Abstractions.Sensors;
 using Namotion.Interceptor.Attributes;
 
 namespace Namotion.Devices.Ecowitt.Sensors;
 
 [InterceptorSubject]
 public partial class EcowittPm25Sensor :
-    IBatteryState,
+    IPm25Sensor,
     ITitleProvider,
     IIconProvider,
     ILastUpdatedProvider
 {
     public int Channel { get; }
 
-    [State]
     public partial decimal? Pm25 { get; internal set; }
 
-    [State]
-    public partial decimal? Pm25Avg24h { get; internal set; }
-
-    [State(Unit = StateUnit.Percent)]
-    public partial decimal? BatteryLevel { get; internal set; }
+    /// <summary>
+    /// The average PM2.5 concentration of the last 24 hours in micrograms per cubic meter.
+    /// </summary>
+    [State(Unit = StateUnit.MicrogramPerCubicMeter, Position = 400)]
+    public partial decimal? Pm25DailyAverage { get; internal set; }
 
     [State]
     public partial DateTimeOffset? LastUpdated { get; internal set; }
 
+    /// <summary>
+    /// Gets the paired sensors that can feed these readings, the same subjects as in the gateway's <c>Sensors</c>.
+    /// </summary>
     [State]
-    public partial string? SensorId { get; internal set; }
-
-    [State]
-    public partial int? SignalStrength { get; internal set; }
+    public partial Dictionary<string, EcowittSensor> Sources { get; internal set; }
 
     [Derived]
     public string? Title => $"PM2.5 {Channel}";
@@ -45,10 +44,8 @@ public partial class EcowittPm25Sensor :
     {
         Channel = channel;
         Pm25 = null;
-        Pm25Avg24h = null;
-        BatteryLevel = null;
+        Pm25DailyAverage = null;
         LastUpdated = null;
-        SensorId = null;
-        SignalStrength = null;
+        Sources = new Dictionary<string, EcowittSensor>(StringComparer.Ordinal);
     }
 }

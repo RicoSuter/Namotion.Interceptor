@@ -21,6 +21,7 @@ internal sealed class ModbusRegisterBinding
         Reader = reader;
         Count = ModbusRegisterCodec.GetRegisterCount(attribute.DataType, attribute.Length);
         IsBitSpace = attribute.AddressSpace.IsBitSpace();
+        IsString = attribute.DataType == ModbusDataType.String;
 
         var rawLength = IsBitSpace ? 1 : Count * 2;
         CurrentRaw = new byte[rawLength];
@@ -42,6 +43,11 @@ internal sealed class ModbusRegisterBinding
 
     public bool IsBitSpace { get; }
 
+    /// <summary>
+    /// Gets whether the data type is <see cref="ModbusDataType.String"/>.
+    /// </summary>
+    public bool IsString { get; }
+
     public ModbusAddressSpace AddressSpace => Attribute.AddressSpace;
 
     public ModbusRegisterAttribute Attribute { get; }
@@ -56,6 +62,27 @@ internal sealed class ModbusRegisterBinding
     /// </summary>
     public PropertyReference? ScaleFactorReference { get; init; }
 
+    /// <summary>
+    /// Gets the property of the guard register of this mapping, from an <see cref="IModbusGuardProvider"/>, or
+    /// <c>null</c> when the mapping has no guard.
+    /// </summary>
+    public PropertyReference? GuardReference { get; init; }
+
+    /// <summary>
+    /// Gets or sets the binding of the guard register, which is this binding for the guard register itself.
+    /// </summary>
+    public ModbusRegisterBinding? Guard { get; set; }
+
+    /// <summary>
+    /// Gets the integer the guard registers must equal, or <c>null</c> when they must not be all zero.
+    /// </summary>
+    public long? GuardExpectedValue { get; init; }
+
+    /// <summary>
+    /// Gets whether this binding is the guard register of the mappings it guards.
+    /// </summary>
+    public bool IsGuardedBySelf => ReferenceEquals(Guard, this);
+
     // Poll-cycle state: only the read and the apply of one cycle touch it, and the source runs one cycle at a time.
     public byte[] CurrentRaw { get; }
 
@@ -68,6 +95,23 @@ internal sealed class ModbusRegisterBinding
     public bool ChangedThisCycle { get; set; }
 
     public bool IsUnavailable { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the property must be set to <c>null</c> once, because the binding became unavailable and
+    /// its last value would otherwise look current.
+    /// </summary>
+    public bool IsNullPending { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the property was set to <c>null</c> because its guard failed, cleared once the guard passes.
+    /// </summary>
+    public bool IsGuardNulled { get; set; }
+
+    /// <summary>
+    /// Gets or sets the number of cycles in a row that ended without a current value, saturating at the configured
+    /// maximum, at which the property was set to <c>null</c>.
+    /// </summary>
+    public int UnreadCycleCount { get; set; }
 
     /// <summary>
     /// Gets or sets the number of cycles in a row in which the two reads of a binding larger than one request disagreed.

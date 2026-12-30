@@ -1,0 +1,59 @@
+using System.Reflection;
+using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.AI.Agents;
+using HomeBlaze.AI.Mcp;
+using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Paths;
+using Xunit;
+
+namespace HomeBlaze.AI.Tests.Agents;
+
+public class AgentSettingsExposureTests
+{
+    [Fact]
+    public void WhenAgentsAndProvidersAreInTheGraph_ThenNoneOfTheirConfigurationPropertiesIsReachableThroughTheMcpPathProvider()
+    {
+        // Arrange
+        var context = AgentTestContext.CreateContext();
+        var root = new AgentTestRoot(context);
+        var services = AgentTestContext.CreateServices(root);
+        root.Children = new Dictionary<string, IInterceptorSubject>
+        {
+            ["Agent"] = new LlmAgent(services, NullLogger<LlmAgent>.Instance)
+        };
+        var pathProvider = new StateAttributePathProvider();
+        var rootRegistered = root.TryGetRegisteredSubject()!;
+
+        // Act
+        var configurationProperties = root.Children
+            .SelectMany(child => child.Value.TryGetRegisteredSubject()!.Properties
+                .Where(property => property.TryGetAttribute(KnownAttributes.Configuration) is not null)
+                .Select(property => (Path: $"/{child.Key}/{property.Name}", Property: property)))
+            .ToList();
+
+        // Assert
+        Assert.Contains(configurationProperties, entry => entry.Path == "/Agent/AllowedTools");
+        Assert.Contains(configurationProperties, entry => entry.Path == "/Agent/ProviderPath");
+        Assert.NotNull(pathProvider.TryGetPropertyFromPath(rootRegistered, "/Agent/RunCount"));
+        Assert.All(configurationProperties, entry =>
+        {
+            Assert.False(pathProvider.IsPropertyIncluded(entry.Property), $"{entry.Path} is exposed through MCP.");
+            Assert.Null(pathProvider.TryGetPropertyFromPath(rootRegistered, entry.Path));
+        });
+    }
+
+    [Fact]
+    public void WhenTheAgentTypeIsInspected_ThenNoneOfItsConfigurationPropertiesIsASecret()
+    {
+        // Act
+        var secrets = typeof(LlmAgent).GetProperties()
+            .Where(property => property.GetCustomAttribute<ConfigurationAttribute>() is { IsSecret: true })
+            .Select(property => property.Name);
+
+        // Assert
+        Assert.Empty(secrets);
+    }
+}

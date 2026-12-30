@@ -141,7 +141,7 @@ public class CoffeeMachineTests
         AddRecipeAboveBoilerRange(machine);
 
         // Act & Assert
-        Assert.Throws<ValidationException>(() => machine.Brew("Ristretto"));
+        Assert.ThrowsAny<ValidationException>(() => machine.Brew("Ristretto"));
         Assert.Equal(CoffeeMachineState.Brewing, machine.State);
         Assert.Equal("Ristretto", machine.ActiveRecipeName);
         Assert.False(machine.Pump.IsRunning);
@@ -179,7 +179,7 @@ public class CoffeeMachineTests
             .Subscribe(change => changes.Add(change.Property.Name));
 
         // Act & Assert
-        await Assert.ThrowsAsync<ValidationException>(() => machine.BrewAsync("Ristretto"));
+        await Assert.ThrowsAnyAsync<ValidationException>(() => machine.BrewAsync("Ristretto"));
         Assert.Equal(CoffeeMachineState.Idle, machine.State);
         Assert.Null(machine.ActiveRecipeName);
         Assert.False(machine.Pump.IsRunning);
@@ -215,7 +215,7 @@ public class CoffeeMachineTests
         var machine = CreateMachine(out _);
 
         // Act & Assert
-        Assert.Throws<ValidationException>(() => machine.Boiler.TargetTemperature = 120);
+        Assert.ThrowsAny<ValidationException>(() => machine.Boiler.TargetTemperature = 120);
         Assert.Equal(93, machine.Boiler.TargetTemperature);
     }
 

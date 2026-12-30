@@ -1,7 +1,6 @@
 ---
 title: Implementation State
 navTitle: State
-position: 1
 ---
 
 # HomeBlaze Implementation State
@@ -35,25 +34,33 @@ Tracks the implementation status of building blocks described in [Architecture O
 | Cross-instance operation proxying (RPC) | Planned | WebSocket message types 5-6 |
 | Time-series history | Implemented | InMemory and SQLite stores, cross-store merger, chart, and `get_property_history`; TimescaleDB planned |
 | Document store | Planned | Documents as subjects |
-| Dynamic metadata / annotations | Planned | User-created attributes stored in config JSON |
+| Dynamic metadata / annotations | Partial | Metadata of folders, subjects and properties in `.metadata.json` files, with notes, links, tags and their search; annotations planned, see [Metadata](design/metadata.md) |
 
 ## Events and Health
 
 | Building Block | Status | Notes |
 |---|---|---|
-| Message bus (`IMessageBus`) | Planned | Abstractions defined, implementation and DI wiring not yet done |
-| Domain events (`IEvent`) | Planned | Abstractions defined (`DeviceEvent`, `SwitchEvent`), no subjects publishing yet |
+| Event bus (`IEventBus`) | Implemented | Relays the events of all subjects as `SubjectEvent`, see [Messages](design/messages.md) |
+| Domain events (`IEvent`) | Implemented | Subjects publish them by implementing `IObservable<T>`; the Host system keeps the recent ones, see [Monitoring](../administration/monitoring.md#recent-events) |
 | Commands (`ICommand`) | Planned | Abstraction defined |
-| Health check interface | Planned | Uniform health reporting for any subject — see [Observability](design/observability.md) |
-| Cross-instance event propagation | Planned | Events currently in-process only — see [Messages](design/messages.md) |
+| Health check interface | Planned | Uniform health reporting for any subject. See [Observability](design/observability.md) |
+| Cross-instance event propagation | Planned | Events currently in-process only. See [Messages](design/messages.md) |
 
 ## AI Integration
 
 | Building Block | Status | Notes |
 |---|---|---|
-| MCP server (core tools) | Implemented | `Namotion.Interceptor.Mcp` — `query`, `get_property`, `set_property`, `list_types` |
-| MCP server (HomeBlaze extensions) | Implemented | Subject enrichment, type discovery, `list_methods`, `invoke_method` via `McpServerConfiguration` extension points |
-| Built-in agents | Planned | Agent subjects with LLM integration. See [AI Agents plan](../plans/ai-agents.md) |
+| MCP server (core tools) | Implemented | `Namotion.Interceptor.Mcp`: `browse`, `search`, `get_property`, `set_property`, `list_types` |
+| MCP server (HomeBlaze extensions) | Implemented | Subject enrichment, type discovery, `list_methods`, `invoke_query`, `invoke_operation` via `McpServerConfiguration` extension points |
+| Built-in agents | Implemented | `LlmAgent` on a provider subject: `ClaudeCliProvider` (Claude subscription through the local CLI), `AnthropicProvider` (API key) or `OpenAiProvider` (OpenAI, Azure or a local OpenAI-compatible server), with triggers, chat, memory and per-agent tool permissions. See [AI Agents](../administration/ai-agents.md) and [AI Integration](design/ai.md) |
+
+## Automation
+
+| Building Block | Status | Notes |
+|---|---|---|
+| Automations | Implemented | `HomeBlaze.Automation` with rules on property conditions and events, named states, dry runs, Test now and a checkpoint, and `HomeBlaze.Automation.Blazor` with the page, the widget and the editor. See [Automations](../administration/automation.md) |
+| Virtual subjects | Implemented | `HomeBlaze.Virtual` with expression and binding properties and `HomeBlaze.Virtual.Blazor` with the editor. See [Virtual Subjects](../administration/virtual-subjects.md) |
+| Authorization of automations | Planned | Roles and rules for the principal of an automation |
 
 ## Platform
 
@@ -69,11 +76,11 @@ Tracks the implementation status of building blocks described in [Architecture O
 | Observability (HomeBlaze metrics and traces) | Planned | See [Observability](design/observability.md) |
 | Observability (health subjects) | Planned | |
 | Container image | Implemented | amd64 and arm64 images on GitHub Container Registry. See [Installation](../administration/installation.md#docker) |
-| Storage layer | Implemented | `IStorageContainer` + `FluentStorageContainer` (filesystem, in-memory). Shared/cloud backends planned — see [Storage](design/storage.md) |
-| Deployment (UI scaling, multi-primary) | Planned | Bidirectional WebSocket sync between peer UNS instances — see [Deployment](design/deployment.md) |
-| Scalability optimizations | Planned | Centralized path cache, registry indexing, Welcome compression — see [Scalability](design/scalability.md) |
-| Resilience hardening | Planned | Write durability, split-brain, graceful degradation — see [Resilience](design/resilience.md) |
-| Upgrade and migration | Planned | Config migration, backward compatibility, rolling upgrades — see [Upgrade and Migration](design/upgrade-and-migration.md) |
-| System testing | Planned | Topology-level testing and chaos injection — see [System Testing](design/testing.md) |
+| Storage layer | Implemented | `IStorageContainer` + `FluentStorageContainer` (filesystem, in-memory). Shared/cloud backends planned. See [Storage](design/storage.md) |
+| Deployment (UI scaling, multi-primary) | Planned | Bidirectional WebSocket sync between peer UNS instances. See [Deployment](design/deployment.md) |
+| Scalability optimizations | Planned | Centralized path cache, registry indexing, Welcome compression. See [Scalability](design/scalability.md) |
+| Resilience hardening | Planned | Write durability, split-brain, graceful degradation. See [Resilience](design/resilience.md) |
+| Upgrade and migration | Planned | Config migration, backward compatibility, rolling upgrades. See [Upgrade and Migration](design/upgrade-and-migration.md) |
+| System testing | Planned | Topology-level testing and chaos injection. See [System Testing](design/testing.md) |
 | Audit trail | Planned | Change attribution |
 | Alarms / events | Planned | |

@@ -1,0 +1,144 @@
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(OpenAiProvider))]
+@implements ISubjectEditComponent
+
+@if (Provider is not null)
+{
+    <MudForm>
+        <MudTextField T="string" Label="Name" @bind-Value="_name" @bind-Value:after="OnChanged" Immediate="true"
+                      HelperText="Shown as the provider's title. Empty: OpenAI." />
+        <MudTextField T="string" Label="Endpoint" @bind-Value="_endpoint" @bind-Value:after="OnChanged" Immediate="true" Class="mt-4"
+                      HelperText="Empty: OpenAI. Azure: https://<resource>.openai.azure.com/openai/v1/. Ollama: http://localhost:11434/v1."
+                      Validation="@(new Func<string?, string?>(ValidateEndpoint))" />
+        @* An empty field keeps the stored key, unless the endpoint changed. *@
+        <ApiKeyField @bind-Value="_apiKey" @bind-Value:after="OnChanged" HasStoredKey="@_hasStoredApiKey" HelperTextOverride="@ApiKeyHelperTextOverride" />
+        <MudSelect T="OpenAiApi" Label="API" @bind-Value="_api" @bind-Value:after="OnChanged" Class="mt-4" ToStringFunc="@(api => OpenAiApiLabels.Format(api))"
+                   HelperText="Chat Completions works with every endpoint. Responses keeps the reasoning of OpenAI and Azure reasoning models between tool calls.">
+            @foreach (var api in OpenAiApiLabels.Values)
+            {
+                <MudSelectItem T="OpenAiApi" Value="@api">@OpenAiApiLabels.Format(api)</MudSelectItem>
+            }
+        </MudSelect>
+        <DefaultModelField @bind-Value="_model" @bind-Value:after="OnChanged"
+                           HelperText="Used by agents that set no model: a model id, the deployment name on Azure, or a local model such as qwen3.5:9b." />
+        <ChatClientLimitsFields @bind-MaxTokens="_maxTokens" @bind-MaxTokens:after="OnChanged"
+                                @bind-HistoryTokenBudget="_historyTokenBudget" @bind-HistoryTokenBudget:after="OnChanged" />
+    </MudForm>
+}
+
+@code {
+    private string? _name;
+    private string? _endpoint;
+    private string? _storedEndpoint;
+    private string? _apiKey;
+    private bool _hasStoredApiKey;
+    private OpenAiApi _api;
+    private string? _model;
+    private int _maxTokens;
+    private int _historyTokenBudget;
+    private bool _isDirty;
+    private bool _wasValid = true;
+
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    public event Action<bool>? IsValidChanged;
+
+    public event Action<bool>? IsDirtyChanged;
+
+    public bool IsDirty => _isDirty;
+
+    public bool IsValid => OpenAiProvider.IsValidEndpoint(_endpoint) && ChatClientLimitsFields.IsValid(_maxTokens, _historyTokenBudget);
+
+    private OpenAiProvider? Provider => Subject as OpenAiProvider;
+
+    // A stored key is only sent to the endpoint it was entered for.
+    private bool IsEndpointChanged => NullIfBlank(_endpoint) != _storedEndpoint;
+
+    private string? ApiKeyHelperTextOverride => _hasStoredApiKey && IsEndpointChanged
+        ? "The stored key is removed because the endpoint changed. Enter the key for the new endpoint, or leave empty for none."
+        : null;
+
+    protected override void OnInitialized()
+    {
+        if (Provider is not { } provider)
+        {
+            return;
+        }
+
+        _name = provider.Name;
+        _storedEndpoint = NullIfBlank(provider.Endpoint);
+        _endpoint = _storedEndpoint;
+        _hasStoredApiKey = !string.IsNullOrWhiteSpace(provider.ApiKey);
+        _api = provider.Api;
+        _model = provider.Model;
+        _maxTokens = provider.MaxTokens;
+        _historyTokenBudget = provider.HistoryTokenBudget;
+        _wasValid = IsValid;
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Provider is not { } provider || !IsValid)
+        {
+            return Task.CompletedTask;
+        }
+
+        provider.Name = NullIfBlank(_name);
+        provider.Model = NullIfBlank(_model);
+        provider.MaxTokens = _maxTokens;
+        provider.HistoryTokenBudget = _historyTokenBudget;
+        SaveConnection(provider);
+        _isDirty = false;
+        IsDirtyChanged?.Invoke(false);
+        return Task.CompletedTask;
+    }
+
+    private void SaveConnection(OpenAiProvider provider)
+    {
+        // Compared with the provider's current endpoint, so an older form cannot keep a key for another endpoint. Cleared to
+        // empty, not null: null writes back the reference of a key missing from the secret store. The key is cleared
+        // before the endpoint changes and the new key is written last.
+        var endpoint = NullIfBlank(_endpoint);
+        if (endpoint != NullIfBlank(provider.Endpoint))
+        {
+            provider.ApiKey = string.Empty;
+            _hasStoredApiKey = false;
+        }
+
+        provider.Endpoint = endpoint;
+        _storedEndpoint = endpoint;
+        if (!string.IsNullOrWhiteSpace(_apiKey))
+        {
+            provider.ApiKey = _apiKey.Trim();
+            _apiKey = null;
+            _hasStoredApiKey = true;
+        }
+
+        provider.Api = _api;
+    }
+
+    private void OnChanged()
+    {
+        if (!_isDirty)
+        {
+            _isDirty = true;
+            IsDirtyChanged?.Invoke(true);
+        }
+
+        // Raised on transitions only, because the host re-renders its save button on each event.
+        var isValid = IsValid;
+        if (isValid != _wasValid)
+        {
+            _wasValid = isValid;
+            IsValidChanged?.Invoke(isValid);
+        }
+    }
+
+    private static string? ValidateEndpoint(string? endpoint) =>
+        OpenAiProvider.IsValidEndpoint(endpoint) ? null : "Use an http or https URL without credentials, query or fragment, or leave empty for OpenAI";
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

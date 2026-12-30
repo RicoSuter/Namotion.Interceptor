@@ -31,6 +31,14 @@ public interface IHistoryStore
     IReadOnlySet<string> SupportedAggregations { get; }
 
     /// <summary>
+    /// Whether the <see cref="CoverageRanges"/> of the store can still grow, also while it is still opening and has none. False for one whose
+    /// history is finished, such as an import, and for one that was started disabled, has failed or has stopped. Whoever waits until all stores
+    /// have recorded a time must not wait for it.
+    /// </summary>
+    /// <remarks>A store that wraps another one must pass on its value.</remarks>
+    bool IsRecording => true;
+
+    /// <summary>
     /// Queries the store for raw samples (when <see cref="HistoryQuery.Bucket"/> is null)
     /// or bucketed aggregates. Returns at most <see cref="HistoryQuery.MaxPoints"/> points,
     /// ascending by timestamp.
@@ -42,11 +50,19 @@ public interface IHistoryStore
     /// (following move chains), or null if none. The result is coverage-scoped: null when
     /// <paramref name="asOf"/> is not covered, and never a sample older than the start of the
     /// coverage range containing <paramref name="asOf"/>. Coverage ranges are half-open, so an
-    /// <paramref name="asOf"/> exactly at a range's end is not covered. Used by TimeWeightedAverage integration
-    /// and Last LOCF gap-fill.
+    /// <paramref name="asOf"/> exactly at a range's end is not covered. Used by TimeWeightedAverage and Integral
+    /// integration and Last LOCF gap-fill.
     /// </summary>
     ValueTask<HistoryPoint?> GetSampleAtOrBeforeAsync(
         string propertyPath, DateTimeOffset asOf, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gets the most recent sample with a finite numeric value strictly before <paramref name="before"/> for the property
+    /// path (following move chains), regardless of coverage, or null if none. The result's <see cref="HistoryPoint.Json"/>
+    /// is null.
+    /// </summary>
+    ValueTask<HistoryPoint?> GetLastNumericSampleBeforeAsync(
+        string propertyPath, DateTimeOffset before, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -155,7 +171,7 @@ public record HistoryQuery(
     string PropertyPath,
     DateTimeOffset From,
     DateTimeOffset To,
-    TimeSpan? Bucket = null,
+    HistoryBucket? Bucket = null,
     string Aggregation = HistoryAggregations.Last,
     int MaxPoints = 10_000,
     HistoryPoint? CarrySeed = null)
@@ -175,9 +191,14 @@ public record HistoryQuery(
             throw new ArgumentException("The query start must be earlier than its end.", nameof(From));
         }
 
-        if (Bucket is { } bucket && bucket <= TimeSpan.Zero)
+        if (Bucket is { FixedSize: { } size } && size <= TimeSpan.Zero)
         {
             throw new ArgumentOutOfRangeException(nameof(Bucket), "The bucket size must be positive.");
+        }
+
+        if (Bucket is { FixedSize: null, CalendarUnit: var unit } && (unit is null || !Enum.IsDefined(unit.Value)))
+        {
+            throw new ArgumentOutOfRangeException(nameof(Bucket), "The bucket needs a positive size or a calendar unit.");
         }
 
         if (string.IsNullOrWhiteSpace(Aggregation))
@@ -202,7 +223,8 @@ public record HistoryPoint(DateTimeOffset Timestamp, double? Number, JsonElement
 /// <summary>
 /// The result of a history query: the points for a property path, ascending by timestamp,
 /// whether the result was truncated to fit the point cap, and the effective store coverage
-/// within the requested range.
+/// within the requested range. A bucketed result of the merger reports the coverage from the
+/// start of its first bucket instead, so it spans what the oldest bucket aggregated (history.md).
 /// </summary>
 public record HistorySeries(
     string PropertyPath,

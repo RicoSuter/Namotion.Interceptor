@@ -4,7 +4,7 @@
 
 @inherits HomeBlazorComponentBase
 
-@inject NavigationItemResolver NavigationResolver
+@inject NavigationTreeService NavigationTreeService
 @inject NavigationManager Navigation
 
 @code {
@@ -19,34 +19,25 @@
         if (Root == null)
             return;
 
-        var items = NavigationResolver.GetChildItems(Root).Where(i => i.IsPage).ToList();
+        Navigation.NavigateTo(GetDefaultPageUrl(Root), replace: true);
+    }
 
-        // Try first AppBar page (left aligned first, then right)
-        var appBarPage = items
-            .Where(i => i.Location == NavigationLocation.AppBar)
-            .OrderBy(i => i.Alignment == AppBarAlignment.Left ? 0 : 1)
-            .ThenBy(i => i.Order)
-            .FirstOrDefault();
-
+    private string GetDefaultPageUrl(IInterceptorSubject root)
+    {
+        // The first page of the top bar as it shows it: left aligned first, then right, then the menu, each in
+        // navigation order.
+        var tree = NavigationTreeService.GetTree(root);
+        var appBarItems = tree.AppBarItems;
+        var appBarPage = appBarItems.FirstOrDefault(i => i.Alignment == AppBarAlignment.Left) ??
+            appBarItems.FirstOrDefault(i => i.Alignment == AppBarAlignment.Right) ??
+            appBarItems.FirstOrDefault();
         if (appBarPage != null)
-        {
-            Navigation.NavigateTo(appBarPage.PageUrl);
-            return;
-        }
+            return appBarPage.PageUrl;
 
-        // Try first NavBar page
-        var navBarPage = items
-            .Where(i => i.Location == NavigationLocation.NavBar)
-            .OrderBy(i => i.Order)
-            .FirstOrDefault();
+        var navBarPage = tree.Items.Select(node => node.Item)
+            .FirstOrDefault(i => i is { IsPage: true, Location: NavigationLocation.NavBar });
 
-        if (navBarPage != null)
-        {
-            Navigation.NavigateTo(navBarPage.PageUrl);
-            return;
-        }
-
-        // Fallback to browser
-        Navigation.NavigateTo("/browser");
+        // The browser opens when the tree has no page.
+        return navBarPage?.PageUrl ?? "/browser";
     }
 }

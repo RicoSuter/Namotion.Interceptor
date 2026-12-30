@@ -1,4 +1,5 @@
 using System.Reflection;
+using HomeBlaze.Abstractions.Attributes;
 using Namotion.Interceptor;
 
 namespace HomeBlaze.Abstractions.Metadata;
@@ -70,9 +71,34 @@ public class MethodMetadata
     public int Position { get; init; }
 
     /// <summary>
-    /// Whether the UI should show a confirmation dialog before invoking this method.
+    /// The category the UI groups the method under, or null when it has none.
+    /// </summary>
+    public string? Category { get; init; }
+
+    /// <summary>
+    /// Whether the UI should show a confirmation dialog before invoking this method; see
+    /// <see cref="Attributes.OperationAttribute.RequiresConfirmation"/>.
     /// </summary>
     public bool RequiresConfirmation { get; init; }
+
+    /// <summary>
+    /// Whether only a person at a user interface can complete this method; see
+    /// <see cref="Attributes.OperationAttribute.RequiresUserInterface"/>.
+    /// </summary>
+    public bool RequiresUserInterface { get; init; }
+
+    /// <summary>
+    /// What the operation is for, see <see cref="OperationPurpose"/>; <see cref="OperationPurpose.None"/> for a query and
+    /// for an operation with a parameter that requires input.
+    /// </summary>
+    public OperationPurpose Purpose { get; init; }
+
+    /// <summary>
+    /// Whether user interfaces list the method, such as with an operation button or in a picker; false when the method,
+    /// a method it overrides or an interface method it implements is marked <c>[Browsable(false)]</c>. A method that is
+    /// not browsable is still part of the subject's API and is called by its path. True by default.
+    /// </summary>
+    public bool IsBrowsable { get; init; } = true;
 
     /// <summary>
     /// The method's parameter descriptors.
@@ -103,19 +129,15 @@ public class MethodMetadata
         if (result is Task task)
         {
             await task.ConfigureAwait(false);
-            if (ResultType != null)
-            {
-                var taskType = task.GetType();
-                if (taskType.IsGenericType && taskType.GetGenericTypeDefinition() == typeof(Task<>))
-                {
-                    return taskType.GetProperty("Result")?.GetValue(task);
-                }
-            }
-            return null;
+            return ResultType != null ? GetTaskResult(task) : null;
         }
 
         return result;
     }
+
+    // An async method returns a subclass of Task<T> (its state machine box); GetProperty finds the inherited Result.
+    private static object? GetTaskResult(Task task) =>
+        task.GetType().GetProperty("Result")?.GetValue(task);
 
     private object?[] ResolveParameters(
         object?[]? userParameters,

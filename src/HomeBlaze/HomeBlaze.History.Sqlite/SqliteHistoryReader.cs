@@ -23,9 +23,16 @@ internal readonly struct SqliteReadContext(
     string databaseDirectory,
     string metadataKey,
     Func<string, SqliteConnection?> openPartition,
-    Func<SqliteConnection> openMetadata)
+    Func<SqliteConnection> openMetadata,
+    Func<string, bool> isPathAbsent,
+    Action<string> markPathAbsent)
 {
     public string MetadataKey => metadataKey;
+
+    // Reads skip an absent path instead of opening every partition again to find nothing.
+    public bool IsPathAbsent(string path) => isPathAbsent(path);
+
+    public void MarkPathAbsent(string path) => markPathAbsent(path);
 
     /// <summary>
     /// The partition's connection, or null when this build cannot read that file. Callers skip a null
@@ -74,13 +81,15 @@ internal readonly struct SqliteReadContext(
             .OrderBy(entry => entry.Range.Start)
             .Select(entry => (entry.Key, entry.Range.Start, entry.Range.End));
 
-    // Existing partition files at or before asOf, newest first (look-back across files stops at the first hit).
-    public IEnumerable<string> PartitionKeysAtOrBefore(DateTimeOffset asOf) =>
+    // Existing partition files starting at or before asOf with each file's inferred end in epoch ticks, latest
+    // end first. Files overlap in time after the interval was made coarser, so a later start does not mean newer
+    // rows: a look-back keeps the newest row found and stops at the first file ending at or before it.
+    public IEnumerable<(string Key, long EndTicks)> PartitionsAtOrBeforeByEndDescending(DateTimeOffset asOf) =>
         EnumeratePartitionFileKeys()
             .Select(key => (Key: key, Range: SqlitePartition.InferredRange(key)))
             .Where(entry => entry.Range.Start <= asOf)
-            .OrderByDescending(entry => entry.Range.Start)
-            .Select(entry => entry.Key);
+            .OrderByDescending(entry => entry.Range.End)
+            .Select(entry => (entry.Key, EpochTicks.ToEpochTicks(entry.Range.End)));
 }
 
 /// <summary>
@@ -105,6 +114,10 @@ internal static class SqliteHistoryReader
         foreach (var leg in ResolveChain(context, query.PropertyPath))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (context.IsPathAbsent(leg.Path))
+            {
+                continue;
+            }
 
             var legFrom = query.From > leg.ValidFrom ? query.From : leg.ValidFrom;
             var legTo = query.To < leg.ValidTo ? query.To : leg.ValidTo;
@@ -115,7 +128,9 @@ internal static class SqliteHistoryReader
 
             var fromTicks = EpochTicks.ToEpochTicks(legFrom);
             var toTicks = EpochTicks.ToEpochTicks(legTo);
-            var isUlong = ResolveIsUlong(context, leg.Path);
+
+            // Resolved only once the leg has rows, so a window without rows does not walk the partitions outside it.
+            bool? isUlong = null;
 
             foreach (var key in context.PartitionKeysOverlapping(legFrom, legTo))
             {
@@ -145,7 +160,8 @@ internal static class SqliteHistoryReader
                 while (reader.Read())
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    rows.Add((ReadRawRow(reader), isUlong));
+                    isUlong ??= ResolveIsUlong(context, leg.Path);
+                    rows.Add((ReadRawRow(reader), isUlong.Value));
                 }
             }
         }
@@ -164,7 +180,10 @@ internal static class SqliteHistoryReader
             ImmutableArray<HistoryCoverage>.Empty);
     }
 
-    public static HistoryPoint? GetSampleAtOrBefore(SqliteReadContext context, string propertyPath, DateTimeOffset asOf)
+    // Partitions ending at or before floor are not searched, so a caller that discards any sample older than
+    // floor (the start of the coverage holding asOf) does not open every older partition when there is none.
+    public static HistoryPoint? GetSampleAtOrBefore(
+        SqliteReadContext context, string propertyPath, DateTimeOffset asOf, DateTimeOffset floor)
     {
         // Route through the move chain: walk legs from newest to oldest and return the first held value.
         // Only legs whose validity starts at or before asOf can hold the value; the older leg of a move is
@@ -177,10 +196,31 @@ internal static class SqliteHistoryReader
             }
 
             var ceiling = asOf < leg.ValidTo ? asOf : leg.ValidTo - new TimeSpan(1);
-            var found = GetLegSampleAtOrBefore(context, leg.Path, ceiling);
+            var found = GetLegSampleAtOrBefore(context, leg.Path, ceiling, floor);
             if (found is { } row && EpochTicks.FromEpochTicks(row.Ticks) >= leg.ValidFrom)
             {
                 return SqliteValueRouting.ToPoint(row, ResolveIsUlong(context, leg.Path));
+            }
+        }
+
+        return null;
+    }
+
+    public static HistoryPoint? GetLastNumericSampleBefore(SqliteReadContext context, string propertyPath, DateTimeOffset before)
+    {
+        // Newest leg first, like GetSampleAtOrBefore; each leg only answers inside its own validity.
+        foreach (var leg in ResolveChain(context, propertyPath))
+        {
+            if (leg.ValidFrom >= before)
+            {
+                continue;
+            }
+
+            var ceiling = before < leg.ValidTo ? before : leg.ValidTo;
+            var found = GetLegNumericSampleBefore(context, leg.Path, ceiling, ResolveIsUlong(context, leg.Path));
+            if (found is { } point && point.Timestamp >= leg.ValidFrom)
+            {
+                return point;
             }
         }
 
@@ -231,14 +271,26 @@ internal static class SqliteHistoryReader
         return result;
     }
 
-    // Newest row at or before asOf for a single path across its partitions.
-    private static RawRow? GetLegSampleAtOrBefore(SqliteReadContext context, string path, DateTimeOffset asOf)
+    // Newest row at or before asOf for a single path across its partitions ending after floor.
+    private static RawRow? GetLegSampleAtOrBefore(
+        SqliteReadContext context, string path, DateTimeOffset asOf, DateTimeOffset floor)
     {
-        var asOfTicks = EpochTicks.ToEpochTicks(asOf);
-
-        // Search the partition holding asOf, then earlier partitions, newest match wins.
-        foreach (var key in context.PartitionKeysAtOrBefore(asOf))
+        if (context.IsPathAbsent(path))
         {
+            return null;
+        }
+
+        var asOfTicks = EpochTicks.ToEpochTicks(asOf);
+        RawRow? newest = null;
+        var newestTicks = long.MinValue;
+        var floorTicks = EpochTicks.ToEpochTicks(floor);
+        foreach (var (key, endTicks) in context.PartitionsAtOrBeforeByEndDescending(asOf))
+        {
+            if (endTicks <= newestTicks || endTicks <= floorTicks)
+            {
+                break; // this file and every later one only hold rows before the newest found or the floor
+            }
+
             if (!context.PartitionFileExists(key))
             {
                 continue;
@@ -258,13 +310,73 @@ internal static class SqliteHistoryReader
             command.Parameters.AddWithValue("@asOf", asOfTicks);
 
             using var reader = command.ExecuteReader();
-            if (reader.Read())
+            if (reader.Read() && reader.GetInt64(0) > newestTicks)
             {
-                return ReadRawRow(reader);
+                newest = ReadRawRow(reader);
+                newestTicks = newest.Value.Ticks;
             }
         }
 
-        return null;
+        return newest;
+    }
+
+    // The largest finite double: comparing ABS(v) against it rejects NULL, NaN and the infinities in one predicate.
+    private const string MaximumFiniteSql = "1.7976931348623157e308";
+
+    private const string LastNumericBeforeSql =
+        "SELECT ts, " + SqliteValueRouting.NumericValueSql + " AS v FROM history " +
+        "WHERE path_id = @path_id AND ts < @before AND ABS(" + SqliteValueRouting.NumericValueSql + ") <= " + MaximumFiniteSql +
+        " ORDER BY ts DESC LIMIT 1;";
+
+    private const string UlongLastNumericBeforeSql =
+        "SELECT ts, " + SqliteValueRouting.UlongNumericValueSql + " AS v FROM history " +
+        "WHERE path_id = @path_id AND ts < @before AND ABS(" + SqliteValueRouting.UlongNumericValueSql + ") <= " + MaximumFiniteSql +
+        " ORDER BY ts DESC LIMIT 1;";
+
+    // Newest row with a finite numeric value strictly before the given instant for a single path across its partitions.
+    private static HistoryPoint? GetLegNumericSampleBefore(SqliteReadContext context, string path, DateTimeOffset before, bool isUlong)
+    {
+        if (context.IsPathAbsent(path))
+        {
+            return null;
+        }
+
+        var sql = isUlong ? UlongLastNumericBeforeSql : LastNumericBeforeSql;
+        var beforeTicks = EpochTicks.ToEpochTicks(before);
+        HistoryPoint? newest = null;
+        var newestTicks = long.MinValue;
+        foreach (var (key, endTicks) in context.PartitionsAtOrBeforeByEndDescending(before))
+        {
+            if (endTicks <= newestTicks)
+            {
+                break; // this file and every later one only hold rows before the newest found
+            }
+
+            if (!context.PartitionFileExists(key))
+            {
+                continue;
+            }
+
+            var connection = context.OpenPartition(key);
+            if (connection is null || ResolvePathId(connection, path) is not { } pathId)
+            {
+                continue; // unreadable partition, or one that never saw the path
+            }
+
+            using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            command.Parameters.AddWithValue("@path_id", pathId);
+            command.Parameters.AddWithValue("@before", beforeTicks);
+
+            using var reader = command.ExecuteReader();
+            if (reader.Read() && reader.GetInt64(0) > newestTicks)
+            {
+                newestTicks = reader.GetInt64(0);
+                newest = new HistoryPoint(EpochTicks.FromEpochTicks(newestTicks), reader.GetDouble(1), null);
+            }
+        }
+
+        return newest;
     }
 
     // The id a partition interns a path to, or null when that partition never held the path.
@@ -279,17 +391,40 @@ internal static class SqliteHistoryReader
         return command.ExecuteScalar() is long id ? id : null;
     }
 
+    private const string ColumnMetaSql =
+        "SELECT p.value_column, p.is_ulong, " +
+        "(SELECT h.ts FROM history h WHERE h.path_id = p.id ORDER BY h.ts DESC LIMIT 1) " +
+        "FROM paths p WHERE p.path = @path;";
+
     // The stored column kind and ulong flag for a single path, read from the paths table (written at
     // flush time). Returns null when the path has never been written.
     //
-    // Newest partition first, and stops at the first hit. Directory enumeration order is not specified,
-    // so scanning in that order let an arbitrary partition answer: after a property's type changed, the
-    // reader could pick up the superseded column kind and route a numeric read at the wrong column.
-    // Newest-first also means the common case opens one partition instead of every one of them.
+    // Each file stores the kind of its newest row for the path (see SqliteHistoryWriter.InternPath), so
+    // the file holding the path's newest row answers. Walked like the look-backs, latest end first: once a
+    // file holds a row, the walk stops at the first file ending at or before it, so a single-interval store
+    // reads one file. A file that knows the path but holds no row for it only answers when no file holds a
+    // row, and then the first one walked wins.
     private static ColumnMeta? ResolveColumnMetaForPath(SqliteReadContext context, string propertyPath)
     {
-        foreach (var key in context.EnumeratePartitionFileKeys().OrderByDescending(key => key, StringComparer.Ordinal))
+        if (context.IsPathAbsent(propertyPath))
         {
+            return null;
+        }
+
+        ColumnMeta? newest = null;
+        var newestTicks = long.MinValue;
+        foreach (var (key, endTicks) in context.PartitionsAtOrBeforeByEndDescending(DateTimeOffset.MaxValue))
+        {
+            if (endTicks <= newestTicks)
+            {
+                break; // this file and every later one only hold rows before the newest found
+            }
+
+            if (!context.PartitionFileExists(key))
+            {
+                continue;
+            }
+
             var connection = context.OpenPartition(key);
             if (connection is null)
             {
@@ -297,16 +432,33 @@ internal static class SqliteHistoryReader
             }
 
             using var command = connection.CreateCommand();
-            command.CommandText = "SELECT value_column, is_ulong FROM paths WHERE path = @path;";
+            command.CommandText = ColumnMetaSql;
             command.Parameters.AddWithValue("@path", propertyPath);
             using var reader = command.ExecuteReader();
-            if (reader.Read())
+            if (!reader.Read())
             {
-                return new ColumnMeta((ValueColumn)reader.GetInt64(0), reader.GetInt64(1) != 0);
+                continue; // a partition that never saw the path
+            }
+
+            var meta = new ColumnMeta((ValueColumn)reader.GetInt64(0), reader.GetInt64(1) != 0);
+            if (reader.IsDBNull(2))
+            {
+                newest ??= meta;
+            }
+            else if (reader.GetInt64(2) > newestTicks)
+            {
+                newest = meta;
+                newestTicks = reader.GetInt64(2);
             }
         }
 
-        return null;
+        // Only a walk that found no row can end with nothing, and that walk visited every partition.
+        if (newest is null)
+        {
+            context.MarkPathAbsent(propertyPath);
+        }
+
+        return newest;
     }
 
     private static bool ResolveIsUlong(SqliteReadContext context, string propertyPath) =>

@@ -14,6 +14,8 @@ pwsh scripts/benchmark.ps1 -Filter "*RegistryBenchmark*","*ServiceOrderResolverB
 
 The script header lists every flag. The one with a trap is `-Filter`: several patterns are matched as OR, but they must be a PowerShell array rather than a comma joined string, and the array form needs a PowerShell caller, since from bash `"a","b"` collapses into one argument that matches nothing. Output is `benchmark_<timestamp>.md` in the working directory.
 
+`-Project` runs another benchmark project than `src/Namotion.Interceptor.Benchmark`. A comparison against a base branch that lacks the project fails before running, so use `-LocalOnly` until the project exists there.
+
 ### Where it goes wrong
 
 The script checks the base branch out **in your working tree**, so:
@@ -75,6 +77,8 @@ Both arms, full job, `-LaunchCount 3`, from one machine, for scoping only:
 | `*RegistryBenchmark*` | about 30 minutes |
 | Whole suite | about 6 hours |
 
-`SubjectSourceBenchmark` measures in milliseconds per operation, and `ConstructThreeLevel` earns a `MultimodalDistribution` warning and so runs to its hundred iteration ceiling rather than the default fifteen, every launch. Between them they dominate a full run. Judge `ConstructThreeLevel` by allocations, its timing carrying a standard deviation around a quarter of its mean.
+`SubjectSourceBenchmark` measures in milliseconds per operation and dominates a full run.
+
+A benchmark that constructs subjects must not pass a context from `[GlobalSetup]` to their constructors: the fallback it registers keeps every subject ever constructed alive, and the row then measures garbage collection over a growing heap. Construct without a context, as a subject that inherits its context on attach is, or detach what the benchmark attached.
 
 A class present on only one branch has nothing to compare against, so exclude it unless you are deliberately measuring it. To compare a new benchmark properly, put it on the base branch first.

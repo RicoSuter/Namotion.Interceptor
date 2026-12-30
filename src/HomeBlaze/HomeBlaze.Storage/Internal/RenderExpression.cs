@@ -1,48 +1,51 @@
-using HomeBlaze.Abstractions;
-using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services;
+using Namotion.Interceptor.Expressions;
 using HomeBlaze.Storage.Files;
-using Namotion.Interceptor.Attributes;
+using HomeBlaze.Storage.Pages;
 
 namespace HomeBlaze.Storage.Internal;
 
 /// <summary>
-/// Resolves and displays a property value from a path expression.
-/// Supports local paths (relative to parent) and global paths (/ prefix).
+/// Shows the value of an expression in the text of a page. A path with a / prefix resolves from the root. Every other path
+/// resolves from the page, and its first segment can be the name of a block on that page.
 /// </summary>
-[InterceptorSubject]
-[ExcludeFromBrowsing]
-public partial class RenderExpression : ITitleProvider
+public sealed class RenderExpression
 {
     private readonly SubjectPathResolver _pathResolver;
+    private readonly ParsedExpression? _expression;
 
-    public string Path { get; }
+    /// <summary>The text between the braces, as the page has it.</summary>
+    public string Text { get; }
+
+    /// <summary>What is wrong with the expression as written, or null. It is shown in place of the value.</summary>
+    public string? Error { get; }
+
     public MarkdownFile Parent { get; }
 
-    public string? Title => null;
-
-    [Derived]
-    public object? Value => ResolveValue();
-
-    public RenderExpression(
-        string path,
-        MarkdownFile parent,
-        SubjectPathResolver pathResolver)
+    public RenderExpression(string text, MarkdownFile parent, SubjectPathResolver pathResolver)
     {
-        Path = path;
+        Text = text;
         Parent = parent;
         _pathResolver = pathResolver;
+        _expression = MarkdownExpressions.Parse(text, out var error);
+        Error = error;
     }
 
-    private object? ResolveValue()
+    /// <summary>
+    /// Gets the value as the page shows it. A missing value gives an empty text. Call it during a render, so that
+    /// what it reads is recorded and a change of it renders again.
+    /// </summary>
+    /// <param name="timeZone">The time zone of the viewer for dates, or null for the time zone of the server.</param>
+    /// <param name="values">The values that the render has read so far, or null to read every value again.</param>
+    public string GetText(ITimeZoneDisplay? timeZone, MarkdownPathValues? values = null)
     {
-        try
+        if (_expression is null)
         {
-            return _pathResolver.ResolveValue(Path, PathStyle.Canonical, relativeTo: Parent);
+            return string.Empty;
         }
-        catch
-        {
-            return null;
-        }
+
+        var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone, values);
+        return context.ToText(_expression.Evaluate(ref context));
     }
 }

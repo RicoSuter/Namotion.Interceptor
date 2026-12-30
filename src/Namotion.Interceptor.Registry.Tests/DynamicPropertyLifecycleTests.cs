@@ -1,6 +1,7 @@
 using System.Reactive.Linq;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Tests.Models;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Change;
 using Namotion.Interceptor.Tracking.Lifecycle;
@@ -59,6 +60,42 @@ public class DynamicPropertyLifecycleTests
         Assert.NotEmpty(changes);
         Assert.Contains(changes, c =>
             c.GetNewValue<string?>() == "Custom");
+    }
+
+    [Fact]
+    public void WhenWritingToDynamicDerivedPropertyWithSetter_ThenTheWriteEvaluatesTheGetterOnceForItsRecalculation()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext
+            .Create()
+            .WithFullPropertyTracking()
+            .WithRegistry();
+
+        var root = new Person(context) { FirstName = "John" };
+        string? overrideValue = null;
+        var evaluations = 0;
+        var property = root.TryGetRegisteredSubject()!.AddDerivedProperty<string>(
+            "DisplayName",
+            getValue: _ =>
+            {
+                evaluations++;
+                return overrideValue ?? root.FirstName ?? "NA";
+            },
+            setValue: (_, value) => overrideValue = value);
+        var changes = new List<SubjectPropertyChange>();
+        context
+            .GetPropertyChangeObservable(System.Reactive.Concurrency.ImmediateScheduler.Instance)
+            .Where(c => c.Property.Name == "DisplayName")
+            .Subscribe(changes.Add);
+        var evaluationsBeforeWrite = evaluations;
+
+        // Act
+        property.Reference.Metadata.SetValue!.Invoke(root, "Custom");
+
+        // Assert: the write reads its previous and its final value through the getter, and its recalculation
+        // evaluates the getter once more.
+        Assert.Equal(3, evaluations - evaluationsBeforeWrite);
+        Assert.Equal("Custom", changes[^1].GetNewValue<string?>());
     }
 
     [Fact]
@@ -150,5 +187,68 @@ public class DynamicPropertyLifecycleTests
 
         // Only root remains
         Assert.Single(registry.KnownSubjects);
+    }
+
+    [Fact]
+    public void WhenAPropertyIsAddedUnderAUsedName_ThenItThrowsAndKeepsTheExistingProperty()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext
+            .Create()
+            .WithFullPropertyTracking()
+            .WithRegistry();
+        var root = new Person(context);
+        var registeredRoot = root.TryGetRegisteredSubject()!;
+        object? value = null;
+        Func<IInterceptorSubject, object?> getValue = _ => value;
+        Action<IInterceptorSubject, object?> setValue = (_, newValue) => value = newValue;
+        var existing = registeredRoot.AddProperty("Extra", typeof(string), getValue, setValue);
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => registeredRoot.AddProperty("Extra", typeof(object), getValue, setValue));
+        Assert.Throws<ArgumentException>(() => registeredRoot.AddProperty(nameof(Person.FirstName), typeof(object), getValue, setValue));
+        Assert.Equal(typeof(string), ((IInterceptorSubject)root).Properties["Extra"].Type);
+        Assert.Equal(typeof(string), ((IInterceptorSubject)root).Properties[nameof(Person.FirstName)].Type);
+        Assert.Same(existing, registeredRoot.TryGetProperty("Extra"));
+    }
+
+    [Fact]
+    public async Task WhenTwoThreadsAddAPropertyOfTheSameName_ThenExactlyOneSucceedsAndTheMetadataMatchesTheRegisteredProperty()
+    {
+        for (var iteration = 0; iteration < 300; iteration++)
+        {
+            // Arrange
+            var context = InterceptorSubjectContext
+                .Create()
+                .WithFullPropertyTracking()
+                .WithRegistry();
+            var root = new Person(context);
+            var registeredRoot = root.TryGetRegisteredSubject()!;
+            object? value = null;
+            using var barrier = new Barrier(2);
+
+            ArgumentException? TryAdd(Type type)
+            {
+                barrier.SignalAndWait();
+                try
+                {
+                    registeredRoot.AddProperty("Extra", type, _ => value, (_, newValue) => value = newValue);
+                    return null;
+                }
+                catch (ArgumentException exception)
+                {
+                    return exception;
+                }
+            }
+
+            // Act
+            var refusals = await Task.WhenAll(
+                DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => TryAdd(typeof(string)), "add string"),
+                DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() => TryAdd(typeof(object)), "add object"));
+
+            // Assert
+            Assert.Single(refusals, refusal => refusal is not null);
+            Assert.Equal(registeredRoot.TryGetProperty("Extra")!.Type, ((IInterceptorSubject)root).Properties["Extra"].Type);
+        }
     }
 }

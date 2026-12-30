@@ -40,6 +40,12 @@ public partial class ShellyInput :
     public ShellyInput(int index)
     {
         Index = index;
+        ClearValues();
+    }
+
+    /// <summary>Sets every reported value back to unknown, as on a new input.</summary>
+    internal void ClearValues()
+    {
         IsActive = null;
         TotalCount = null;
         CountFrequency = null;

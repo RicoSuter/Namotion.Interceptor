@@ -3,6 +3,7 @@
   <ItemGroup>
     <PackageReference Include="HueApi" />
     <PackageReference Include="MudBlazor" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
   </ItemGroup>
 
   <ItemGroup>

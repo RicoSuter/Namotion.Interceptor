@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using HomeBlaze.History.Abstractions;
 
@@ -29,7 +30,9 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
         HistoryAggregations.Maximum,
         HistoryAggregations.Sum,
         HistoryAggregations.Count,
-        HistoryAggregations.StandardDeviation
+        HistoryAggregations.StandardDeviation,
+        HistoryAggregations.Delta,
+        HistoryAggregations.Integral
     };
 
     private readonly int _maxPointsPerProperty;
@@ -269,27 +272,24 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
 
     private JsonElement SerializeJson(object value, out int textLength)
     {
-        // enum -> name; string -> native JSON; oversize string -> placeholder.
-        JsonElement element = value is Enum
-            ? JsonSerializer.SerializeToElement(value.ToString())
-            : JsonSerializer.SerializeToElement(value);
-
-        if (element.ValueKind == JsonValueKind.String)
+        // Clone keeps a recorder-encoded JsonElement valid if the caller disposes its document; a no-op for a standalone element.
+        var element = value switch
         {
-            var size = element.GetRawText().Length; // UTF-16 length is a safe upper-bound proxy for the cap
-            if (size > _maxJsonSize)
-            {
-                Interlocked.Increment(ref _oversizeCount);
-                var placeholder = JsonSerializer.SerializeToElement(new OversizePlaceholder(true, size));
-                textLength = placeholder.GetRawText().Length;
-                return placeholder;
-            }
+            JsonElement encoded => encoded.Clone(),
+            Enum => JsonSerializer.SerializeToElement(value.ToString()),
+            _ => JsonSerializer.SerializeToElement(value)
+        };
 
-            textLength = size;
-            return element;
+        var size = Encoding.UTF8.GetCharCount(JsonMarshal.GetRawUtf8Value(element)); // UTF-16 length is a safe upper-bound proxy for the cap
+        if (size > _maxJsonSize)
+        {
+            Interlocked.Increment(ref _oversizeCount);
+            var placeholder = JsonSerializer.SerializeToElement(new OversizePlaceholder(true, size));
+            textLength = placeholder.GetRawText().Length;
+            return placeholder;
         }
 
-        textLength = element.GetRawText().Length;
+        textLength = size;
         return element;
     }
 
@@ -403,6 +403,38 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
         return null;
     }
 
+    public ValueTask<HistoryPoint?> GetLastNumericSampleBeforeAsync(
+        string propertyPath, DateTimeOffset before, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return new ValueTask<HistoryPoint?>(GetLastNumericSampleBefore(propertyPath, before));
+    }
+
+    /// <inheritdoc cref="IHistoryStore.GetLastNumericSampleBeforeAsync"/>
+    public HistoryPoint? GetLastNumericSampleBefore(string propertyPath, DateTimeOffset before)
+    {
+        foreach (var leg in ResolveChain(propertyPath))
+        {
+            if (leg.ValidFrom >= before || !_buffers.TryGetValue(leg.Path, out var buffer))
+            {
+                continue;
+            }
+
+            var ceiling = (before < leg.ValidTo ? before : leg.ValidTo) - new TimeSpan(1);
+            while (buffer.AtOrBefore(ceiling) is { } sample && sample.Timestamp >= leg.ValidFrom)
+            {
+                if (InMemoryHistoryAggregation.Numeric(sample, buffer.IsUlong) is { } number && double.IsFinite(number))
+                {
+                    return new HistoryPoint(sample.Timestamp, number, null);
+                }
+
+                ceiling = sample.Timestamp - new TimeSpan(1);
+            }
+        }
+
+        return null;
+    }
+
     public HistorySeries Query(HistoryQuery query)
     {
         query.Validate();
@@ -453,7 +485,7 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
         var coverageRanges = CoverageRanges;
 
         if (buffer is not null && buffer.Column == ValueColumn.Json && !isUlong &&
-            InMemoryHistoryAggregation.IsNumeric(aggregation))
+            HistoryAggregations.IsNumeric(aggregation))
         {
             throw new HistoryAggregationNotSupportedException(
                 aggregation,
@@ -463,26 +495,31 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
                 });
         }
 
-        var carriedNumber = InMemoryHistoryAggregation.IsCarryDependent(aggregation)
-            ? query.CarrySeed?.Number
-            : null;
-        var carriedJson = InMemoryHistoryAggregation.IsCarryDependent(aggregation)
-            ? query.CarrySeed?.Json
-            : null;
-        var alignedFrom = BucketAlignment.BucketStart(query.From, bucket);
+        var isCarryDependent = HistoryAggregations.IsCarryDependent(aggregation);
+        var isDelta = aggregation == HistoryAggregations.Delta;
+        var carriedNumber = isCarryDependent || isDelta ? query.CarrySeed?.Number : null;
+        var carriedJson = isCarryDependent ? query.CarrySeed?.Json : null;
+        var alignedFrom = BucketAlignment.Start(query.From, bucket);
         var firstBucketStart = BucketAlignment.FirstBucketStart(
             query.From, query.To, bucket, query.MaxPoints);
         var bucketStart = firstBucketStart;
 
         // When MaxPoints clipped older buckets, the look-back at the clipped boundary replaces the seed even
         // when nothing is held there, since the seed may not survive a coverage gap in between. Otherwise
-        // this store's own held value stands in when the merger supplied no seed.
-        if (InMemoryHistoryAggregation.IsCarryDependent(aggregation) &&
-            (bucketStart > alignedFrom || query.CarrySeed is null))
+        // this store's own held value stands in when the merger supplied no seed. Delta looks back to the
+        // last counter reading wherever it lies (see HistoryAggregations.Delta).
+        if (bucketStart > alignedFrom || query.CarrySeed is null)
         {
-            var prior = GetSampleAtOrBefore(query.PropertyPath, bucketStart);
-            carriedNumber = prior?.Number;
-            carriedJson = prior?.Json;
+            if (isCarryDependent)
+            {
+                var prior = GetSampleAtOrBefore(query.PropertyPath, bucketStart);
+                carriedNumber = prior?.Number;
+                carriedJson = prior?.Json;
+            }
+            else if (isDelta)
+            {
+                carriedNumber = GetLastNumericSampleBefore(query.PropertyPath, bucketStart)?.Number;
+            }
         }
 
         // The covered window is read once, then walked with a cursor. Querying per bucket took the
@@ -500,7 +537,11 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
         var allPoints = new List<HistoryPoint>();
         while (bucketStart < query.To)
         {
-            var bucketEnd = bucketStart + bucket;
+            var bucketEnd = BucketAlignment.Next(bucketStart, bucket);
+            if (bucketEnd <= bucketStart)
+            {
+                throw new InvalidOperationException($"The {bucket} bucket starting at {bucketStart:O} does not advance.");
+            }
 
             // Samples are ascending, so the bucket's slice starts at the cursor and runs to the first
             // sample at or after bucketEnd.
@@ -518,36 +559,38 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
             var measured = readWindow?.Intersect(new HistoryCoverage(bucketStart, clippedEnd));
             if (measured is not { } covered)
             {
-                carriedNumber = null;
-                carriedJson = null;
+                if (!isDelta)
+                {
+                    carriedNumber = null;
+                    carriedJson = null;
+                }
+
                 allPoints.Add(new HistoryPoint(bucketStart, null, null));
                 bucketStart = bucketEnd;
                 continue;
             }
 
-            // A held value survives neither a coverage start nor a coverage end inside the bucket.
+            // A held value survives neither a coverage start nor a coverage end inside the bucket, except Delta's
+            // counter reading, which bridges gaps.
             var startsInside = covered.From > bucketStart;
             var endsInside = covered.To < clippedEnd;
-            if (startsInside)
+            if (startsInside && !isDelta)
             {
                 carriedNumber = null;
                 carriedJson = null;
             }
 
-            var isPartial = startsInside || endsInside;
-            var point = isPartial && aggregation is (HistoryAggregations.Count or HistoryAggregations.Sum)
-                ? new HistoryPoint(bucketStart, null, null)
-                : InMemoryHistoryAggregation.AggregateBucket(
-                    aggregation,
-                    bucketStart,
-                    covered,
-                    bucketSamples,
-                    isUlong,
-                    ref carriedNumber,
-                    ref carriedJson);
+            var point = InMemoryHistoryAggregation.AggregateBucket(
+                aggregation,
+                bucketStart,
+                covered,
+                bucketSamples,
+                isUlong,
+                ref carriedNumber,
+                ref carriedJson);
             allPoints.Add(point);
 
-            if (endsInside)
+            if (endsInside && !isDelta)
             {
                 carriedNumber = null;
                 carriedJson = null;
