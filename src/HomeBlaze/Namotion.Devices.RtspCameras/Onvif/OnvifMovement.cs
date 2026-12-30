@@ -67,18 +67,18 @@ internal sealed class OnvifMovement
 
     public async Task MoveAsync(decimal pan, decimal tilt, decimal zoom, CancellationToken cancellationToken)
     {
-        ThrowIfOutOfRange(pan, "Pan");
-        ThrowIfOutOfRange(tilt, "Tilt");
-        ThrowIfOutOfRange(zoom, "Zoom");
+        ThrowIfOutOfRange(pan, -1, "Pan");
+        ThrowIfOutOfRange(tilt, -1, "Tilt");
+        ThrowIfOutOfRange(zoom, -1, "Zoom");
 
         await StartMoveAsync((target, token) => CreateMove(target, token, pan, tilt, zoom), cancellationToken).ConfigureAwait(false);
     }
 
     public async Task MoveToPositionAsync(decimal? pan, decimal? tilt, decimal? zoom, CancellationToken cancellationToken)
     {
-        ThrowIfOutOfRange(pan, -1);
-        ThrowIfOutOfRange(tilt, -1);
-        ThrowIfOutOfRange(zoom, 0);
+        ThrowIfOutOfRange(pan, -1, "Pan");
+        ThrowIfOutOfRange(tilt, -1, "Tilt");
+        ThrowIfOutOfRange(zoom, 0, "Zoom");
         if (pan is null != tilt is null)
         {
             throw new ArgumentException("The camera moves pan and tilt only together, so give both or none.");
@@ -119,19 +119,11 @@ internal sealed class OnvifMovement
     }
 
     // For a user, who enters percent: names neither the value, which is from -1 to 1, nor the parameter, which .NET would add.
-    private static void ThrowIfOutOfRange(decimal value, string name)
+    private static void ThrowIfOutOfRange(decimal? value, decimal minimum, string name)
     {
-        if (value is < -1 or > 1)
+        if (value < minimum || value > 1)
         {
-            throw new ArgumentOutOfRangeException($"{name} must be from -100 % to 100 %.", innerException: null);
-        }
-    }
-
-    private static void ThrowIfOutOfRange(decimal? position, decimal minimum, [CallerArgumentExpression(nameof(position))] string? name = null)
-    {
-        if (position < minimum || position > 1)
-        {
-            throw new ArgumentOutOfRangeException(name, position, $"The position has to be from {minimum} to 1.");
+            throw new ArgumentOutOfRangeException($"{name} must be from {minimum * 100} % to 100 %.", innerException: null);
         }
     }
 

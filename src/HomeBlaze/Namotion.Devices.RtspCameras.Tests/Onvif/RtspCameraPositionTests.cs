@@ -540,12 +540,12 @@ public class RtspCameraPositionTests
     }
 
     [Theory]
-    [InlineData(1.01, 0.0, null, "pan")]
-    [InlineData(-1.01, null, null, "pan")]
-    [InlineData(0.0, -1.01, null, "tilt")]
-    [InlineData(0.0, 0.0, -0.01, "zoom")]
-    [InlineData(null, null, 1.01, "zoom")]
-    public async Task WhenThePositionIsOutOfRange_ThenMovingThrowsWithoutARequest(double? pan, double? tilt, double? zoom, string parameter)
+    [InlineData(1.01, 0.0, null, "Pan must be from -100 % to 100 %.")]
+    [InlineData(-1.01, null, null, "Pan must be from -100 % to 100 %.")]
+    [InlineData(0.0, -1.01, null, "Tilt must be from -100 % to 100 %.")]
+    [InlineData(0.0, 0.0, -0.01, "Zoom must be from 0 % to 100 %.")]
+    [InlineData(null, null, 1.01, "Zoom must be from 0 % to 100 %.")]
+    public async Task WhenThePositionIsOutOfRange_ThenMovingThrowsWithoutARequest(double? pan, double? tilt, double? zoom, string message)
     {
         // Arrange
         await using var server = CreateServer();
@@ -555,7 +555,7 @@ public class RtspCameraPositionTests
         var failure = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => MoveToPositionAsync(camera, (decimal?)pan, (decimal?)tilt, (decimal?)zoom));
 
         // Assert
-        Assert.Equal(parameter, failure.ParamName);
+        Assert.Equal(message, failure.Message);
         Assert.Equal(["GetCapabilities", "GetProfiles", GetStatus], GetActions(server));
         Assert.Equal(0, CountDelays(FirstDelay));
     }
