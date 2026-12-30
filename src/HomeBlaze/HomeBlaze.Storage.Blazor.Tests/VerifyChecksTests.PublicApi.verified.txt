@@ -8,14 +8,6 @@ namespace HomeBlaze.Storage.Blazor
         public BlazorSubjectSetupService(MudBlazor.IDialogService dialogService) { }
         public System.Threading.Tasks.Task CreateSubjectsAsync(HomeBlaze.Storage.Abstractions.IStorageContainer target, System.Func<HomeBlaze.Storage.Abstractions.CreateSubjectResult, System.Threading.CancellationToken, System.Threading.Tasks.Task> addSubjectAsync, System.Threading.CancellationToken cancellationToken) { }
     }
-    [HomeBlaze.Components.Abstractions.Attributes.SubjectComponent(HomeBlaze.Components.Abstractions.Attributes.SubjectComponentType.Widget, typeof(HomeBlaze.Storage.Internal.RenderExpression?))]
-    public class RenderExpressionComponent : Microsoft.AspNetCore.Components.ComponentBase, HomeBlaze.Components.Abstractions.ISubjectComponent
-    {
-        public RenderExpressionComponent() { }
-        [Microsoft.AspNetCore.Components.Parameter]
-        public Namotion.Interceptor.IInterceptorSubject? Subject { get; set; }
-        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
-    }
     public static class ServiceCollectionExtensions
     {
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddHomeBlazeStorage(this Microsoft.Extensions.DependencyInjection.IServiceCollection services) { }
@@ -53,7 +45,7 @@ namespace HomeBlaze.Storage.Blazor.Files
     {
         public MarkdownContentView() { }
         [Microsoft.AspNetCore.Components.Parameter]
-        public System.Collections.Generic.IDictionary<string, Namotion.Interceptor.IInterceptorSubject>? Children { get; set; }
+        public HomeBlaze.Storage.Pages.MarkdownContent? Children { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]
         public Namotion.Interceptor.IInterceptorSubject? Content { get; set; }
         [Microsoft.AspNetCore.Components.CascadingParameter(Name="IsEditing")]

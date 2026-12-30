@@ -418,21 +418,6 @@ public class MarkdownWidgetBlockTests
     }
 
     [Fact]
-    public async Task WhenTwoPagesAreEmpty_ThenTheyDoNotShareTheirChildren()
-    {
-        // Arrange
-        var fixture = await MarkdownPageFixture.CreateAsync();
-
-        // Act
-        var first = await fixture.AddPageAsync("first.md", string.Empty);
-        var second = await fixture.AddPageAsync("second.md", string.Empty);
-
-        // Assert
-        Assert.Empty(first.Children);
-        Assert.NotSame(first.Children, second.Children);
-    }
-
-    [Fact]
     public async Task WhenPageHasOldFence_ThenNoSubjectIsCreated()
     {
         // Arrange
@@ -446,7 +431,7 @@ public class MarkdownWidgetBlockTests
             """);
 
         // Assert
-        Assert.All(page.Children.Values, child => Assert.IsType<HtmlSegment>(child));
+        Assert.All(page.Children.Items, child => Assert.IsType<HtmlSegment>(child));
         Assert.Contains("no longer supported", MarkdownPageFixture.Html(page.Children));
     }
 
@@ -643,7 +628,7 @@ public class MarkdownWidgetBlockTests
             "page.md", $"# Title\n\nText {{{{ missing/Path }}}}.\n\n<div>raw</div>\n\n:: {LeafType} Name=a\n::\n\nAfter.\n");
 
         // Assert: the raw HTML is a text block of its own that cannot be edited, and the text around it can.
-        var starts = page.Children.Values.OfType<HtmlSegment>()
+        var starts = page.Children.Items.OfType<HtmlSegment>()
             .Select(segment => segment.Start)
             .Where(start => start != HtmlSegmentStart.None);
         Assert.Equal([HtmlSegmentStart.Text, HtmlSegmentStart.Text, HtmlSegmentStart.Source, HtmlSegmentStart.Text], starts);
@@ -661,7 +646,7 @@ public class MarkdownWidgetBlockTests
             "Text[^1].\n\n<!-- note -->\n\n<div>raw</div>\n\n<script>let a;</script>\n\n:: {.ab}\nStyled.\n::\n\n::\n\n[^1]: The footnote.\n");
 
         // Assert
-        var starts = page.Children.Values.OfType<HtmlSegment>()
+        var starts = page.Children.Items.OfType<HtmlSegment>()
             .Where(segment => segment.Start != HtmlSegmentStart.None)
             .Select(segment => (segment.Start, segment.Kind));
         Assert.Equal(

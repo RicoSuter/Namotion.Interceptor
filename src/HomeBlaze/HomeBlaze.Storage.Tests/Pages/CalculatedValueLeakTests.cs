@@ -14,7 +14,7 @@ public class CalculatedValueLeakTests
     private const int Rounds = 20;
 
     [Fact]
-    public async Task WhenAPageIsReloadedAndRemoved_ThenItsValuesAreCollected()
+    public async Task WhenAPageIsReloadedAndRemoved_ThenItsValuesAndTextAreCollected()
     {
         // Arrange
         var fixture = await CreateFixtureAsync();
@@ -70,11 +70,37 @@ public class CalculatedValueLeakTests
         GC.KeepAlive(fixture);
     }
 
+    [Fact]
+    public async Task WhenTextIsKeptOverReloads_ThenItDoesNotKeepTheEarlierVersionsOfThePage()
+    {
+        // Arrange: a page without blocks, because a block that is kept keeps the page text it was last read from.
+        var fixture = await CreateFixtureAsync();
+        var references = new List<WeakReference>();
+        var page = await fixture.AddPageAsync("page.md", CreateText(0));
+        var firstItems = page.Children.Items;
+
+        // Act
+        for (var round = 1; round < Rounds; round++)
+        {
+            AddVersion(page, references);
+            await fixture.UpdatePageAsync(page, CreateText(round));
+        }
+
+        // Assert
+        Assert.Equal(5, firstItems.Length);
+        Assert.Equal(firstItems.Skip(1), page.Children.Items.Skip(1));
+        await AssertCollectedAsync(references);
+        GC.KeepAlive(page);
+        GC.KeepAlive(fixture);
+
+        static string CreateText(int round) => $"Changed {round}.\n\nKept **text** {{{{ /Meter/Power }}}} end.\n\n- Kept item\n";
+    }
+
     private static string CreateContent(int round) => string.Join(
         "\n",
         Calculate("double", "/Meter/Power * 2"),
         Calculate("sum", $"double/Value + {round}"),
-        "<p>[{{ sum/Value }}] {{ /Meter/Power }}</p>");
+        $"<p>{round} [{{{{ sum/Value }}}}] {{{{ /Meter/Power }}}}</p>");
 
     // Not inlined, like the others below, so that no local of the caller keeps an instance alive.
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -83,11 +109,17 @@ public class CalculatedValueLeakTests
         view.Clear();
         references?.AddRange([
             new WeakReference(page.Children),
+            .. page.Children.Items.Select(static item => new WeakReference(item)),
             new WeakReference(FindValue(page, "double")),
             new WeakReference(FindValue(page, "sum"))]);
 
         return string.Concat(MarkdownMarkup.GetRenderSegments(page.Children).Select(segment => segment.GetMarkup(null, view)));
     }
+
+    // The text of the page as last read, which its syntax tree holds too.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void AddVersion(MarkdownFile page, List<WeakReference> references) =>
+        references.Add(new WeakReference(page.Content));
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ReplaceMeter(MarkdownPageFixture fixture, int power, List<WeakReference> references)
