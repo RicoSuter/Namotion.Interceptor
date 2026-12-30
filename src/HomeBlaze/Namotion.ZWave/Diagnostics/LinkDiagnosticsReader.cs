@@ -26,9 +26,8 @@ internal sealed class LinkDiagnosticsReader
     private bool _readsRoutes;
     private bool _readsNeighbors;
 
-    // Set under the lock once the worker ended; a request from then on releases its waiter at once with the stop outcome.
-    private bool _isStopped;
-    private ReadOutcome _stopOutcome;
+    // Set under the lock once the worker ended; a request from then on releases its waiter at once with it.
+    private ReadOutcome? _stopOutcome;
     private volatile Task _worker = Task.CompletedTask;
 
     public LinkDiagnosticsReader(ZWaveNetwork network)
@@ -105,9 +104,9 @@ internal sealed class LinkDiagnosticsReader
     {
         lock (_lock)
         {
-            if (_isStopped)
+            if (_stopOutcome is { } stopOutcome)
             {
-                waiter?.TrySetResult(_stopOutcome);
+                waiter?.TrySetResult(stopOutcome);
                 return;
             }
 
@@ -153,7 +152,6 @@ internal sealed class LinkDiagnosticsReader
             List<PendingReads> left;
             lock (_lock)
             {
-                _isStopped = true;
                 _stopOutcome = outcome;
                 left = [.. _pending.Values];
                 _pending.Clear();
