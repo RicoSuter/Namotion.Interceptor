@@ -1,6 +1,7 @@
 {
   "order": [
     "building-subjects.md",
+    "building-subjects",
     "configurable-subject.md",
     "notifications.md",
     "aspire.md",

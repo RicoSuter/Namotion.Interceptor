@@ -32,13 +32,14 @@ Read these directories thoroughly — they define how subjects must be built:
 - `docs/*.md` — all interceptor system docs (subject guidelines, registry, lifecycle, tracking, derived properties, etc.)
 - `src/HomeBlaze/HomeBlaze/Data/Files/Docs/*.md` — HomeBlaze architecture and general docs
 - `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/*.md` — building subjects guide, conventions
+- `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/*.md`: the topic pages of the building subjects guide
 - `src/HomeBlaze/HomeBlaze/Data/Files/Docs/devices/*.md` — existing device documentation as examples
 
 ### Step 3: Read reference implementations
 
-Scan `src/Namotion.Devices.*` for existing subject libraries. Read their source to understand the patterns in practice. Compare complexity: hub devices with children (like Philips Hue) vs simpler standalone devices (like GPIO). Pick the closest match to the subject being built as the primary reference.
+Scan `src/HomeBlaze/Namotion.Devices.*` for existing subject libraries. Read their source to understand the patterns in practice. Compare complexity: hub devices with children (like Philips Hue) vs simpler standalone devices (like GPIO). Pick the closest match to the subject being built as the primary reference.
 
-Also read the corresponding `src/Namotion.Devices.*.HomeBlaze/` UI projects to understand the Blazor component patterns:
+Also read the corresponding `src/HomeBlaze/Namotion.Devices.*.HomeBlaze/` UI projects to understand the Blazor component patterns:
 - `.csproj` structure (Razor SDK, references to subject project + `HomeBlaze.Components.Abstractions`)
 - `_Imports.razor` (standard usings for MudBlazor, subject namespace, component abstractions)
 - Widget components (`*Widget.razor`) — compact display with `ISubjectComponent`
@@ -72,7 +73,7 @@ Before creating subject-specific state properties, check whether a measurement o
 - Follow existing pattern: `I{Concept}Sensor` for sensors, `I{Concept}Controller` for controllable capabilities, `I{Concept}State` for status interfaces
 - Use `Electrical` prefix for electrical measurements to avoid ambiguity (e.g., `ElectricalCurrent` not `Current`)
 - Keep property names consistent with the interface name
-- Name cumulative properties `Total<Modifier><Quantity>` (for example `TotalImportedEnergy`), see [Naming Cumulative Properties](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#naming-cumulative-properties)
+- Name cumulative properties `Total<Modifier><Quantity>` (for example `TotalImportedEnergy`), see [Naming Cumulative Properties](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/properties.md#naming-cumulative-properties)
 
 ### Step 7: Present plan
 
@@ -86,7 +87,7 @@ Following the brainstorming pattern, present the plan in incremental sections (2
 6. **Background work** — polling, event listening, connectivity patterns
 7. **External integration** — API client design, DTOs, authentication
 8. **UI components** — which Blazor components to create (Widget, Edit, Setup), what fields/displays each contains, referencing existing `.HomeBlaze` projects as patterns
-9. **Feature checklist** — complete list of what the library will support
+9. **Feature checklist**: go through every line of the [Feature Checklist](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#feature-checklist) of the guide and answer it with yes, no or later, with the reason. Then add what the library supports beyond those lines
 
 ## Phase 2: Implementation
 
@@ -130,4 +131,4 @@ These are critical conventions the implementation MUST follow:
 
 - `dotnet build src/Namotion.Interceptor.slnx` — must succeed with 0 errors, 0 warnings
 - `dotnet test src/Namotion.Interceptor.slnx --filter "Category!=Integration"` — must pass
-- Review feature checklist — confirm all planned features are implemented
+- Review feature checklist: go through the [Feature Checklist](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#feature-checklist) of the guide again, confirm that every yes is implemented, and report every no and later with its reason

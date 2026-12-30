@@ -60,13 +60,13 @@ Marks a property for display in the UI property panel. Options: `Name`, `Positio
 Marks a computed property that auto-updates when its dependencies change. Must be expression-bodied (`=>`).
 
 ### `[Operation]`
-Marks a method as an executable action from the UI. Options: `Title`, `Description`, `Icon`, `Position`, `RequiresConfirmation`, `RequiresUserInterface`, `Purpose`; `[Browsable(false)]` beside it keeps it out of the lists of user interfaces. An operation with `RequiresConfirmation` asks for confirmation in the UI and cannot be called through MCP, neither by AI agents nor by external clients, see [AI Agents](administration/ai-agents.md#tools-and-permissions). An operation with `RequiresUserInterface`, such as one that opens a dialog, runs only from the UI. An operation with `Purpose = OperationPurpose.Delete` is the subject's Delete button in the browser, see [Building Subjects](development/building-subjects.md).
+Marks a method as an executable action from the UI. Options: `Title`, `Description`, `Icon`, `Position`, `RequiresConfirmation`, `RequiresUserInterface`, `Purpose`; `[Browsable(false)]` beside it keeps it out of the lists of user interfaces. An operation with `RequiresConfirmation` asks for confirmation in the UI and cannot be called through MCP, neither by AI agents nor by external clients, see [AI Agents](administration/ai-agents.md#tools-and-permissions). An operation with `RequiresUserInterface`, such as one that opens a dialog, runs only from the UI. An operation with `Purpose = OperationPurpose.Delete` is the subject's Delete button in the browser, see [Building Subjects](development/building-subjects/operations-and-events.md#operations).
 
 ### `[Query]`
 Marks a method as a read-only query (no side effects). Similar to `[Operation]` but semantically non-mutating.
 
 ### `[Slot]`
-Marks a property of a widget type that a markdown page fills with the content of a block. A slot is not configuration and is not saved. See [Building Subjects: Content Slots](development/building-subjects.md#content-slots).
+Marks a property of a widget type that a markdown page fills with the content of a block. A slot is not configuration and is not saved. See [Building Subjects: Content Slots](development/building-subjects/content-slots.md#content-slots).
 
 ### `[PropertyAttribute]`
 Associates metadata with another property (e.g., minimum/maximum values).
@@ -77,7 +77,7 @@ public partial int TargetSpeed_Minimum { get; set; }
 ```
 
 ### `[Browsable(false)]`
-From `System.ComponentModel`. On a method, keeps it out of the lists of user interfaces while agents still list and call it; on a subject type, marks an internal part that is offered nowhere but still reached by its path. See [Building Subjects: Operations](development/building-subjects.md#operations).
+From `System.ComponentModel`. On a method, keeps it out of the lists of user interfaces while agents still list and call it; on a subject type, marks an internal part that is offered nowhere but still reached by its path. See [Building Subjects: Operations](development/building-subjects/operations-and-events.md#operations).
 
 ---
 
@@ -85,17 +85,17 @@ From `System.ComponentModel`. On a method, keeps it out of the lists of user int
 
 ### Operation Method
 
-A method marked with `[Operation]` that can be invoked from the UI. Operations typically have side effects. See [Building Subjects](development/building-subjects.md).
+A method marked with `[Operation]` that can be invoked from the UI. Operations typically have side effects. See [Building Subjects](development/building-subjects/operations-and-events.md#operations).
 
 ### Query Method
 
-A method marked with `[Query]` that returns data without side effects. Safe to call repeatedly. See [Building Subjects](development/building-subjects.md).
+A method marked with `[Query]` that returns data without side effects. Safe to call repeatedly. See [Building Subjects](development/building-subjects/operations-and-events.md#operations).
 
 ---
 
 ## UI Components
 
-Covered in depth in [Building Subjects](development/building-subjects.md) (author side) and [Markdown Pages](administration/pages.md) (consumer side).
+Covered in depth in [Building Subjects](development/building-subjects/widgets.md) (author side) and [Markdown Pages](administration/pages.md) (consumer side).
 
 ### Subject Component
 
@@ -180,7 +180,7 @@ A part of a markdown page that starts with a head line of two or more colons. It
 
 ### Slot
 
-A property of a widget type that a markdown page fills with the content of a block, declared with `[Slot]`. A type has at most one default slot, which takes everything in its block that is not a slot block, and any number of named slots. A slot of the type `IInterceptorSubject` holds content. A slot with a subject class as its type gets one instance of that class per block, configured by the arguments of the block. See [Markdown Pages: Content and Slots](administration/pages.md#content-and-slots) for the page side and [Building Subjects: Content Slots](development/building-subjects.md#content-slots) for the declaration.
+A property of a widget type that a markdown page fills with the content of a block, declared with `[Slot]`. A type has at most one default slot, which takes everything in its block that is not a slot block, and any number of named slots. A slot of the type `IInterceptorSubject` holds content. A slot with a subject class as its type gets one instance of that class per block, configured by the arguments of the block. See [Markdown Pages: Content and Slots](administration/pages.md#content-and-slots) for the page side and [Building Subjects: Content Slots](development/building-subjects/content-slots.md#content-slots) for the declaration.
 
 ### Fragment
 
@@ -212,7 +212,7 @@ Used for non-inlined collections: `/Devices[0]/Temperature`. See [Paths: Bracket
 
 ## Interfaces
 
-Implementation-oriented interfaces used by plugin authors. See [Building Subjects](development/building-subjects.md).
+Implementation-oriented interfaces used by plugin authors. See [Building Subjects](development/building-subjects/modeling.md#abstraction-libraries).
 
 ### ITitleProvider
 
@@ -260,7 +260,7 @@ Resolves path expressions to subjects in the object graph. See [Paths](administr
 
 ### SubjectComponentRegistry
 
-Discovers and resolves UI components for subject types. See [Building Subjects](development/building-subjects.md).
+Discovers and resolves UI components for subject types. See [Building Subjects](development/building-subjects/widgets.md).
 
 ### ConfigurableSubjectSerializer
 
@@ -282,7 +282,7 @@ Units for formatting state values (used via `[State(Unit = StateUnit.X)]`):
 | `Ampere` | A | 5 A |
 | `Hertz` | Hz | 50 Hz |
 
-See the `StateUnit` enum for the full list, and [Building Subjects](development/building-subjects.md) for attribute usage.
+See the `StateUnit` enum for the full list, and [Building Subjects](development/building-subjects/properties.md#state-properties) for attribute usage.
 
 ---
 

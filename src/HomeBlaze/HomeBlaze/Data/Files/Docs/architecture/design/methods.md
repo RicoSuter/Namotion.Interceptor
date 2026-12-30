@@ -19,7 +19,7 @@ Operations and queries are implemented in HomeBlaze today:
 - `MethodPropertyInitializer` registers `MethodMetadata` (with `InvokeAsync` capability) as dynamic properties, enabling `[PropertyAttribute]` on operations (e.g., `IsEnabled` for conditional enable/disable)
 - Blazor UI renders operations as buttons with parameter dialogs, confirmation, and result display
 - MCP tools `list_methods`, `invoke_query` (queries) and `invoke_operation` (operations) in `HomeBlaze.AI`, see [AI](ai.md) for their parameter hints and argument handling
-- `[Browsable(false)]` on `[Operation]` and `[Query]` keeps a method out of the lists of user interfaces, see [Building Subjects](../../development/building-subjects.md#operations)
+- `[Browsable(false)]` on `[Operation]` and `[Query]` keeps a method out of the lists of user interfaces, see [Building Subjects](../../development/building-subjects/operations-and-events.md#operations)
 
 ## Migration to Namotion.Interceptor.Reflection [Planned]
 

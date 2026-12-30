@@ -1,0 +1,224 @@
+---
+title: Paths and Services
+navTitle: Paths and Services
+---
+
+# Paths and Services
+
+How a subject runs, which services it takes and how it reaches other subjects. Part of [Building Custom Subjects](../building-subjects.md).
+
+## Configuration Lifecycle
+
+Implement `IConfigurable` to react when configuration changes:
+
+```csharp
+public partial class Motor : IConfigurable
+{
+    [Configuration]
+    public partial string ConnectionString { get; set; }
+
+    public Task ApplyConfigurationAsync(CancellationToken ct = default)
+    {
+        // Called after [Configuration] properties are updated
+        // Use this to:
+        // - Reconnect to external systems
+        // - Recalculate cached values
+        // - Validate and fix invalid combinations
+        return Task.CompletedTask;
+    }
+}
+```
+
+## Background Services
+
+Extend `BackgroundService` for subjects that need to run continuously:
+
+```csharp
+[InterceptorSubject]
+public partial class Motor : BackgroundService
+{
+    [State]
+    public partial MotorStatus Status { get; set; }
+
+    [State]
+    public partial int CurrentSpeed { get; set; }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        Status = MotorStatus.Starting;
+        await Task.Delay(500, stoppingToken);
+        Status = MotorStatus.Running;
+
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            // Update state
+            CurrentSpeed = await ReadSpeedFromHardware();
+
+            await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
+        }
+
+        Status = MotorStatus.Stopped;
+    }
+}
+```
+
+**The host automatically:**
+- Starts `BackgroundService` subjects when loaded
+- Stops them gracefully on shutdown
+- Handles cancellation via `stoppingToken`
+
+## Constructor Injection
+
+Subjects can inject services via constructor. The system uses `ActivatorUtilities.CreateInstance` to resolve dependencies from the DI container. This also holds for a subject that is nested in the configuration of another subject, for example the child of a grid cell, and for a subject that a block on a markdown page creates.
+
+**Basic pattern** (HomeBlaze services only):
+
+```csharp
+[InterceptorSubject]
+public partial class Widget : IConfigurable
+{
+    private readonly ISubjectPathResolver _pathResolver;
+    private readonly RootManager _rootManager;
+
+    [Configuration]
+    public partial string Path { get; set; }
+
+    public Widget(ISubjectPathResolver pathResolver, RootManager rootManager)
+    {
+        _pathResolver = pathResolver;
+        _rootManager = rootManager;
+        Path = string.Empty;
+    }
+
+    public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default)
+    {
+        return Task.CompletedTask;
+    }
+}
+```
+
+## Available Injectable Services
+
+| Service | Purpose |
+|---------|---------|
+| `ISubjectPathResolver` | Resolve subjects, properties and values from paths, also relative to a page, and get the paths of subjects |
+| `SubjectPathResolver` | The same in `HomeBlaze.Services`, with `PathsVersion` for a component that keeps what it resolved instead of resolving it in each render. Not for plugins without UI |
+| `RootManager` | Access root subject |
+| `SubjectTypeRegistry` | Resolve types by name |
+| `ConfigurableSubjectSerializer` | Serialize/deserialize subjects |
+| `IHttpClientFactory` | HTTP client management |
+| `ILogger<T>` | Logging |
+| `IInterceptorSubjectContext` | Interceptor context for property tracking |
+| `IEventBus` | Subscribe to the events of all subjects, see [Publishing Events](operations-and-events.md#publishing-events) |
+
+## Referencing Other Subjects
+
+Use paths to reference subjects in the object graph. See [Paths](../../administration/paths.md) for full documentation.
+
+**Quick Reference:**
+
+| Prefix | Example |
+|--------|---------|
+| `/` (absolute) | `/Demo/Conveyor` |
+| `./` (relative) | `./Child/Property` |
+| `../` (parent) | `../Sibling/Property` |
+| Brackets | `/Devices[0]` (for non-inlined collection indices) |
+
+Use `ISubjectPathResolver` to resolve paths in code. A subject that takes a path from its configuration calls `ResolveScopedSubject` and passes itself:
+
+```csharp
+[Derived]
+public IInterceptorSubject? ResolvedSubject => ResolveSubject();
+
+private IInterceptorSubject? ResolveSubject()
+{
+    if (string.IsNullOrEmpty(Path))
+        return null;
+
+    // Handles /, ./, ../, relative paths and the names of blocks on a markdown page
+    return _pathResolver.ResolveScopedSubject(Path, PathStyle.Canonical, this);
+}
+```
+
+`ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Abstractions`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` and `ResolveValue` with the subject as the third argument. `ResolveScopedValue` gives null for a value that only pages can read, such as the `Value` of a [CalculatedValue](../../administration/widgets/calculated-value.md), whose state metadata has `PublishesChanges = false`. A component that shows a value in its render uses `ResolveScopedReadableProperty` instead, which finds it.
+
+In a `[Derived]` getter, a resolution depends on what its path passes through: the property is computed again when a subject or property on the path changes, or when a target appears where the path stopped resolving, such as a property added at run time, but not when subjects are attached, moved or detached elsewhere in the graph, unless the search for a path meets a cycle, a subject outside the root or a property that is not intercepted, or an absolute path or a subject's path is resolved while no root is set, where it is computed again on every such change. A resolution in a component's render depends on `PathsVersion` instead, which changes on every such change.
+
+## Path Properties
+
+`[SubjectPath]` on a `string` `[Configuration]` property makes the generated properties editor show a [`SubjectPathField`](#subjectpathfield-component), so that the path can be picked as well as typed. Without a type the path leads to a property, and with a type to a subject of that type, which can be an interface:
+
+```csharp
+[Configuration]
+[SubjectPath]
+public partial string? Path { get; set; }
+
+[Configuration]
+[SubjectPath(typeof(ValueMap))]
+public partial string? Map { get; set; }
+```
+
+Without a type, `Kind` says what the path leads to, with the flags of `SubjectPathKind` that combine with OR: `Property`, the default, for a property that holds a value, `Attribute` for an attribute of a property or of an operation, such as `Minimum`, and `Operation` for an `[Operation]` or `[Query]` method. The picker lists an attribute below its property and never offers the metadata of `KnownAttributes.State` and `KnownAttributes.Configuration`. An attribute is a property of the subject, so its path is the name under which the subject registers it, for example `/Demo/Conveyor/TargetSpeed_Minimum`, or `Speed@Minimum` for an attribute added at runtime.
+
+`ValueTypes` names the types that the value of a property or an attribute may have, and null, the default, accepts any type. A nullable type counts as its underlying type. A type matches when it is assignable to one of them or, for an open generic type, when it implements or derives from a closed form of it. `typeof(Enum)` matches only enum types, not a property declared as `System.Enum`. `typeof(INumber<>)` matches the numbers that the number widgets read: the built-in integral types, `float`, `double` and `decimal`, so neither `char` nor types such as `Half` or `Int128`. `ValueTypes` does not restrict an operation. `IsWritable = true` keeps only properties and attributes with a public setter and never matches an operation. `Kind`, `ValueTypes` and `IsWritable` are ignored for a path to a subject, so do not set them together with a type:
+
+```csharp
+[Configuration]
+[SubjectPath(ValueTypes = [typeof(INumber<>)], IsWritable = true)]
+public partial string? Path { get; set; }
+
+[Configuration]
+[SubjectPath(Kind = SubjectPathKind.Operation)]
+public partial string? Operation { get; set; }
+
+[Configuration]
+[SubjectPath(Kind = SubjectPathKind.Property | SubjectPathKind.Operation, ValueTypes = [typeof(bool), typeof(Enum)])]
+public partial string? Target { get; set; }
+```
+
+The attribute only changes the editor: the subject still resolves the path itself. The picker returns absolute paths, so a relative path has to be typed.
+
+On a `[State]` property with a type, the property panel shows the subject at the path with a button that opens it. Use it to point at a subject elsewhere in the tree without attaching it, see [Shared Child Subjects](modeling.md#shared-child-subjects):
+
+```csharp
+[State("Device")]
+[SubjectPath(typeof(IInterceptorSubject))]
+public partial string? DevicePath { get; internal set; }
+```
+
+## SubjectPathField Component
+
+In an Edit component of your own, use the `SubjectPathField` component for a path. It provides a text input with a browse button that opens a tree picker dialog:
+
+```razor
+@using HomeBlaze.Components.Inputs
+
+<SubjectPathField @bind-Value="_path"
+                  @bind-Value:after="OnFieldChanged"
+                  Label="Subject Path"
+                  Placeholder="e.g., / or /Demo/Conveyor"
+                  Class="mt-4" />
+```
+
+**Features:**
+- Text input for direct path entry
+- Search icon button opens tree picker dialog
+- Tree shows all subjects with lazy loading
+- State properties and child properties are displayed, and operations when `CanSelectProperty` accepts them
+- Disabled properties shown grayed but still selectable
+- Preview shows resolved value
+
+**Parameters:**
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `Value` | `string?` | `null` | The path value (two-way bindable) |
+| `Label` | `string` | `"Path"` | Input label |
+| `Placeholder` | `string` | `"Enter path or click to browse"` | Placeholder text |
+| `Variant` | `Variant` | `Variant.Text` | MudBlazor input variant |
+| `Required` | `bool` | `false` | Whether a `MudForm` reports the empty field as invalid |
+| `LocalSubjects` | `IDictionary<string, IInterceptorSubject>?` | `null` | The blocks of the page that the path is for. When set, also when empty, the picker offers values that only a page can read |
+| `Class` | `string?` | `null` | CSS class for styling |
+| `IsPropertyVisible` | `Func<RegisteredSubjectProperty, bool>?` | `null` | Which properties the picker shows |
+| `CanSelectProperty` | `Func<RegisteredSubjectProperty, bool>?` | `null` | Which properties can be picked. An operation is listed only when this accepts it. Typed text is not checked |
+| `CanSelectSubject` | `Func<IInterceptorSubject, bool>?` | `null` | Which subjects can be picked. Typed text is not checked |
