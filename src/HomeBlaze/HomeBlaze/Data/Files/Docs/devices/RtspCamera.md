@@ -64,7 +64,7 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 | `Password` | string | | **Password**: Password of that user, stored as a secret |
 | `Authentication` | enum | `Digest` | **Authentication**: `Digest` or `Basic`, see [Authentication](#authentication) |
 | `ImageResolution` | enum | `Full` | **Image resolution**: `Full` or `Low`, the stream that pictures are taken from |
-| `StreamIdleTimeout` | TimeSpan | `00:00:10` | How long the connection for live video stays open after the last viewer left, so that coming back needs no new connection |
+| `StreamIdleTimeout` | TimeSpan | `00:00:10` | **Keep live video open (seconds)**: How long the connection for live video stays open after the last viewer left, so that coming back needs no new connection |
 
 ```json
 {
