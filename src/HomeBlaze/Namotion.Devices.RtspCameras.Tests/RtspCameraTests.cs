@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Cameras.Abstractions.Video;
 using ManagedCodecs.Mjpeg;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -176,10 +177,10 @@ public class RtspCameraTests
     }
 
     [Theory]
-    [InlineData(ImageResolution.Full, true, "/stream1")]
-    [InlineData(ImageResolution.Low, true, "/stream2")]
-    [InlineData(ImageResolution.Low, false, "/stream1")]
-    public async Task WhenImageResolutionIsSet_ThenItsStreamIsUsed(ImageResolution resolution, bool hasLowResolutionUrl, string path)
+    [InlineData(VideoResolution.Full, true, "/stream1")]
+    [InlineData(VideoResolution.Low, true, "/stream2")]
+    [InlineData(VideoResolution.Low, false, "/stream1")]
+    public async Task WhenImageResolutionIsSet_ThenItsStreamIsUsed(VideoResolution resolution, bool hasLowResolutionUrl, string path)
     {
         // Arrange
         await using var server = new TestRtspServer();

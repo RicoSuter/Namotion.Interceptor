@@ -1,3 +1,4 @@
+using HomeBlaze.Cameras.Abstractions.Video;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using Microsoft.Playwright;
 using Namotion.Devices.RtspCameras;
@@ -174,7 +175,7 @@ public class RtspCameraSetupTests
         {
             camera.StreamUrl = server.Url.ToString();
             camera.LowResolutionStreamUrl = server.LowResolutionUrl.ToString();
-            camera.ImageResolution = ImageResolution.Low;
+            camera.ImageResolution = VideoResolution.Low;
             camera.Username = Username;
             camera.Password = Password;
         });
@@ -225,7 +226,7 @@ public class RtspCameraSetupTests
         // Assert
         Assert.Equal(server.LowResolutionUrl.ToString(), stored.Subject.LowResolutionStreamUrl);
         Assert.Equal(RtspAuthentication.Basic, stored.Subject.Authentication);
-        Assert.Equal(ImageResolution.Low, stored.Subject.ImageResolution);
+        Assert.Equal(VideoResolution.Low, stored.Subject.ImageResolution);
     }
 
     [Fact]

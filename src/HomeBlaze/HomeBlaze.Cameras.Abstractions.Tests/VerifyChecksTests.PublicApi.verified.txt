@@ -27,4 +27,9 @@ namespace HomeBlaze.Cameras.Abstractions.Video
         public static byte[] CreateHeader(System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>> parameterSets, int width, int height) { }
         public static void WriteFragment(System.Buffers.IBufferWriter<byte> destination, int sequenceNumber, long decodeTime, int duration, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>> units, bool isKeyFrame) { }
     }
+    public enum VideoResolution
+    {
+        Full = 0,
+        Low = 1,
+    }
 }

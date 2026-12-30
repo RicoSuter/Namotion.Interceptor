@@ -79,8 +79,8 @@
                        @bind-Value:after="OnFieldChanged"
                        Label="Image resolution"
                        HelperText="Low is faster on a small device, but needs the low resolution address">
-                <MudSelectItem Value="ImageResolution.Full" />
-                <MudSelectItem Value="ImageResolution.Low" />
+                <MudSelectItem Value="VideoResolution.Full" />
+                <MudSelectItem Value="VideoResolution.Low" />
             </MudSelect>
         </MudItem>
 
@@ -144,7 +144,7 @@
     private string? _username;
     private string? _password;
     private RtspAuthentication _authentication;
-    private ImageResolution _imageResolution;
+    private VideoResolution _imageResolution;
     private Settings? _original;
 
     // The running test. The result of a test that is not this one anymore is discarded.
@@ -223,7 +223,7 @@
 
             // The same stream that the camera takes its images from.
             var settings = Current;
-            var lowResolutionStreamUrl = settings.ImageResolution == ImageResolution.Low ? settings.LowResolutionStreamUrl : null;
+            var lowResolutionStreamUrl = settings.ImageResolution == VideoResolution.Low ? settings.LowResolutionStreamUrl : null;
             var image = await RtspCamera.CaptureOnceAsync(
                 lowResolutionStreamUrl ?? settings.StreamUrl ?? string.Empty,
                 settings.Username,
@@ -324,5 +324,5 @@
         string? LowResolutionStreamUrl,
         string? Username,
         RtspAuthentication Authentication,
-        ImageResolution ImageResolution);
+        VideoResolution ImageResolution);
 }

@@ -3,6 +3,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Cameras.Abstractions;
+using HomeBlaze.Cameras.Abstractions.Video;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Devices.RtspCameras.Rtsp;
@@ -45,7 +46,7 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         Username = null;
         Password = null;
         Authentication = RtspAuthentication.Digest;
-        ImageResolution = ImageResolution.Full;
+        ImageResolution = VideoResolution.Full;
 
         LatestImage = null;
         Status = ServiceStatus.Stopped;
@@ -72,9 +73,9 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
     [Configuration]
     public partial RtspAuthentication Authentication { get; set; }
 
-    /// <summary>The stream that images are taken from.</summary>
+    /// <summary>The stream that images are taken from. Without a <see cref="LowResolutionStreamUrl"/>, always the one in full resolution.</summary>
     [Configuration]
-    public partial ImageResolution ImageResolution { get; set; }
+    public partial VideoResolution ImageResolution { get; set; }
 
     [State]
     public partial Image? LatestImage { get; internal set; }
@@ -198,7 +199,7 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
             return (null, ServiceStatus.Stopped, "No stream address is configured.");
         }
 
-        var usesLowResolution = ImageResolution == ImageResolution.Low && !string.IsNullOrWhiteSpace(LowResolutionStreamUrl);
+        var usesLowResolution = ImageResolution == VideoResolution.Low && !string.IsNullOrWhiteSpace(LowResolutionStreamUrl);
         var address = usesLowResolution ? LowResolutionStreamUrl : StreamUrl;
         return StreamAddress.TryParse(address, out var url, out var error)
             ? (new RtspConnectionOptions(url, Username, Password, Authentication), ServiceStatus.Running, null)
