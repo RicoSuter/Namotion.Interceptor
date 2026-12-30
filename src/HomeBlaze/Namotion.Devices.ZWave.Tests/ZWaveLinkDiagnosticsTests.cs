@@ -184,6 +184,43 @@ public class ZWaveLinkDiagnosticsTests
     }
 
     [Fact]
+    public void WhenANewConnectionHasNoTransmitStatusYet_ThenThePreviousOneIsKeptUntilItHasOne()
+    {
+        // Arrange
+        var link = CreateLink();
+        link.Bind(CreateStatistics(failureCount: 1) with { LastTransmitStatus = ZWaveTransmitStatus.NoAck });
+
+        // Act
+        link.Bind(CreateStatistics());
+        var whileUnknown = (link.LastTransmitStatus, link.LastTransmitStatusText);
+        link.Apply(CreateStatistics(transmitCount: 1) with { LastTransmitStatus = ZWaveTransmitStatus.Ok });
+
+        // Assert
+        Assert.Equal((ZWaveTransmitStatus.NoAck, "No acknowledgment"), whileUnknown);
+        Assert.Equal(ZWaveTransmitStatus.Ok, link.LastTransmitStatus);
+        Assert.Equal("Acknowledged", link.LastTransmitStatusText);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(ZWaveTransmitStatus.Ok, "Acknowledged")]
+    [InlineData(ZWaveTransmitStatus.NoAck, "No acknowledgment")]
+    [InlineData(ZWaveTransmitStatus.Fail, "Transmission failed")]
+    [InlineData(ZWaveTransmitStatus.NotIdle, "Stick busy")]
+    [InlineData(ZWaveTransmitStatus.NoRoute, "No route")]
+    public void WhenTheLastTransmitStatusIsApplied_ThenItsTextNamesIt(ZWaveTransmitStatus? status, string? expectedText)
+    {
+        // Arrange
+        var link = CreateLink();
+
+        // Act
+        link.Bind(CreateStatistics() with { LastTransmitStatus = status });
+
+        // Assert
+        Assert.Equal(expectedText, link.LastTransmitStatusText);
+    }
+
+    [Fact]
     public void WhenANewConnectionReadsNoRouteBeforeItHadOne_ThenThePreviousRouteIsKept()
     {
         // Arrange

@@ -72,30 +72,47 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
     [State(Position = 105, IsCumulative = true)]
     public partial long? ReceiveErrorCount { get; internal set; }
 
-    /// <summary>Gets the status of the last transmission to the node; null before the first one.</summary>
+    /// <summary>Gets the status of the last transmission to the node, also of a previous connection; null before the first one.</summary>
     [State(Position = 106, IsDiscrete = true, IsHistorized = false)]
     public partial ZWaveTransmitStatus? LastTransmitStatus { get; internal set; }
 
+    /// <summary>
+    /// Gets the status of the last transmission to the node as text, such as "Acknowledged" or "No acknowledgment"; null
+    /// before the first one.
+    /// </summary>
+    [Derived]
+    [State(Position = 107, IsHistorized = false)]
+    public string? LastTransmitStatusText => LastTransmitStatus switch
+    {
+        null => null,
+        ZWaveTransmitStatus.Ok => "Acknowledged",
+        ZWaveTransmitStatus.NoAck => "No acknowledgment",
+        ZWaveTransmitStatus.Fail => "Transmission failed",
+        ZWaveTransmitStatus.NotIdle => "Stick busy",
+        ZWaveTransmitStatus.NoRoute => "No route",
+        { } status => status.ToString()
+    };
+
     /// <summary>Gets the signal strength of the last transmissions in dBm; null when unknown, saturated or no signal was detected.</summary>
     [Derived]
-    [State(Position = 107, Unit = StateUnit.DecibelMilliwatt, IsHistorized = false)]
+    [State(Position = 108, Unit = StateUnit.DecibelMilliwatt, IsHistorized = false)]
     public int? SignalStrength => Rssi?.Dbm;
 
     /// <summary>Gets the signal strength as text, such as "-71 dBm" or "Receiver saturated"; null when unknown.</summary>
     [Derived]
-    [State(Position = 108, IsHistorized = false)]
+    [State(Position = 109, IsHistorized = false)]
     public string? SignalStrengthText => Rssi?.ToString();
 
     /// <summary>Gets the node IDs of the repeaters of the last known route in order; empty for a direct route, null when unknown.</summary>
-    [State(Position = 109, IsHistorized = false)]
+    [State(Position = 110, IsHistorized = false)]
     public partial int[]? RepeaterNodeIds { get; internal set; }
 
     /// <summary>Gets the node IDs of the node's neighbors; empty when it has none, null when unknown.</summary>
-    [State(Position = 110, IsHistorized = false)]
+    [State(Position = 111, IsHistorized = false)]
     public partial int[]? NeighborNodeIds { get; internal set; }
 
     /// <summary>Gets the data rate of the last known route, such as "100 kbit/s"; null when unknown.</summary>
-    [State(Position = 111, IsHistorized = false)]
+    [State(Position = 112, IsHistorized = false)]
     public partial string? RouteSpeed { get; internal set; }
 
     /// <summary>
@@ -103,13 +120,13 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
     /// and Node 7 (hidden)"; null when that transmission failed at no hop, and when the stick sends no transmit reports.
     /// </summary>
     [Derived]
-    [State(Position = 112, IsHistorized = false)]
+    [State(Position = 113, IsHistorized = false)]
     public string? FailedHop => FailedHopNodeIds is var (lastWorking, firstFailed)
         ? $"between {_hub.GetNodeName(lastWorking)} and {_hub.GetNodeName(firstFailed)}"
         : null;
 
     /// <summary>Gets when the route or the neighbors were last read; null when never.</summary>
-    [State(Position = 113, IsHistorized = false)]
+    [State(Position = 114, IsHistorized = false)]
     public partial DateTimeOffset? LastReadTime { get; internal set; }
 
     /// <summary>
@@ -117,7 +134,7 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
     /// null when unknown.
     /// </summary>
     [Derived]
-    [State(Position = 114)]
+    [State(Position = 115)]
     public string? Route => RepeaterNodeIds switch
     {
         null => null,
@@ -127,7 +144,7 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
 
     /// <summary>Gets the neighbors of the node by name, such as "Controller, Hallway Plug (3)", or "None"; null when unknown.</summary>
     [Derived]
-    [State(Position = 115, IsHistorized = false)]
+    [State(Position = 116, IsHistorized = false)]
     public string? Neighbors => NeighborNodeIds switch
     {
         null => null,
@@ -177,11 +194,15 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
         ResponseTimeoutCount = _responseTimeoutBase + statistics.ResponseTimeoutCount;
         ReceivedCount = _receivedBase + statistics.ReceivedCount;
         ReceiveErrorCount = _receiveErrorBase + statistics.ReceiveErrorCount;
-        LastTransmitStatus = statistics.LastTransmitStatus;
 
         // Until a new connection knows a value, the previous one is kept, so that a reconnect does not blank the route or
         // write a null row to its history; a route read that times out or is not supported leaves it unknown. Within a
         // connection, only the route goes back to null, when a read finds none after it had one.
+        if (statistics.LastTransmitStatus is { } lastTransmitStatus)
+        {
+            LastTransmitStatus = lastTransmitStatus;
+        }
+
         if (statistics.SignalStrength is { } signalStrength)
         {
             Rssi = signalStrength;

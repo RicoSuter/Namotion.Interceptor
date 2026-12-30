@@ -476,37 +476,40 @@ namespace Namotion.Devices.ZWave
     {
         [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=102)]
         public long? CommandFailureCount { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=112)]
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=113)]
         [Namotion.Interceptor.Attributes.Derived]
         public string? FailedHop { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string IconName { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=113)]
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=114)]
         public System.DateTimeOffset? LastReadTime { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, IsHistorized=false, Position=106)]
         public Namotion.ZWave.ZWaveTransmitStatus? LastTransmitStatus { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=110)]
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=107)]
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? LastTransmitStatusText { get; }
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=111)]
         public int[]? NeighborNodeIds { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=115)]
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=116)]
         [Namotion.Interceptor.Attributes.Derived]
         public string? Neighbors { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=105)]
         public long? ReceiveErrorCount { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, IsHistorized=false, Position=104)]
         public long? ReceivedCount { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=109)]
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=110)]
         public int[]? RepeaterNodeIds { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=103)]
         public long? ResponseTimeoutCount { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=114)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=115)]
         [Namotion.Interceptor.Attributes.Derived]
         public string? Route { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=111)]
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=112)]
         public string? RouteSpeed { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=107, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DecibelMilliwatt)]
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=108, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DecibelMilliwatt)]
         [Namotion.Interceptor.Attributes.Derived]
         public int? SignalStrength { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=108)]
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=109)]
         [Namotion.Interceptor.Attributes.Derived]
         public string? SignalStrengthText { get; }
         [Namotion.Interceptor.Attributes.Derived]
