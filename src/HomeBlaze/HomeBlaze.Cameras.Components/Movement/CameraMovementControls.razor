@@ -1,16 +1,25 @@
-@* Buttons that pan, tilt and zoom a camera while they are held, over the bottom right corner of the nearest positioned element
-   around them. Shows only what the camera can do, once it has said so, and nothing when it does not. The script repeats the
-   move of a held button, so a browser that is gone moves nothing. *@
+@* A toggle, and the buttons it shows that pan, tilt and zoom a camera while they are held, over the bottom right corner of the
+   nearest positioned element around them. Shows only what the camera can do, once it has said so, and nothing when it does not.
+   The script repeats the move of a held button, so a browser that is gone moves nothing. *@
 @implements IAsyncDisposable
 @inject IJSRuntime JavaScript
 @inject ILogger<CameraMovementControls> Logger
 
+@if (_capabilities is not null)
+{
+    <MudIconButton Icon="@Icons.Material.Filled.ControlCamera"
+                   Color="Color.Inherit"
+                   aria-label="Move the camera"
+                   aria-pressed="@(_isShown ? "true" : "false")"
+                   OnClick="Toggle"
+                   data-testid="camera-movement-toggle" />
+}
 <div @ref="_container" class="camera-movement" data-testid="camera-movement">
-    @if (_error is not null)
+    @if (_isShown && _error is not null)
     {
         <div class="camera-movement-error" role="alert" data-testid="camera-movement-error">@_error</div>
     }
-    @if (_capabilities is not null)
+    @if (_isShown && _capabilities is not null)
     {
         <div class="camera-movement-buttons" role="group" aria-label="Move the camera">
             @if (_capabilities.CanPan || _capabilities.CanTilt)
@@ -55,6 +64,7 @@
     private IJSObjectReference? _script;
     private CameraMovementCapabilities? _capabilities;
     private string? _error;
+    private bool _isShown;
     private bool _isMoving;
 
     /// <summary>The camera, which must stay the same.</summary>
@@ -126,7 +136,7 @@
                 return;
             }
 
-            // Before the buttons show, so that each of them works.
+            // Before the toggle shows, so that each of its buttons works.
             await StartScriptAsync();
             _capabilities = capabilities;
             StateHasChanged();
@@ -160,6 +170,13 @@
         }
 
         _script = script;
+    }
+
+    // Clears the error also when the buttons show again, because a move can fail after they were hidden.
+    private void Toggle()
+    {
+        _isShown = !_isShown;
+        _error = null;
     }
 
     private void ShowError(string? error)

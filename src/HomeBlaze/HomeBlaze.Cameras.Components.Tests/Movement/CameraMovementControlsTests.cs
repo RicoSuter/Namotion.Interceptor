@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using AngleSharp.Dom;
 using Bunit;
 using HomeBlaze.Cameras.Components.Movement;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
@@ -14,6 +16,8 @@ namespace HomeBlaze.Cameras.Components.Tests.Movement;
 /// <summary>Calls the controls as their script does, which does not run here.</summary>
 public class CameraMovementControlsTests : BunitContext
 {
+    private const string MoveButtons = "[data-testid=camera-movement] button";
+
     private readonly TestScript _script = new();
     private readonly TestScript _module;
     private readonly TestMovableCamera _camera = new();
@@ -33,7 +37,7 @@ public class CameraMovementControlsTests : BunitContext
     [InlineData(true, false, false, "Pan left,Pan right")]
     [InlineData(false, true, true, "Tilt up,Tilt down,Zoom in,Zoom out")]
     [InlineData(false, false, true, "Zoom in,Zoom out")]
-    public async Task WhenCameraCanMove_ThenItGetsTheButtonsForItOnceTheScriptRuns(bool canPan, bool canTilt, bool canZoom, string expected)
+    public async Task WhenCameraCanMove_ThenAToggleShowsAndHidesTheButtonsForItOnceTheScriptRuns(bool canPan, bool canTilt, bool canZoom, string expected)
     {
         // Arrange
         var start = new TaskCompletionSource();
@@ -51,8 +55,23 @@ public class CameraMovementControlsTests : BunitContext
         start.SetResult();
 
         // Assert
-        await controls.WaitForAssertionAsync(
-            () => Assert.Equal(expected.Split(','), controls.FindAll("button").Select(button => button.GetAttribute("aria-label"))), TestTimeouts.Default);
+        await controls.WaitForAssertionAsync(() => Assert.Equal("Move the camera", FindToggle(controls).GetAttribute("aria-label")), TestTimeouts.Default);
+        Assert.Equal("false", FindToggle(controls).GetAttribute("aria-pressed"));
+        Assert.Empty(controls.FindAll(MoveButtons));
+
+        // Act
+        await FindToggle(controls).ClickAsync(new MouseEventArgs());
+
+        // Assert
+        Assert.Equal("true", FindToggle(controls).GetAttribute("aria-pressed"));
+        Assert.Equal(expected.Split(','), controls.FindAll(MoveButtons).Select(button => button.GetAttribute("aria-label")));
+
+        // Act
+        await FindToggle(controls).ClickAsync(new MouseEventArgs());
+
+        // Assert
+        Assert.Equal("false", FindToggle(controls).GetAttribute("aria-pressed"));
+        Assert.Empty(controls.FindAll(MoveButtons));
         Assert.Equal(1, _camera.CapabilitiesRequestCount);
     }
 
@@ -122,6 +141,38 @@ public class CameraMovementControlsTests : BunitContext
         // Act & Assert
         _camera.Failure = null;
         Assert.True(await controls.InvokeAsync(() => controls.Instance.MoveAsync(CameraMovementDirection.Left)));
+        Assert.Empty(controls.FindAll("[role=alert]"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenButtonsAreHidden_ThenTheMessageOfAMoveIsGoneAlsoWhenTheyShowAgain(bool isHiddenBeforeTheMoveFails)
+    {
+        // Arrange
+        var controls = await RenderButtonsAsync();
+        _camera.Failure = new CameraException("The camera did not answer.");
+        if (isHiddenBeforeTheMoveFails)
+        {
+            await FindToggle(controls).ClickAsync(new MouseEventArgs());
+        }
+
+        await controls.InvokeAsync(() => controls.Instance.MoveAsync(CameraMovementDirection.Left));
+
+        // Act
+        if (!isHiddenBeforeTheMoveFails)
+        {
+            await FindToggle(controls).ClickAsync(new MouseEventArgs());
+        }
+
+        // Assert
+        Assert.Empty(controls.FindAll("[role=alert]"));
+
+        // Act
+        await FindToggle(controls).ClickAsync(new MouseEventArgs());
+
+        // Assert
+        Assert.NotEmpty(controls.FindAll(MoveButtons));
         Assert.Empty(controls.FindAll("[role=alert]"));
     }
 
@@ -210,9 +261,12 @@ public class CameraMovementControlsTests : BunitContext
     {
         _camera.Capabilities.SetResult(new() { CanPan = true, CanTilt = true, CanZoom = true });
         var controls = RenderControls();
-        await controls.WaitForAssertionAsync(() => controls.Find("button"), TestTimeouts.Default);
+        await controls.WaitForAssertionAsync(() => FindToggle(controls), TestTimeouts.Default);
+        await FindToggle(controls).ClickAsync(new MouseEventArgs());
         return controls;
     }
+
+    private static IElement FindToggle(IRenderedComponent<CameraMovementControls> controls) => controls.Find("[data-testid=camera-movement-toggle]");
 
     private sealed class RecordingLogger : ILogger<CameraMovementControls>
     {

@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Cameras.Abstractions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using Microsoft.Playwright;
@@ -75,17 +77,26 @@ public class CameraMovementTests : IAsyncLifetime
     {
         // Act
         var dialog = await OpenDialogAsync(
-            contextOptions: new() { ViewportSize = new() { Width = width, Height = height }, HasTouch = isTouch, IsMobile = isTouch });
+            contextOptions: new() { ViewportSize = new() { Width = width, Height = height }, HasTouch = isTouch, IsMobile = isTouch }, showsButtons: false);
 
         // Assert
         var page = dialog.Page;
         var buttons = Buttons(dialog);
-        await Assertions.Expect(buttons).ToHaveCountAsync(6);
+        await Assertions.Expect(Toggle(dialog)).ToHaveAttributeAsync("aria-pressed", "false");
+        await Assertions.Expect(buttons).ToHaveCountAsync(0);
         await Assertions.Expect(dialog.GetByTestId("camera-video-badge")).ToHaveTextAsync("Live");
+        await RtspCameraSetupTests.SaveScreenshotAsync(page, $"{width}x{height}-movement-hidden");
+
+        // Act
+        await ShowButtonsAsync(dialog);
+
+        // Assert
+        await Assertions.Expect(Toggle(dialog)).ToHaveAttributeAsync("aria-pressed", "true");
+        await Assertions.Expect(buttons).ToHaveCountAsync(6);
         await page.Locator(".mud-dialog").EvaluateAsync("async dialog => { await Promise.all(dialog.getAnimations().map(animation => animation.finished)); }");
         var boxes = await PageGeometry.GetBoxesAsync(
-            [.. Enumerable.Range(0, 6).Select(index => buttons.Nth(index)), dialog.GetByTestId("camera-dialog-title"), dialog.GetByTestId("camera-video-badge"), dialog.GetByTestId("camera-dialog-close")]);
-        for (var index = 0; index < 6; index++)
+            [.. Enumerable.Range(0, 6).Select(index => buttons.Nth(index)), Toggle(dialog), dialog.GetByTestId("camera-dialog-title"), dialog.GetByTestId("camera-video-badge"), dialog.GetByTestId("camera-dialog-close")]);
+        for (var index = 0; index < 7; index++)
         {
             var box = boxes[index];
             Assert.True(box is { Width: >= 44, Height: >= 44 }, $"The button is only {box.Width}x{box.Height} pixels large.");
@@ -106,6 +117,41 @@ public class CameraMovementTests : IAsyncLifetime
         // Assert
         await WaitForStopAsync();
         Assert.Equal([Move, Stop], GetMovements());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenPhoneIsUpright_ThenTheToggleFitsBesideEverythingElseInTheHeader(bool hasWarning)
+    {
+        // Arrange: without live video, the time shows as well, or the warning in a line of its own.
+        var dialog = await OpenDialogAsync(
+            contextOptions: new() { ViewportSize = new() { Width = 390, Height = 844 }, HasTouch = true, IsMobile = true },
+            answerVideo: route =>
+            {
+                if (hasWarning)
+                {
+                    _ = route.CloseAsync(new() { Code = 1011, Reason = "The camera did not answer." });
+                }
+            });
+
+        // Act: a picture that is not of today shows its date too.
+        var image = _camera.Subject.LatestImage!;
+        _camera.Subject.LatestImage = new Image { Data = image.Data, ContentType = image.ContentType, CapturedAt = DateTimeOffset.UtcNow - TimeSpan.FromDays(7) };
+
+        // Assert
+        var badge = dialog.GetByTestId("camera-video-badge");
+        var warningOrTime = dialog.GetByTestId(hasWarning ? "camera-dialog-warning" : "camera-dialog-time");
+        await Assertions.Expect(badge).ToHaveTextAsync(hasWarning ? "Retrying" : "Connecting");
+        await Assertions.Expect(warningOrTime).ToContainTextAsync((DateTime.Now - TimeSpan.FromDays(7)).Year.ToString(CultureInfo.InvariantCulture));
+        var close = dialog.GetByTestId("camera-dialog-close");
+        var boxes = await PageGeometry.GetBoxesAsync(Toggle(dialog), close, dialog.GetByTestId("camera-dialog-title"), badge, warningOrTime);
+        Assert.True(boxes[0] is { Width: >= 44, Height: >= 44 }, $"The toggle is only {boxes[0].Width}x{boxes[0].Height} pixels large.");
+        Assert.InRange(boxes[1].Left - boxes[0].Right, 0, 8);
+        Assert.Equal(boxes[1].Top, boxes[0].Top);
+        Assert.InRange(boxes[2].Width, 40, 390);
+        Assert.All(boxes[1..], other => Assert.False(Overlaps(boxes[0], other), $"The toggle covers {other}."));
+        await RtspCameraSetupTests.SaveScreenshotAsync(dialog.Page, hasWarning ? "header-warning" : "header-time");
     }
 
     [Theory]
@@ -157,6 +203,7 @@ public class CameraMovementTests : IAsyncLifetime
     [InlineData("the pointer leaves the button")]
     [InlineData("the window loses the focus")]
     [InlineData("the page goes to the background")]
+    [InlineData("the buttons are hidden")]
     [InlineData("the main mouse button is released before another one")]
     [InlineData("another page opens")]
     [InlineData("Escape closes the dialog")]
@@ -175,6 +222,7 @@ public class CameraMovementTests : IAsyncLifetime
             "the window loses the focus" => page.EvaluateAsync("() => window.dispatchEvent(new Event('blur'))"),
             "the page goes to the background" => page.EvaluateAsync(
                 "() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }"),
+            "the buttons are hidden" => Toggle(dialog).EvaluateAsync("toggle => toggle.click()"), // As by voice, without a pointer
             "the main mouse button is released before another one" => ReleaseMainButtonFirstAsync(),
             "another page opens" => page.EvaluateAsync("() => Blazor.navigateTo('/pages/Demo/Anchors.md')"),
             "Escape closes the dialog" => page.Keyboard.PressAsync("Escape"),
@@ -280,6 +328,7 @@ public class CameraMovementTests : IAsyncLifetime
     [InlineData("Space", "release")]
     [InlineData("Enter", "release")]
     [InlineData("Space", "Tab")]
+    [InlineData("Space", "toggle")]
     public async Task WhenKeyIsHeld_ThenTheCameraMovesUntilItIsReleasedOrTheButtonLosesTheFocus(string key, string end)
     {
         // Arrange
@@ -297,11 +346,47 @@ public class CameraMovementTests : IAsyncLifetime
         Assert.Contains(_onvif.ReceivedRequests, request => request.Action == Move && request.Text.Contains("<Zoom x=\"-0.5\""));
 
         // Act
-        await (end == "Tab" ? keyboard.PressAsync("Tab") : keyboard.UpAsync(key));
+        await (end switch
+        {
+            "Tab" => keyboard.PressAsync("Tab"),
+            "toggle" => Toggle(dialog).ClickAsync(),
+            _ => keyboard.UpAsync(key)
+        });
 
         // Assert
         await WaitForStopAsync();
         await ExpectNoFurtherMoveAsync();
+    }
+
+    [Fact]
+    public async Task WhenToggleIsUsedWithTheKeyboard_ThenItKeepsTheFocusAndTheButtonsFollowIt()
+    {
+        // Arrange
+        var dialog = await OpenDialogAsync(showsButtons: false);
+        var keyboard = dialog.Page.Keyboard;
+
+        // Act
+        await Toggle(dialog).PressAsync("Space");
+
+        // Assert
+        await Assertions.Expect(Buttons(dialog)).ToHaveCountAsync(6);
+        await Assertions.Expect(Toggle(dialog)).ToBeFocusedAsync();
+        foreach (var name in (string[])["Tilt up", "Pan left", "Pan right", "Tilt down", "Zoom in", "Zoom out"])
+        {
+            await keyboard.PressAsync("Tab");
+            await Assertions.Expect(Button(dialog, name)).ToBeFocusedAsync();
+        }
+
+        await keyboard.PressAsync("Tab");
+        await Assertions.Expect(dialog.GetByTestId("camera-dialog-close")).ToBeFocusedAsync();
+        Assert.Empty(GetMovements());
+
+        // Act
+        await Toggle(dialog).PressAsync("Enter");
+
+        // Assert
+        await Assertions.Expect(Buttons(dialog)).ToHaveCountAsync(0);
+        await Assertions.Expect(Toggle(dialog)).ToBeFocusedAsync();
     }
 
     [Fact]
@@ -422,9 +507,13 @@ public class CameraMovementTests : IAsyncLifetime
         Assert.Equal([Move, Stop], GetMovements());
     }
 
-    /// <summary>Opens the full screen dialog of a camera that can do everything, or what is given, and waits for its buttons.</summary>
+    /// <summary>
+    /// Opens the full screen dialog of a camera that can do everything, or what is given, and shows its buttons. The camera
+    /// answers the requests for live video, unless the test does.
+    /// </summary>
     private async Task<ILocator> OpenDialogAsync(
-        CameraMovementCapabilities? capabilities = null, BrowserNewContextOptions? contextOptions = null)
+        CameraMovementCapabilities? capabilities = null, BrowserNewContextOptions? contextOptions = null,
+        bool showsButtons = true, Action<IWebSocketRoute>? answerVideo = null)
     {
         _onvif = new TestOnvifServer
         {
@@ -457,15 +546,34 @@ public class CameraMovementTests : IAsyncLifetime
             var text = frame.Text ?? Encoding.UTF8.GetString(frame.Binary ?? []);
             Interlocked.Add(ref _moveCallCount, Regex.Count(text, "MoveAsync"));
         };
+        if (answerVideo is not null)
+        {
+            await page.RouteWebSocketAsync("**/camera-streams/**", answerVideo);
+        }
+
         await _fixture.WriteDemoPageAsync(
             PageName, $"---\ntitle: Cameras\n---\n\n:: HomeBlaze.Cameras.Components.CameraTile Path=\"/{_camera.Name}\" Interval=01:00:00\n::\n");
         await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/{PageName}");
         await page.WaitUntilInteractiveAsync();
+        await RtspCameraSetupTests.ExpectPictureAsync(page.GetByTestId("camera-tile").GetByTestId("camera-image"));
         await page.GetByTestId("camera-tile-button").ClickAsync();
         var dialog = page.GetByTestId("camera-dialog");
-        await Assertions.Expect(Buttons(dialog).First).ToBeVisibleAsync();
+        await Assertions.Expect(Toggle(dialog)).ToBeVisibleAsync();
+        if (showsButtons)
+        {
+            await ShowButtonsAsync(dialog);
+        }
+
         return dialog;
     }
+
+    private static async Task ShowButtonsAsync(ILocator dialog)
+    {
+        await Toggle(dialog).ClickAsync();
+        await Assertions.Expect(Buttons(dialog).First).ToBeVisibleAsync();
+    }
+
+    private static ILocator Toggle(ILocator dialog) => dialog.GetByTestId("camera-movement-toggle");
 
     private static ILocator Buttons(ILocator dialog) => dialog.GetByTestId("camera-movement").GetByRole(AriaRole.Button);
 

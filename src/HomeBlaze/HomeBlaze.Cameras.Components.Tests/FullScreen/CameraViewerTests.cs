@@ -147,7 +147,7 @@ public class CameraViewerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenCameraCanMove_ThenTheDialogShowsAtOnceAndGetsItsButtonsLater()
+    public async Task WhenCameraCanMove_ThenTheDialogShowsAtOnceAndGetsTheToggleForItsButtonsLater()
     {
         // Arrange
         var camera = new TestMovableCamera();
@@ -157,13 +157,14 @@ public class CameraViewerTests : IAsyncLifetime
 
         // Assert
         Assert.Equal("Garden", provider.Find("[data-testid=camera-dialog-title]").TextContent);
-        Assert.Empty(provider.FindAll("[data-testid=camera-movement] button"));
+        Assert.Empty(provider.FindAll("[data-testid=camera-movement-toggle]"));
 
         // Act
         camera.Capabilities.SetResult(new() { CanZoom = true });
 
         // Assert
-        await provider.WaitForAssertionAsync(() => Assert.Equal(2, provider.FindAll("[data-testid=camera-movement] button").Count), TestTimeouts.Default);
+        await provider.WaitForAssertionAsync(() => provider.Find("[data-testid=camera-movement-toggle]"), TestTimeouts.Default);
+        Assert.Empty(provider.FindAll("[data-testid=camera-movement] button"));
         Assert.Equal(1, camera.CapabilitiesRequestCount);
     }
 

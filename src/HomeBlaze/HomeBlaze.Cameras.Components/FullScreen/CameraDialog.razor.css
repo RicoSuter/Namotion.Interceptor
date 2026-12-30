@@ -51,7 +51,12 @@
     color: #ffa800;
 }
 
-.camera-dialog-header ::deep .camera-dialog-close:focus-visible {
+.camera-dialog-header ::deep .mud-icon-button:focus-visible {
     outline: 2px solid #fff;
     outline-offset: -4px;
+}
+
+/* The toggle of the buttons that move the camera while they show. */
+.camera-dialog-header ::deep .mud-icon-button[aria-pressed=true] {
+    background: rgba(255, 255, 255, 0.4);
 }

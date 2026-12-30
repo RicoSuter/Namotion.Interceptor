@@ -1,6 +1,6 @@
 @* Shows an image source in full screen, with live video if it has any: the whole picture below a line with the title, the
-   time or the state of the video, the error, and the button that closes the dialog. A camera that can be moved has buttons
-   for it over a corner of the picture. *@
+   time or the state of the video, the error, and the button that closes the dialog. A camera that can be moved has a
+   toggle beside it, which shows the buttons for it over a corner of the picture. *@
 @inject ITimeZoneDisplay TimeZone
 @inject TimeProvider TimeProvider
 
@@ -34,18 +34,17 @@
                     {
                         <span class="camera-dialog-note" data-testid="camera-dialog-note">@caption.Note</span>
                     }
+                    @if (Source is ICameraMovementController controller)
+                    {
+                        <CameraMovementControls Controller="@controller" />
+                    }
                     <MudIconButton Icon="@Icons.Material.Filled.Close"
                                    Color="Color.Inherit"
-                                   Class="camera-dialog-close"
                                    aria-label="Close"
                                    OnClick="Close"
                                    data-testid="camera-dialog-close" />
                 </div>
             </CameraVideoView>
-            @if (Source is ICameraMovementController controller)
-            {
-                <CameraMovementControls Controller="@controller" />
-            }
         </div>
     </DialogContent>
 </MudDialog>
