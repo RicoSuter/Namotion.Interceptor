@@ -375,7 +375,7 @@ public class RegisteredSubject
     /// <summary>
     /// Adds several dynamic properties at once, which costs one copy of the subject's properties instead of one per property.
     /// </summary>
-    /// <param name="properties">The properties to add. Many subjects can share them when their delegates use only the subject they are called with.</param>
+    /// <param name="properties">The properties to add. The list must not change during the call. Many subjects can share it when the delegates use only the subject they are called with.</param>
     /// <returns>The added properties, in the order of <paramref name="properties"/>.</returns>
     /// <exception cref="ArgumentException">A property is not dynamic, not intercepted or derived, the subject already has a property of its name, two have the same name, or one is an attribute of a property that neither the subject nor <paramref name="properties"/> has. No property is added then.</exception>
     /// <remarks>
