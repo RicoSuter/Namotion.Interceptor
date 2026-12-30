@@ -1,19 +1,26 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
+using Namotion.ZWave.Network;
 using Namotion.ZWave.SerialApi;
 
 namespace Namotion.ZWave.Diagnostics;
 
 /// <summary>
-/// The link statistics of one node in the current connection. The On methods are called only on the dispatch loop, and
-/// each calls the changed callback once; <see cref="Snapshot"/> may be read from any thread.
+/// The link statistics of one node in the current connection. The On methods are called only on the dispatch loop; the
+/// changes they make before a queued <see cref="ZWaveController.LinkStatisticsChanged"/> runs raise it once.
+/// <see cref="Snapshot"/> may be read from any thread.
 /// </summary>
-/// <param name="onChanged">Called on the dispatch loop after each change.</param>
-internal sealed class NodeLinkState(Action onChanged)
+internal sealed class NodeLinkState
 {
     private const int NoTransmitStatus = -1;
     private const int NoSignalStrength = int.MinValue;
+    private const int NoFailedHop = 0;
     private const long NoReadTime = -1;
+
+    private readonly ZWaveNetwork _network;
+    private readonly ZWaveLinkStatisticsChangedEventArgs _changedArgs;
+    private readonly Action _raiseChanged;
+    private int _isChangePending;
 
     private long _transmitCount;
     private long _transmitFailureCount;
@@ -23,9 +30,19 @@ internal sealed class NodeLinkState(Action onChanged)
     private long _receiveErrorCount;
     private int _lastTransmitStatus = NoTransmitStatus;
     private int _signalStrength = NoSignalStrength;
+
+    // The last working node in the high byte, the first failed one in the low byte; both are never 0 in a failed hop.
+    private int _lastFailedHop = NoFailedHop;
     private ZWaveRoute? _route;
     private byte[]? _neighbors;
     private long _lastReadUtcTicks = NoReadTime;
+
+    public NodeLinkState(ZWaveNetwork network, ZWaveNode node)
+    {
+        _network = network;
+        _changedArgs = new ZWaveLinkStatisticsChangedEventArgs(node);
+        _raiseChanged = RaiseChanged;
+    }
 
     /// <summary>
     /// Gets the current statistics. Read while the dispatch loop changes them, the values may come from consecutive changes.
@@ -36,6 +53,7 @@ internal sealed class NodeLinkState(Action onChanged)
         {
             var lastTransmitStatus = Volatile.Read(ref _lastTransmitStatus);
             var signalStrength = Volatile.Read(ref _signalStrength);
+            var lastFailedHop = Volatile.Read(ref _lastFailedHop);
             var neighbors = Volatile.Read(ref _neighbors);
             var lastReadUtcTicks = Volatile.Read(ref _lastReadUtcTicks);
             return new ZWaveLinkStatistics(
@@ -48,6 +66,7 @@ internal sealed class NodeLinkState(Action onChanged)
                 lastTransmitStatus == NoTransmitStatus ? null : (ZWaveTransmitStatus)lastTransmitStatus,
                 signalStrength == NoSignalStrength ? null : new ZWaveRssi((sbyte)signalStrength),
                 Volatile.Read(ref _route),
+                lastFailedHop == NoFailedHop ? null : ((byte)(lastFailedHop >> 8), (byte)lastFailedHop),
                 neighbors is null ? null : ImmutableCollectionsMarshal.AsImmutableArray(neighbors),
                 lastReadUtcTicks == NoReadTime ? null : new DateTimeOffset(lastReadUtcTicks, TimeSpan.Zero));
         }
@@ -55,8 +74,8 @@ internal sealed class NodeLinkState(Action onChanged)
 
     /// <summary>
     /// Counts a transmission attempt the controller accepted: <see cref="ZWaveTransmitStatus.Ok"/> as a transmit, every
-    /// other status as a transmit failure. A report updates the route and, when it has the acknowledgment's signal
-    /// strength, the average.
+    /// other status as a transmit failure. A report updates the route and the failed hop and, when it has the
+    /// acknowledgment's signal strength, the average.
     /// </summary>
     public void OnTransmitted(SendDataResult result)
     {
@@ -74,6 +93,7 @@ internal sealed class NodeLinkState(Action onChanged)
         if (result.Report is { } value)
         {
             Volatile.Write(ref _route, value.ToRoute(_route));
+            Volatile.Write(ref _lastFailedHop, value.FailedHop is var (lastWorking, firstFailed) ? (lastWorking << 8) | firstFailed : NoFailedHop);
 
             if (value.AckRssi is { } rssi)
             {
@@ -81,21 +101,21 @@ internal sealed class NodeLinkState(Action onChanged)
             }
         }
 
-        onChanged();
+        OnChanged();
     }
 
     /// <summary>Counts a command that failed after all attempts.</summary>
     public void OnCommandFailed()
     {
         Increment(ref _commandFailureCount);
-        onChanged();
+        OnChanged();
     }
 
     /// <summary>Counts an acknowledged Get that got no report.</summary>
     public void OnResponseTimeout()
     {
         Increment(ref _responseTimeoutCount);
-        onChanged();
+        OnChanged();
     }
 
     /// <summary>Counts a received command, and a receive error when it was malformed.</summary>
@@ -107,7 +127,7 @@ internal sealed class NodeLinkState(Action onChanged)
             Increment(ref _receiveErrorCount);
         }
 
-        onChanged();
+        OnChanged();
     }
 
     /// <summary>Sets the route read from the controller, null when it knows none, and the time of the read.</summary>
@@ -115,7 +135,7 @@ internal sealed class NodeLinkState(Action onChanged)
     {
         Volatile.Write(ref _route, route);
         Volatile.Write(ref _lastReadUtcTicks, time.UtcTicks);
-        onChanged();
+        OnChanged();
     }
 
     /// <summary>Sets the neighbors read from the controller and the time of the read.</summary>
@@ -123,7 +143,7 @@ internal sealed class NodeLinkState(Action onChanged)
     {
         Volatile.Write(ref _neighbors, ImmutableCollectionsMarshal.AsArray(neighbors));
         Volatile.Write(ref _lastReadUtcTicks, time.UtcTicks);
-        onChanged();
+        OnChanged();
     }
 
     // Only the dispatch loop writes, so the plain read of the own field is current; the volatile write publishes the long
@@ -138,5 +158,21 @@ internal sealed class NodeLinkState(Action onChanged)
         }
 
         return (int)Math.Round(average * 0.75 + dbm * 0.25);
+    }
+
+    // Queues one raise unless one is queued already. Does nothing once the network stopped.
+    private void OnChanged()
+    {
+        if (Interlocked.Exchange(ref _isChangePending, 1) == 0)
+        {
+            _network.TryPost(_raiseChanged);
+        }
+    }
+
+    private void RaiseChanged()
+    {
+        // Cleared before the handlers run, so that a change they cause raises another event.
+        Volatile.Write(ref _isChangePending, 0);
+        _network.Controller.OnLinkStatisticsChanged(_changedArgs);
     }
 }

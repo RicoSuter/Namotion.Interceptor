@@ -175,12 +175,13 @@ public class ZWaveLinkDiagnosticsTests
     public void WhenANewConnectionDoesNotKnowTheRouteYet_ThenThePreviousValuesAreKeptUntilItKnowsThem()
     {
         // Arrange
-        var link = CreateLink();
+        var link = new ZWaveLinkDiagnostics(CreateHubWithNodes([3, 7]));
         var firstReadTime = new DateTimeOffset(2026, 12, 25, 10, 0, 0, TimeSpan.Zero);
         var secondReadTime = firstReadTime.AddHours(1);
         link.Bind(CreateStatistics(
             signalStrength: new ZWaveRssi(-70),
-            route: new ZWaveRoute(ZWaveRouteKind.LastWorking, [3], ZWaveRouteSpeed.Speed40K) { FailedHop = (3, 7) },
+            route: new ZWaveRoute([3], ZWaveRouteSpeed.Speed40K),
+            lastFailedHop: (3, 7),
             neighbors: [3],
             lastReadTime: firstReadTime));
 
@@ -189,7 +190,7 @@ public class ZWaveLinkDiagnosticsTests
         var whileUnknown = (link.RepeaterNodeIds, link.NeighborNodeIds, link.RouteSpeed, link.FailedHop, link.SignalStrength, link.LastReadTime);
         link.Apply(CreateStatistics(
             signalStrength: new ZWaveRssi(-60),
-            route: new ZWaveRoute(ZWaveRouteKind.LastWorking, [], ZWaveRouteSpeed.Speed100K),
+            route: new ZWaveRoute([], ZWaveRouteSpeed.Speed100K),
             neighbors: [1],
             lastReadTime: secondReadTime));
 
@@ -197,7 +198,7 @@ public class ZWaveLinkDiagnosticsTests
         Assert.Equal([3], Assert.IsType<int[]>(whileUnknown.RepeaterNodeIds));
         Assert.Equal([3], Assert.IsType<int[]>(whileUnknown.NeighborNodeIds));
         Assert.Equal("40 kbit/s", whileUnknown.RouteSpeed);
-        Assert.Equal("between node 3 and node 7", whileUnknown.FailedHop);
+        Assert.Equal("between Node 3 and Node 7", whileUnknown.FailedHop);
         Assert.Equal(-70, whileUnknown.SignalStrength);
         Assert.Equal(firstReadTime, whileUnknown.LastReadTime);
         Assert.Equal([], Assert.IsType<int[]>(link.RepeaterNodeIds));
@@ -214,7 +215,7 @@ public class ZWaveLinkDiagnosticsTests
         // Arrange
         var link = CreateLink();
         var readTime = new DateTimeOffset(2026, 12, 25, 10, 0, 0, TimeSpan.Zero);
-        link.Bind(CreateStatistics(route: new ZWaveRoute(ZWaveRouteKind.LastWorking, [3], ZWaveRouteSpeed.Speed40K), lastReadTime: readTime));
+        link.Bind(CreateStatistics(route: new ZWaveRoute([3], ZWaveRouteSpeed.Speed40K), lastReadTime: readTime));
 
         // Act
         link.Bind(CreateStatistics(neighbors: [3], lastReadTime: readTime.AddHours(1)));
@@ -230,7 +231,7 @@ public class ZWaveLinkDiagnosticsTests
         // Arrange
         var link = CreateLink();
         var readTime = new DateTimeOffset(2026, 12, 25, 10, 0, 0, TimeSpan.Zero);
-        link.Bind(CreateStatistics(route: new ZWaveRoute(ZWaveRouteKind.LastWorking, [3], ZWaveRouteSpeed.Speed40K), lastReadTime: readTime));
+        link.Bind(CreateStatistics(route: new ZWaveRoute([3], ZWaveRouteSpeed.Speed40K), lastReadTime: readTime));
 
         // Act
         link.Apply(CreateStatistics(lastReadTime: readTime.AddHours(1)));
@@ -242,7 +243,7 @@ public class ZWaveLinkDiagnosticsTests
     }
 
     [Fact]
-    public async Task WhenTheOptionIsTurnedOffAndOnAgain_ThenLinkIsNullMeanwhileAndKeepsItsTotals()
+    public async Task WhenTheOptionIsTurnedOffAndOnAgain_ThenLinkIsNullMeanwhileAndItsTotalsRestart()
     {
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
@@ -252,28 +253,25 @@ public class ZWaveLinkDiagnosticsTests
         var device = hub.Devices[20];
         var link = device.Link!;
         await AsyncTestHelpers.WaitUntilAsync(() => link.TransmitCount > 0);
-        var firstNode = hub.Controller!.Nodes[20];
 
         // Act
         hub.ReadLinkDiagnostics = false;
         await hub.ApplyConfigurationAsync(CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => simulator.CountConnects() == 2 && hub.IsConnected);
         var linkWhileOff = device.Link;
-        var transmitCountWhileOff = link.TransmitCount;
         hub.ReadLinkDiagnostics = true;
         await hub.ApplyConfigurationAsync(CancellationToken.None);
         await AsyncTestHelpers.WaitUntilAsync(() => simulator.CountConnects() == 3 && hub.IsConnected);
-        var thirdNode = hub.Controller.Nodes[20];
+        var thirdNode = hub.Controller!.Nodes[20];
 
         // Assert
-        // The first connection is disposed, so its counts are final.
-        var firstTransmitCount = firstNode.LinkStatistics!.Value.TransmitCount;
         Assert.Null(linkWhileOff);
-        Assert.Equal(firstTransmitCount, transmitCountWhileOff);
+        var newLink = device.Link;
+        Assert.NotNull(newLink);
+        Assert.NotSame(link, newLink);
         await AsyncTestHelpers.WaitUntilAsync(
-            () => link.TransmitCount == firstTransmitCount + thirdNode.LinkStatistics!.Value.TransmitCount,
-            () => $"{link.TransmitCount} {firstTransmitCount} {thirdNode.LinkStatistics!.Value.TransmitCount}");
-        Assert.Same(link, device.Link);
+            () => newLink.TransmitCount == thirdNode.LinkStatistics!.Value.TransmitCount,
+            () => $"{newLink.TransmitCount} {thirdNode.LinkStatistics!.Value.TransmitCount}");
     }
 
     [Fact]
@@ -386,7 +384,7 @@ public class ZWaveLinkDiagnosticsTests
         var readTime = new DateTimeOffset(2026, 12, 25, 10, 0, 0, TimeSpan.Zero);
 
         // Act
-        link.Bind(CreateStatistics(route: new ZWaveRoute(ZWaveRouteKind.LastWorking, [], ZWaveRouteSpeed.Speed100K), neighbors: [], lastReadTime: readTime));
+        link.Bind(CreateStatistics(route: new ZWaveRoute([], ZWaveRouteSpeed.Speed100K), neighbors: [], lastReadTime: readTime));
 
         // Assert
         Assert.Equal([], Assert.IsType<int[]>(link.RepeaterNodeIds));
@@ -407,7 +405,7 @@ public class ZWaveLinkDiagnosticsTests
         var link = CreateLink();
 
         // Act
-        link.Bind(CreateStatistics(route: new ZWaveRoute(ZWaveRouteKind.LastWorking, [7, 3], speed), neighbors: [3, 7, 12]));
+        link.Bind(CreateStatistics(route: new ZWaveRoute([7, 3], speed), neighbors: [3, 7, 12]));
 
         // Assert
         Assert.Equal([7, 3], Assert.IsType<int[]>(link.RepeaterNodeIds));
@@ -416,17 +414,25 @@ public class ZWaveLinkDiagnosticsTests
     }
 
     [Fact]
-    public void WhenAHopFailed_ThenItIsDescribed()
+    public void WhenAHopFailed_ThenItIsDescribedByTheNamesOfItsNodes()
     {
         // Arrange
-        var link = CreateLink();
-        var route = new ZWaveRoute(ZWaveRouteKind.LastTransmission, [3, 7], ZWaveRouteSpeed.Speed40K) { FailedHop = (3, 7) };
+        var hub = CreateHubWithNodes([3, 7, 20], deviceNodeIds: [3, 20]);
+        hub.DeviceConfigurations = new()
+        {
+            [3] = new ZWaveDeviceConfiguration { Name = "Hallway Plug" },
+            [7] = new ZWaveDeviceConfiguration { IsHidden = true }
+        };
+        var link = new ZWaveLinkDiagnostics(hub);
 
         // Act
-        link.Bind(CreateStatistics(route: route));
+        link.Bind(CreateStatistics(route: new ZWaveRoute([3, 7], ZWaveRouteSpeed.Speed40K), lastFailedHop: (3, 7)));
+        var failed = link.FailedHop;
+        link.Apply(CreateStatistics(route: new ZWaveRoute([3, 7], ZWaveRouteSpeed.Speed40K)));
 
         // Assert
-        Assert.Equal("between node 3 and node 7", link.FailedHop);
+        Assert.Equal("between Hallway Plug (3) and Node 7 (hidden)", failed);
+        Assert.Null(link.FailedHop);
     }
 
     [Fact]
@@ -434,12 +440,12 @@ public class ZWaveLinkDiagnosticsTests
     {
         // Arrange
         var link = CreateLink();
-        link.Bind(CreateStatistics(route: new ZWaveRoute(ZWaveRouteKind.LastWorking, [7], null), neighbors: [7]));
+        link.Bind(CreateStatistics(route: new ZWaveRoute([7], null), neighbors: [7]));
         var repeaters = link.RepeaterNodeIds;
         var neighbors = link.NeighborNodeIds;
 
         // Act
-        link.Apply(CreateStatistics(transmitCount: 1, route: new ZWaveRoute(ZWaveRouteKind.LastWorking, [7], null), neighbors: [7]));
+        link.Apply(CreateStatistics(transmitCount: 1, route: new ZWaveRoute([7], null), neighbors: [7]));
 
         // Assert
         Assert.Same(repeaters, link.RepeaterNodeIds);
@@ -464,20 +470,20 @@ public class ZWaveLinkDiagnosticsTests
                 throw new InvalidOperationException("The observer failed.");
             }
         };
-        var route = new ZWaveRoute(ZWaveRouteKind.LastWorking, [3], ZWaveRouteSpeed.Speed40K) { FailedHop = (3, 7) };
+        var route = new ZWaveRoute([3], ZWaveRouteSpeed.Speed40K);
         link.Bind(CreateStatistics());
-        var exception = Record.Exception(() => link.Apply(CreateStatistics(route: route)));
+        var exception = Record.Exception(() => link.Apply(CreateStatistics(route: route, lastFailedHop: (3, 7))));
         var speedAfterFailure = link.RouteSpeed;
 
         // Act
-        link.Apply(CreateStatistics(transmitCount: 1, route: route));
+        link.Apply(CreateStatistics(transmitCount: 1, route: route, lastFailedHop: (3, 7)));
 
         // Assert
         Assert.IsType<InvalidOperationException>(exception);
         Assert.Null(speedAfterFailure);
         Assert.Equal([3], Assert.IsType<int[]>(link.RepeaterNodeIds));
         Assert.Equal("40 kbit/s", link.RouteSpeed);
-        Assert.Equal("between node 3 and node 7", link.FailedHop);
+        Assert.Equal("between Node 3 (not in network) and Node 7 (not in network)", link.FailedHop);
     }
 
     [Theory]
@@ -510,7 +516,7 @@ public class ZWaveLinkDiagnosticsTests
         var link = new ZWaveLinkDiagnostics(hub);
 
         // Act
-        link.Bind(CreateStatistics(route: new ZWaveRoute(ZWaveRouteKind.LastWorking, [3, 7], null), neighbors: [1, 3, 7, 9, 20]));
+        link.Bind(CreateStatistics(route: new ZWaveRoute([3, 7], null), neighbors: [1, 3, 7, 9, 20]));
 
         // Assert
         Assert.Equal("via Hallway Plug (3), Node 7 (hidden)", link.Route);
@@ -529,7 +535,7 @@ public class ZWaveLinkDiagnosticsTests
         var link = new ZWaveLinkDiagnostics(hub);
 
         // Act
-        link.Bind(CreateStatistics(route: new ZWaveRoute(ZWaveRouteKind.LastWorking, [3], null)));
+        link.Bind(CreateStatistics(route: new ZWaveRoute([3], null)));
 
         // Assert
         Assert.Equal(expectedRoute, link.Route);
@@ -541,7 +547,7 @@ public class ZWaveLinkDiagnosticsTests
         // Arrange
         var hub = CreateHubWithNodes([3, 20]);
         var link = new ZWaveLinkDiagnostics(hub);
-        link.Bind(CreateStatistics(route: new ZWaveRoute(ZWaveRouteKind.LastWorking, [3], null)));
+        link.Bind(CreateStatistics(route: new ZWaveRoute([3], null)));
         var routeBefore = link.Route;
 
         // Act
@@ -560,7 +566,7 @@ public class ZWaveLinkDiagnosticsTests
         var link = CreateLink();
 
         // Act
-        link.Bind(CreateStatistics(route: new ZWaveRoute(ZWaveRouteKind.LastWorking, [], ZWaveRouteSpeed.Speed100K), neighbors: []));
+        link.Bind(CreateStatistics(route: new ZWaveRoute([], ZWaveRouteSpeed.Speed100K), neighbors: []));
 
         // Assert
         Assert.Equal("Direct", link.Route);
@@ -873,9 +879,10 @@ public class ZWaveLinkDiagnosticsTests
         long failureCount = 0,
         ZWaveRssi? signalStrength = null,
         ZWaveRoute? route = null,
+        (byte LastWorking, byte FirstFailed)? lastFailedHop = null,
         ImmutableArray<byte>? neighbors = null,
         DateTimeOffset? lastReadTime = null) =>
-        new(transmitCount, failureCount, 0, 0, 0, 0, null, signalStrength, route, neighbors, lastReadTime);
+        new(transmitCount, failureCount, 0, 0, 0, 0, null, signalStrength, route, lastFailedHop, neighbors, lastReadTime);
 
     // Turns the switch on with a callback that reports the given acknowledgment signal strength, waits until the link took
     // the node's counts, and returns the link's signal strength.

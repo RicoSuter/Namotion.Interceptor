@@ -34,12 +34,12 @@ public class LinkDiagnosticsReaderTests
         Assert.Equal(new byte[] { 0x00, 0x00 }, DiagnosticPayloads(simulator, FunctionId.GetRoutingInfo)[0][1..]);
 
         var node2 = controller.Nodes[2].LinkStatistics!.Value;
-        Assert.Equal(new ZWaveRoute(ZWaveRouteKind.LastWorking, [], ZWaveRouteSpeed.Speed100K), node2.Route);
+        Assert.Equal(new ZWaveRoute([], ZWaveRouteSpeed.Speed100K), node2.Route);
         Assert.Equal<byte>([1, 5, 7], node2.Neighbors!.Value);
         Assert.Equal(simulator.Time.GetUtcNow(), node2.LastReadTime);
 
         var node5 = controller.Nodes[5].LinkStatistics!.Value;
-        Assert.Equal(new ZWaveRoute(ZWaveRouteKind.NextToLastWorking, [2, 7], ZWaveRouteSpeed.Speed40K), node5.Route);
+        Assert.Equal(new ZWaveRoute([2, 7], ZWaveRouteSpeed.Speed40K), node5.Route);
         Assert.Equal<byte>([1, 2, 7], node5.Neighbors!.Value);
 
         var node7 = controller.Nodes[7].LinkStatistics!.Value;
@@ -341,7 +341,7 @@ public class LinkDiagnosticsReaderTests
     }
 
     [Fact]
-    public async Task WhenTwoRetriedCommandsFollowEachOther_ThenTheRouteIsReadOnce()
+    public async Task WhenTwoRetriedCommandsFollowEachOther_ThenOnlyTheRouteOfTheirNodeIsReadAfterThem()
     {
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(30));
@@ -368,8 +368,12 @@ public class LinkDiagnosticsReaderTests
         await controller.Nodes[30].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
 
         // Assert
+        // Each command requests a read before it completes; a read that waits when the second one requests merges both.
         Assert.Equal(4, sendData);
-        Assert.Equal(2, DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 20)));
+        var frames = Frames(simulator);
+        Assert.InRange(frames.Count(frame => frame == (FunctionId.GetPriorityRoute, 20)), 2, 3);
+        Assert.True(frames.LastIndexOf((FunctionId.SendData, 20)) < frames.LastIndexOf((FunctionId.GetPriorityRoute, 20)));
+        Assert.Equal(2, frames.Count(frame => frame == (FunctionId.GetPriorityRoute, 30)));
     }
 
     [Fact]
@@ -393,7 +397,7 @@ public class LinkDiagnosticsReaderTests
         // Assert
         Assert.True(controller.Network.Info.HasTransmitReports);
         Assert.Equal(1, DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 20)));
-        Assert.Equal(new ZWaveRoute(ZWaveRouteKind.LastTransmission, [30], ZWaveRouteSpeed.Speed100K), controller.Nodes[20].LinkStatistics!.Value.Route);
+        Assert.Equal(new ZWaveRoute([30], ZWaveRouteSpeed.Speed100K), controller.Nodes[20].LinkStatistics!.Value.Route);
     }
 
     [Fact]

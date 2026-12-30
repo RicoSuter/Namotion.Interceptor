@@ -50,10 +50,7 @@ internal readonly struct TransmitReport
     /// <summary>Gets the failed hop; null when the report has none.</summary>
     public (byte LastWorking, byte FirstFailed)? FailedHop { get; }
 
-    /// <summary>
-    /// Returns <paramref name="current"/> when it describes the same route, otherwise a new route of the kind
-    /// <see cref="ZWaveRouteKind.LastTransmission"/>.
-    /// </summary>
+    /// <summary>Returns <paramref name="current"/> when it has the same repeaters and speed, otherwise a new route.</summary>
     public ZWaveRoute ToRoute(ZWaveRoute? current)
         => current is not null && Matches(current) ? current : CreateRoute();
 
@@ -65,10 +62,7 @@ internal readonly struct TransmitReport
             repeaters[index] = GetRepeater(index);
         }
 
-        return new ZWaveRoute(ZWaveRouteKind.LastTransmission, ImmutableCollectionsMarshal.AsImmutableArray(repeaters), Speed)
-        {
-            FailedHop = FailedHop
-        };
+        return new ZWaveRoute(ImmutableCollectionsMarshal.AsImmutableArray(repeaters), Speed);
     }
 
     private static ZWaveRouteSpeed? ReadSpeed(byte value) => (value & 0x07) is >= 1 and <= 3 ? (ZWaveRouteSpeed)(value & 0x07) : null;
@@ -78,12 +72,7 @@ internal readonly struct TransmitReport
 
     private bool Matches(ZWaveRoute route)
     {
-        if (route.Kind != ZWaveRouteKind.LastTransmission || route.Speed != Speed || route.FailedHop != FailedHop)
-        {
-            return false;
-        }
-
-        if (route.Repeaters.Length != _repeaterCount)
+        if (route.Speed != Speed || route.Repeaters.Length != _repeaterCount)
         {
             return false;
         }

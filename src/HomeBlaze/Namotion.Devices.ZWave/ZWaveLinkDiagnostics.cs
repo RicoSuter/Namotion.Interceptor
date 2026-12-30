@@ -12,7 +12,7 @@ namespace Namotion.Devices.ZWave;
 /// totals since HomeBlaze started while link diagnostics are read, across reconnects of the stick; they are not saved.
 /// </summary>
 [InterceptorSubject]
-public partial class ZWaveLinkDiagnostics : ITitleProvider
+public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
 {
     private readonly ZWaveHub _hub;
 
@@ -29,12 +29,6 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
     // Whether the current connection had a route; until then the route of the previous connection is kept.
     private bool _hasRoute;
 
-    // The route and neighbor instances of the current connection whose writes completed. Set only after the writes, so that
-    // an observer that throws makes the next statistics with the same instance write them again.
-    private bool _isRouteApplied;
-    private ZWaveRoute? _appliedRoute;
-    private ImmutableArray<byte>? _appliedNeighbors;
-
     internal ZWaveLinkDiagnostics(ZWaveHub hub)
     {
         _hub = hub;
@@ -49,7 +43,7 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
         RepeaterNodeIds = null;
         NeighborNodeIds = null;
         RouteSpeed = null;
-        FailedHop = null;
+        FailedHopNodeIds = null;
         LastReadTime = null;
     }
 
@@ -103,9 +97,15 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
     [State(Position = 111, IsHistorized = false)]
     public partial string? RouteSpeed { get; internal set; }
 
-    /// <summary>Gets the hop of the last known route that failed, such as "between node 3 and node 7"; null when none failed or it is unknown.</summary>
+    /// <summary>
+    /// Gets the hop at which the last transmission with a transmit report failed by name, such as "between Hallway Plug (3)
+    /// and Node 7 (hidden)"; null when that transmission failed at no hop, and when the stick sends no transmit reports.
+    /// </summary>
+    [Derived]
     [State(Position = 112, IsHistorized = false)]
-    public partial string? FailedHop { get; internal set; }
+    public string? FailedHop => FailedHopNodeIds is var (lastWorking, firstFailed)
+        ? $"between {_hub.GetNodeName(lastWorking)} and {_hub.GetNodeName(firstFailed)}"
+        : null;
 
     /// <summary>Gets when the route or the neighbors were last read; null when never.</summary>
     [State(Position = 113, IsHistorized = false)]
@@ -138,8 +138,15 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
     [Derived]
     public string? Title => "Link";
 
+    /// <inheritdoc />
+    [Derived]
+    public string IconName => "Route";
+
     // Tracked, so that the derived signal strength properties change.
     internal partial ZWaveRssi? Rssi { get; set; }
+
+    // The last working and the first failed node of the failed hop; tracked, so that the derived text changes.
+    internal partial (int LastWorking, int FirstFailed)? FailedHopNodeIds { get; set; }
 
     /// <summary>
     /// Binds to the statistics of a new connection, whose counts start at 0: the last counts of the previous connection are
@@ -155,9 +162,6 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
         _receiveErrorBase += _last.ReceiveErrorCount;
         _last = default;
         _hasRoute = false;
-        _isRouteApplied = false;
-        _appliedRoute = null;
-        _appliedNeighbors = null;
         Apply(statistics);
     }
 
@@ -176,30 +180,22 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
 
         // Until a new connection knows a value, the previous one is kept, so that a reconnect does not blank the route or
         // write a null row to its history; a route read that times out or is not supported leaves it unknown. Within a
-        // connection, only the route goes back to null, when a read finds none after it had one. The library replaces the
-        // route and the neighbors only when they change, so an instance already written needs no comparison; after Bind,
-        // the content is compared.
+        // connection, only the route goes back to null, when a read finds none after it had one.
         if (statistics.SignalStrength is { } signalStrength)
         {
             Rssi = signalStrength;
         }
 
+        // The failed hop comes with a transmit report, which always has a route, so it is kept with the route.
         _hasRoute |= statistics.Route is not null;
-        if (_hasRoute && (!_isRouteApplied || !ReferenceEquals(statistics.Route, _appliedRoute)))
+        if (_hasRoute)
         {
             ApplyRoute(statistics.Route);
-            _appliedRoute = statistics.Route;
-            _isRouteApplied = true;
+            FailedHopNodeIds = statistics.LastFailedHop is var (lastWorking, firstFailed) ? (lastWorking, firstFailed) : null;
         }
-
-        if (statistics.Neighbors is { } neighbors && neighbors != _appliedNeighbors)
+        if (statistics.Neighbors is { } neighbors && !ContentEquals(NeighborNodeIds, neighbors))
         {
-            if (!ContentEquals(NeighborNodeIds, neighbors))
-            {
-                NeighborNodeIds = ToNodeIds(neighbors);
-            }
-
-            _appliedNeighbors = neighbors;
+            NeighborNodeIds = ToNodeIds(neighbors);
         }
 
         if (statistics.LastReadTime is { } readTime)
@@ -217,7 +213,6 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider
         }
 
         RouteSpeed = FormatSpeed(route?.Speed);
-        FailedHop = route?.FailedHop is var (lastWorking, firstFailed) ? $"between node {lastWorking} and node {firstFailed}" : null;
     }
 
     private string JoinNodeNames(int[] nodeIds)

@@ -40,13 +40,8 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     private ZWaveComponentPlan? _plan;
     private byte? _lastSceneSequenceNumber;
 
-    // Kept while the hub does not read link diagnostics, so that the totals and the history of the same instance go on
-    // when it reads them again.
-    private ZWaveLinkDiagnostics? _link;
-
-    // The node whose statistics _link took last, so that its counts after the last handled event reach the totals. Cleared
-    // once the hub stops reading link diagnostics, after its final counts were taken, so that it does not keep its disposed
-    // controller alive.
+    // The node whose statistics Link took last, so that its counts after the last handled event reach the totals. Cleared
+    // once the connection does not read link diagnostics, so that it does not keep its disposed controller alive.
     private ZWaveNode? _linkNode;
 
     internal ZWaveDevice(ZWaveHub hub, byte nodeId)
@@ -496,14 +491,14 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         IsLifelineMissing = isControllerInLifeline is { } isInLifeline ? !isInLifeline : null;
     }
 
-    // The statistics are null exactly when the connection does not read link diagnostics. Each step runs in its own TryRun,
-    // so that an observer that throws cannot stop the bind. The previous node's snapshot stays readable after its
-    // controller was disposed.
+    // The statistics are null exactly when the connection does not read link diagnostics; a link created again starts its
+    // totals at 0. Each step runs in its own TryRun, so that an observer that throws cannot stop the bind. The previous
+    // node's snapshot stays readable after its controller was disposed.
     private void BindLink(ZWaveNode node)
     {
         if (node.LinkStatistics is { } current)
         {
-            var link = _link ??= new ZWaveLinkDiagnostics(_hub);
+            var link = Link ?? new ZWaveLinkDiagnostics(_hub);
             if (_linkNode is { } previous && !ReferenceEquals(previous, node) && previous.LinkStatistics is { } final)
             {
                 _hub.TryRun(() => link.Apply(final));
@@ -515,11 +510,6 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         }
         else
         {
-            if (_linkNode is { } previous && _link is { } link && previous.LinkStatistics is { } final)
-            {
-                _hub.TryRun(() => link.Apply(final));
-            }
-
             _linkNode = null;
             _hub.TryRun(() => Link = null);
         }

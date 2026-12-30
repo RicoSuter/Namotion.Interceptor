@@ -14,10 +14,6 @@ namespace Namotion.ZWave;
 public sealed class ZWaveNode
 {
     private volatile NodeState _state;
-    private int _isLinkStatisticsChangePending;
-
-    // Clears the pending mark and raises ZWaveController.LinkStatisticsChanged; created once, null without link diagnostics.
-    private readonly Action? _raiseLinkStatisticsChanged;
 
     internal ZWaveNode(ZWaveNetwork network, byte id, ZWaveProtocolInfo protocolInfo, ZWaveNodeStatus status)
     {
@@ -31,14 +27,7 @@ public sealed class ZWaveNode
         SendQueue = new NodeSendQueue(network, this);
         if (network.Options.ReadLinkDiagnostics)
         {
-            var args = new ZWaveLinkStatisticsChangedEventArgs(this);
-            _raiseLinkStatisticsChanged = () =>
-            {
-                // Cleared before the handlers run, so that a change they cause raises another event.
-                Volatile.Write(ref _isLinkStatisticsChangePending, 0);
-                network.Controller.OnLinkStatisticsChanged(args);
-            };
-            Link = new NodeLinkState(OnLinkChanged);
+            Link = new NodeLinkState(network, this);
         }
     }
 
@@ -263,16 +252,6 @@ public sealed class ZWaveNode
     {
         get => _state;
         set => _state = value;
-    }
-
-    // On the dispatch loop after each change of Link: queues one raise unless one is queued already, so the changes made
-    // before it runs raise one event. Does nothing once the network stopped.
-    private void OnLinkChanged()
-    {
-        if (Interlocked.Exchange(ref _isLinkStatisticsChangePending, 1) == 0)
-        {
-            Network.TryPost(_raiseLinkStatisticsChanged!);
-        }
     }
 
     private void ThrowIfNotActive()

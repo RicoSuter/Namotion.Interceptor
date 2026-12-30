@@ -87,7 +87,7 @@ internal static class LinkDiagnosticsFrames
         }
 
         var speed = payload[6] is >= 1 and <= 3 ? (ZWaveRouteSpeed)payload[6] : (ZWaveRouteSpeed?)null;
-        route = new ZWaveRoute((ZWaveRouteKind)kind, ReadRepeaters(payload), speed);
+        route = new ZWaveRoute(ReadRepeaters(payload), speed);
         return true;
     }
 

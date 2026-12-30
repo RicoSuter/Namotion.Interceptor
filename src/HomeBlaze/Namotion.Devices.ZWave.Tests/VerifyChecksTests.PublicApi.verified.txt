@@ -472,12 +472,15 @@ namespace Namotion.Devices.ZWave
         public new static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
-    public class ZWaveLinkDiagnostics : HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class ZWaveLinkDiagnostics : HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=102)]
         public long? CommandFailureCount { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=112)]
+        [Namotion.Interceptor.Attributes.Derived]
         public string? FailedHop { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=113)]
         public System.DateTimeOffset? LastReadTime { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true, IsHistorized=false, Position=106)]

@@ -12650,8 +12650,14 @@ namespace Namotion.ZWave.Diagnostics
 {
     public readonly struct ZWaveLinkStatistics : System.IEquatable<Namotion.ZWave.Diagnostics.ZWaveLinkStatistics>
     {
-        public ZWaveLinkStatistics(long TransmitCount, long TransmitFailureCount, long CommandFailureCount, long ResponseTimeoutCount, long ReceivedCount, long ReceiveErrorCount, Namotion.ZWave.ZWaveTransmitStatus? LastTransmitStatus, Namotion.ZWave.Diagnostics.ZWaveRssi? SignalStrength, Namotion.ZWave.Diagnostics.ZWaveRoute? Route, System.Collections.Immutable.ImmutableArray<byte>? Neighbors, System.DateTimeOffset? LastReadTime) { }
+        public ZWaveLinkStatistics(long TransmitCount, long TransmitFailureCount, long CommandFailureCount, long ResponseTimeoutCount, long ReceivedCount, long ReceiveErrorCount, Namotion.ZWave.ZWaveTransmitStatus? LastTransmitStatus, Namotion.ZWave.Diagnostics.ZWaveRssi? SignalStrength, Namotion.ZWave.Diagnostics.ZWaveRoute? Route, [System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "LastWorking",
+                "FirstFailed"})] System.ValueTuple<byte, byte>? LastFailedHop, System.Collections.Immutable.ImmutableArray<byte>? Neighbors, System.DateTimeOffset? LastReadTime) { }
         public long CommandFailureCount { get; init; }
+        [System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "LastWorking",
+                "FirstFailed"})]
+        public System.ValueTuple<byte, byte>? LastFailedHop { get; init; }
         public System.DateTimeOffset? LastReadTime { get; init; }
         public Namotion.ZWave.ZWaveTransmitStatus? LastTransmitStatus { get; init; }
         public System.Collections.Immutable.ImmutableArray<byte>? Neighbors { get; init; }
@@ -12665,23 +12671,11 @@ namespace Namotion.ZWave.Diagnostics
     }
     public sealed class ZWaveRoute : System.IEquatable<Namotion.ZWave.Diagnostics.ZWaveRoute>
     {
-        public ZWaveRoute(Namotion.ZWave.Diagnostics.ZWaveRouteKind Kind, System.Collections.Immutable.ImmutableArray<byte> Repeaters, Namotion.ZWave.Diagnostics.ZWaveRouteSpeed? Speed) { }
-        [System.Runtime.CompilerServices.TupleElementNames(new string[] {
-                "LastWorking",
-                "FirstFailed"})]
-        public System.ValueTuple<byte, byte>? FailedHop { get; init; }
-        public Namotion.ZWave.Diagnostics.ZWaveRouteKind Kind { get; init; }
+        public ZWaveRoute(System.Collections.Immutable.ImmutableArray<byte> Repeaters, Namotion.ZWave.Diagnostics.ZWaveRouteSpeed? Speed) { }
         public System.Collections.Immutable.ImmutableArray<byte> Repeaters { get; init; }
         public Namotion.ZWave.Diagnostics.ZWaveRouteSpeed? Speed { get; init; }
         public bool Equals(Namotion.ZWave.Diagnostics.ZWaveRoute? other) { }
         public override int GetHashCode() { }
-    }
-    public enum ZWaveRouteKind : byte
-    {
-        LastWorking = 1,
-        NextToLastWorking = 2,
-        Application = 16,
-        LastTransmission = 128,
     }
     public enum ZWaveRouteSpeed : byte
     {

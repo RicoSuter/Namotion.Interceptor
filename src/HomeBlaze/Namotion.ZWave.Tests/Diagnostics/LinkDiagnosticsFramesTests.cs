@@ -24,9 +24,8 @@ public class LinkDiagnosticsFramesTests
         Assert.True(parsed);
         Assert.Equal(new ZWaveRssi(-71), report.AckRssi);
         Assert.True(route.Repeaters.IsEmpty);
-        Assert.Equal(ZWaveRouteKind.LastTransmission, route.Kind);
         Assert.Equal(ZWaveRouteSpeed.Speed100K, route.Speed);
-        Assert.Null(route.FailedHop);
+        Assert.Null(report.FailedHop);
     }
 
     [Fact]
@@ -189,7 +188,6 @@ public class LinkDiagnosticsFramesTests
 
         // Assert
         Assert.Equal(((byte)7, (byte)9), report.FailedHop);
-        Assert.Equal(((byte)7, (byte)9), report.ToRoute(null).FailedHop);
     }
 
     [Fact]
@@ -242,8 +240,8 @@ public class LinkDiagnosticsFramesTests
     public void WhenRoutesHaveTheSameContent_ThenTheyAreEqual()
     {
         // Arrange
-        var first = new ZWaveRoute(ZWaveRouteKind.LastWorking, [3, 4], ZWaveRouteSpeed.Speed40K);
-        var second = new ZWaveRoute(ZWaveRouteKind.LastWorking, [3, 4], ZWaveRouteSpeed.Speed40K);
+        var first = new ZWaveRoute([3, 4], ZWaveRouteSpeed.Speed40K);
+        var second = new ZWaveRoute([3, 4], ZWaveRouteSpeed.Speed40K);
 
         // Act & Assert
         Assert.Equal(first, second);
@@ -259,9 +257,24 @@ public class LinkDiagnosticsFramesTests
 
         // Assert
         Assert.True(parsed);
-        Assert.Equal(ZWaveRouteKind.LastWorking, route!.Kind);
-        Assert.Equal(new byte[] { 3 }, route.Repeaters.ToArray());
+        Assert.Equal(new byte[] { 3 }, route!.Repeaters.ToArray());
         Assert.Equal(ZWaveRouteSpeed.Speed40K, route.Speed);
+    }
+
+    [Fact]
+    public void WhenAReadRouteAndAReportedRouteHaveTheSameRepeatersAndSpeed_ThenTheyAreEqual()
+    {
+        // Arrange
+        var payload = Callback(ZWaveTransmitStatus.NoAck, 2, 127, [127, 127, 127, 127], [3, 4, 0, 0], 0x02, 3, 4);
+        LinkDiagnosticsFrames.TryParseTransmitReport(payload, out var report);
+
+        // Act
+        LinkDiagnosticsFrames.TryParsePriorityRoute([7, 0x10, 3, 0, 4, 0, 2], 7, out var read);
+        var reported = report.ToRoute(read);
+
+        // Assert
+        Assert.Equal(read, reported);
+        Assert.Same(read, reported);
     }
 
     [Fact]
