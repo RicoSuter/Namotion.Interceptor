@@ -263,13 +263,13 @@ internal sealed class RtspConnection : IAsyncDisposable
             throw _options.CreateException(Unreadable); // Closes the stream
         }
 
-        // Other messages count toward the limit, so a flood of them ends the connection. The video between a few of them resets it.
+        // Other messages count toward the limit, so a flood of them ends the connection. The video between short ones resets it.
         if (e.Message is not RtspResponse { OriginalRequest: not null } answer)
         {
             return;
         }
 
-        _transport!.Stream.ResetLimit();
+        _transport!.Stream.ResetLimit(answer.Data.Length);
         if (_pendingAnswer is { } pendingAnswer && answer.OriginalRequest == pendingAnswer.Task.AsyncState)
         {
             pendingAnswer.TrySetResult(answer);
@@ -278,7 +278,7 @@ internal sealed class RtspConnection : IAsyncDisposable
 
     private void OnDataReceived(object? sender, RtspChunkEventArgs e)
     {
-        _transport!.Stream.ResetLimit();
+        _transport!.Stream.ResetLimit(e.Message.Data.Length);
         try
         {
             if (e.Message is not RtspData data || _track?.TryAdd(data, out var frame) != true)

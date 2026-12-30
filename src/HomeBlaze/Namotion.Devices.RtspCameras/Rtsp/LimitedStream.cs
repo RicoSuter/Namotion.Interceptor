@@ -10,6 +10,8 @@ namespace Namotion.Devices.RtspCameras.Rtsp;
 /// </summary>
 internal sealed class LimitedStream(Stream inner, Action onClosed) : Stream
 {
+    private const int MaximumHeaderLength = 16 * 1024; // With what is read ahead, about 4 kB
+
     private int _maximumBytesPerMessage = 32 * 1024;
     private int _bytesSinceMessage;
 
@@ -30,8 +32,20 @@ internal sealed class LimitedStream(Stream inner, Action onClosed) : Stream
         set => throw new NotSupportedException();
     }
 
-    /// <summary>Call this after an answer to a request or a packet of data, before the next read. Other messages count toward the limit.</summary>
-    public void ResetLimit() => _bytesSinceMessage = 0;
+    /// <summary>
+    /// Call this after an answer to a request or a packet of data, before the next read. Throws when much more was read than
+    /// its content of <paramref name="length"/> bytes, because other messages count as well, also those that SharpRTSP drops
+    /// without an event.
+    /// </summary>
+    public void ResetLimit(int length)
+    {
+        if (_bytesSinceMessage > length + MaximumHeaderLength)
+        {
+            throw new InvalidDataException("Too much data before a message.");
+        }
+
+        _bytesSinceMessage = 0;
+    }
 
     /// <summary>Call this before the camera sends video, whose packets have up to 64 kB and are read ahead.</summary>
     public void AllowVideo() => _maximumBytesPerMessage = 256 * 1024;

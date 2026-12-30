@@ -57,6 +57,24 @@ public class RtspConnectionLimitTests
         Assert.Equal(server.GetMessage(UnreadableProblem), failure.Message);
     }
 
+    [Theory]
+    [InlineData("OPTIONS * HTTP/1.0")]
+    [InlineData("x")]
+    public async Task WhenSomethingUnknownWithManyHeadersComesBetweenPackets_ThenConnectionEnds(string firstLine)
+    {
+        // Arrange
+        var headers = string.Concat(Enumerable.Repeat("WWW-Authenticate:a\n", 2000));
+        var unknown = Encoding.ASCII.GetBytes($"{firstLine}\r\nCSeq: 99\r\n{headers}\r\n");
+        var packet = TestRtspServer.CreateInterleaved(new byte[1000], channel: 1);
+        await using var server = new TestRtspServer { PlayInstead = Enumerable.Repeat<byte[]>([.. unknown, .. packet], 5) };
+
+        // Act
+        var failure = await server.GetFailureAsync();
+
+        // Assert
+        Assert.Equal(server.GetMessage(UnreadableProblem), failure.Message);
+    }
+
     [Fact]
     public async Task WhenAnswerBeforeVideoIsLongerThan32Kilobytes_ThenConnectionEnds()
     {
