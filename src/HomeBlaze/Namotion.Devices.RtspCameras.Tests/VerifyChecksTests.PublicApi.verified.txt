@@ -26,6 +26,8 @@ namespace Namotion.Devices.RtspCameras
         [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("CaptureImage", "IsEnabled")]
         public bool CaptureImage_IsEnabled { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? IconColor { get; }
         public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public HomeBlaze.Cameras.Abstractions.Video.VideoResolution ImageResolution { get; set; }

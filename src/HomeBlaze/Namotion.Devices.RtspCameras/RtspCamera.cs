@@ -111,6 +111,18 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
 
     public string IconName => "Videocam";
 
+    /// <summary>
+    /// Red while the <see cref="Status"/> is an error or unavailable, green while it is running and a video is open or an image
+    /// was taken, and otherwise null, because the camera is stopped or was not asked for anything yet.
+    /// </summary>
+    [Derived]
+    public string? IconColor => Status switch
+    {
+        ServiceStatus.Error or ServiceStatus.Unavailable => "Error",
+        ServiceStatus.Running when IsStreaming || LatestImage is not null => "Success",
+        _ => null
+    };
+
     [Derived]
     [PropertyAttribute("CaptureImage", KnownAttributes.IsEnabled)]
     public bool CaptureImage_IsEnabled => !string.IsNullOrWhiteSpace(StreamUrl);

@@ -515,6 +515,78 @@ public class RtspCameraLiveTests
     }
 
     [Fact]
+    public async Task WhenCameraWasNotAskedYetOrIsStopped_ThenItsIconHasNoColor()
+    {
+        // Arrange
+        await using var server = new TestRtspServer();
+
+        // Act & Assert
+        var camera = await StartAsync(server);
+        Assert.Equal((ServiceStatus.Running, null), (camera.Status, camera.IconColor));
+
+        // Act & Assert
+        await CaptureAsync(camera);
+        await camera.StopAsync(CancellationToken.None);
+        Assert.Equal((ServiceStatus.Stopped, null), (camera.Status, camera.IconColor));
+    }
+
+    [Fact]
+    public async Task WhenVideoPlays_ThenItsIconIsGreen()
+    {
+        // Arrange
+        await using var server = new TestRtspServer();
+        var camera = await StartAsync(server);
+
+        // Act
+        await OpenAsync(camera);
+
+        // Assert
+        Assert.Null(camera.LatestImage);
+        Assert.Equal("Success", camera.IconColor);
+    }
+
+    [Fact]
+    public async Task WhenCaptureFails_ThenItsIconIsRedUntilTheNextSuccess()
+    {
+        // Arrange
+        await using var server = new TestRtspServer { Username = "viewer", Password = "secret" };
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
+        var camera = await StartAsync(server);
+        _ = new TestHome(context) { Camera = camera };
+        var changes = new List<string?>();
+        camera.PropertyChanged += (_, arguments) =>
+        {
+            if (arguments.PropertyName == nameof(RtspCamera.IconColor))
+            {
+                changes.Add(camera.IconColor);
+            }
+        };
+
+        // Act
+        await CaptureAsync(camera);
+        server.Challenges = [TestRtspServer.BasicChallenge];
+        await Assert.ThrowsAsync<CameraException>(() => CaptureAsync(camera));
+        server.Challenges = [TestRtspServer.DigestChallenge];
+        await CaptureAsync(camera);
+
+        // Assert
+        Assert.Equal(["Success", "Error", "Success"], changes);
+    }
+
+    [Fact]
+    public async Task WhenAddressIsInvalid_ThenItsIconIsRed()
+    {
+        // Arrange
+        await using var server = new TestRtspServer();
+
+        // Act
+        var camera = await StartAsync(server, new Uri("http://127.0.0.1/stream2"));
+
+        // Assert
+        Assert.Equal((ServiceStatus.Error, "Error"), (camera.Status, camera.IconColor));
+    }
+
+    [Fact]
     public async Task WhenVideoIsOpenedInsideATransaction_ThenStateIsNotPartOfIt()
     {
         // Arrange

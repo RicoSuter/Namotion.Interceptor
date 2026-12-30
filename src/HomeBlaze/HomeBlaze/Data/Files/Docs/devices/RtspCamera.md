@@ -91,6 +91,8 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 
 `Running` does not mean that the camera can be reached now: HomeBlaze only finds out when it connects the next time.
 
+The icon of the camera is red when the status is `Unavailable` or `Error`, gray when the camera is stopped or HomeBlaze has neither a picture nor live video of it, and green otherwise.
+
 ## Operations
 
 | Operation | Description |
