@@ -588,6 +588,8 @@ else
             await editPanel.RefreshIsValidAsync();
         }
 
+        // The path may have changed while the save kept the subject.
+        FollowPath();
         StateHasChanged();
     }
 

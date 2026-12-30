@@ -240,7 +240,7 @@ public class PageOfRemovedSubjectTests
     }
 
     [Fact]
-    public async Task WhenASavedPageIsFoundAndRemovedAgainWhileItsTextIsEdited_ThenItIsNotFoundOnceTheTextIsDiscarded()
+    public async Task WhenASavedPageIsFoundAndRemovedAgainWhileItsTextIsEdited_ThenItIsNotFoundOnceTheTextIsUndone()
     {
         // Arrange
         await using var context = await PageTestContext.StartAsync();
@@ -255,12 +255,10 @@ public class PageOfRemovedSubjectTests
         await context.Storage.ReconcileAsync();
         await context.WaitUntilPathsAreRenderedAsync();
         await context.DeleteFileAsync("Shown.md");
+        await context.WaitUntilPathsAreRenderedAsync();
 
         // Act
-        var discarding = context.SelectEditModeAsync(page, "View");
-        await context.ClickDialogButtonAsync("Discard");
-        await discarding;
-        await context.WaitUntilPathsAreRenderedAsync();
+        await context.TypeTextAsync(page, UnsavedText);
 
         // Assert
         Assert.Contains(NotFound, page.Markup);
@@ -279,11 +277,16 @@ public class PageOfRemovedSubjectTests
         await context.WaitUntilPathsAreRenderedAsync();
         await context.ClickSaveAsync(page);
 
+        // The storage finds the file by itself after a second, so it is held until the page was read.
+        var isStorageFree = context.HoldStorage();
+
         // Act
         await context.SelectEditModeAsync(page, "View");
+        var markup = page.Markup;
+        isStorageFree.SetResult();
 
         // Assert
-        Assert.Contains(NotFound, page.Markup);
+        Assert.Contains(NotFound, markup);
     }
 
     [Fact]
@@ -295,15 +298,13 @@ public class PageOfRemovedSubjectTests
         var page = context.OpenPage("Shown.md");
         await context.OpenEditorAsync(page, "# Shown title\n");
         await context.TypeTextAsync(page, UnsavedText);
-        var isWorkerFree = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var holding = context.Storage.Connection.Worker.RunAsync(_ => isWorkerFree.Task, CancellationToken.None);
+        var isStorageFree = context.HoldStorage();
         File.Delete(context.GetFilePath("Shown.md"));
 
         // Act
         var removing = context.Storage.ReconcileAsync();
         var saving = context.ClickSaveAsync(page);
-        isWorkerFree.SetResult();
-        await holding;
+        isStorageFree.SetResult();
         await removing;
         await saving;
         await context.WaitUntilPathsAreRenderedAsync();
@@ -313,6 +314,29 @@ public class PageOfRemovedSubjectTests
         await context.Storage.ReconcileAsync();
         await context.WaitUntilPathsAreRenderedAsync();
         Assert.Same(context.Storage.Children["Shown.md"], page.FindComponent<SubjectEditPanel>().Instance.Subject);
+    }
+
+    [Fact]
+    public async Task WhenThePageIsRemovedWhileItsSaveWaitsAndTheSaveFails_ThenThePageIsNotFoundAtOnce()
+    {
+        // Arrange
+        await using var context = await PageTestContext.StartAsync();
+        await context.WriteFileAsync("Shown.md", "# Shown title\n");
+        var page = context.OpenPage("Shown.md");
+        await context.OpenEditorAsync(page, "# Shown title\n");
+        var isStorageFree = context.HoldStorage();
+
+        // Act
+        var saving = context.ClickSaveAsync(page);
+        context.SetChild("Shown.md", null);
+        await context.WaitUntilPathsAreRenderedAsync();
+        context.Storage.Connection.Dispose();
+        isStorageFree.SetResult();
+        await saving;
+
+        // Assert
+        Assert.StartsWith("Error saving configuration", Assert.Single(context.GetMessages()));
+        Assert.Contains(NotFound, page.Markup);
     }
 
     [Fact]

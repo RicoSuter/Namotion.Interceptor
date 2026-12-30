@@ -176,6 +176,14 @@ internal sealed class PageTestContext : IAsyncDisposable
         await page.Find("textarea").InputAsync(text);
     }
 
+    /// <summary>Holds every access to the files until the returned source is completed.</summary>
+    public TaskCompletionSource HoldStorage()
+    {
+        var isFree = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = Storage.Connection.Worker.RunAsync(_ => isFree.Task, CancellationToken.None);
+        return isFree;
+    }
+
     /// <summary>Lets the text editor wait with every text that the page sets until the returned handler gets its result.</summary>
     public JSRuntimeInvocationHandler HoldSetText() => _editorModule.SetupVoid("setTextAreaText", _ => true);
 
