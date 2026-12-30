@@ -108,12 +108,10 @@ public class CameraVideoViewTests : BunitContext
     [Theory]
     [InlineData(null, "The connection for live video failed.")]
     [InlineData("", "The connection for live video failed.")]
-    [InlineData("192.168.1.123:554 sends H.265. Only", "192.168.1.123:554 sends H.265. Only H.264 is supported.")]
     [InlineData("192.168.1.123:554 did not answer.", "192.168.1.123:554 did not answer.")]
-    public async Task WhenVideoFails_ThenTheErrorIsTheReasonInFullLength(string? reason, string expected)
+    public async Task WhenVideoFails_ThenTheErrorIsTheReason(string? reason, string expected)
     {
         // Arrange
-        _camera.StatusMessage = "192.168.1.123:554 sends H.265. Only H.264 is supported.";
         var view = RenderView();
 
         // Act
@@ -168,6 +166,23 @@ public class CameraVideoViewTests : BunitContext
         view.Render(parameters => parameters.Add(component => component.IsPaused, true));
         view.Render(parameters => parameters.Add(component => component.IsPaused, true));
         view.Render(parameters => parameters.Add(component => component.IsPaused, false));
+
+        // Assert
+        Assert.Equal(["setPaused", "setPaused"], _script.Calls.Where(call => call != "refresh"));
+    }
+
+    [Fact]
+    public void WhenScriptCannotBeToldToPause_ThenTheNextRenderRepeatsIt()
+    {
+        // Arrange
+        var view = RenderView();
+        _script.Failure = new TaskCanceledException();
+        view.Render(parameters => parameters.Add(component => component.IsPaused, true));
+        _script.Failure = null;
+
+        // Act
+        view.Render(parameters => parameters.Add(component => component.IsPaused, true));
+        view.Render(parameters => parameters.Add(component => component.IsPaused, true));
 
         // Assert
         Assert.Equal(["setPaused", "setPaused"], _script.Calls.Where(call => call != "refresh"));

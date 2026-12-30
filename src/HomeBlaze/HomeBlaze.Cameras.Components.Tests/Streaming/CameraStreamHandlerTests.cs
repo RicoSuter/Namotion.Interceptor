@@ -183,28 +183,32 @@ public class CameraStreamHandlerTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WhenVideoCannotBeOpened_ThenTheSocketClosesWithTheReason(bool isStopped)
+    [InlineData(typeof(CameraException))]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(TimeoutException))]
+    [InlineData(typeof(TaskCanceledException))]
+    public async Task WhenVideoCannotBeOpened_ThenTheReasonArrivesBeforeTheSocketCloses(Type exceptionType)
     {
-        // Arrange
-        const string message = "The camera 192.168.1.123:554 cannot be reached.";
-        var video = new TestVideoProvider { Opening = _ => throw (isStopped ? new InvalidOperationException(message) : new CameraException(message)) };
+        // Arrange, with a reason that is too long for a close message
+        const string message = "The camera 192.168.1.123:554 sends H.265, which most browsers cannot play. Please change the video format to H.264 in the app of the camera.";
+        var video = new TestVideoProvider { Opening = _ => throw (Exception)Activator.CreateInstance(exceptionType, message, null)! };
         await using var server = await CameraStreamTestServer.StartAsync(video);
 
         // Act
         using var client = await CameraStreamTestClient.ConnectAsync(server);
-        var (type, _) = await client.ReadAsync();
+        var (type, reason) = await client.ReadAsync();
+        var (nextType, _) = await client.ReadAsync();
 
         // Assert
-        Assert.Equal(WebSocketMessageType.Close, type);
-        Assert.Equal((WebSocketCloseStatus.InternalServerError, message), (client.Socket.CloseStatus, client.Socket.CloseStatusDescription));
+        Assert.Equal((WebSocketMessageType.Text, message), (type, Encoding.UTF8.GetString(reason)));
+        Assert.Equal((WebSocketMessageType.Close, WebSocketCloseStatus.InternalServerError), (nextType, client.Socket.CloseStatus));
         await client.CloseAsync();
+        await server.StopAsync();
         Assert.Empty(server.Problems);
     }
 
     [Fact]
-    public async Task WhenVideoIsNotH264_ThenTheSocketClosesWithTheReasonBeforeTheType()
+    public async Task WhenVideoIsNotH264_ThenTheReasonArrivesBeforeTheSocketCloses()
     {
         // Arrange
         var video = new TestVideoProvider { Codec = "hvc1.1.6.L93.B0" };
@@ -212,51 +216,56 @@ public class CameraStreamHandlerTests
 
         // Act
         using var client = await CameraStreamTestClient.ConnectAsync(server);
-        var (type, _) = await client.ReadAsync();
+        var (type, reason) = await client.ReadAsync();
+        var (nextType, _) = await client.ReadAsync();
 
         // Assert
-        Assert.Equal(WebSocketMessageType.Close, type);
-        Assert.Equal(
-            (WebSocketCloseStatus.InvalidMessageType, "Only H.264 video can be played."),
-            (client.Socket.CloseStatus, client.Socket.CloseStatusDescription));
+        Assert.Equal((WebSocketMessageType.Text, "Only H.264 video can be played."), (type, Encoding.UTF8.GetString(reason)));
+        Assert.Equal((WebSocketMessageType.Close, WebSocketCloseStatus.InvalidMessageType), (nextType, client.Socket.CloseStatus));
         await client.CloseAsync();
         await server.StopAsync();
         Assert.Equal(0, video.ViewerCount);
         Assert.Empty(server.Problems);
     }
 
-    [Theory]
-    [InlineData("a", "ü", 61)]
-    [InlineData("", "ü", 61)]
-    [InlineData("", "📷", 30)]
-    [InlineData("", "a", 123)]
-    public async Task WhenReasonIsTooLong_ThenItIsCutAtACharacter(string start, string character, int expectedCount)
+    [Fact]
+    public async Task WhenReasonIsVeryLong_ThenItsStartArrives()
     {
         // Arrange
-        var video = new TestVideoProvider { Opening = _ => throw new CameraException(start + string.Concat(Enumerable.Repeat(character, 200))) };
+        var video = new TestVideoProvider { Opening = _ => throw new CameraException(new string('a', 100_000)) };
         await using var server = await CameraStreamTestServer.StartAsync(video);
 
         // Act
         using var client = await CameraStreamTestClient.ConnectAsync(server);
-        await client.ReadAsync();
+        var (_, reason) = await client.ReadAsync();
 
         // Assert
-        Assert.Equal(start + string.Concat(Enumerable.Repeat(character, expectedCount)), client.Socket.CloseStatusDescription);
+        Assert.Equal(new string('a', 300) + "…", Encoding.UTF8.GetString(reason));
     }
 
     [Fact]
-    public async Task WhenReasonHasHalfACharacter_ThenTheSocketStillClosesWithIt()
+    public async Task WhenBrowserLeavesAndTheOpeningThenFails_ThenThatIsNoProblem()
     {
         // Arrange
-        var video = new TestVideoProvider { Opening = _ => throw new CameraException("No video \ud83d") };
+        var opening = new TaskCompletionSource();
+        var video = new TestVideoProvider
+        {
+            Opening = async cancellationToken =>
+            {
+                opening.SetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                throw new TimeoutException("The camera did not answer.");
+            }
+        };
         await using var server = await CameraStreamTestServer.StartAsync(video);
+        using var client = await CameraStreamTestClient.ConnectAsync(server);
+        await opening.Task.WaitAsync(TestTimeouts.Default);
 
         // Act
-        using var client = await CameraStreamTestClient.ConnectAsync(server);
-        await client.ReadAsync();
+        await client.CloseAsync();
 
         // Assert
-        Assert.Equal("No video \ufffd", client.Socket.CloseStatusDescription);
+        await server.StopAsync();
         Assert.Empty(server.Problems);
     }
 

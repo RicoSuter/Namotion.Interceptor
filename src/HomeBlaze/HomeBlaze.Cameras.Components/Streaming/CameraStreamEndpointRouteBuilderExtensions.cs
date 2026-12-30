@@ -14,8 +14,9 @@ public static class CameraStreamEndpointRouteBuilderExtensions
     /// Maps <c>/camera-streams/{path}?resolution=full|low</c>, a WebSocket with the live video of the
     /// <see cref="IVideoStreamProvider"/> at that route path, in full resolution when none is given. The application needs
     /// <c>UseWebSockets</c>. The messages are a text with the MIME type of the video, the header of a fragmented MP4, and
-    /// then a media segment with each picture, with times that start at 0. The socket closes when the video ends, and with
-    /// the reason when it cannot be opened.
+    /// then a media segment with each picture, with times that start at 0. A text that does not start with <c>video/</c>
+    /// is the reason why the video cannot be opened. The socket closes after it, and when the video ends. It closes with the
+    /// status 1003 when the video is not H.264, which no browser can play from here.
     /// </summary>
     /// <remarks>
     /// A request is refused with 400 when it is not for a WebSocket or has another resolution, with 403 when its

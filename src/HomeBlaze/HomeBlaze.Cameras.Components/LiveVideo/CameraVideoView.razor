@@ -95,8 +95,7 @@
 
             if (_script is not null && _isScriptPaused != IsPaused)
             {
-                _isScriptPaused = IsPaused;
-                await _script.InvokeVoidAsync("setPaused", IsPaused);
+                await PauseScriptAsync(_script, IsPaused);
             }
         }
         catch (Exception exception) when (!_isDisposed && exception is JSException or OperationCanceledException)
@@ -141,6 +140,21 @@
         _script = script;
     }
 
+    private async Task PauseScriptAsync(IJSObjectReference script, bool isPaused)
+    {
+        // Set before the call, because the view can render with another value while it runs.
+        _isScriptPaused = isPaused;
+        try
+        {
+            await script.InvokeVoidAsync("setPaused", isPaused);
+        }
+        catch
+        {
+            _isScriptPaused = !isPaused; // So that the next render repeats it.
+            throw;
+        }
+    }
+
     // Looked up each time, because a subject can move to another path.
     private string? GetAddress()
     {
@@ -153,20 +167,14 @@
         return $"camera-streams/{string.Join('/', segments)}?resolution={(Resolution == VideoResolution.Low ? "low" : "full")}";
     }
 
-    // The reason of a closed WebSocket is cut after 123 bytes, and what a user has to do is often at the end.
-    private string? GetError(CameraVideoState state, string? error)
+    private static string? GetError(CameraVideoState state, string? error)
     {
         if (state != CameraVideoState.Error)
         {
             return null;
         }
 
-        if (string.IsNullOrEmpty(error))
-        {
-            return "The connection for live video failed.";
-        }
-
-        return (Source as IMonitoredService)?.StatusMessage is { } message && message.StartsWith(error, StringComparison.Ordinal) ? message : error;
+        return string.IsNullOrEmpty(error) ? "The connection for live video failed." : error;
     }
 
     public async ValueTask DisposeAsync()

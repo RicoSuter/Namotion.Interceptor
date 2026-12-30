@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Net.WebSockets;
 using System.Text;
-using System.Text.Unicode;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Cameras.Abstractions.Video;
 using HomeBlaze.Services;
@@ -17,7 +16,7 @@ namespace HomeBlaze.Cameras.Components.Streaming;
 /// </summary>
 internal sealed class CameraStreamHandler
 {
-    private const int MaximumReasonSize = 123; // Of a close message, RFC 6455
+    private const int MaximumReasonLength = 300;
 
     /// <summary>The time without a message from the browser after which it is asked for a sign of life.</summary>
     public TimeSpan KeepAliveInterval { get; init; } = TimeSpan.FromSeconds(10);
@@ -87,10 +86,9 @@ internal sealed class CameraStreamHandler
         var closed = ReceiveUntilClosedAsync(socket, viewing, receiving.Token);
 
         var status = WebSocketCloseStatus.InternalServerError;
-        string? reason = null;
         try
         {
-            (status, reason) = await PlayAsync(socket, provider, request, viewing);
+            status = await PlayAsync(socket, provider, request, viewing);
         }
         catch (Exception exception) when (exception is OperationCanceledException or WebSocketException)
         {
@@ -100,24 +98,26 @@ internal sealed class CameraStreamHandler
         finally
         {
             receiving.CancelAfter(CloseTimeout);
-            await CloseAsync(socket, status, reason, receiving.Token);
+            await CloseAsync(socket, status, receiving.Token);
             await closed;
         }
     }
 
-    /// <summary>Sends the video until it ends. Returns the status to close with, and the reason when the video cannot be played.</summary>
-    private async Task<(WebSocketCloseStatus Status, string? Reason)> PlayAsync(
-        WebSocket socket, IVideoStreamProvider provider, VideoStreamRequest request, CancellationTokenSource viewing)
+    /// <summary>Sends the video until it ends, or the reason when it cannot be opened or played. Returns the status to close with.</summary>
+    private async Task<WebSocketCloseStatus> PlayAsync(WebSocket socket, IVideoStreamProvider provider, VideoStreamRequest request, CancellationTokenSource viewing)
     {
         IVideoStream video;
         try
         {
             video = await provider.OpenVideoStreamAsync(request, viewing.Token);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception)
         {
-            // The camera cannot be reached, or it is stopped.
-            return (WebSocketCloseStatus.InternalServerError, Shorten(exception.Message));
+            // Whatever a provider throws after the browser left is of no interest.
+            viewing.Token.ThrowIfCancellationRequested();
+            var reason = exception.Message.Length > MaximumReasonLength ? exception.Message[..MaximumReasonLength] + "…" : exception.Message;
+            await SendAsync(socket, Encoding.UTF8.GetBytes(reason), WebSocketMessageType.Text, viewing);
+            return WebSocketCloseStatus.InternalServerError;
         }
 
         await using (video)
@@ -125,8 +125,9 @@ internal sealed class CameraStreamHandler
             var format = video.Format;
             if (!format.Codec.StartsWith("avc1.", StringComparison.Ordinal))
             {
-                // Before the type, which a browser could take. Another attempt is of no use, and this status says so.
-                return (WebSocketCloseStatus.InvalidMessageType, "Only H.264 video can be played.");
+                // Before the type, which a browser could take. Another attempt is of no use, and the status says so.
+                await SendAsync(socket, "Only H.264 video can be played."u8.ToArray(), WebSocketMessageType.Text, viewing);
+                return WebSocketCloseStatus.InvalidMessageType;
             }
 
             await SendAsync(socket, Encoding.ASCII.GetBytes($"video/mp4; codecs=\"{format.Codec}\""), WebSocketMessageType.Text, viewing);
@@ -152,7 +153,7 @@ internal sealed class CameraStreamHandler
                 previous = frame;
             }
 
-            return (WebSocketCloseStatus.NormalClosure, null);
+            return WebSocketCloseStatus.NormalClosure;
         }
     }
 
@@ -188,22 +189,15 @@ internal sealed class CameraStreamHandler
         await viewing.CancelAsync();
     }
 
-    private static async Task CloseAsync(WebSocket socket, WebSocketCloseStatus status, string? reason, CancellationToken cancellationToken)
+    private static async Task CloseAsync(WebSocket socket, WebSocketCloseStatus status, CancellationToken cancellationToken)
     {
         try
         {
-            await socket.CloseOutputAsync(status, reason, cancellationToken);
+            await socket.CloseOutputAsync(status, null, cancellationToken);
         }
         catch (Exception exception) when (exception is OperationCanceledException or WebSocketException)
         {
             // The connection is lost.
         }
-    }
-
-    private static string Shorten(string reason)
-    {
-        Span<byte> buffer = stackalloc byte[MaximumReasonSize];
-        Utf8.FromUtf16(reason, buffer, out _, out var length);
-        return Encoding.UTF8.GetString(buffer[..length]);
     }
 }

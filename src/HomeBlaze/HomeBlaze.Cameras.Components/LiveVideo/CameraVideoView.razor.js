@@ -159,6 +159,7 @@ function openConnection(video, address, onPlaying, onEnd) {
     const keyFrameTimes = []; // Of the key frames that are queued or buffered.
     let socket;
     let buffer;
+    let reason;
     let hasPlayed = false;
     let position = 0;
     let movedAt = performance.now();
@@ -234,6 +235,8 @@ function openConnection(video, address, onPlaying, onEnd) {
 
             queue.push(message.data);
             append();
+        } else if (!message.data.startsWith('video/')) {
+            reason = message.data; // The server closes the connection now, and its status tells the state.
         } else if (MediaSourceType.isTypeSupported(message.data)) {
             buffer = source.addSourceBuffer(message.data);
             on(buffer, 'updateend', append);
@@ -249,7 +252,7 @@ function openConnection(video, address, onPlaying, onEnd) {
         socket.binaryType = 'arraybuffer';
         on(socket, 'message', receive);
 
-        on(socket, 'close', event => end(closeStates[event.code] ?? 'error', event.reason));
+        on(socket, 'close', event => end(closeStates[event.code] ?? 'error', reason));
     };
 
     // Moves the video when it is too far behind, and otherwise lets it catch up.
@@ -266,7 +269,7 @@ function openConnection(video, address, onPlaying, onEnd) {
             video.currentTime = Math.max(start, newest - jumpDelay);
             position = video.currentTime;
         } else {
-            video.playbackRate = delay > catchUpDelay ? 1.1 : 1;
+            video.playbackRate = delay > catchUpDelay ? 1.5 : 1;
         }
     };
 

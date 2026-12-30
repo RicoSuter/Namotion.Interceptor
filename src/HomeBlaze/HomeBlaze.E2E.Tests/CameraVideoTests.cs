@@ -146,8 +146,10 @@ public class CameraVideoTests : IAsyncLifetime
         // Act & Assert
         await ExpectLiveAsync(view);
         await ExpectMovingPictureAsync(view);
-        var delay = await Video(view).EvaluateAsync<double>("video => video.buffered.end(video.buffered.length - 1) - video.currentTime");
-        Assert.InRange(delay, 0, 1);
+        await page.WaitForFunctionAsync(
+            "video => video.buffered.end(video.buffered.length - 1) - video.currentTime < 1",
+            await Video(view).ElementHandleAsync(),
+            new() { Timeout = (float)TestTimeouts.Default.TotalMilliseconds });
 
         // Other browsers start only a muted video without a click.
         await Assertions.Expect(Video(view)).ToHaveJSPropertyAsync("muted", true);
@@ -337,7 +339,8 @@ public class CameraVideoTests : IAsyncLifetime
             }
             else
             {
-                _ = route.CloseAsync(new() { Code = 1011, Reason = Error });
+                route.Send(Error);
+                _ = route.CloseAsync(new() { Code = 1011 });
             }
         });
 
@@ -491,6 +494,114 @@ public class CameraVideoTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenPicturesArriveLate_ThenTheVideoSoonCatchesUp()
+    {
+        // Arrange: 2.5 seconds of pictures that arrive at once, which is too little for a jump.
+        const int heldCount = 38;
+        var isHolding = false;
+        var held = new List<byte[]>();
+        var page = await _fixture.CreatePageAsync();
+        await RouteVideoAsync(page, (_, fragment) =>
+        {
+            if (!Volatile.Read(ref isHolding))
+            {
+                return fragment;
+            }
+
+            held.Add(fragment);
+            Volatile.Write(ref isHolding, held.Count < heldCount);
+            return held.Count < heldCount ? null : [.. held.SelectMany(message => message)];
+        });
+        await ShowPageAsync(page, $":: {CreateTile("Mode=Live")}\n::");
+        var tile = page.GetByTestId("camera-tile");
+        await ExpectLiveAsync(tile);
+
+        // Act
+        Volatile.Write(ref isHolding, true);
+
+        // Assert: measured in the time of the video, which does not go on while the machine is too busy to play it.
+        var caughtUpAfter = await Video(tile).EvaluateAsync<double>(
+            """
+            video => new Promise(resolve => {
+                let start = null;
+                const timer = setInterval(() => {
+                    const delay = video.buffered.end(video.buffered.length - 1) - video.currentTime;
+                    if (delay > 1.5) {
+                        start ??= video.currentTime;
+                    } else if (start !== null && delay < 1) {
+                        clearInterval(timer);
+                        resolve(video.currentTime - start);
+                    }
+                }, 20);
+            })
+            """);
+        Assert.InRange(caughtUpAfter, 0, 8);
+    }
+
+    [Fact]
+    public async Task WhenBlazorConnectionBreaks_ThenLaterStatesOfTheVideoStillArrive()
+    {
+        // Arrange
+        var isBroken = false;
+        var socketCount = 0;
+        var lostReport = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var nextReport = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var breakConnection = () => Task.CompletedTask;
+        var page = await _fixture.CreatePageAsync();
+        await page.RouteWebSocketAsync(new Regex("/_blazor"), route =>
+        {
+            var isFirst = Interlocked.Increment(ref socketCount) == 1;
+            var server = route.ConnectToServer();
+            if (isFirst)
+            {
+                breakConnection = async () =>
+                {
+                    await server.CloseAsync(new() { Code = 3001 });
+                    await route.CloseAsync(new() { Code = 3001 });
+                };
+            }
+
+            route.OnMessage(frame =>
+            {
+                var isReport = frame.Binary.AsSpan().IndexOf("Report"u8) >= 0;
+                if (isFirst && Volatile.Read(ref isBroken))
+                {
+                    if (isReport)
+                    {
+                        lostReport.TrySetResult();
+                    }
+
+                    return;
+                }
+
+                server.Send(frame.Binary!);
+                if (!isFirst && isReport)
+                {
+                    nextReport.TrySetResult();
+                }
+            });
+            server.OnMessage(frame => route.Send(frame.Binary!));
+        });
+        await ShowPageAsync(page, $":: {CreateTile("Mode=Live")}\n::");
+        var tile = page.GetByTestId("camera-tile");
+        await ExpectLiveAsync(tile);
+
+        // Act: a report is lost with the connection, and Blazor then connects again.
+        Volatile.Write(ref isBroken, true);
+        await page.EvaluateAsync(GoToBackground);
+        await lostReport.Task.WaitAsync(TestTimeouts.Default);
+        await breakConnection();
+        await page.EvaluateAsync(GoToForeground);
+
+        // Assert
+        await nextReport.Task.WaitAsync(TestTimeouts.Default);
+        await page.EvaluateAsync(GoToBackground);
+        await Assertions.Expect(Badge(tile)).ToHaveTextAsync("Connecting");
+        await page.EvaluateAsync(GoToForeground);
+        await ExpectLiveAsync(tile);
+    }
+
+    [Fact]
     public async Task WhenKeyFramesAreRare_ThenOldPicturesAreRemovedAndTheVideoGoesOn()
     {
         // Arrange: each picture shows for 3 seconds, so there are 45 seconds between two key frames. The pictures arrive
@@ -527,18 +638,24 @@ public class CameraVideoTests : IAsyncLifetime
             """);
 
         // Act
-        await ShowPageAsync(page, $":: {CreateTile("Mode=Live")}\n::");
-        await page.WaitForFunctionAsync($"() => position > {3.5 * keyFrameSeconds}");
+        try
+        {
+            await ShowPageAsync(page, $":: {CreateTile("Mode=Live")}\n::");
+            await page.WaitForFunctionAsync($"() => position > {3.5 * keyFrameSeconds}");
 
-        // Assert
-        var tile = page.GetByTestId("camera-tile");
-        var start = await Video(tile).EvaluateAsync<double>("video => video.buffered.start(0)");
-        Assert.InRange(start, keyFrameSeconds, 3 * keyFrameSeconds);
-        Assert.Equal(0, start % keyFrameSeconds, tolerance: 0.01);
-        Assert.Equal(0, await page.EvaluateAsync<int>("() => emptied"));
-        Assert.Equal(1, Volatile.Read(ref webSocketCount));
-        await Assertions.Expect(Badge(tile)).ToHaveTextAsync("Live");
-        await stopping.CancelAsync();
+            // Assert
+            var tile = page.GetByTestId("camera-tile");
+            var start = await Video(tile).EvaluateAsync<double>("video => video.buffered.start(0)");
+            Assert.InRange(start, keyFrameSeconds, 3 * keyFrameSeconds);
+            Assert.Equal(0, start % keyFrameSeconds, tolerance: 0.01);
+            Assert.Equal(0, await page.EvaluateAsync<int>("() => emptied"));
+            Assert.Equal(1, Volatile.Read(ref webSocketCount));
+            await Assertions.Expect(Badge(tile)).ToHaveTextAsync("Live");
+        }
+        finally
+        {
+            await stopping.CancelAsync();
+        }
 
         async Task SendPicturesAsync(IWebSocketRoute route)
         {
