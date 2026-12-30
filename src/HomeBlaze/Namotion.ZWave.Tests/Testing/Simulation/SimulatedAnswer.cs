@@ -1,7 +1,7 @@
 namespace Namotion.ZWave.Tests.Testing.Simulation;
 
 /// <summary>How the simulated controller answers a request of a function.</summary>
-internal enum SimulatedAnswer
+public enum SimulatedAnswer
 {
     /// <summary>With the response the function defines.</summary>
     Answer,

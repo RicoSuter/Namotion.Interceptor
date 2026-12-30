@@ -109,7 +109,7 @@ public class ZWaveLinkDiagnosticsTests
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(3), SimulatedNodes.BinarySwitch(20));
         simulator.PriorityRoutes[20] = [20, 0x01, 3, 0x00, 0x00, 0x00, 0x03];
-        simulator.Neighbors[20] = [3];
+        simulator.RoutingInfoResponses[20] = SimulatedController.ToBitmask(3);
         var host = ZWaveTestHost.Create(simulator);
         var hub = host.Hub!;
         await using var running = await ZWaveTestHost.StartAsync(hub);
@@ -385,17 +385,19 @@ public class ZWaveLinkDiagnosticsTests
     }
 
     [Fact]
-    public void WhenAHopFailed_ThenItIsDescribedByTheNamesOfItsNodes()
+    public void WhenARouteHasANamedAndAHiddenRepeaterAndAFailedHop_ThenTheyAreNamedUntilNoHopFailed()
     {
         // Arrange
         var link = new ZWaveLinkDiagnostics(CreateHubWithANamedAndAHiddenNode());
 
         // Act
-        link.Bind(CreateStatistics(route: new ZWaveRoute([3, 7], ZWaveRouteSpeed.Speed40K), lastFailedHop: (3, 7)));
+        link.Bind(CreateStatistics(route: new ZWaveRoute([3, 7], ZWaveRouteSpeed.Speed40K), neighbors: [1, 3, 7, 9, 20], lastFailedHop: (3, 7)));
         var failed = link.FailedHop;
-        link.Apply(CreateStatistics(route: new ZWaveRoute([3, 7], ZWaveRouteSpeed.Speed40K)));
+        link.Apply(CreateStatistics(route: new ZWaveRoute([3, 7], ZWaveRouteSpeed.Speed40K), neighbors: [1, 3, 7, 9, 20]));
 
         // Assert
+        Assert.Equal("via Hallway Plug (3), Node 7 (hidden)", link.Route);
+        Assert.Equal("Controller, Hallway Plug (3), Node 7 (hidden), Node 9 (not in network), Node 20", link.Neighbors);
         Assert.Equal("between Hallway Plug (3) and Node 7 (hidden)", failed);
         Assert.Null(link.FailedHop);
     }
@@ -449,20 +451,6 @@ public class ZWaveLinkDiagnosticsTests
         Assert.Equal([3], Assert.IsType<int[]>(link.RepeaterNodeIds));
         Assert.Equal("40 kbit/s", link.RouteSpeed);
         Assert.Equal("between Node 3 (not in network) and Node 7 (not in network)", link.FailedHop);
-    }
-
-    [Fact]
-    public void WhenARouteHasANamedAndAHiddenRepeater_ThenTheRouteAndTheNeighborsNameThem()
-    {
-        // Arrange
-        var link = new ZWaveLinkDiagnostics(CreateHubWithANamedAndAHiddenNode());
-
-        // Act
-        link.Bind(CreateStatistics(route: new ZWaveRoute([3, 7], null), neighbors: [1, 3, 7, 9, 20]));
-
-        // Assert
-        Assert.Equal("via Hallway Plug (3), Node 7 (hidden)", link.Route);
-        Assert.Equal("Controller, Hallway Plug (3), Node 7 (hidden), Node 9 (not in network), Node 20", link.Neighbors);
     }
 
     [Theory]
@@ -579,37 +567,6 @@ public class ZWaveLinkDiagnosticsTests
     }
 
     [Fact]
-    public async Task WhenTheHubReadsAllLinkDiagnostics_ThenEveryDeviceIsReadOneAfterAnother()
-    {
-        // Arrange
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(21));
-        var hub = ZWaveTestHost.CreateHub(simulator);
-        await using var running = await ZWaveTestHost.StartAsync(hub);
-        await WaitForSwitchAsync(hub, 21, 0);
-        await WaitForConnectReadsAsync(hub);
-        var framesBefore = simulator.Stick.ReceivedDataFrames.Count;
-        simulator.PriorityRoutes[20] = [20, 0x01, 21, 0x00, 0x00, 0x00, 0x03];
-        simulator.PriorityRoutes[21] = [21, 0x01, 20, 0x00, 0x00, 0x00, 0x03];
-        // Takes effect only at the reconnect, so the current connection is still read.
-        hub.ReadLinkDiagnostics = false;
-        var isEnabled = hub.ReadAllLinkDiagnostics_IsEnabled;
-
-        // Act
-        await hub.ReadAllLinkDiagnosticsAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        Assert.True(isEnabled);
-        Assert.Equal(
-            [(FunctionId.GetPriorityRoute, (byte)20), (FunctionId.GetRoutingInfo, (byte)20), (FunctionId.GetPriorityRoute, (byte)21), (FunctionId.GetRoutingInfo, (byte)21)],
-            simulator.Stick.ReceivedDataFrames.Skip(framesBefore)
-                .Where(frame => frame.Function is FunctionId.GetPriorityRoute or FunctionId.GetRoutingInfo)
-                .Select(frame => (frame.Function, frame.Payload[0])));
-        await AsyncTestHelpers.WaitUntilAsync(
-            () => hub.Devices[20].Link!.Route == $"via {hub.Devices[21].Title}" && hub.Devices[21].Link!.Route == $"via {hub.Devices[20].Title}",
-            () => $"{hub.Devices[20].Link!.Route} {hub.Devices[21].Link!.Route}");
-    }
-
-    [Fact]
     public async Task WhenTheHubReadsAllLinkDiagnostics_ThenTheReadsOfAllDevicesAreRequestedBeforeTheFirstEnds()
     {
         // Arrange
@@ -625,6 +582,9 @@ public class ZWaveLinkDiagnosticsTests
         await AsyncTestHelpers.WaitUntilAsync(() => hub.Controller!.Nodes[22].LinkStatistics is { Neighbors: not null });
         var framesBefore = simulator.Stick.ReceivedDataFrames.Count;
         simulator.PriorityRouteAnswer = SimulatedAnswer.Silent;
+        // Takes effect only at the reconnect, so the current connection is still read.
+        hub.ReadLinkDiagnostics = false;
+        var isEnabled = hub.ReadAllLinkDiagnostics_IsEnabled;
 
         // Act
         var readAll = hub.ReadAllLinkDiagnosticsAsync(CancellationToken.None);
@@ -639,6 +599,7 @@ public class ZWaveLinkDiagnosticsTests
         await hiddenNodeRead.WaitAsync(TestTimeouts.Default);
 
         // Assert
+        Assert.True(isEnabled);
         Assert.True(hasRead);
         Assert.Equal(
             [(FunctionId.GetPriorityRoute, (byte)20), (FunctionId.GetRoutingInfo, (byte)20), (FunctionId.GetRoutingInfo, (byte)21), (FunctionId.GetRoutingInfo, (byte)22)],

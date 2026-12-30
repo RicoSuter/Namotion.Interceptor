@@ -94,10 +94,10 @@ internal sealed class SimulatedController : IZWaveTransport
     /// </summary>
     public ConcurrentDictionary<byte, byte[]> PriorityRoutes { get; } = new();
 
-    /// <summary>The neighbors by node ID that replace the default for GetRoutingInfo: every node of the node list but the asked one.</summary>
-    public ConcurrentDictionary<byte, byte[]> Neighbors { get; } = new();
-
-    /// <summary>GetRoutingInfo responses by node ID that replace the node bitmask built from <see cref="Neighbors"/>.</summary>
+    /// <summary>
+    /// GetRoutingInfo responses by node ID that replace the default: the node bitmask of every node of the node list but the
+    /// asked one.
+    /// </summary>
     public ConcurrentDictionary<byte, byte[]> RoutingInfoResponses { get; } = new();
 
     /// <summary>How the controller answers GetPriorityRoute.</summary>
@@ -324,23 +324,14 @@ internal sealed class SimulatedController : IZWaveTransport
             return response;
         }
 
-        byte[] neighbors;
-        if (!Neighbors.TryGetValue(nodeId, out var configured))
+        lock (_lock)
         {
-            lock (_lock)
-            {
-                neighbors = _networkNodeIds.Where(id => id != nodeId).ToArray();
-            }
+            return ToBitmask(_networkNodeIds.Where(id => id != nodeId).ToArray());
         }
-        else
-        {
-            neighbors = configured;
-        }
-
-        return ToBitmask(neighbors);
     }
 
-    private static byte[] ToBitmask(IEnumerable<byte> nodeIds)
+    /// <summary>The 29-byte node bitmask with the bits of the given node IDs set.</summary>
+    internal static byte[] ToBitmask(params byte[] nodeIds)
     {
         var nodeBitmask = new byte[29];
         foreach (var nodeId in nodeIds)
@@ -361,7 +352,7 @@ internal sealed class SimulatedController : IZWaveTransport
         byte[] nodeBitmask;
         lock (_lock)
         {
-            nodeBitmask = ToBitmask(_networkNodeIds);
+            nodeBitmask = ToBitmask([.. _networkNodeIds]);
         }
 
         return [0x05, 0x08, 29, .. nodeBitmask, 0x05, 0x00];

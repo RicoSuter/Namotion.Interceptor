@@ -17,7 +17,7 @@ public class LinkDiagnosticsReaderTests
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5), SimulatedNodes.BinarySwitch(7));
         simulator.PriorityRoutes[5] = [5, 0x02, 2, 0x00, 7, 0x00, 0x02];
         simulator.PriorityRoutes[7] = [7, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
-        simulator.Neighbors[7] = [5];
+        simulator.RoutingInfoResponses[7] = SimulatedController.ToBitmask(5);
 
         // Act
         await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
@@ -126,25 +126,6 @@ public class LinkDiagnosticsReaderTests
     }
 
     [Fact]
-    public async Task WhenGetPriorityRouteAnswersSomethingInvalid_ThenItIsNotSentAgainAndLoggedOnce()
-    {
-        // Arrange
-        var logger = new RecordingLogger();
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5));
-        simulator.PriorityRoutes[2] = [0xFF];
-        // Act
-        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[5].LinkStatistics is { Neighbors: not null });
-        await controller.Nodes[5].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        Assert.Equal([(FunctionId.GetPriorityRoute, (byte)2)], DiagnosticFrames(simulator).Where(frame => frame.Function == FunctionId.GetPriorityRoute));
-        Assert.Equal(3, DiagnosticFrames(simulator).Count(frame => frame.Function == FunctionId.GetRoutingInfo));
-        Assert.Null(controller.Nodes[2].LinkStatistics!.Value.Route);
-        Assert.Single(DiagnosticLogs(logger, FunctionId.GetPriorityRoute));
-    }
-
-    [Fact]
     public async Task WhenBothFunctionsAnswerSomethingInvalid_ThenReadLinkDiagnosticsReturnsFalseAndANodeReadBeforeKeepsItsValues()
     {
         // Arrange
@@ -165,96 +146,63 @@ public class LinkDiagnosticsReaderTests
         Assert.NotNull(controller.Nodes[2].LinkStatistics!.Value.Route);
     }
 
-    [Fact]
-    public async Task WhenGetPriorityRouteIsRefused_ThenItIsDisabledAndLoggedOnceAndTheNeighborsAreStillRead()
+    [Theory]
+    // An Answer row answers node 2 with something invalid.
+    [InlineData(FunctionId.GetPriorityRoute, SimulatedAnswer.Answer)]
+    [InlineData(FunctionId.GetPriorityRoute, SimulatedAnswer.Refused)]
+    [InlineData(FunctionId.GetPriorityRoute, SimulatedAnswer.Silent)]
+    [InlineData(FunctionId.GetRoutingInfo, SimulatedAnswer.Answer)]
+    [InlineData(FunctionId.GetRoutingInfo, SimulatedAnswer.Refused)]
+    [InlineData(FunctionId.GetRoutingInfo, SimulatedAnswer.Silent)]
+    public async Task WhenAFunctionFails_ThenItIsDisabledAndLoggedOnceAndTheOtherIsStillRead(byte function, SimulatedAnswer answer)
     {
         // Arrange
-        var logger = new RecordingLogger();
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5)) { PriorityRouteAnswer = SimulatedAnswer.Refused };
-
-        // Act
-        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
-        await simulator.PassRetransmissionsAsync();
-        await WaitForConnectReadsAsync(controller);
-        await controller.Nodes[5].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        var routeFrames = DiagnosticFrames(simulator).Where(frame => frame.Function == FunctionId.GetPriorityRoute).ToArray();
-        Assert.Equal(new ZWaveControllerOptions().MaximumSendAttempts, routeFrames.Length);
-        Assert.All(routeFrames, frame => Assert.Equal(2, frame.NodeId));
-        Assert.Equal(3, DiagnosticFrames(simulator).Count(frame => frame.Function == FunctionId.GetRoutingInfo));
-        Assert.Null(controller.Nodes[2].LinkStatistics!.Value.Route);
-        Assert.Single(DiagnosticLogs(logger, FunctionId.GetPriorityRoute));
-    }
-
-    [Fact]
-    public async Task WhenGetRoutingInfoIsRefused_ThenItIsDisabledAndLoggedOnceAndTheRoutesAreStillRead()
-    {
-        // Arrange
-        var logger = new RecordingLogger();
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5)) { RoutingInfoAnswer = SimulatedAnswer.Refused };
-        simulator.PriorityRoutes[5] = [5, 0x01, 2, 0x00, 0x00, 0x00, 0x03];
-
-        // Act
-        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
-        await simulator.PassRetransmissionsAsync();
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[5].LinkStatistics is { Route: not null });
-        await controller.Nodes[5].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        var neighborFrames = DiagnosticFrames(simulator).Where(frame => frame.Function == FunctionId.GetRoutingInfo).ToArray();
-        Assert.Equal(new ZWaveControllerOptions().MaximumSendAttempts, neighborFrames.Length);
-        Assert.All(neighborFrames, frame => Assert.Equal(2, frame.NodeId));
-        Assert.Equal(3, DiagnosticFrames(simulator).Count(frame => frame.Function == FunctionId.GetPriorityRoute));
-        Assert.Equal<byte>([2], controller.Nodes[5].LinkStatistics!.Value.Route!.Repeaters);
-        Assert.Null(controller.Nodes[2].LinkStatistics!.Value.Neighbors);
-        Assert.Single(DiagnosticLogs(logger, FunctionId.GetRoutingInfo));
-    }
-
-    [Fact]
-    public async Task WhenGetRoutingInfoAnswersSomethingInvalid_ThenItIsNotSentAgainAndLoggedOnceAndTheRoutesAreStillRead()
-    {
-        // Arrange
+        var isRouteFailing = function == FunctionId.GetPriorityRoute;
         var logger = new RecordingLogger();
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5));
-        // A node bitmask is 29 bytes long.
-        simulator.RoutingInfoResponses[2] = new byte[28];
-        simulator.PriorityRoutes[5] = [5, 0x01, 2, 0x00, 0x00, 0x00, 0x03];
+        if (isRouteFailing)
+        {
+            simulator.PriorityRouteAnswer = answer;
+        }
+        else
+        {
+            simulator.RoutingInfoAnswer = answer;
+        }
+
+        if (answer == SimulatedAnswer.Answer)
+        {
+            // A route is 7 bytes long and a node bitmask 29.
+            var responses = isRouteFailing ? simulator.PriorityRoutes : simulator.RoutingInfoResponses;
+            responses[2] = isRouteFailing ? [0xFF] : new byte[28];
+        }
 
         // Act
         await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[5].LinkStatistics is { Route: not null });
+        if (answer == SimulatedAnswer.Refused)
+        {
+            await simulator.PassRetransmissionsAsync();
+        }
+        else if (answer == SimulatedAnswer.Silent)
+        {
+            await AsyncTestHelpers.WaitUntilAsync(() =>
+                DiagnosticFrames(simulator).Contains((function, (byte)2)) &&
+                simulator.Time.CountActiveTimers(SerialApiDriver.DiagnosticResponseTimeout) == 1);
+            simulator.Time.Advance(SerialApiDriver.DiagnosticResponseTimeout);
+        }
+
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[5].LinkStatistics is { LastReadTime: not null } statistics &&
+            (isRouteFailing ? statistics.Neighbors is not null : statistics.Route is not null));
         await controller.Nodes[5].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
 
         // Assert
-        Assert.Equal([(FunctionId.GetRoutingInfo, (byte)2)], DiagnosticFrames(simulator).Where(frame => frame.Function == FunctionId.GetRoutingInfo));
-        Assert.Equal(3, DiagnosticFrames(simulator).Count(frame => frame.Function == FunctionId.GetPriorityRoute));
-        Assert.Equal<byte>([2], controller.Nodes[5].LinkStatistics!.Value.Route!.Repeaters);
-        Assert.Null(controller.Nodes[2].LinkStatistics!.Value.Neighbors);
-        Assert.Null(controller.Nodes[5].LinkStatistics!.Value.Neighbors);
-        Assert.Single(DiagnosticLogs(logger, FunctionId.GetRoutingInfo));
-    }
-
-    [Fact]
-    public async Task WhenGetRoutingInfoIsNotAnswered_ThenItIsDisabledAndLoggedOnceAndTheRoutesAreStillRead()
-    {
-        // Arrange
-        var logger = new RecordingLogger();
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5)) { RoutingInfoAnswer = SimulatedAnswer.Silent };
-        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
-        await AsyncTestHelpers.WaitUntilAsync(() =>
-            DiagnosticFrames(simulator).Contains((FunctionId.GetRoutingInfo, (byte)2)) &&
-            simulator.Time.CountActiveTimers(SerialApiDriver.DiagnosticResponseTimeout) == 1);
-
-        // Act
-        simulator.Time.Advance(SerialApiDriver.DiagnosticResponseTimeout);
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[5].LinkStatistics is { LastReadTime: not null });
-
-        // Assert
-        Assert.Equal([(FunctionId.GetRoutingInfo, (byte)2)], DiagnosticFrames(simulator).Where(frame => frame.Function == FunctionId.GetRoutingInfo));
-        Assert.Null(controller.Nodes[2].LinkStatistics!.Value.Neighbors);
-        Assert.NotNull(controller.Nodes[2].LinkStatistics!.Value.Route);
-        Assert.Single(DiagnosticLogs(logger, FunctionId.GetRoutingInfo));
+        var failingFrames = DiagnosticFrames(simulator).Where(frame => frame.Function == function).ToArray();
+        Assert.Equal(answer == SimulatedAnswer.Refused ? new ZWaveControllerOptions().MaximumSendAttempts : 1, failingFrames.Length);
+        Assert.All(failingFrames, frame => Assert.Equal(2, frame.NodeId));
+        Assert.Equal(3, DiagnosticFrames(simulator).Count(frame => frame.Function != function));
+        var node2 = controller.Nodes[2].LinkStatistics!.Value;
+        Assert.Equal(isRouteFailing, node2.Route is null);
+        Assert.Equal(!isRouteFailing, node2.Neighbors is null);
+        Assert.Single(DiagnosticLogs(logger, function));
     }
 
     [Fact]
@@ -352,7 +300,7 @@ public class LinkDiagnosticsReaderTests
         await WaitForConnectReadsAsync(controller);
         var node = controller.Nodes[2];
         simulator.PriorityRouteAnswer = SimulatedAnswer.Silent;
-        simulator.Neighbors[2] = [5];
+        simulator.RoutingInfoResponses[2] = SimulatedController.ToBitmask(5);
         using var cancellation = new CancellationTokenSource();
         var read = node.ReadLinkDiagnosticsAsync(cancellation.Token);
         await AsyncTestHelpers.WaitUntilAsync(() =>
@@ -409,8 +357,10 @@ public class LinkDiagnosticsReaderTests
         Assert.Equal(2, frames.Count(frame => frame == (FunctionId.GetPriorityRoute, 30)));
     }
 
-    [Fact]
-    public async Task WhenTheControllerHasTransmitReports_ThenARetryReadsNoRouteAndTheRouteComesFromTheReport()
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public async Task WhenAnAttemptFailsOnAControllerWithTransmitReports_ThenTheRouteIsReadAgainOnlyWithoutAReadableReport(bool isReportTooShort, int expectedRouteReads)
     {
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(30))
@@ -419,29 +369,12 @@ public class LinkDiagnosticsReaderTests
         };
         await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
         await WaitForConnectReadsAsync(controller);
-        simulator.Nodes[20].MissedAcknowledgements = 1;
-
-        // Act
-        await controller.Nodes[20].Endpoints[0].SendAsync(new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.On }).WaitAsync(TestTimeouts.Default);
-        await controller.Nodes[30].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        Assert.Equal(1, DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 20)));
-        Assert.Equal(new ZWaveRoute([30], ZWaveRouteSpeed.Speed100K), controller.Nodes[20].LinkStatistics!.Value.Route);
-    }
-
-    [Fact]
-    public async Task WhenTheFailedAttemptOfAControllerWithTransmitReportsHasNoReport_ThenTheRouteIsReadAfterTheCommand()
-    {
-        // Arrange
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(30))
+        if (isReportTooShort)
         {
-            TransmitReport = SimulatedController.CreateTransmitReport(unchecked((byte)-60), 30)
-        };
-        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
-        await WaitForConnectReadsAsync(controller);
-        // The controller enabled the transmit report, but its callbacks carry one too short to read.
-        simulator.TransmitReport = [0x00, 0x02];
+            // The controller enabled the transmit report, but its callbacks carry one too short to read.
+            simulator.TransmitReport = [0x00, 0x02];
+        }
+
         simulator.Nodes[20].MissedAcknowledgements = 1;
 
         // Act
@@ -450,8 +383,15 @@ public class LinkDiagnosticsReaderTests
 
         // Assert
         var frames = Frames(simulator);
-        Assert.Equal(2, frames.Count(frame => frame == (FunctionId.GetPriorityRoute, 20)));
-        Assert.True(frames.LastIndexOf((FunctionId.SendData, 20)) < frames.LastIndexOf((FunctionId.GetPriorityRoute, 20)));
+        Assert.Equal(expectedRouteReads, frames.Count(frame => frame == (FunctionId.GetPriorityRoute, 20)));
+        if (isReportTooShort)
+        {
+            Assert.True(frames.LastIndexOf((FunctionId.SendData, 20)) < frames.LastIndexOf((FunctionId.GetPriorityRoute, 20)));
+        }
+        else
+        {
+            Assert.Equal(new ZWaveRoute([30], ZWaveRouteSpeed.Speed100K), controller.Nodes[20].LinkStatistics!.Value.Route);
+        }
     }
 
     [Fact]
