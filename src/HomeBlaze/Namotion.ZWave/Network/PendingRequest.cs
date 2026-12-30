@@ -46,10 +46,11 @@ internal sealed class PendingRequest
     public long Sequence { get; set; }
 
     /// <summary>
-    /// Whether a transmission attempt of the request failed and was counted in the link statistics; set on the dispatch loop
-    /// by the work item that the sender awaits.
+    /// Whether a transmission attempt of the request failed, was counted in the link statistics and had no transmit report,
+    /// so that the node's route is read once the request completes; set on the dispatch loop by the work item that the
+    /// sender awaits.
     /// </summary>
-    public bool HasCountedTransmitFailure { get; set; }
+    public bool ReadsRouteAfterCompletion { get; set; }
 
     /// <summary>Whether a Get whose report does not arrive in time completes with null instead of failing.</summary>
     public bool ReturnsNullOnTimeout { get; init; }

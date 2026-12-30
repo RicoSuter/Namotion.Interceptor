@@ -353,7 +353,7 @@ internal sealed class NodeSendQueue
     private void RequestRouteAfterFailure(PendingRequest request)
     {
         // A failure is counted only when the node has link statistics, so the reader exists.
-        if (request.HasCountedTransmitFailure && !_network.Info.HasTransmitReports)
+        if (request.ReadsRouteAfterCompletion)
         {
             _network.Controller.LinkDiagnostics!.RequestRoute(_node);
         }
@@ -503,6 +503,15 @@ internal sealed class NodeSendQueue
             return true;
         }
 
+        // Awaited, while FrameHandler.PostTransmitted posts: the next attempt depends on whether the node was asleep, and
+        // the request reads ReadsRouteAfterCompletion when it completes.
+        return await ApplyTransmitFailureOnDispatchLoopAsync(result, before, request, appliesNoAck, mayMissWhileAsleep, isLastAttempt).ConfigureAwait(false);
+    }
+
+    // A method of its own, so that the closure is allocated only when the failed attempt is applied.
+    private async Task<bool> ApplyTransmitFailureOnDispatchLoopAsync(
+        SendDataResult result, NodeState before, PendingRequest request, bool appliesNoAck, bool mayMissWhileAsleep, bool isLastAttempt)
+    {
         var wasAsleep = false;
         await UpdateStatusAsync(() =>
         {
@@ -516,13 +525,18 @@ internal sealed class NodeSendQueue
         return !wasAsleep;
     }
 
-    // On the dispatch loop: counts a failed attempt, on the last one also the command failure.
+    // On the dispatch loop: counts a failed attempt, on the last one also the command failure. An attempt without a transmit
+    // report, also from a controller that enabled them but sent one too short to read, reads the route after the request.
     private void OnTransmitFailed(PendingRequest request, SendDataResult result, bool isCommandFailure)
     {
         if (_node.Link is { } link)
         {
             link.OnTransmitted(result);
-            request.HasCountedTransmitFailure = true;
+            if (result.Report is null)
+            {
+                request.ReadsRouteAfterCompletion = true;
+            }
+
             if (isCommandFailure)
             {
                 link.OnCommandFailed();

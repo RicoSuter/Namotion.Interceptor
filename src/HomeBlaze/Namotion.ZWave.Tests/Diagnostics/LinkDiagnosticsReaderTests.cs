@@ -403,6 +403,31 @@ public class LinkDiagnosticsReaderTests
     }
 
     [Fact]
+    public async Task WhenTheFailedAttemptOfAControllerWithTransmitReportsHasNoReport_ThenTheRouteIsReadAfterTheCommand()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(30))
+        {
+            TransmitReport = SimulatedController.CreateTransmitReport(unchecked((byte)-60), 30)
+        };
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        await WaitForConnectReadsAsync(controller);
+        // The controller enabled the transmit report, but its callbacks carry one too short to read.
+        simulator.TransmitReport = [0x00, 0x02];
+        simulator.Nodes[20].MissedAcknowledgements = 1;
+
+        // Act
+        await controller.Nodes[20].Endpoints[0].SendAsync(new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.On }).WaitAsync(TestTimeouts.Default);
+        await controller.Nodes[30].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(controller.Network.Info.HasTransmitReports);
+        var frames = Frames(simulator);
+        Assert.Equal(2, frames.Count(frame => frame == (FunctionId.GetPriorityRoute, 20)));
+        Assert.True(frames.LastIndexOf((FunctionId.SendData, 20)) < frames.LastIndexOf((FunctionId.GetPriorityRoute, 20)));
+    }
+
+    [Fact]
     public async Task WhenNetworkManagementIsNotStoppedOnConnect_ThenTransmitReportsAreNotEnabledAndTheRouteIsStillRead()
     {
         // Arrange
