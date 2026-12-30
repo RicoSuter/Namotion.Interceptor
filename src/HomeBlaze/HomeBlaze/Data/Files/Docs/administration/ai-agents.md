@@ -302,7 +302,7 @@ State properties, in the property panel: `Status`, `StatusMessage`, `IsBusy`, `L
 
 A background run starts when the **poll interval** elapses, when a **watched value changes**, or on **Run now**.
 
-- A watched change is any change of a `[State]` property at or below a watch path, matched by whole path segments. `/` watches the whole graph.
+- A watched change is any change of a `[State]` property at or below a watch path, matched by whole path segments. `/` watches the whole graph. A [CalculatedValue](widgets/calculated-value.md) of a page reports no changes, so watch the properties it uses or a [virtual subject](virtual-subjects.md).
 - Changes are collected for 100 milliseconds before they request a run. Properties of agents and LLM providers never trigger one, so agents cannot keep starting each other, and an agent whose watch path covers its provider is not started again by the token counters of its own turns.
 - Runs never overlap, also not with chat turns. Requests during a run combine into one follow-up run.
 - Automatic runs wait until `MinRunInterval` has passed since the previous run started, so a value that keeps changing starts at most one run per interval.
@@ -401,7 +401,7 @@ Only methods marked `[Query]` or `[Operation]` are visible to the tools, includi
 
 Pages and documents, such as these docs under `/Docs`, are the main context about an installation. The preamble, the tool descriptions and the external MCP server's instructions point to them.
 
-- `ReadEvaluatedContent` of a page, through `invoke_query`, returns the text with every `{{ path }}` replaced by its value. With `includeSourcePaths` true, each value is followed by its property path, such as `21.5 (/Devices/Kitchen/Temperature)`.
+- `ReadEvaluatedContent` of a page, through `invoke_query`, returns the text with every `{{ path }}` replaced by its value. With `includeSourcePaths` true, each value is followed by its property path, such as `21.5 (/Devices/Kitchen/Temperature)`. The value of a [CalculatedValue](widgets/calculated-value.md) has no path, because only its page can read it.
 - `ReadRawContent` returns the source with the expressions unevaluated. `search_markdown` searches this view.
 - **Secrets stay hidden**: secret configuration values in blocks show as `***`, and a block that creates no subject, such as an error, hides all its values. Page expressions never show a secret or a page's raw `Content`, and `search_markdown` never matches one. [AI Integration](../architecture/design/ai.md#hidden-values) lists the rules.
 - **Roles apply**: a page expression over a property the agent's roles do not allow to read, or below a branch they hide, renders empty, and `search_markdown` searches only the pages the agent may read and run `ReadRawContent` of, see [Page Expressions](authorization.md#page-expressions).

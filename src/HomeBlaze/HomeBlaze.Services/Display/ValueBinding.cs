@@ -9,7 +9,7 @@ namespace HomeBlaze.Services.Display;
 /// <summary>
 /// What a value map and the expressions of its cases see of a value: the value with the property it was read from, as the
 /// variable <c>value</c>, and its subject, as the variable <c>subject</c>. A property that holds a subject binds that
-/// subject and no value; any other property, also one of an <see cref="ICalculatedValue"/>, binds its value and its owner.
+/// subject and no value; any other property binds its value and its owner.
 /// </summary>
 /// <param name="property">The property the value was read from, or null.</param>
 /// <param name="value">The value, or null when it is missing or the binding has a subject only.</param>
@@ -32,16 +32,11 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
     /// Binds the value of a property as the viewer is shown it, see <see cref="IUserPermissions.GetValue"/>, or the subject
     /// it references. Whether the viewer may read the property is checked by the caller.
     /// </summary>
-    public static ValueBinding FromProperty(RegisteredSubjectProperty property, IUserPermissions permissions)
-    {
-        var value = permissions.GetValue(property);
-        return ReferencesSubject(property)
-            ? new ValueBinding(property, null, value as IInterceptorSubject)
-            : new ValueBinding(property, value, property.Subject);
-    }
+    public static ValueBinding FromProperty(RegisteredSubjectProperty property, IUserPermissions permissions) =>
+        FromValue(property, permissions.GetValue(property));
 
     /// <summary>
-    /// Binds the path of a widget: the value of the property it ends at, or the subject it leads to when it ends at no
+    /// Binds the path of a widget for its render: the value of the property it ends at, or the subject it leads to when it ends at no
     /// property, such as the name of a block or an entry of a collection. A path that is null, empty, malformed or leads
     /// nowhere gives an empty binding, and so does a path that ends at a property the viewer may not read, at a property of
     /// a subject the viewer is not shown, or at such a subject.
@@ -55,7 +50,7 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
 
         try
         {
-            if (resolver.ResolveScopedDisplayableProperty(path, PathStyle.Canonical, from, permissions) is { } property)
+            if (resolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, from, permissions) is { } property)
             {
                 // Not resolved as a subject instead, which would follow a reference the viewer may not read.
                 return permissions.CanRead(property) ? FromProperty(property, permissions) : default;
@@ -88,11 +83,12 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
             return new ValueBinding(null, result.IsText ? null : result.Value, null);
         }
 
-        return ReferencesSubject(property)
-            ? new ValueBinding(property, null, result.Value as IInterceptorSubject)
-            : new ValueBinding(property, result.Value, property.Subject);
+        return FromValue(property, result.Value);
     }
 
-    private static bool ReferencesSubject(RegisteredSubjectProperty property) =>
-        property.IsSubjectReference && property.Subject is not ICalculatedValue;
+    // The type object counts as a reference to a subject, but a property of that type can hold a value of any type as well.
+    private static ValueBinding FromValue(RegisteredSubjectProperty property, object? value) =>
+        property.IsSubjectReference && (property.Type != typeof(object) || value is IInterceptorSubject)
+            ? new ValueBinding(property, null, value as IInterceptorSubject)
+            : new ValueBinding(property, value, property.Subject);
 }

@@ -25,8 +25,13 @@ namespace HomeBlaze.Components;
 [DisplayName("Calculated value")]
 [SubjectIcon("Calculate")]
 [InterceptorSubject]
-public partial class CalculatedValue : IConfigurable, ITitleProvider, ICalculatedValue
+public partial class CalculatedValue : IConfigurable, ITitleProvider
 {
+    // The graph of an evaluation gives the results of the values that it uses. A getter that is read meanwhile was reached in
+    // another way, such as through the property of another subject, and could lead back without end.
+    [ThreadStatic]
+    private static bool _isCalculating;
+
     private readonly SubjectPathResolver _pathResolver;
     private readonly UnattendedReadPermissions _readPermissions;
     private ParsedCalculation? _calculation;
@@ -54,29 +59,29 @@ public partial class CalculatedValue : IConfigurable, ITitleProvider, ICalculate
     /// <summary>
     /// The result, or null while an operand is missing, when <see cref="GetError"/> gives an error, and for a result that is a subject.
     /// </summary>
-    // Declared and not a dynamic property: the registry answers a read of a dynamic derived property during its own evaluation
-    // itself, so that a circle through another subject could not be told from a missing operand.
-    [Derived]
-    public object? Value => Calculate(GetCalculation(), out _);
+    /// <remarks>
+    /// Calculated on each read, and only pages read it, see <see cref="StateMetadata.PublishesChanges"/>. A property of another
+    /// subject must not give it on as its own: it is null while another value is calculated, so that a circle ends.
+    /// </remarks>
+    // Not derived, so that nothing is calculated while no page is open: a render records the sources that the getter reads and
+    // follows them itself.
+    public object? Value => Calculate(GetCalculation());
 
-    /// <summary>The metadata of <see cref="Value"/>, which has the configured unit and turns the history off.</summary>
-    // The position is the one that [State] gives when none is set, which orders the value after the states that have one.
+    /// <summary>The metadata of <see cref="Value"/>, which has the configured unit.</summary>
     [Derived]
     [PropertyAttribute(nameof(Value), KnownAttributes.State)]
-    public StateMetadata Value_State => new() { Unit = Unit, IsHistorized = false, Position = int.MaxValue };
+    public StateMetadata Value_State => new() { Unit = Unit, PublishesChanges = false };
 
     public string? Title => null;
 
     /// <summary>
     /// Gets what is wrong with the expression, such as <c>Expression: expected ')' at position 5</c>, or null. A value that uses
     /// itself through other calculated values gives an error that names the way, also when a part of it is not evaluated right now.
-    /// A way through another subject is an error only while the evaluation takes it.
     /// </summary>
     public string? GetError()
     {
         var calculation = GetCalculation();
-        Calculate(calculation, out var error);
-        if (error is not null)
+        if (FindError(calculation) is { } error)
         {
             return $"{nameof(Expression)}: {error}";
         }
@@ -106,23 +111,36 @@ public partial class CalculatedValue : IConfigurable, ITitleProvider, ICalculate
     }
 
     /// <summary>Evaluates a calculation in the place of this value, such as the one that is being edited.</summary>
-    internal object? Calculate(ParsedCalculation calculation, out string? error)
+    internal object? Calculate(ParsedCalculation calculation)
     {
-        error = calculation.Error;
-        if (calculation.Expression is not { } expression)
+        if (_isCalculating)
         {
             return null;
         }
 
-        var graph = calculation.ValuePaths.IsEmpty ? null : new CalculatedValueGraph(this, calculation);
-        error = graph?.GetError();
-        return error is null ? Evaluate(expression, graph, out _, out error) : null;
+        _isCalculating = true;
+        try
+        {
+            var graph = CreateGraph(calculation);
+            return calculation.Expression is { } expression && graph?.GetError() is null ? Evaluate(expression, graph) : null;
+        }
+        finally
+        {
+            _isCalculating = false;
+        }
     }
 
+    /// <summary>Gets what is wrong with a calculation in the place of this value, or null, without evaluating it.</summary>
+    internal string? FindError(ParsedCalculation calculation) => calculation.Error ?? CreateGraph(calculation)?.GetError();
+
+    private CalculatedValueGraph? CreateGraph(ParsedCalculation calculation) =>
+        calculation.ValuePaths.IsEmpty ? null : new CalculatedValueGraph(this, calculation);
+
     /// <summary>Evaluates an expression as a part of the evaluation that has the graph, null for one that uses no calculated value.</summary>
-    internal object? Evaluate(ParsedExpression expression, CalculatedValueGraph? graph, out int rowLength, out string? error)
+    internal object? Evaluate(ParsedExpression expression, CalculatedValueGraph? graph)
     {
-        var result = CalculatedValueEvaluation.Evaluate(this, expression, graph, _pathResolver, out rowLength, out error);
+        var context = new CalculatedValueContext(_pathResolver, this, graph);
+        var result = expression.EvaluateWithoutPipes(ref context);
         return result.Value is IInterceptorSubject ? null : result.Value;
     }
 

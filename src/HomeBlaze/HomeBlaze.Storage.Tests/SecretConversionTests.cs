@@ -733,7 +733,7 @@ public class SecretConversionTests : StorageTestBase
         WriteFile("Gateway.md", "# Gateway\n\nOld text.\n");
         var storage = await ConnectAsync();
         var page = Assert.IsType<MarkdownFile>(storage.Children["Gateway.md"]);
-        var segment = page.Children.Values.OfType<HtmlSegment>()
+        var segment = page.Children.Items.OfType<HtmlSegment>()
             .Single(candidate => candidate.Start == HtmlSegmentStart.Text && candidate.Html.Contains("Old text."));
 
         // Act

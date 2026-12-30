@@ -18,7 +18,7 @@ public class SubjectPathResolverSecretTests
         var (resolver, root) = CreateResolver();
 
         // Act
-        var property = resolver.ResolveScopedDisplayableProperty("/SecretKey", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+        var property = resolver.ResolveScopedRenderableProperty("/SecretKey", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
         var value = resolver.ResolveScopedValue("/SecretKey", root, FixedPermissions.Unrestricted);
 
         // Assert
@@ -34,7 +34,7 @@ public class SubjectPathResolverSecretTests
         var (resolver, root) = CreateResolver();
 
         // Act
-        var property = resolver.ResolveScopedDisplayableProperty("/PublicConfig", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+        var property = resolver.ResolveScopedRenderableProperty("/PublicConfig", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
         var value = resolver.ResolveScopedValue("PublicConfig", root, FixedPermissions.Unrestricted);
 
         // Assert
@@ -50,7 +50,7 @@ public class SubjectPathResolverSecretTests
         root.RawSource = "Password=s3cr3t";
 
         // Act
-        var property = resolver.ResolveScopedDisplayableProperty("/RawSource", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+        var property = resolver.ResolveScopedRenderableProperty("/RawSource", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
         var scopedValue = resolver.ResolveScopedValue("RawSource", root, FixedPermissions.Unrestricted);
 
         // Assert
@@ -66,7 +66,7 @@ public class SubjectPathResolverSecretTests
         var (resolver, root) = CreateResolver();
 
         // Act
-        var plain = resolver.ResolveScopedDisplayableProperty("/PlainText", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+        var plain = resolver.ResolveScopedRenderableProperty("/PlainText", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
         var derived = resolver.ResolveScopedValue("/DerivedText", root, FixedPermissions.Unrestricted);
 
         // Assert

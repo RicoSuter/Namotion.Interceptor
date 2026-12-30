@@ -187,9 +187,10 @@ internal sealed class MarkdownPageStructureEditor : PageStructureEditor
         }
     }
 
-    // Deleting a block changes the page and the member that holds the subject of the block.
+    // Deleting a block changes the page and the member that holds the subject of the block. Text is only part of the page:
+    // no member holds its segment, which is not in the object graph.
     private bool CanDelete(IInterceptorSubject subject) =>
-        IsAllowedOrRefused(CanChangePage && _permissions.CanAdministerHoldingMembers(subject));
+        IsAllowedOrRefused(CanChangePage && (subject is HtmlSegment || _permissions.CanAdministerHoldingMembers(subject)));
 
     // Checked before a dialog opens, so that nothing is asked for that cannot be saved; RunAsync checks again before the write.
     private bool IsAllowedOrRefused(bool isAllowed)

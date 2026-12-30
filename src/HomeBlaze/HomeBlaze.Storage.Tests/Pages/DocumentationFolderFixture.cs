@@ -103,9 +103,9 @@ public sealed class DocumentationFolderFixture : IDisposable
     /// <summary>Gets the page whose path in the storage is <paramref name="fullPath"/>, for example <c>/administration/widgets/gauge.md</c>.</summary>
     public MarkdownFile FindPage(string fullPath) => Pages.Single(page => page.FullPath == fullPath);
 
-    /// <summary>Gets the subjects of the page at every depth in the order of the page.</summary>
+    /// <summary>Gets the subjects of the page in the graph at every depth in the order of the page.</summary>
     public static List<IInterceptorSubject> FindSubjects(MarkdownFile page) =>
-        PageErrorBoxes.Flatten(page.Children.Values).ToList();
+        PageErrorBoxes.Flatten(page.Children.Items).OfType<IInterceptorSubject>().Where(subject => subject is not HtmlSegment).ToList();
 
     public void Dispose()
     {
