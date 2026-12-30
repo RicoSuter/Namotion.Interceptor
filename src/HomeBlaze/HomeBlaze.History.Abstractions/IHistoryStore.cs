@@ -168,7 +168,7 @@ public readonly record struct HistoryCoverage(DateTimeOffset From, DateTimeOffse
 /// A single history query. A null <see cref="Bucket"/> requests raw samples.
 /// </summary>
 /// <param name="PropertyPath">The path of the property, see <see cref="HistoryPaths"/>.</param>
-/// <param name="From">The start of the range, inclusive.</param>
+/// <param name="From">The start of the range, inclusive. A bucketed query starts at the start of the bucket that contains it.</param>
 /// <param name="To">The end of the range, exclusive.</param>
 public record HistoryQuery(string PropertyPath, DateTimeOffset From, DateTimeOffset To)
 {
@@ -185,7 +185,7 @@ public record HistoryQuery(string PropertyPath, DateTimeOffset From, DateTimeOff
     public string Aggregation { get; init; } = HistoryAggregations.Last;
 
     /// <summary>
-    /// Gets the most points the result may have.
+    /// Gets the most points the result may have. The newest are kept.
     /// </summary>
     public int MaxPoints { get; init; } = 10_000;
 

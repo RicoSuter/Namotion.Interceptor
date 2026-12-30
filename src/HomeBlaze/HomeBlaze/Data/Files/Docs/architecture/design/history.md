@@ -104,7 +104,7 @@ public record HistorySeries(
     ImmutableArray<HistoryCoverage> CoverageRanges);
 ```
 
-Queries require a non-empty path and aggregation, `From < To`, an optional bucket that is either a positive fixed size or a defined calendar unit, and a positive `MaxPoints`. The options are init properties, so a new one does not break compiled plugins. Every entry point validates these invariants and honors cancellation.
+Queries require a non-empty path and aggregation, `From < To`, an optional bucket that is either a positive fixed size or a defined calendar unit, and a positive `MaxPoints`. The options are init properties, so compiled plugins still load when one is added. A compiled store ignores an option it does not know, so an option that changes the result needs a check like `SupportedAggregations`. A store that wraps another one copies the query with `with`, which keeps every option. Every entry point validates these invariants and honors cancellation.
 
 `IsRecording` says whether the coverage of a store can still grow, which is the default. It is false for a finished import and for a store that was started disabled, has failed or has stopped. Whoever needs a complete history up to a time waits only for the stores that record.
 
