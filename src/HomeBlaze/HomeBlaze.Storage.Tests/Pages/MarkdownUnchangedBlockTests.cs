@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
@@ -5,6 +6,7 @@ using HomeBlaze.Storage.Pages;
 using HomeBlaze.Storage.Tests.RecreateOnChange;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Lifecycle;
 using static HomeBlaze.Storage.Tests.Pages.TestTypeNames;
 
@@ -46,6 +48,33 @@ public class MarkdownUnchangedBlockTests
         Assert.Same(inner, page.GetBlockSubject(4));
         Assert.Same(first, scope.TryGetNamedSubject("first"));
         Assert.Same(inner, scope.TryGetNamedSubject("inner"));
+    }
+
+    [Fact]
+    public async Task WhenABlockAndTheOneInsideItAreKeptByAReload_ThenTheTextOfTheEarlierVersionIsCollected()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var kept = $":: {BoardType} Columns=2\n::: Tile Position=1\n:::\n::\n\n";
+        var page = await fixture.AddPageAsync("page.md", $"{kept}First version\n");
+        var board = Assert.IsType<TestBoard>(page.GetBlockSubject(0));
+        var tile = Assert.Single(board.Tiles);
+        var earlierText = GetContentReference(page);
+
+        // Act
+        await fixture.UpdatePageAsync(page, $"{kept}Second version\n");
+
+        // Assert
+        Assert.Same(board, page.GetBlockSubject(0));
+        Assert.Same(tile, Assert.Single(board.Tiles));
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+        {
+            GC.Collect();
+            return !earlierText.IsAlive;
+        });
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static WeakReference GetContentReference(MarkdownFile page) => new(page.Content);
     }
 
     [Fact]
