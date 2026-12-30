@@ -3,7 +3,7 @@ namespace HomeBlaze.Cameras.Abstractions.Video;
 /// <summary>
 /// The format of a video, as a decoder needs it.
 /// </summary>
-public sealed record VideoFormat
+public sealed class VideoFormat
 {
     /// <summary>
     /// The codec with its parameters as in RFC 6381, such as "avc1.4d0032".

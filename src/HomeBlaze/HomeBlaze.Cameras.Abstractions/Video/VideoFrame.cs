@@ -3,7 +3,7 @@ namespace HomeBlaze.Cameras.Abstractions.Video;
 /// <summary>
 /// One encoded picture of a video. It is shared by all viewers.
 /// </summary>
-public sealed record VideoFrame
+public sealed class VideoFrame
 {
     /// <summary>
     /// The units of the codec that make up the picture, such as the slices of H.264, without start codes or lengths.

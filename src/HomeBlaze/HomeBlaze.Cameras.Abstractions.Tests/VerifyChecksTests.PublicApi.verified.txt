@@ -42,7 +42,7 @@ namespace HomeBlaze.Cameras.Abstractions.Video
     {
         System.Threading.Tasks.Task<HomeBlaze.Cameras.Abstractions.Video.IVideoStream> OpenVideoStreamAsync(HomeBlaze.Cameras.Abstractions.Video.VideoStreamRequest request, System.Threading.CancellationToken cancellationToken);
     }
-    public sealed class VideoFormat : System.IEquatable<HomeBlaze.Cameras.Abstractions.Video.VideoFormat>
+    public sealed class VideoFormat
     {
         public VideoFormat() { }
         public required string Codec { get; init; }
@@ -50,7 +50,7 @@ namespace HomeBlaze.Cameras.Abstractions.Video
         public required System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>> ParameterSets { get; init; }
         public required int Width { get; init; }
     }
-    public sealed class VideoFrame : System.IEquatable<HomeBlaze.Cameras.Abstractions.Video.VideoFrame>
+    public sealed class VideoFrame
     {
         public VideoFrame() { }
         public required bool IsKeyFrame { get; init; }
