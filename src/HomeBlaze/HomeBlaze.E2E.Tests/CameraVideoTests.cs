@@ -36,6 +36,25 @@ public class CameraVideoTests : IAsyncLifetime
     private const string LeavePage = "() => Blazor.navigateTo('/pages/Demo/Anchors.md')";
     private const string ReturnToPage = $"() => Blazor.navigateTo('/pages/Demo/{PageName}')";
 
+    // The times are part of the check: a video that only shows a picture now and then has too few different ones.
+    private const string CountPictures =
+        """
+        async video => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 36;
+            const context = canvas.getContext('2d', { willReadFrequently: true });
+            const pictures = new Set();
+            for (let index = 0; index < 8; index++) {
+                await new Promise(resolve => setTimeout(resolve, 500));
+                context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                pictures.add(context.getImageData(0, 0, canvas.width, canvas.height).data.join());
+            }
+
+            return pictures.size;
+        }
+        """;
+
     private readonly PlaywrightFixture _fixture;
     private readonly TestRtspServer _server = new() { Username = "viewer", Password = Password };
     private StoredSubject<RtspCamera> _camera = null!;
@@ -248,7 +267,7 @@ public class CameraVideoTests : IAsyncLifetime
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => _server.ConnectionCount > connectionCount, message: "The camera got no new connection");
-        await ExpectMovingPictureAsync(page.GetByTestId("camera-tile"));
+        await WaitForMovingPictureAsync(page.GetByTestId("camera-tile"));
         await ExpectLiveAsync(page.GetByTestId("camera-tile"));
     }
 
@@ -847,27 +866,17 @@ public class CameraVideoTests : IAsyncLifetime
         await Assertions.Expect(Video(tileOrDialog)).ToHaveJSPropertyAsync("videoWidth", 640);
     }
 
-    // The times are part of the check: a video that only shows a picture now and then has too few different ones.
-    private static async Task ExpectMovingPictureAsync(ILocator tileOrDialog)
-    {
-        var pictures = await Video(tileOrDialog).EvaluateAsync<string[]>(
-            """
-            async video => {
-                const canvas = document.createElement('canvas');
-                canvas.width = 64;
-                canvas.height = 36;
-                const context = canvas.getContext('2d', { willReadFrequently: true });
-                const pictures = [];
-                for (let index = 0; index < 8; index++) {
-                    await new Promise(resolve => setTimeout(resolve, 500));
-                    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-                    pictures.push(context.getImageData(0, 0, canvas.width, canvas.height).data.join());
-                }
+    private static async Task ExpectMovingPictureAsync(ILocator tileOrDialog) =>
+        Assert.InRange(await Video(tileOrDialog).EvaluateAsync<int>(CountPictures), 6, 8);
 
-                return pictures;
-            }
-            """);
-        Assert.InRange(pictures.Distinct().Count(), 6, 8);
+    // For a video that was interrupted: a busy browser needs some seconds to decode what has arrived in the meantime.
+    private static async Task WaitForMovingPictureAsync(ILocator tileOrDialog)
+    {
+        using var timeout = new CancellationTokenSource(TestTimeouts.Default);
+        while (await Video(tileOrDialog).EvaluateAsync<int>(CountPictures) < 6)
+        {
+            Assert.False(timeout.IsCancellationRequested, "The video does not move again.");
+        }
     }
 
     // The camera library closes a connection 10 to 15 seconds after the last viewer left.
