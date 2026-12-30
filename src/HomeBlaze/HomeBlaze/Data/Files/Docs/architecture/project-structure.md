@@ -91,7 +91,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 - `[Operation]` - Mark methods as executable operations
 - `[Query]` - Mark methods as read-only queries
 - `ISubjectPathResolver` - Paths of subjects and properties (`ResolveSubject`, `GetPath`, `ResolveProperty`), also from the page a subject is on (`ResolveScopedSubject`)
-- `PropertyMetadataExtensions` - The state and configuration metadata of a property (`TryGetStateMetadata`, `TryGetConfigurationMetadata`), and who may read its value (`IsReadable`, `IsExpressionReadable`)
+- `PropertyMetadataExtensions` - The state and configuration metadata of a property (`TryGetStateMetadata`, `TryGetConfigurationMetadata`), its display name (`GetDisplayName`), and who may read its value (`IsReadable`, `IsExpressionReadable`)
 - `AtomicFile` - Files that are replaced as a whole
 
 **Dependencies**: `Namotion.Interceptor`, `Namotion.Interceptor.Registry` (the metadata is stored as registry attributes)
@@ -132,6 +132,8 @@ Storage.Abs.   Components.Abs.   Abstractions
 - `[SubjectComponent]` - Component registration attribute
 - `SubjectComponentType` - Component type enum (Page, Edit, Widget)
 - Navigation types (`NavigationLocation`, `AppBarAlignment`)
+- `ISubjectEditService` - Opens the edit dialog of a subject
+- `IPropertyHistoryViewer` - Opens the history of a property
 
 **Dependencies**: `Namotion.Interceptor`
 

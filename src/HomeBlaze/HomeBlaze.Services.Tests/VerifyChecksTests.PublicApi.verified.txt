@@ -191,7 +191,6 @@ namespace HomeBlaze.Services
     public static class SubjectRegistryExtensions
     {
         public static System.Collections.Generic.IEnumerable<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty> GetConfigurationProperties(this Namotion.Interceptor.IInterceptorSubject subject) { }
-        public static string GetDisplayName(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static int GetDisplayPosition(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static System.Collections.Generic.IEnumerable<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty> GetStateProperties(this Namotion.Interceptor.IInterceptorSubject subject) { }
         public static bool HasConfigurationProperties(this Namotion.Interceptor.IInterceptorSubject subject) { }

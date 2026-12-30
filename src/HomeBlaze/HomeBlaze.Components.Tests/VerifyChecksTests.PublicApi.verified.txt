@@ -418,11 +418,6 @@ namespace HomeBlaze.Components
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
-    public interface IPropertyHistoryViewer
-    {
-        bool CanShow(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property);
-        System.Threading.Tasks.Task ShowAsync(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, string displayName);
-    }
     public interface ISubjectRevealTarget
     {
         System.Threading.Tasks.Task<bool> RevealAsync(Namotion.Interceptor.IInterceptorSubject subject);
@@ -1803,7 +1798,11 @@ namespace HomeBlaze.Components.Dialogs
         public Namotion.Interceptor.IInterceptorSubject? Subject { get; set; }
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
         public MudBlazor.MaxWidth GetPreferredDialogSize() { }
-        public static System.Threading.Tasks.Task<MudBlazor.IDialogReference> ShowAsync(MudBlazor.IDialogService dialogService, HomeBlaze.Services.Components.SubjectComponentRegistry componentRegistry, Namotion.Interceptor.IInterceptorSubject subject, string? title = null, System.Collections.Generic.IReadOnlyDictionary<string, object?>? editorParameters = null) { }
+    }
+    public sealed class SubjectEditService : HomeBlaze.Components.Abstractions.ISubjectEditService
+    {
+        public SubjectEditService(MudBlazor.IDialogService dialogService, HomeBlaze.Services.Components.SubjectComponentRegistry componentRegistry) { }
+        public System.Threading.Tasks.Task<bool> EditAsync(Namotion.Interceptor.IInterceptorSubject subject, string? title = null, System.Collections.Generic.IReadOnlyDictionary<string, object?>? editorParameters = null) { }
     }
     public sealed class SubjectNameOptions : System.IEquatable<HomeBlaze.Components.Dialogs.SubjectNameOptions>
     {

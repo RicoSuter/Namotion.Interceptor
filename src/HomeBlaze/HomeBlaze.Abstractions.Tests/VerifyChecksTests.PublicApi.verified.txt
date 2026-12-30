@@ -1117,6 +1117,7 @@ namespace HomeBlaze.Abstractions.Metadata
     }
     public static class PropertyMetadataExtensions
     {
+        public static string GetDisplayName(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static bool IsConfigurationProperty(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static bool IsExpressionReadable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static bool IsReadable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }

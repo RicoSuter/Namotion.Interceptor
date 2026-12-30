@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
 using Namotion.Interceptor;

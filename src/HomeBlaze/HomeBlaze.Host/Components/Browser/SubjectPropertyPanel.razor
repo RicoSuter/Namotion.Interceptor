@@ -16,6 +16,7 @@
 
 @inject IDialogService DialogService
 @inject SubjectComponentRegistry ComponentRegistry
+@inject ISubjectEditService SubjectEditService
 @inject SubjectPathResolver PathResolver
 @inject IServiceProvider ServiceProvider
 @inject ITimeZoneDisplay TimeZone
@@ -1068,7 +1069,7 @@
         if (Subject == null) return;
 
         var title = GetSubjectTitle();
-        await SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, Subject, $"Edit {title}");
+        await SubjectEditService.EditAsync(Subject, $"Edit {title}");
     }
 
     private Task OpenTagFilterAsync(string tag) => MetadataTagFilterDialog.ShowAsync(DialogService, tag);
