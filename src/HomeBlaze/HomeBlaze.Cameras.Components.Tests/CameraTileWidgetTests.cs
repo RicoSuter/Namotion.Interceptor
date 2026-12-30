@@ -1,0 +1,142 @@
+using Bunit;
+using HomeBlaze.Components.Abstractions.TimeZones;
+using HomeBlaze.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using MudBlazor.Services;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Parent;
+using Xunit;
+
+namespace HomeBlaze.Cameras.Components.Tests;
+
+public class CameraTileWidgetTests : BunitContext
+{
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 1, 1, 14, 32, 0, TimeSpan.Zero));
+    private readonly TimeZoneDisplayService _timeZone = new();
+    private readonly TestHome _home;
+
+    public CameraTileWidgetTests()
+    {
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithParents().WithLifecycle();
+        _home = new TestHome(context) { Camera = new TestCamera(), Doorbell = new TestImageProvider(), Garage = new TestHome() };
+        _timeZone.SetResolved(TimeZonePreference.Automatic, TimeZoneInfo.Utc);
+
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        Services.AddLogging();
+        Services.AddMudLocalization();
+        Services.AddSingleton<TimeProvider>(_time);
+        Services.AddSingleton<ITimeZoneDisplay>(_timeZone);
+        Services.AddSingleton(new SubjectPathResolver(context, () => _home));
+    }
+
+    [Theory]
+    [InlineData("/Camera", null, "Driveway")]
+    [InlineData("/Doorbell", null, "Doorbell")]
+    [InlineData("/Camera", "Front yard", "Front yard")]
+    public void WhenPathLeadsToAnImageSource_ThenTheLabelIsItsTitleOrTheOneOfTheTile(string path, string? label, string expected)
+    {
+        // Act
+        var widget = RenderTile(new CameraTile { Path = path, Label = label });
+
+        // Assert
+        Assert.Equal(expected, GetLabel(widget));
+        Assert.Empty(widget.FindAll("[data-testid=camera-tile-warning]"));
+        Assert.Single(widget.FindAll("[data-testid=camera-image-placeholder]"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void WhenSourceHasNoTitle_ThenTheLabelIsItsPath(string? title)
+    {
+        // Arrange
+        _home.Camera = new TestCamera { Title = title };
+
+        // Act
+        var widget = RenderTile(new CameraTile { Path = "/Camera" });
+
+        // Assert
+        Assert.Equal("/Camera", GetLabel(widget));
+    }
+
+    [Theory]
+    [InlineData(null, "No camera is selected.")]
+    [InlineData("/Missing", "No camera at the path: /Missing")]
+    [InlineData("/Garage", "No camera at the path: /Garage")]
+    [InlineData("/[", "No camera at the path: /[")]
+    public void WhenPathLeadsToNoImageSource_ThenTheTileSaysSo(string? path, string expected)
+    {
+        // Act
+        var widget = RenderTile(new CameraTile { Path = path });
+
+        // Assert
+        Assert.Equal(expected, widget.Find("[data-testid=camera-tile-warning]").GetAttribute("title"));
+        Assert.Equal(path ?? string.Empty, GetLabel(widget));
+        Assert.Empty(widget.FindComponents<CameraImageView>());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(999)]
+    public void WhenIntervalIsShorterThanASecond_ThenTheTileShowsAnArgumentError(int milliseconds)
+    {
+        // Act
+        var widget = RenderTile(new CameraTile { Path = "/Camera", Interval = TimeSpan.FromMilliseconds(milliseconds) });
+
+        // Assert
+        Assert.Contains("The interval must be at least 1 second.", widget.Find("[data-testid=widget-argument-error]").TextContent);
+        Assert.Empty(widget.FindComponents<CameraImageView>());
+    }
+
+    [Fact]
+    public async Task WhenPictureIsOfToday_ThenOnlyItsTimeShowsAndOtherwiseAlsoItsDate()
+    {
+        // Arrange
+        var today = _time.GetUtcNow() - TimeSpan.FromSeconds(10);
+        var yesterday = today - TimeSpan.FromDays(1);
+        _home.Camera!.LatestImage = TestImageProvider.CreateImage(today);
+        var widget = RenderTile(new CameraTile { Path = "/Camera" });
+
+        // Act & Assert
+        await RefreshAsync(widget);
+        Assert.Equal("14:31", GetTime(widget));
+
+        // Act & Assert
+        _home.Camera.LatestImage = TestImageProvider.CreateImage(yesterday);
+        await RefreshAsync(widget);
+        Assert.Equal(yesterday.ToString("g"), GetTime(widget));
+    }
+
+    [Fact]
+    public async Task WhenPathChanges_ThenTheTimeOfTheOldPictureIsGoneAndItsLatePictureIsDropped()
+    {
+        // Arrange
+        _home.Camera!.LatestImage = TestImageProvider.CreateImage(_time.GetUtcNow());
+        var tile = new CameraTile { Path = "/Camera" };
+        var widget = RenderTile(tile);
+        var view = widget.FindComponent<CameraImageView>().Instance;
+        await RefreshAsync(widget);
+
+        // Act
+        tile.Path = "/Doorbell";
+        widget.Render();
+
+        // Assert
+        Assert.Equal("Doorbell", GetLabel(widget));
+        Assert.Empty(widget.FindAll("[data-testid=camera-tile-time]"));
+        Assert.Null(await widget.InvokeAsync(() => view.RefreshAsync(0)));
+    }
+
+    private IRenderedComponent<CameraTileWidget> RenderTile(CameraTile tile) =>
+        Render<CameraTileWidget>(parameters => parameters.Add(component => component.Subject, tile));
+
+    private static Task RefreshAsync(IRenderedComponent<CameraTileWidget> widget) =>
+        widget.InvokeAsync(() => widget.FindComponent<CameraImageView>().Instance.RefreshAsync(0));
+
+    private static string GetLabel(IRenderedComponent<CameraTileWidget> widget) => widget.Find("[data-testid=camera-tile-label]").TextContent;
+
+    private static string GetTime(IRenderedComponent<CameraTileWidget> widget) => widget.Find("[data-testid=camera-tile-time]").TextContent;
+}

@@ -12,7 +12,7 @@ namespace HomeBlaze.Cameras.Abstractions;
 public interface ICameraController
 {
     /// <summary>
-    /// Captures a new image from the camera.
+    /// Captures a new image from the camera. It becomes the <see cref="ICameraState.LatestImage"/> before the call returns.
     /// </summary>
     /// <returns>The image, or null when there is no picture right now. A placeholder is never returned.</returns>
     /// <exception cref="InvalidOperationException">

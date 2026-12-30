@@ -2,6 +2,7 @@ using HomeBlaze.AI;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Automation;
+using HomeBlaze.Cameras.Components;
 using HomeBlaze.Components;
 using HomeBlaze.History.Components;
 using HomeBlaze.History.InMemory.Components;
@@ -175,6 +176,7 @@ LogSkippedTypes(typeProvider.AddAssemblies(
     typeof(HomeBlaze.History.Sqlite.SqliteHistoryStoreSubject).Assembly,       // HomeBlaze.History.Sqlite
     typeof(SqliteHistoryStoreEditComponent).Assembly,                          // HomeBlaze.History.Sqlite.Components
     typeof(HistoryChart).Assembly,                                             // HomeBlaze.History.Components
+    typeof(CameraTile).Assembly,                                               // HomeBlaze.Cameras.Components
     typeof(HomeBlaze.Installation.HomeBlazeInstallation).Assembly,             // HomeBlaze.Installation
     typeof(HomeBlaze.Installation.Components.InstallationWidget).Assembly,         // HomeBlaze.Installation.Components
     typeof(LuxtronikHeatPump).Assembly,                                        // Namotion.Devices.Luxtronik
