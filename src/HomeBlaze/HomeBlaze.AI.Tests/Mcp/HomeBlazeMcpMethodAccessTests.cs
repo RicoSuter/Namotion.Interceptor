@@ -169,7 +169,7 @@ public class HomeBlazeMcpMethodAccessTests
 
         // Assert
         Assert.Equal(
-            "'Unlock' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI.",
+            "'Unlock' requires confirmation by a person, so an agent cannot run it. Run it in HomeBlaze.",
             result.GetProperty("error").GetString());
         Assert.Equal(0, graph.Invocations[ConfirmedOperationName]);
     }
