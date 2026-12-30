@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Derived;
 using Namotion.Interceptor.Tracking.Lifecycle;
@@ -96,6 +97,68 @@ public class SubjectLifecycleAttachmentsTests
         // Assert
         Assert.Equal([true, false], statesInHandler);
         Assert.True(SubjectLifecycleAttachments.IsAttached(root));
+    }
+
+    [Fact]
+    public void WhenHandlerDetachesTheRootWhileAChildItWroteAttaches_ThenTheChildIsDetached()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithContextInheritance();
+        var root = new Person(context);
+        var child = new Person();
+        context.AddService<ILifecycleHandler>(new CallbackLifecycleHandler(change =>
+        {
+            if (change.Subject == child && change.IsContextAttach)
+            {
+                ((IInterceptorSubject)root).Context.RemoveFallbackContext(context);
+            }
+        }));
+
+        // Act
+        root.Mother = child;
+
+        // Assert
+        Assert.Equal(0, child.GetReferenceCount());
+        Assert.False(SubjectLifecycleAttachments.IsAttached(child));
+        Assert.False(SubjectLifecycleAttachments.IsAttached(root));
+    }
+
+    [Fact]
+    public void WhenHandlerDetachesTheParentWhileAChildItWroteAttaches_ThenTheParentIsCollected()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithContextInheritance();
+        var root = new Person(context);
+        context.AddService<ILifecycleHandler>(new CallbackLifecycleHandler(change =>
+        {
+            if (change is { IsContextAttach: true, Subject: Person { FirstName: "child" } })
+            {
+                root.Father = null;
+            }
+        }));
+
+        // Act
+        var parent = WriteChildOfAttachedParent(root);
+
+        // Assert
+        for (var i = 0; i < 5 && parent.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.False(parent.IsAlive);
+        GC.KeepAlive(root);
+    }
+
+    // Not inlined, so no reference to the parent stays on the stack of the test.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference WriteChildOfAttachedParent(Person root)
+    {
+        var parent = new Person();
+        root.Father = parent;
+        parent.Mother = new Person { FirstName = "child" };
+        return new WeakReference(parent);
     }
 
     [Fact]

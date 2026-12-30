@@ -142,7 +142,7 @@ if (!_attachedSubjects.ContainsKey(writtenProperty.Subject))
 }
 ```
 
-Without this check, the child would stay attached to a detached parent and never be cleaned up, which is a memory leak.
+Without this check, the child of a root that a handler detached would stay attached, and the entry would keep the detached parent alive. Both are memory leaks.
 
 ## Write That Missed the Attach
 

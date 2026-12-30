@@ -258,26 +258,6 @@ public class WriteDuringAttachTests
     }
 
     [Fact]
-    public void WhenHandlerDetachesTheParentWhileItsChildAttaches_ThenChildIsDetached()
-    {
-        // Arrange
-        var context = CreateContext();
-        var registry = context.GetService<ISubjectRegistry>();
-        var root = new RaceNode(context);
-        var node = new RaceNode();
-        var child = new RaceNode();
-        root.Child = node;
-        context.AddService(new BeforeInheritanceHandler(child, () => root.Child = null));
-
-        // Act
-        node.Child = child;
-
-        // Assert
-        AssertDetached(registry, node);
-        AssertDetached(registry, child);
-    }
-
-    [Fact]
     public void WhenHandlerReplacesChildrenOfARootThatIsStillAttaching_ThenTheReplacedChildLeavesWithTheRoot()
     {
         // Arrange: the replaced child was read by the attach and attaches after the write of the handler.
