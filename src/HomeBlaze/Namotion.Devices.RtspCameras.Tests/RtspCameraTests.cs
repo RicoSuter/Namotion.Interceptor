@@ -255,6 +255,32 @@ public class RtspCameraTests
     }
 
     [Fact]
+    public async Task WhenListenerOfTheImageFails_ThenNextCaptureTakesANewImage()
+    {
+        // Arrange
+        await using var server = new TestRtspServer();
+        var camera = await StartAsync(server);
+        var isFailing = true;
+        camera.PropertyChanged += (_, args) =>
+        {
+            if (isFailing && args.PropertyName == nameof(RtspCamera.LatestImage))
+            {
+                throw new InvalidOperationException("Listener failed.");
+            }
+        };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CaptureAsync(camera));
+        isFailing = false;
+
+        // Act
+        var image = await CaptureAsync(camera);
+
+        // Assert
+        Assert.NotNull(image);
+        Assert.Same(image, camera.LatestImage);
+        Assert.Equal(2, server.ConnectionCount);
+    }
+
+    [Fact]
     public async Task WhenPictureOfAnOlderCaptureIsLate_ThenItKeepsTheStatusOfTheNewerOne()
     {
         // Arrange, with the decoder held between the two pictures of the older capture

@@ -284,17 +284,19 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         {
             capture.CancellationToken.ThrowIfCancellationRequested();
 
+            // Later callers get a new image, also when another size of this one is still being made. Before the first write of
+            // the state, because a listener can throw.
+            var isFirst = _capture == capture;
+            _capture = isFirst ? null : _capture;
             LatestImage = image ?? LatestImage;
 
             // Only the first picture of a capture decides about the status. A newer capture may already have done so when
             // another size of this one is finished.
-            if (_capture != capture)
+            if (!isFirst)
             {
                 return false;
             }
 
-            // Later callers get a new image, also when another size of this one is still being made.
-            _capture = null;
             var isChanged = StatusMessage != problem;
             SetStatus(problem is null ? ServiceStatus.Running : ServiceStatus.Unavailable, problem);
             return isChanged;
