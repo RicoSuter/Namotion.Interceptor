@@ -178,12 +178,11 @@ internal static partial class MarkdownWriteRules
         foreach (var block in analysis.LayoutBlocks)
         {
             if (block.Head?.Id is { } id &&
-                (nameCounts[id] > 1 || (!oldLayoutNames.Contains(id) && HasShapeOfKey(id))))
+                (nameCounts[id] > 1 || (!oldLayoutNames.Contains(id) && PositionalKeyShape().IsMatch(id))))
             {
                 throw new ArgumentException(
                     $"The name '#{id}' of the block at line {block.Line} is used by another block or has the shape of a key " +
-                    "that the page gives blocks and other content without a name, such as Card_3 or Html_2. Give the layout " +
-                    "block another name.", parameterName);
+                    "that the page gives blocks without a name, such as Card_3. Give the layout block another name.", parameterName);
             }
         }
 
@@ -195,14 +194,9 @@ internal static partial class MarkdownWriteRules
         }
     }
 
+    // The key of a block without a name.
     [GeneratedRegex(@"_[0-9]+$")]
     private static partial Regex PositionalKeyShape();
-
-    // The keys of blocks without a name, and of the HTML and the expressions among the children of a page.
-    private static bool HasShapeOfKey(string id) =>
-        PositionalKeyShape().IsMatch(id) ||
-        id.StartsWith(MarkdownContentParser.HtmlKeyPrefix, StringComparison.Ordinal) ||
-        id.StartsWith(MarkdownContentParser.ExpressionKeyPrefix, StringComparison.Ordinal);
 
     /// <summary>
     /// Refuses a layout edit of a page that already uses a name twice or a key twice in one content: which of those

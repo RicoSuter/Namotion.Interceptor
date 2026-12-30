@@ -146,4 +146,19 @@ public class StateAttributePathProviderTests
         Assert.Contains(nameof(PathTestSubject.Child), includedProperties);
         Assert.DoesNotContain(nameof(PathTestSubject.Plain), includedProperties);
     }
+
+    [Fact]
+    public void WhenAStateDoesNotPublishItsChanges_ThenItIsNotIncluded()
+    {
+        // Arrange
+        var subject = new PartlyPublishedThing(TestContext.Create()).TryGetRegisteredSubject()!;
+        var provider = new StateAttributePathProvider();
+
+        // Act
+        var includedProperties = subject.Properties.Where(provider.IsPropertyIncluded).Select(property => property.Name).ToList();
+
+        // Assert
+        Assert.Contains(nameof(PartlyPublishedThing.Published), includedProperties);
+        Assert.DoesNotContain(nameof(PartlyPublishedThing.Unpublished), includedProperties);
+    }
 }
