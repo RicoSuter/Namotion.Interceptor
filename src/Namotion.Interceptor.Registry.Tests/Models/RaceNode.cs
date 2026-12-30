@@ -25,8 +25,8 @@ public partial class RaceNode
     [Derived]
     public string ChildState => Child is not { } child ? "none" : child.TryGetRegisteredSubject() is null ? "not registered" : "registered";
 
-    public void SetChildWithoutContext(RaceNode? value, Action beforeStore, Action? afterStore = null) =>
-        SetWithoutContext(nameof(Child), value, beforeStore, static (node, newValue) => node._Child = newValue, afterStore);
+    public void SetChildWithoutContext(RaceNode? value, Action beforeStore) =>
+        SetWithoutContext(nameof(Child), value, beforeStore, static (node, newValue) => node._Child = newValue);
 
     public void SetChildrenWithoutContext(RaceNode[]? value, Action beforeStore) =>
         SetWithoutContext(nameof(Children), value, beforeStore, static (node, newValue) => node._Children = newValue);
@@ -34,14 +34,12 @@ public partial class RaceNode
     public void SetChildrenByNameWithoutContext(Dictionary<string, RaceNode>? value, Action beforeStore) =>
         SetWithoutContext(nameof(ChildrenByName), value, beforeStore, static (node, newValue) => node._ChildrenByName = newValue);
 
-    private void SetWithoutContext<TProperty>(string name, TProperty value, Action beforeStore, Action<RaceNode, TProperty> store,
-        Action? afterStore = null)
+    private void SetWithoutContext<TProperty>(string name, TProperty value, Action beforeStore, Action<RaceNode, TProperty> store)
     {
         InterceptorExecutor.SetPropertyValueWithoutContext(this, name, value, (subject, newValue) =>
         {
             beforeStore();
             store((RaceNode)subject, newValue);
-            afterStore?.Invoke();
         });
     }
 }

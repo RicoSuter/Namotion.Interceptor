@@ -12,12 +12,12 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
     private readonly Dictionary<IInterceptorSubject, PropertyReferenceSet> _attachedSubjects = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<PropertyReference, object?> _lastProcessedValues = new(PropertyReference.Comparer);
 
-    // The roots whose children attach now, more than one when a handler attaches another root.
-    private int _attachingRootCount;
+    // The attaches that run now, one inside the other.
+    private int _attachDepth;
 
-    // While a root attaches, the properties whose reconciliation was skipped, with the value the attach read. Null
-    // otherwise, so it keeps no subject alive.
-    private Dictionary<PropertyReference, object?>? _skippedWrites;
+    // While an attach runs, the properties written or read again since, each with the value it had before: the children
+    // of that value may be attached already or attach later. Null otherwise, so it keeps no subject alive.
+    private Dictionary<PropertyReference, object?>? _replacedValues;
 
     [ThreadStatic]
     private static Stack<List<(IInterceptorSubject subject, PropertyReference property, object? index)>>? _listPool;
@@ -94,26 +94,36 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
 
     public void AttachSubjectToContext(IInterceptorSubject subject)
     {
-        var collectedSubjects = GetList();
         using var lifecycleLock = SubjectLifecycleAttachments.EnterLifecycleLock(isWriteReconciliation: false);
-        try
+        lock (_attachedSubjects)
         {
-            lock (_attachedSubjects)
+            using var suspension = SubjectLifecycleAttachments.SuspendDerivedRecording();
+            var collectedSubjects = GetList();
+            _attachDepth++;
+            try
             {
-                using var suspension = SubjectLifecycleAttachments.SuspendDerivedRecording();
                 if (_attachedSubjects.ContainsKey(subject))
                 {
-                    AttachWithChildren(subject, collectedSubjects);
+                    AttachChildren(subject, collectedSubjects, isRoot: false);
                 }
                 else
                 {
                     AttachRoot(subject, collectedSubjects);
                 }
+
+                if (_replacedValues is not null)
+                {
+                    ReconcileReplacedValues(subject, _replacedValues);
+                }
             }
-        }
-        finally
-        {
-            ReturnList(collectedSubjects);
+            finally
+            {
+                ReturnList(collectedSubjects);
+                if (--_attachDepth == 0)
+                {
+                    _replacedValues = null;
+                }
+            }
         }
     }
 
@@ -124,73 +134,78 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
         // Before the properties are read, so a write that lands afterwards finds the attachment, see
         // SubjectLifecycleAttachments.ReconcileMissedWrite.
         SubjectLifecycleAttachments.Add(subject, this);
-        _attachingRootCount++;
-        var isCompleted = false;
         try
         {
-            AttachWithChildren(subject, collectedSubjects);
+            AttachChildren(subject, collectedSubjects, isRoot: true);
 
-            // A handler may have moved the root to another graph, whose handlers must not run for its writes here.
-            if (_skippedWrites is { } skippedWrites && subject.Context.GetServices<ILifecycleInterceptor>().Contains(this))
+            // Again for a root that a handler attached and detached meanwhile, which replaced its entries.
+            if (_replacedValues is not null)
             {
-                ReconcileSkippedWrites(subject, skippedWrites);
+                SubjectLifecycleAttachments.Add(subject, this);
             }
 
-            isCompleted = true;
+            AttachToContext(subject, subject.Context);
         }
-        finally
+        catch
         {
-            if (--_attachingRootCount == 0)
-            {
-                _skippedWrites = null;
-            }
-
             // The attach of a child (a handler or an attach evaluation) threw before the root attached, after a child's
             // registry handler may have registered it.
-            if (!isCompleted && !_attachedSubjects.ContainsKey(subject))
+            if (!_attachedSubjects.ContainsKey(subject))
             {
                 // Not only Remove: the subject may have left its other graphs meanwhile, which left its derived
                 // properties to this one.
                 SubjectLifecycleAttachments.BeginDetach(subject, this).Dispose();
                 TrackingWriteObserver.OnGraphChanged(subject);
             }
+
+            throw;
         }
     }
 
-    private void AttachWithChildren(
+    private void AttachChildren(
         IInterceptorSubject subject,
-        List<(IInterceptorSubject subject, PropertyReference property, object? index)> collectedSubjects)
+        List<(IInterceptorSubject subject, PropertyReference property, object? index)> collectedSubjects,
+        bool isRoot)
     {
         FindSubjectsInProperties(subject, collectedSubjects, null, LastProcessedValuesMode.Seed);
 
         foreach (var child in collectedSubjects)
         {
-            AttachToProperty(child.subject, subject.Context, child.property, child.index);
-        }
+            // A handler of a child released the subject. A root is attached only after its children.
+            if (!isRoot && !_attachedSubjects.ContainsKey(subject))
+            {
+                break;
+            }
 
-        if (!_attachedSubjects.ContainsKey(subject))
-        {
-            AttachToContext(subject, subject.Context);
+            AttachToProperty(child.subject, subject.Context, child.property, child.index);
         }
     }
 
     /// <summary>
-    /// Reconciles the properties of a root that lifecycle handlers wrote while its children attached, which
-    /// <see cref="ReconcileProperty"/> skipped because the root was not attached yet.
+    /// Attaches and detaches what the properties of a subject gained and lost while its children attached.
     /// </summary>
-    private void ReconcileSkippedWrites(IInterceptorSubject root, Dictionary<PropertyReference, object?> skippedWrites)
+    private void ReconcileReplacedValues(IInterceptorSubject subject, Dictionary<PropertyReference, object?> replacedValues)
     {
-        foreach (var (name, metadata) in root.Properties)
+        // A handler may have moved the subject to another graph, whose handlers must not run for its writes here.
+        if (!subject.Context.GetServices<ILifecycleInterceptor>().Contains(this))
         {
-            var property = new PropertyReference(root, name);
-            if (skippedWrites.Remove(property, out var attachedValue) &&
-                metadata.GetValue is { } getValue &&
-                _attachedSubjects.ContainsKey(root))
+            return;
+        }
+
+        foreach (var (name, metadata) in subject.Properties)
+        {
+            var property = new PropertyReference(subject, name);
+            if (metadata.GetValue is { } getValue && replacedValues.TryGetValue(property, out var replacedValue))
             {
-                // A child that holds the root attaches it as well, which seeds the value again after the write. The
-                // children attached before are those of the value read first.
-                _lastProcessedValues[property] = attachedValue;
-                ReconcileProperty(property, getValue(root));
+                var value = getValue(subject);
+                ReconcileProperty(property, value);
+
+                // Again from the replaced value, whose children the entry no longer names.
+                if (_attachedSubjects.ContainsKey(subject))
+                {
+                    _lastProcessedValues[property] = replacedValue;
+                    ReconcileProperty(property, value);
+                }
             }
         }
     }
@@ -204,7 +219,7 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
             lock (_attachedSubjects)
             {
                 using var suspension = SubjectLifecycleAttachments.SuspendDerivedRecording();
-                FindSubjectsInProperties(subject, collectedSubjects, null, LastProcessedValuesMode.Use);
+                FindSubjectsInProperties(subject, collectedSubjects, null, LastProcessedValuesMode.Take);
 
                 foreach (var child in collectedSubjects)
                 {
@@ -231,9 +246,6 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
         {
             return;
         }
-
-        // Again for a root that a handler attached and detached while its children attached.
-        SubjectLifecycleAttachments.Add(subject, this);
 
         var count = subject.GetReferenceCount();
         var change = new SubjectLifecycleChange
@@ -439,17 +451,14 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
             var subjectProperty = new PropertyReference(subject, entry.Key);
 
             var metadata = entry.Value;
-            if (metadata is { IsIntercepted: true } && metadata.Type.CanContainSubjects())
-            {
-                // Use _lastProcessedValues (what was actually attached) instead of the backing
-                // store, which may contain unattached children from a concurrent next() call.
-                if (_lastProcessedValues.TryGetValue(subjectProperty, out var lastProcessed) && lastProcessed is not null)
-                {
-                    children ??= GetList();
-                    FindSubjectsInProperty(subjectProperty, lastProcessed, children, null);
-                }
 
-                _lastProcessedValues.Remove(subjectProperty);
+            // Use _lastProcessedValues (what was actually attached) instead of the backing
+            // store, which may contain unattached children from a concurrent next() call.
+            if (metadata is { IsIntercepted: true } && metadata.Type.CanContainSubjects() &&
+                TakeLastProcessedValue(subjectProperty, out var lastProcessed) && lastProcessed is not null)
+            {
+                children ??= GetList();
+                FindSubjectsInProperty(subjectProperty, lastProcessed, children, null);
             }
 
             subject.DetachSubjectProperty(subjectProperty);
@@ -536,19 +545,22 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
             return;
         }
 
+        RememberReplacedValue(property, lastProcessed);
+
         // Not attached: the subject left this graph before the write reconciles, or is a root that still attaches its
         // children. Its context may be another graph's by now, whose handlers must not run for this write.
-        if (!_attachedSubjects.ContainsKey(property.Subject))
+        if (_attachedSubjects.ContainsKey(property.Subject))
         {
-            if (_attachingRootCount != 0)
-            {
-                (_skippedWrites ??= new(PropertyReference.Comparer)).TryAdd(property, lastProcessed);
-            }
-
-            return;
+            ReconcilePropertySubjects(property, lastProcessed, newValue);
         }
+    }
 
-        ReconcilePropertySubjects(property, lastProcessed, newValue);
+    private void RememberReplacedValue(PropertyReference property, object? value)
+    {
+        if (_attachDepth != 0)
+        {
+            (_replacedValues ??= new(PropertyReference.Comparer)).TryAdd(property, value);
+        }
     }
 
     private static bool IsScalarValue(object? value)
@@ -589,15 +601,21 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
                 }
             }
 
-            _lastProcessedValues[writtenProperty] = newValue;
-
-            // A handler of the reconciliation detached the parent.
-            // Undo: remove dangling _lastProcessedValues and detach orphaned children.
-            if (!_attachedSubjects.ContainsKey(writtenProperty.Subject))
+            // The detach of a subject removes its entries, so a missing entry means that a handler of the reconciliation
+            // detached the parent, or that the property was added after the attach.
+            ref var entry = ref CollectionsMarshal.GetValueRefOrNullRef(_lastProcessedValues, writtenProperty);
+            if (!Unsafe.IsNullRef(ref entry))
             {
-                _lastProcessedValues.Remove(writtenProperty);
+                entry = newValue;
+            }
+            else if (_attachedSubjects.ContainsKey(writtenProperty.Subject))
+            {
+                _lastProcessedValues.Add(writtenProperty, newValue);
+            }
+            else
+            {
+                // Undo: detach the orphaned children.
                 DetachOrphanedSubjects(writtenProperty.Subject.Context, newCollectedSubjects, oldTouchedSubjects);
-
                 return;
             }
 
@@ -641,8 +659,8 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
         /// <summary>Read from backing store and seed _lastProcessedValues (used during attach).</summary>
         Seed,
 
-        /// <summary>Read from _lastProcessedValues instead of backing store (used during detach).</summary>
-        Use
+        /// <summary>Take the entries out of _lastProcessedValues instead of reading the backing store (used during detach).</summary>
+        Take
     }
 
     private void FindSubjectsInProperties(IInterceptorSubject subject,
@@ -660,13 +678,13 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
             }
 
             var propertyReference = new PropertyReference(subject, property.Key);
-            var propertyValue = lastProcessedValuesMode == LastProcessedValuesMode.Use && _lastProcessedValues.TryGetValue(propertyReference, out var lastProcessed)
+            var propertyValue = lastProcessedValuesMode == LastProcessedValuesMode.Take && TakeLastProcessedValue(propertyReference, out var lastProcessed)
                 ? lastProcessed
                 : metadata.GetValue?.Invoke(subject);
 
             if (lastProcessedValuesMode == LastProcessedValuesMode.Seed)
             {
-                _lastProcessedValues[propertyReference] = propertyValue;
+                SeedLastProcessedValue(propertyReference, propertyValue);
             }
 
             if (propertyValue is not null)
@@ -674,6 +692,28 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
                 FindSubjectsInProperty(propertyReference, propertyValue, collectedSubjects, touchedSubjects);
             }
         }
+    }
+
+    private void SeedLastProcessedValue(PropertyReference property, object? value)
+    {
+        ref var entry = ref CollectionsMarshal.GetValueRefOrAddDefault(_lastProcessedValues, property, out var exists);
+        if (exists && !ReferenceEquals(entry, value))
+        {
+            RememberReplacedValue(property, entry);
+        }
+
+        entry = value;
+    }
+
+    private bool TakeLastProcessedValue(PropertyReference property, out object? value)
+    {
+        if (!_lastProcessedValues.Remove(property, out value))
+        {
+            return false;
+        }
+
+        RememberReplacedValue(property, value);
+        return true;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

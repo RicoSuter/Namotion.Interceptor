@@ -159,27 +159,22 @@ public class WriteDuringAttachTests
         var root = new RaceNode { Children = [firstChild] };
         var reached = new TaskCompletionSource<Thread>();
         var release = new TaskCompletionSource();
-        var completed = new TaskCompletionSource();
-        var isValueStored = false;
         var write = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
-        {
             root.SetChildWithoutContext(child, () =>
             {
                 reached.SetResult(Thread.CurrentThread);
                 release.Task.Wait(TestTimeouts.Default);
-            }, () => Volatile.Write(ref isValueStored, true));
-            completed.SetResult();
-        });
+            }));
         var writer = await reached.Task.WaitAsync(TestTimeouts.Default);
-        context.AddService(new BeforeInheritanceHandler(firstChild, () =>
+        context.OnAttach(firstChild, isAfterInheritance: false, () =>
         {
             // The write either misses the attach and completes, or waits for the lifecycle lock that this thread holds.
             release.SetResult();
             Assert.True(SpinWait.SpinUntil(
-                () => completed.Task.IsCompleted ||
-                      (Volatile.Read(ref isValueStored) && writer.ThreadState.HasFlag(ThreadState.WaitSleepJoin)),
+                () => write.IsCompleted ||
+                      (root.Child == child && writer.ThreadState.HasFlag(ThreadState.WaitSleepJoin)),
                 TestTimeouts.Default));
-        }));
+        });
 
         // Act
         ((IInterceptorSubject)root).Context.AddFallbackContext(context);
@@ -187,6 +182,91 @@ public class WriteDuringAttachTests
 
         // Assert
         AssertAttached(registry, child, root);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenChildIsWrittenBeforeAChildThatHoldsTheRootAttachesIt_ThenTheOldChildIsDetached(bool hasNewChild)
+    {
+        // Arrange: the holder attaches the root as its child, which reads the properties again while the write waits.
+        var context = CreateContext();
+        var registry = context.GetService<ISubjectRegistry>();
+        var oldChild = new RaceNode();
+        var newChild = hasNewChild ? new RaceNode() : null;
+        var root = new RaceNode { Child = oldChild };
+        var holder = new RaceNode { Child = root };
+        root.Children = [holder];
+        var write = Task.CompletedTask;
+        context.OnAttach(oldChild, isAfterInheritance: true, () =>
+            write = StartWriteThatWaitsForTheLock(() => root.Child = newChild, () => root.Child == newChild));
+
+        // Act
+        ((IInterceptorSubject)root).Context.AddFallbackContext(context);
+        await write.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        AssertDetached(registry, oldChild);
+        Assert.Equal(hasNewChild ? 3 : 2, registry.KnownSubjects.Count);
+        if (newChild is not null)
+        {
+            AssertAttached(registry, newChild, root);
+        }
+    }
+
+    [Fact]
+    public async Task WhenChildIsWrittenAgainAfterAHandlerWroteItAndAChildAttachedTheRoot_ThenOnlyTheLastChildIsAttached()
+    {
+        // Arrange: the attach reads the first child, the holder attaches the second one and the last one waits.
+        var context = CreateContext();
+        var registry = context.GetService<ISubjectRegistry>();
+        var firstChild = new RaceNode();
+        var secondChild = new RaceNode();
+        var lastChild = new RaceNode();
+        var lastItem = new RaceNode();
+        var root = new RaceNode { Child = firstChild };
+        root.Children = [new RaceNode { Child = root }, lastItem];
+        var write = Task.CompletedTask;
+        context.OnAttach(firstChild, isAfterInheritance: true, () => root.Child = secondChild);
+        context.OnAttach(lastItem, isAfterInheritance: true, () =>
+            write = StartWriteThatWaitsForTheLock(() => root.Child = lastChild, () => root.Child == lastChild));
+
+        // Act
+        ((IInterceptorSubject)root).Context.AddFallbackContext(context);
+        await write.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        AssertAttached(registry, lastChild, root);
+        AssertDetached(registry, firstChild);
+        AssertDetached(registry, secondChild);
+    }
+
+    [Fact]
+    public async Task WhenChildIsWrittenBeforeItsAttachedParentIsAttachedToAContextAsWell_ThenTheOldChildIsDetached()
+    {
+        // Arrange
+        var context = CreateContext();
+        var registry = context.GetService<ISubjectRegistry>();
+        var root = new RaceNode(context);
+        var oldChild = new RaceNode();
+        var newChild = new RaceNode();
+        var node = new RaceNode { Child = oldChild };
+        root.Child = node;
+        var trigger = new RaceNode();
+        var write = Task.CompletedTask;
+        context.OnAttach(trigger, isAfterInheritance: true, () =>
+        {
+            write = StartWriteThatWaitsForTheLock(() => node.Child = newChild, () => node.Child == newChild);
+            ((IInterceptorSubject)node).Context.AddFallbackContext(context);
+        });
+
+        // Act
+        root.Children = [trigger];
+        await write.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        AssertAttached(registry, newChild, node);
+        AssertDetached(registry, oldChild);
     }
 
     [Theory]
@@ -247,7 +327,7 @@ public class WriteDuringAttachTests
         var node = new RaceNode();
         var child = new RaceNode();
         var context = CreateContext();
-        context.AddService(new BeforeInheritanceHandler(node, () => node.Child = child));
+        context.OnAttach(node, isAfterInheritance: false, () => node.Child = child);
         var root = new RaceNode(context);
 
         // Act
@@ -265,7 +345,7 @@ public class WriteDuringAttachTests
         var root = new RaceNode(context);
         var node = new RaceNode();
         var child = new RaceNode();
-        context.AddService(new BeforeInheritanceHandler(child, () => throw new InvalidOperationException("handler")));
+        context.OnAttach(child, isAfterInheritance: false, () => throw new InvalidOperationException("handler"));
         var values = new List<bool>();
         using var subscription = SubscribeToChanges(root, node, nameof(RaceNode.HasChild), values);
 
@@ -288,7 +368,7 @@ public class WriteDuringAttachTests
         var root = new RaceNode(context);
         var node = new RaceNode();
         var child = new RaceNode();
-        context.AddService(new AfterInheritanceHandler(child, () => child.Name = "handler"));
+        context.OnAttach(child, isAfterInheritance: true, () => child.Name = "handler");
         var deliveries = new List<(string? Name, bool IsLockFree)>();
         using var subscription = context
             .GetPropertyChangeObservable(Scheduler.Immediate)
@@ -315,7 +395,7 @@ public class WriteDuringAttachTests
         var root = new RaceNode(context);
         var node = new RaceNode();
         var child = new RaceNode();
-        context.AddService(new AfterInheritanceHandler(child, () => child.Name = "handler"));
+        context.OnAttach(child, isAfterInheritance: true, () => child.Name = "handler");
         using var subscription = context
             .GetPropertyChangeObservable(Scheduler.Immediate)
             .Where(change => change.Property == new PropertyReference(child, nameof(RaceNode.Name)))
@@ -337,7 +417,7 @@ public class WriteDuringAttachTests
         var root = new RaceNode(context);
         var node = new RaceNode();
         var child = new RaceNode();
-        context.AddService(new BeforeInheritanceHandler(child, () => throw new InvalidOperationException("handler")));
+        context.OnAttach(child, isAfterInheritance: false, () => throw new InvalidOperationException("handler"));
         ((IInterceptorSubject)node).Context.AddService(new BeforeStoreGate(() => root.Child = node));
         ((IInterceptorSubject)node).Context.AddService<IWriteInterceptor>(new AfterStoreGate(() => throw new InvalidOperationException("write")));
 
@@ -401,6 +481,23 @@ public class WriteDuringAttachTests
     }
 
     /// <summary>
+    /// Makes a write on another thread and returns when its value landed and it waits for the lifecycle lock, which
+    /// the calling handler holds.
+    /// </summary>
+    private static Task StartWriteThatWaitsForTheLock(Action write, Func<bool> isStored)
+    {
+        Thread? writer = null;
+        var task = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
+        {
+            Volatile.Write(ref writer, Thread.CurrentThread);
+            write();
+        });
+        Assert.True(SpinWait.SpinUntil(
+            () => isStored() && Volatile.Read(ref writer)!.ThreadState.HasFlag(ThreadState.WaitSleepJoin), TestTimeouts.Default));
+        return task;
+    }
+
+    /// <summary>
     /// Starts a write on another thread, holds it right before its value lands, runs <paramref name="during"/> and
     /// lets the write complete. Without a context, <paramref name="writeWithoutContext"/> runs the callback before the
     /// value lands; with one, an interceptor of the node's own context holds <paramref name="writeWithContext"/>, or, with
@@ -444,31 +541,6 @@ public class WriteDuringAttachTests
         during();
         release.SetResult();
         await write.WaitAsync(TestTimeouts.Default);
-    }
-
-    [RunsAfter(typeof(SubjectRegistry))]
-    [RunsBefore(typeof(ContextInheritanceHandler))]
-    private sealed class BeforeInheritanceHandler(IInterceptorSubject subject, Action action) : ILifecycleHandler
-    {
-        public void HandleLifecycleChange(SubjectLifecycleChange change)
-        {
-            if (change.IsContextAttach && ReferenceEquals(change.Subject, subject))
-            {
-                action();
-            }
-        }
-    }
-
-    [RunsAfter(typeof(ContextInheritanceHandler))]
-    private sealed class AfterInheritanceHandler(IInterceptorSubject subject, Action action) : ILifecycleHandler
-    {
-        public void HandleLifecycleChange(SubjectLifecycleChange change)
-        {
-            if (change.IsContextAttach && ReferenceEquals(change.Subject, subject))
-            {
-                action();
-            }
-        }
     }
 
     [RunsAfter(typeof(LifecycleInterceptor))]

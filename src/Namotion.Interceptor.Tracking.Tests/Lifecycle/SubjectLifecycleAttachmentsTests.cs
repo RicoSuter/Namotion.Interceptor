@@ -100,7 +100,7 @@ public class SubjectLifecycleAttachmentsTests
     }
 
     [Fact]
-    public void WhenARootIsAttachedAndDetachedAgainWhileItsChildrenAttach_ThenTheRootIsAttached()
+    public void WhenARootLosesItsContextWhileItsChildrenAttach_ThenTheRootIsAttachedNevertheless()
     {
         // Arrange
         var context = InterceptorSubjectContext.Create().WithContextInheritance();

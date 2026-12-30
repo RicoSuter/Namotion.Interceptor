@@ -73,13 +73,7 @@ This establishes the initial baseline. Without seeding, the first `WriteProperty
 
 ### 2. Updated on every structural write
 
-In `ReconcilePropertySubjects`, which `WriteProperty` calls under the lock, after the diff and its attach and detach operations:
-
-```csharp
-_lastProcessedValues[writtenProperty] = newValue;
-```
-
-This records: "I just processed this value. Next time, diff against this."
+In `ReconcilePropertySubjects`, which `WriteProperty` calls under the lock, the entry is set to the new value after the diff and its attach and detach operations (see [The Parent-Dead Check](#the-parent-dead-check)). This records: "I just processed this value. Next time, diff against this."
 
 ### 3. Read as the diff baseline
 
@@ -98,7 +92,7 @@ When detaching a subject, we need to find its children to recursively detach the
 
 ```csharp
 // DetachFromProperty (isLastDetach path)
-if (_lastProcessedValues.TryGetValue(subjectProperty, out var lastProcessed) && lastProcessed is not null)
+if (TakeLastProcessedValue(subjectProperty, out var lastProcessed) && lastProcessed is not null)
 {
     FindSubjectsInProperty(subjectProperty, lastProcessed, ...);
 }
@@ -108,13 +102,7 @@ This is critical because a concurrent `next()` may have written an unattached ch
 
 ### 5. Removed on detach
 
-Entries are cleaned up in three places:
-
-| Location | When |
-|----------|------|
-| `DetachFromProperty` (isLastDetach) | Last reference to subject removed: all structural property entries cleaned |
-| `DetachFromContext` | Root subject removed: all structural property entries cleaned |
-| [Parent-dead check](#the-parent-dead-check) after the diff | Undo when a handler detached the parent: single entry cleaned |
+Both detach paths of step 4 remove the entries of the subject as they read them, also those that a failed attach of a root left behind.
 
 ## The Parent-Dead Check
 
@@ -128,21 +116,35 @@ The parent can leave the graph before or while its write is reconciled, so the r
 
 Nothing is left to do, so the new child is neither attached nor detached and no handler runs for it. Attaching and undoing it would not be neutral: the handlers come from the context the parent has now, which is the one of another graph when thread A moved the parent there. The undo would then remove the child from that graph, where the attach of the parent had just added it.
 
-The check also skips a write that a lifecycle handler makes to a root whose children still attach, because the root is attached only after them. `AttachSubjectToContext` therefore remembers each skipped property with the value the attach read, and reconciles it once the root is attached: the replaced children are detached and the written ones attached. It diffs from the remembered value and not from `_lastProcessedValues`, because a child that holds the root attaches it as well, which seeds the entry again after the write. Nothing is read again when no write was skipped. If the attach throws, the skipped writes stay unreconciled until the root is removed from the context.
+The check also skips a write to a root whose children still attach, because the root is attached only after them. [Changes While the Children Attach](#changes-while-the-children-attach) covers it.
 
 **After the diff.** A handler that runs while a child attaches can detach the parent on the same thread, which finds the old entry in `_lastProcessedValues` and not the new child:
 
 ```csharp
-_lastProcessedValues[writtenProperty] = newValue;
-
-if (!_attachedSubjects.ContainsKey(writtenProperty.Subject))
+ref var entry = ref CollectionsMarshal.GetValueRefOrNullRef(_lastProcessedValues, writtenProperty);
+if (!Unsafe.IsNullRef(ref entry))
 {
-    _lastProcessedValues.Remove(writtenProperty);
+    entry = newValue;
+}
+else if (_attachedSubjects.ContainsKey(writtenProperty.Subject))
+{
+    _lastProcessedValues.Add(writtenProperty, newValue); // the property was added after the attach
+}
+else
+{
     // detach the children this write attached
 }
 ```
 
-Without this check, the child of a root that a handler detached would stay attached, and the entry would keep the detached parent alive. Both are memory leaks.
+The detach removed the entry, so the update of the entry finds out without another lookup. Without this check, the child of a root that a handler detached would stay attached, and a new entry would keep the detached parent alive. Both are memory leaks.
+
+## Changes While the Children Attach
+
+An attach reads the properties of a subject once and then attaches the children it found, one after the other. Until the last one is attached, a lifecycle handler can write these properties, and an attach inside this one can read them again and replace their entries: for a child that holds the subject, or for another context. The second read may find the value of a write that waits for the lock, which then finds nothing to do. In each case the entry no longer names the children of the first value, of which some are attached and the others follow.
+
+While an attach runs, `_replacedValues` therefore keeps the first value of every property whose entry is replaced or removed, or whose write is skipped because its root is not attached yet. After the children are attached, `AttachSubjectToContext` reconciles these properties of its subject to the value in the backing store, from the entry and then from the replaced value. This detaches what only an older value held and attaches what is missing. Nothing is read again when no value was replaced. If the attach throws, the properties stay unreconciled until the subject is detached.
+
+A handler can also release the subject itself. The remaining children are then not attached.
 
 ## Write That Missed the Attach
 
@@ -154,14 +156,14 @@ A write chooses its interceptors before its value lands: a subject without a con
 
 The attaching thread cannot detect this, because B can stop before step 3 for any length of time. The writing thread therefore checks after its value landed. The write observer gets every write, with a flag (`PropertyWriteObservation.MayHaveMissedInterceptors`) that is set for a type that can hold a subject when the subject had no context or its context state changed while the write ran. For such a write, `SubjectLifecycleAttachments.ReconcileMissedWrite` lets every interceptor the subject is attached to reconcile the property like a write that passed it: under its lock, from `_lastProcessedValues` to the value in the backing store. A reconciliation too many finds nothing to do.
 
-No interleaving is missed, because each side stores before it reads:
+No interleaving is missed, because each side stores before it reads, and a read that replaces the entry while a writer waits remembers the old one (see above):
 
 - **No context.** The attach adds the interceptor to the attachments (interlocked) before it reads the properties. The writer stores the value, executes a full fence (W2 of [The Version Protocol](tracking-derived-properties.md#writing-w1-to-w5)) and reads the attachments. Either the attach reads the new value, or the writer finds the attachment.
-- **Context changed.** The attach publishes the new context state and adds the attachment before it reads the property, which enters the subject's `SyncRoot`. The value lands under the same lock, and the writer compares the state afterwards. If the attach read the property first, the writer's lock acquisition makes the new state and the attachment visible. This is why a write with a context reads its context state before its chain, and again after it if its type can hold a subject, but needs no fence of its own.
+- **Context changed.** The attach publishes the new context state and adds the attachment before it reads the property, which enters the subject's `SyncRoot`. The value lands under the same lock, and the writer compares the state afterwards. If the attach read the property first, the writer's lock acquisition makes the new state and the attachment visible. This is why a write with a context whose type can hold a subject reads the context state before and after its chain, but needs no fence of its own.
 
 A property without an entry in `_lastProcessedValues` is skipped. The writer waits for the lock, so for another thread's attach this means that the subject was detached again. For an attach on the same thread, where a lifecycle handler made the write before the subject inherited the context, it means that the attach has not read the property yet and will read this value itself. Reconciling it here would attach the child without handlers, since the subject has no context to take them from.
 
-Only the graph is reconciled. The change is published only by the interceptors the write passed: to no one when the subject had no context, to the observers of the old graph after a move. Derived properties that read the property are recalculated, see [The Version Protocol](tracking-derived-properties.md#the-version-protocol).
+Only the graph is reconciled. The change is published only by the interceptors the write passed: to no one when the subject had no context, to the observers of the old graph after a move. Derived properties that read the property are recalculated, see [The Version Protocol](tracking-derived-properties.md#the-version-protocol). A write inside a transaction that holds a pending value for the property reconciles to that value, like an attach inside the transaction, which reads it as well.
 
 ## Concurrency Scenarios
 
@@ -306,9 +308,9 @@ Pinned by `RegistryHandlerOrderTests`, and for the derived-getter path by `Regis
 After all concurrent `WriteProperty` / `DetachFromProperty` / `AttachSubjectToContext` / `DetachSubjectFromContext` operations complete:
 
 1. **Reachable → Registered**: Every subject reachable from the root through intercepted properties is in `_attachedSubjects`. Properties that are not intercepted, such as non-partial `[Derived]` getters, never attach the subjects they return, so they do not make a subject reachable.
-2. **Not reachable → Not registered**: Every subject NOT reachable from the root through intercepted properties is NOT in `_attachedSubjects`. A known limitation: when a subject attaches through a property and a lifecycle handler of one of its children removes a later child that the attach has read but not attached yet, that child is still attached and stays
+2. **Not reachable → Not registered**: Every subject NOT reachable from the root through intercepted properties is NOT in `_attachedSubjects`. A known limitation: a root whose context a lifecycle handler removes while its children attach is attached nevertheless
 3. **`_lastProcessedValues` matches attachment state**: For every attached subject, `_lastProcessedValues` entries exist for all structural properties that have been written or seeded
-4. **No dangling entries**: No `_lastProcessedValues` entries exist for detached subjects
+4. **No dangling entries**: No `_lastProcessedValues` entries exist for detached subjects. A root whose attach threw keeps its entries until it is removed from the context
 
 ### Transient inconsistency
 
