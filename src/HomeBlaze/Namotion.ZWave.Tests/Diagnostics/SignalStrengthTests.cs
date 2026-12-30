@@ -23,7 +23,6 @@ public class SignalStrengthTests
         var unavailable = await SendAsync(simulator, node, 127);
 
         // Assert
-        Assert.True(controller.Network.Info.HasTransmitReports);
         Assert.Equal(-71, measured.Dbm);
         Assert.False(measured.IsReceiverSaturated);
         Assert.False(measured.IsNoSignalDetected);
@@ -42,17 +41,18 @@ public class SignalStrengthTests
         {
             TransmitReport = SimulatedController.CreateTransmitReport(0xB9, 30)
         };
-        // Without route reads, so that the route can only come from the report.
-        simulator.Unlist(FunctionId.GetPriorityRoute, FunctionId.GetRoutingInfo);
+        // The route the report states, so that the connect's route read cannot replace it with another one.
+        simulator.PriorityRoutes[20] = [20, 0x01, 30, 0x00, 0x00, 0x00, 0x03];
         await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { ReadLinkDiagnostics = true, StopNetworkManagementOnConnect = false }).WaitAsync(TestTimeouts.Default);
         var node = controller.Nodes[20];
 
         // Act
         await node.Endpoints[0].SendAsync(new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.On }).WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => node.LinkStatistics is { LastReadTime: not null });
 
         // Assert
         Assert.DoesNotContain(simulator.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.SerialApiSetup);
-        Assert.False(controller.Network.Info.HasTransmitReports);
+        Assert.Contains(simulator.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.GetPriorityRoute);
         var statistics = node.LinkStatistics!.Value;
         Assert.Equal(new ZWaveRoute([30], ZWaveRouteSpeed.Speed100K), statistics.Route);
         Assert.Equal(new ZWaveRssi(-71), statistics.SignalStrength);

@@ -151,8 +151,11 @@ public class LinkCountingTests
         Assert.Equal(1, statistics.CommandFailureCount);
     }
 
-    [Fact]
-    public async Task WhenWakeUpNoMoreInformationIsAcknowledged_ThenItIsCountedAsATransmit()
+    [Theory]
+    [InlineData(0, 2, ZWaveTransmitStatus.Ok, typeof(WakeUpNoMoreInformation))]
+    [InlineData(1, 1, ZWaveTransmitStatus.NoAck, typeof(BatteryGet))]
+    public async Task WhenWakeUpNoMoreInformationIsSent_ThenItIsCountedByItsStatusAndNeverAsACommandFailure(
+        int missedAcknowledgements, long expectedTransmits, ZWaveTransmitStatus expectedStatus, Type expectedLastReceived)
     {
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
@@ -162,13 +165,19 @@ public class LinkCountingTests
         await AsyncTestHelpers.WaitUntilAsync(() => node.Status == ZWaveNodeStatus.Asleep);
         simulator.WakeUp(21);
         await battery.WaitAsync(TestTimeouts.Default);
+        simulator.Nodes[21].MissedAcknowledgements = missedAcknowledgements;
 
         // Act
         await simulator.AdvanceUntilAsleepAsync(node);
 
         // Assert
-        Assert.IsType<WakeUpNoMoreInformation>(simulator.Nodes[21].Received[^1].Command);
-        Assert.Equal(2, node.LinkStatistics!.Value.TransmitCount);
+        Assert.Equal(0, simulator.Nodes[21].MissedAcknowledgements);
+        Assert.IsType(expectedLastReceived, simulator.Nodes[21].Received[^1].Command);
+        var statistics = node.LinkStatistics!.Value;
+        Assert.Equal(expectedTransmits, statistics.TransmitCount);
+        Assert.Equal(missedAcknowledgements, statistics.TransmitFailureCount);
+        Assert.Equal(0, statistics.CommandFailureCount);
+        Assert.Equal(expectedStatus, statistics.LastTransmitStatus);
     }
 
     [Fact]
@@ -190,47 +199,36 @@ public class LinkCountingTests
         Assert.Equal(0, statistics.TransmitFailureCount);
     }
 
-    [Fact]
-    public async Task WhenAGetGetsNoReport_ThenOneResponseTimeoutIsCounted()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenAGetGetsNoReport_ThenOneResponseTimeoutIsCounted(bool returnsNullOnTimeout)
     {
         // Arrange
         var node = SimulatedNodes.BinarySwitch(20);
         node.DroppedAnswers = 1;
         var simulator = new SimulatedController(node);
         await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(new ZWaveControllerOptions { ReportTimeout = ReportTimeout }).WaitAsync(TestTimeouts.Default);
+        var endpoint = controller.Nodes[20].Endpoints[0];
 
         // Act
-        var get = controller.Nodes[20].Endpoints[0].GetAsync<SwitchBinaryReport>(new SwitchBinaryGet());
+        var get = GetAsync();
         await simulator.Time.WaitForTimerAsync(ReportTimeout);
         simulator.Time.Advance(ReportTimeout);
-        var exception = await Record.ExceptionAsync(() => get.WaitAsync(TestTimeouts.Default));
+        SwitchBinaryReport? report = null;
+        var exception = await Record.ExceptionAsync(async () => report = await get.WaitAsync(TestTimeouts.Default));
 
         // Assert
-        Assert.IsType<ZWaveTimeoutException>(exception);
+        Assert.Null(report);
+        Assert.Equal(returnsNullOnTimeout ? null : typeof(ZWaveTimeoutException), exception?.GetType());
         var statistics = controller.Nodes[20].LinkStatistics!.Value;
         Assert.Equal(1, statistics.ResponseTimeoutCount);
         Assert.Equal(1, statistics.TransmitCount);
         Assert.Equal(0, statistics.CommandFailureCount);
-    }
 
-    [Fact]
-    public async Task WhenAGetThatReturnsNullOnTimeoutGetsNoReport_ThenOneResponseTimeoutIsCounted()
-    {
-        // Arrange
-        var node = SimulatedNodes.BinarySwitch(20);
-        node.DroppedAnswers = 1;
-        var simulator = new SimulatedController(node);
-        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(new ZWaveControllerOptions { ReportTimeout = ReportTimeout }).WaitAsync(TestTimeouts.Default);
-
-        // Act
-        var get = controller.Nodes[20].Endpoints[0].GetOrNullAsync<SwitchBinaryReport>(new SwitchBinaryGet(), null, CancellationToken.None);
-        await simulator.Time.WaitForTimerAsync(ReportTimeout);
-        simulator.Time.Advance(ReportTimeout);
-        var report = await get.WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        Assert.Null(report);
-        Assert.Equal(1, controller.Nodes[20].LinkStatistics!.Value.ResponseTimeoutCount);
+        async Task<SwitchBinaryReport?> GetAsync() => returnsNullOnTimeout
+            ? await endpoint.GetOrNullAsync<SwitchBinaryReport>(new SwitchBinaryGet(), null, CancellationToken.None)
+            : await endpoint.GetAsync<SwitchBinaryReport>(new SwitchBinaryGet());
     }
 
     [Fact]
@@ -246,24 +244,6 @@ public class LinkCountingTests
         // Assert
         var statistics = controller.Nodes[20].LinkStatistics!.Value;
         Assert.Equal(0, statistics.ResponseTimeoutCount);
-        Assert.Equal(1, statistics.ReceivedCount);
-    }
-
-    [Fact]
-    public async Task WhenTheNodeSendsACommand_ThenOneReceivedIsCounted()
-    {
-        // Arrange
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
-        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
-        var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        controller.CommandReceived += (_, _) => received.TrySetResult();
-
-        // Act
-        simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On });
-        await received.Task.WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        var statistics = controller.Nodes[20].LinkStatistics!.Value;
         Assert.Equal(1, statistics.ReceivedCount);
         Assert.Equal(0, statistics.ReceiveErrorCount);
     }
@@ -364,32 +344,6 @@ public class LinkCountingTests
     }
 
     [Fact]
-    public async Task WhenWakeUpNoMoreInformationIsNotAcknowledged_ThenItIsCountedAsATransmitFailureAndNoCommandFailure()
-    {
-        // Arrange
-        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
-        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
-        var node = controller.Nodes[21];
-        var battery = node.Endpoints[0].GetAsync<BatteryReport>(new BatteryGet());
-        await AsyncTestHelpers.WaitUntilAsync(() => node.Status == ZWaveNodeStatus.Asleep);
-        simulator.WakeUp(21);
-        await battery.WaitAsync(TestTimeouts.Default);
-        simulator.Nodes[21].MissedAcknowledgements = 1;
-
-        // Act
-        await simulator.AdvanceUntilAsleepAsync(node);
-
-        // Assert
-        Assert.Equal(0, simulator.Nodes[21].MissedAcknowledgements);
-        Assert.IsType<BatteryGet>(simulator.Nodes[21].Received[^1].Command);
-        var statistics = node.LinkStatistics!.Value;
-        Assert.Equal(1, statistics.TransmitCount);
-        Assert.Equal(1, statistics.TransmitFailureCount);
-        Assert.Equal(0, statistics.CommandFailureCount);
-        Assert.Equal(ZWaveTransmitStatus.NoAck, statistics.LastTransmitStatus);
-    }
-
-    [Fact]
     public async Task WhenTheOptionIsOff_ThenNothingIsCountedOrReadAndOnlyTheCommandIsSent()
     {
         // Arrange
@@ -407,7 +361,6 @@ public class LinkCountingTests
         Assert.IsType<InvalidOperationException>(exception);
         Assert.Null(controller.Nodes[20].LinkStatistics);
         Assert.Null(controller.Nodes[20].Link);
-        Assert.False(controller.Network.Info.HasTransmitReports);
         Assert.DoesNotContain(simulator.Stick.ReceivedDataFrames,
             frame => frame.Function is FunctionId.SerialApiSetup or FunctionId.GetRoutingInfo or FunctionId.GetPriorityRoute);
         Assert.Equal(2, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.SendData));

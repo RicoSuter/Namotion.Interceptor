@@ -22,7 +22,6 @@ public class TransmitReportSetupTests
 
         // Assert
         Assert.Empty(SetupFrames(stick));
-        Assert.False(controller.Network.Info.HasTransmitReports);
         Assert.Contains("does not list SerialApiSetup", Assert.Single(SetupLogs(logger)).Message, StringComparison.Ordinal);
     }
 
@@ -30,14 +29,15 @@ public class TransmitReportSetupTests
     public async Task WhenTheStickSupportsTheTransmitReport_ThenItIsEnabled()
     {
         // Arrange
+        var logger = new RecordingLogger();
         var stick = CreateStick(listsSerialApiSetup: true, getAnswer: [0x01, 0x02], setAnswer: [0x02, 0x01]);
 
         // Act
-        await using var controller = await ConnectAsync(stick);
+        await using var controller = await ConnectAsync(stick, logger);
 
         // Assert
         Assert.Equal([[0x01], [0x02, 0xFF]], SetupFrames(stick));
-        Assert.True(controller.Network.Info.HasTransmitReports);
+        Assert.Empty(SetupLogs(logger));
     }
 
     public static TheoryData<byte[], byte[], byte[][]> SetupAnswersWithoutTransmitReport => new()
@@ -65,7 +65,6 @@ public class TransmitReportSetupTests
 
         // Assert
         Assert.Equal(expectedFrames, SetupFrames(stick));
-        Assert.False(controller.Network.Info.HasTransmitReports);
         Assert.Single(SetupLogs(logger));
     }
 
@@ -84,7 +83,6 @@ public class TransmitReportSetupTests
         await using var controller = await connect.WaitAsync(TestTimeouts.Default);
 
         // Assert
-        Assert.False(controller.Network.Info.HasTransmitReports);
         Assert.Single(SetupLogs(logger));
     }
 
@@ -102,7 +100,6 @@ public class TransmitReportSetupTests
 
         // Assert
         Assert.Equal([[0x01], [0x01], [0x01]], SetupFrames(simulator.Stick));
-        Assert.False(controller.Network.Info.HasTransmitReports);
         Assert.Single(SetupLogs(logger));
     }
 

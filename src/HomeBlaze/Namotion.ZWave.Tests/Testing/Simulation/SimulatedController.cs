@@ -155,6 +155,10 @@ internal sealed class SimulatedController : IZWaveTransport
         ];
     }
 
+    /// <summary>A report like <see cref="CreateTransmitReport(byte, byte[])"/> that also states a failed hop.</summary>
+    public static byte[] CreateTransmitReport(byte ackRssi, (byte LastWorking, byte FirstFailed) failedHop, params byte[] repeaters) =>
+        [.. CreateTransmitReport(ackRssi, repeaters), failedHop.LastWorking, failedHop.FirstFailed];
+
     /// <summary>Removes functions from the functions the controller lists; a host sees it at its next connect.</summary>
     public void Unlist(params byte[] functions)
     {
@@ -277,9 +281,9 @@ internal sealed class SimulatedController : IZWaveTransport
         FunctionId.RequestNodeInfo => HandleRequestNodeInfo(request.Payload[0]),
         FunctionId.SendDataAbort => [],
         FunctionId.GetSerialApiInitData => [Response(FunctionId.GetSerialApiInitData, GetNodeList())],
-        FunctionId.SerialApiSetup => SetupAnswer == SimulatedAnswer.Silent ? [] : [Response(FunctionId.SerialApiSetup, AnswerSetup(request.Payload[0]))],
-        FunctionId.GetPriorityRoute => Answer(FunctionId.GetPriorityRoute, PriorityRouteAnswer, request.Payload[0]),
-        FunctionId.GetRoutingInfo => Answer(FunctionId.GetRoutingInfo, RoutingInfoAnswer, request.Payload[0]),
+        FunctionId.SerialApiSetup => Answer(SetupAnswer, FunctionId.SerialApiSetup, AnswerSetup(request.Payload[0])),
+        FunctionId.GetPriorityRoute => Answer(PriorityRouteAnswer, FunctionId.GetPriorityRoute, GetPriorityRoute(request.Payload[0])),
+        FunctionId.GetRoutingInfo => Answer(RoutingInfoAnswer, FunctionId.GetRoutingInfo, GetRoutingInfo(request.Payload[0])),
         _ => Management.Handle(request)
     };
 
@@ -307,15 +311,8 @@ internal sealed class SimulatedController : IZWaveTransport
         _ => [0x00, command]
     };
 
-    private List<byte[]> Answer(byte function, SimulatedAnswer answer, byte nodeId)
-    {
-        if (answer == SimulatedAnswer.Silent)
-        {
-            return [];
-        }
-
-        return [Response(function, function == FunctionId.GetPriorityRoute ? GetPriorityRoute(nodeId) : GetRoutingInfo(nodeId))];
-    }
+    private static List<byte[]> Answer(SimulatedAnswer answer, byte function, byte[] payload) =>
+        answer == SimulatedAnswer.Silent ? [] : [Response(function, payload)];
 
     private byte[] GetPriorityRoute(byte nodeId) =>
         PriorityRoutes.TryGetValue(nodeId, out var route) ? route : [nodeId, 0x01, 0x00, 0x00, 0x00, 0x00, 0x03];

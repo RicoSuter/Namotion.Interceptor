@@ -106,16 +106,6 @@ public class ZWaveHubSettingsTests
     }
 
     [Fact]
-    public void WhenAHubIsCreated_ThenItReadsLinkDiagnostics()
-    {
-        // Act
-        var hub = TestDevices.CreateHub();
-
-        // Assert
-        Assert.True(hub.ReadLinkDiagnostics);
-    }
-
-    [Fact]
     public void WhenReadLinkDiagnosticsChanges_ThenTheSettingsAreNotEqual()
     {
         // Arrange

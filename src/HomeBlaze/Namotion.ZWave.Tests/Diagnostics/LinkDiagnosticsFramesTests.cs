@@ -127,30 +127,19 @@ public class LinkDiagnosticsFramesTests
         Assert.Null(LinkDiagnosticsFrames.ParseRssi(value));
     }
 
-    [Fact]
-    public void WhenFailedHopBytesAreNonZero_ThenFailedHopIsRead()
+    [Theory]
+    [InlineData(7, 9, true)]
+    [InlineData(0, 0, false)]
+    public void WhenFailedHopBytesAreRead_ThenOnlyNonZeroBytesAreAFailedHop(byte lastWorking, byte firstFailed, bool hasFailedHop)
     {
         // Arrange
-        var payload = Callback(ZWaveTransmitStatus.NoAck, 1, 127, [127, 127, 127, 127], [7, 0, 0, 0], 0x02, 7, 9);
+        var payload = Callback(ZWaveTransmitStatus.NoAck, 1, 127, [127, 127, 127, 127], [7, 0, 0, 0], 0x02, lastWorking, firstFailed);
 
         // Act
         LinkDiagnosticsFrames.TryParseTransmitReport(payload, out var report);
 
         // Assert
-        Assert.Equal(((byte)7, (byte)9), report.FailedHop);
-    }
-
-    [Fact]
-    public void WhenFailedHopBytesAreZero_ThenThereIsNoFailedHop()
-    {
-        // Arrange
-        var payload = Callback(ZWaveTransmitStatus.NoAck, 1, 127, [127, 127, 127, 127], [7, 0, 0, 0], 0x02, 0, 0);
-
-        // Act
-        LinkDiagnosticsFrames.TryParseTransmitReport(payload, out var report);
-
-        // Assert
-        Assert.Null(report.FailedHop);
+        Assert.Equal(hasFailedHop ? (lastWorking, firstFailed) : null, report.FailedHop);
     }
 
     [Fact]
@@ -199,16 +188,18 @@ public class LinkDiagnosticsFramesTests
         Assert.NotEqual(first, second with { Repeaters = [3, 5] });
     }
 
-    [Fact]
-    public void WhenPriorityRouteIsLastWorking_ThenRepeatersAndSpeedAreRead()
+    [Theory]
+    [InlineData(new byte[] { 7, 1, 3, 0, 0, 0, 2 }, new byte[] { 3 }, ZWaveRouteSpeed.Speed40K)]
+    [InlineData(new byte[] { 7, 1, 0, 0, 0, 0, 3 }, new byte[0], ZWaveRouteSpeed.Speed100K)]
+    public void WhenPriorityRouteIsLastWorking_ThenRepeatersAndSpeedAreRead(byte[] payload, byte[] expectedRepeaters, ZWaveRouteSpeed expectedSpeed)
     {
         // Act
-        var parsed = LinkDiagnosticsFrames.TryParsePriorityRoute([7, 1, 3, 0, 0, 0, 2], 7, out var route);
+        var parsed = LinkDiagnosticsFrames.TryParsePriorityRoute(payload, 7, out var route);
 
         // Assert
         Assert.True(parsed);
-        Assert.Equal(new byte[] { 3 }, route!.Repeaters.ToArray());
-        Assert.Equal(ZWaveRouteSpeed.Speed40K, route.Speed);
+        Assert.Equal(expectedRepeaters, route!.Repeaters.ToArray());
+        Assert.Equal(expectedSpeed, route.Speed);
     }
 
     [Fact]
@@ -223,7 +214,6 @@ public class LinkDiagnosticsFramesTests
         var reported = report.ToRoute(read);
 
         // Assert
-        Assert.Equal(read, reported);
         Assert.Same(read, reported);
     }
 
@@ -236,18 +226,6 @@ public class LinkDiagnosticsFramesTests
         // Assert
         Assert.True(parsed);
         Assert.Null(route);
-    }
-
-    [Fact]
-    public void WhenPriorityRouteHasNoRepeaters_ThenItIsDirect()
-    {
-        // Act
-        var parsed = LinkDiagnosticsFrames.TryParsePriorityRoute([7, 1, 0, 0, 0, 0, 3], 7, out var route);
-
-        // Assert
-        Assert.True(parsed);
-        Assert.True(route!.Repeaters.IsEmpty);
-        Assert.Equal(ZWaveRouteSpeed.Speed100K, route.Speed);
     }
 
     [Fact]

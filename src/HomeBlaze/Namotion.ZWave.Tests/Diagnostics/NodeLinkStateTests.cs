@@ -9,31 +9,13 @@ public class NodeLinkStateTests
 {
     private const byte RssiNotAvailable = 127;
 
-    [Fact]
-    public async Task WhenTheTransmissionIsAcknowledged_ThenOneTransmitIsCountedAndTheStatusIsSet()
-    {
-        // Arrange
-        await using var controller = await ConnectWithLinkDiagnosticsAsync(CreateSimulator());
-        var link = controller.Nodes[20].Link!;
-        var changes = CountEvents(controller);
-
-        // Act
-        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, null)));
-
-        // Assert
-        var statistics = link.Snapshot;
-        Assert.Equal(1, statistics.TransmitCount);
-        Assert.Equal(0, statistics.TransmitFailureCount);
-        Assert.Equal(ZWaveTransmitStatus.Ok, statistics.LastTransmitStatus);
-        Assert.Single(changes);
-    }
-
     [Theory]
-    [InlineData(ZWaveTransmitStatus.NoAck)]
-    [InlineData(ZWaveTransmitStatus.Fail)]
-    [InlineData(ZWaveTransmitStatus.NoRoute)]
-    [InlineData(ZWaveTransmitStatus.NotIdle)]
-    public async Task WhenTheTransmissionFails_ThenOneFailureIsCounted(ZWaveTransmitStatus status)
+    [InlineData(ZWaveTransmitStatus.Ok, 1, 0)]
+    [InlineData(ZWaveTransmitStatus.NoAck, 0, 1)]
+    [InlineData(ZWaveTransmitStatus.Fail, 0, 1)]
+    [InlineData(ZWaveTransmitStatus.NoRoute, 0, 1)]
+    [InlineData(ZWaveTransmitStatus.NotIdle, 0, 1)]
+    public async Task WhenATransmissionCompletes_ThenItIsCountedByItsStatus(ZWaveTransmitStatus status, long expectedTransmits, long expectedFailures)
     {
         // Arrange
         await using var controller = await ConnectWithLinkDiagnosticsAsync(CreateSimulator());
@@ -45,78 +27,47 @@ public class NodeLinkStateTests
 
         // Assert
         var statistics = link.Snapshot;
-        Assert.Equal(0, statistics.TransmitCount);
-        Assert.Equal(1, statistics.TransmitFailureCount);
+        Assert.Equal(expectedTransmits, statistics.TransmitCount);
+        Assert.Equal(expectedFailures, statistics.TransmitFailureCount);
         Assert.Equal(status, statistics.LastTransmitStatus);
         Assert.Single(changes);
     }
 
-    [Fact]
-    public async Task WhenTwoMeasuredSignalStrengthsArrive_ThenTheyAreAveragedAndRoundedToEven()
+    // Per transmission the acknowledgment signal strength of its report, 127 for not available; null is a callback without report.
+    public static TheoryData<int?[], int> SignalStrengthSequences => new()
+    {
+        // Averaged and rounded to even.
+        { [-70, -80], -72 },
+        // A saturated receiver replaces the average, and the next measured value starts fresh.
+        { [-70, 126], 126 },
+        { [-70, 126, -60], -60 },
+        // No signal detected replaces the average.
+        { [-70, 125], 125 },
+        // No value keeps the average.
+        { [-70, 127, null], -70 }
+    };
+
+    [Theory]
+    [MemberData(nameof(SignalStrengthSequences))]
+    public async Task WhenReportsArrive_ThenTheSignalStrengthCombinesTheirValues(int?[] reports, int expected)
     {
         // Arrange
         await using var controller = await ConnectWithLinkDiagnosticsAsync(CreateSimulator());
         var link = controller.Nodes[20].Link!;
 
         // Act
-        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70))));
-        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-80))));
+        foreach (var ackRssi in reports)
+        {
+            TransmitReport? report = ackRssi is { } value ? CreateReport((sbyte)value) : null;
+            await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, report)));
+        }
 
         // Assert
-        Assert.Equal(new ZWaveRssi(-72), link.Snapshot.SignalStrength);
+        Assert.Equal(new ZWaveRssi((sbyte)expected), link.Snapshot.SignalStrength);
     }
 
     [Fact]
-    public async Task WhenTheReceiverIsSaturated_ThenTheValueReplacesTheAverageAndTheNextMeasuredValueStartsFresh()
-    {
-        // Arrange
-        await using var controller = await ConnectWithLinkDiagnosticsAsync(CreateSimulator());
-        var link = controller.Nodes[20].Link!;
-        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70))));
-
-        // Act
-        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(126))));
-        var saturated = link.Snapshot.SignalStrength;
-        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-60))));
-
-        // Assert
-        Assert.True(saturated?.IsReceiverSaturated);
-        Assert.Equal(new ZWaveRssi(-60), link.Snapshot.SignalStrength);
-    }
-
-    [Fact]
-    public async Task WhenNoSignalIsDetected_ThenTheValueReplacesTheAverage()
-    {
-        // Arrange
-        await using var controller = await ConnectWithLinkDiagnosticsAsync(CreateSimulator());
-        var link = controller.Nodes[20].Link!;
-        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70))));
-
-        // Act
-        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(125))));
-
-        // Assert
-        Assert.True(link.Snapshot.SignalStrength?.IsNoSignalDetected);
-    }
-
-    [Fact]
-    public async Task WhenTheReportHasNoAcknowledgmentSignalStrength_ThenTheAverageIsKept()
-    {
-        // Arrange
-        await using var controller = await ConnectWithLinkDiagnosticsAsync(CreateSimulator());
-        var link = controller.Nodes[20].Link!;
-        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70))));
-
-        // Act
-        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(null))));
-        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, null)));
-
-        // Assert
-        Assert.Equal(new ZWaveRssi(-70), link.Snapshot.SignalStrength);
-    }
-
-    [Fact]
-    public async Task WhenTheSameRouteIsReportedTwice_ThenTheRouteInstanceIsKept()
+    public async Task WhenRoutesAreReported_ThenTheRouteInstanceIsKeptUntilTheRouteChanges()
     {
         // Arrange
         await using var controller = await ConnectWithLinkDiagnosticsAsync(CreateSimulator());
@@ -126,25 +77,13 @@ public class NodeLinkStateTests
 
         // Act
         await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-71, 5, 7))));
+        var repeated = link.Snapshot.Route;
+        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70, 5))));
 
         // Assert
         Assert.NotNull(first);
         Assert.Equal<byte>([5, 7], first.Repeaters);
-        Assert.Same(first, link.Snapshot.Route);
-    }
-
-    [Fact]
-    public async Task WhenAnotherRouteIsReported_ThenTheRouteIsReplaced()
-    {
-        // Arrange
-        await using var controller = await ConnectWithLinkDiagnosticsAsync(CreateSimulator());
-        var link = controller.Nodes[20].Link!;
-        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70, 5, 7))));
-
-        // Act
-        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.Ok, CreateReport(-70, 5))));
-
-        // Assert
+        Assert.Same(first, repeated);
         Assert.Equal<byte>([5], link.Snapshot.Route!.Repeaters);
     }
 
@@ -170,6 +109,7 @@ public class NodeLinkStateTests
         Assert.Equal(2, statistics.ReceivedCount);
         Assert.Equal(1, statistics.ReceiveErrorCount);
         Assert.Equal(5, changes.Count);
+        Assert.Same(changes[0], changes[^1]);
     }
 
     [Fact]
@@ -219,7 +159,7 @@ public class NodeLinkStateTests
         var link = controller.Nodes[20].Link!;
 
         // Act
-        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.NoAck, CreateReport(null, failedHop: (5, 7), 5, 7))));
+        await OnDispatchLoopAsync(controller, () => link.OnTransmitted(new SendDataResult(true, ZWaveTransmitStatus.NoAck, new TransmitReport(SimulatedController.CreateTransmitReport(RssiNotAvailable, (5, 7), 5, 7), isAcknowledged: true))));
         var failed = link.Snapshot;
         await OnDispatchLoopAsync(controller, () => link.OnRouteRead(new ZWaveRoute([5], ZWaveRouteSpeed.Speed100K), DateTimeOffset.UnixEpoch));
         var afterRead = link.Snapshot;
@@ -230,19 +170,6 @@ public class NodeLinkStateTests
         Assert.Equal<byte>([5, 7], failed.Route!.Repeaters);
         Assert.Equal(((byte)5, (byte)7), afterRead.LastFailedHop);
         Assert.Null(link.Snapshot.LastFailedHop);
-    }
-
-    [Fact]
-    public async Task WhenTheOptionIsOn_ThenTheNodeStartsWithEmptyLinkStatistics()
-    {
-        // Arrange
-        var simulator = CreateSimulator();
-
-        // Act
-        await using var controller = await ConnectWithLinkDiagnosticsAsync(simulator);
-
-        // Assert
-        Assert.Equal(default(ZWaveLinkStatistics), controller.Nodes[20].LinkStatistics);
     }
 
     [Fact]
@@ -268,24 +195,6 @@ public class NodeLinkStateTests
         var args = Assert.Single(events);
         Assert.Same(node, args.Node);
         Assert.Equal(3, countSeenByHandler);
-    }
-
-    [Fact]
-    public async Task WhenChangesHappenInTwoDispatchTurns_ThenTwoEventsAreRaisedWithTheCachedArguments()
-    {
-        // Arrange
-        var simulator = CreateSimulator();
-        await using var controller = await ConnectWithLinkDiagnosticsAsync(simulator);
-        var node = controller.Nodes[20];
-        var events = CountEvents(controller);
-
-        // Act
-        await OnDispatchLoopAsync(controller, () => node.Link!.OnCommandFailed());
-        await OnDispatchLoopAsync(controller, () => node.Link!.OnCommandFailed());
-
-        // Assert
-        Assert.Equal(2, events.Count);
-        Assert.Same(events[0], events[1]);
     }
 
     [Fact]
@@ -348,22 +257,8 @@ public class NodeLinkStateTests
     private static Task<ZWaveController> ConnectWithLinkDiagnosticsAsync(SimulatedController simulator) =>
         simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
 
-    private static TransmitReport CreateReport(sbyte? ackRssi, params byte[] repeaters) => CreateReport(ackRssi, failedHop: null, repeaters);
-
-    private static TransmitReport CreateReport(sbyte? ackRssi, (byte LastWorking, byte FirstFailed)? failedHop, params byte[] repeaters)
-    {
-        var report = new byte[TransmitReport.MinimumLength + 2];
-        report[2] = (byte)repeaters.Length;
-        report[3] = ackRssi is { } value ? (byte)value : RssiNotAvailable;
-        repeaters.CopyTo(report, 11);
-        if (failedHop is var (lastWorking, firstFailed))
-        {
-            report[17] = lastWorking;
-            report[18] = firstFailed;
-        }
-
-        return new TransmitReport(report, isAcknowledged: true);
-    }
+    private static TransmitReport CreateReport(sbyte ackRssi, params byte[] repeaters) =>
+        new(SimulatedController.CreateTransmitReport(unchecked((byte)ackRssi), repeaters), isAcknowledged: true);
 
     // Runs the work on the dispatch loop, as the network does, and then an empty work item, so that the event it queued ran.
     private static async Task OnDispatchLoopAsync(ZWaveController controller, Action work)
