@@ -40,11 +40,11 @@ internal sealed class TrackingWriteObserver : IPropertyWriteObserver
         {
             // W2 ("The Version Protocol" in docs/design/tracking-derived-properties.md): the value landed before the
             // gate and the data are read, so an evaluation that creates the data later reads this value. Also the
-            // writer's fence of ReconcileMissedWrite.
+            // writer's fence of SubjectLifecycleAttachments.ReconcileMissedWrite.
             Interlocked.MemoryBarrier();
             if (write.MayHaveMissedInterceptors)
             {
-                ReconcileMissedWrite(write);
+                CompleteMissedWrite(write);
                 return;
             }
         }
@@ -54,8 +54,11 @@ internal sealed class TrackingWriteObserver : IPropertyWriteObserver
 
     // Before the recalculations, like the reconciliation in the chain, so a getter reads the reconciled graph.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ReconcileMissedWrite(in PropertyWriteObservation write)
+    private static void CompleteMissedWrite(in PropertyWriteObservation write)
     {
+        // Entered again, so a write of a lifecycle handler is nested in this one. At the depth of this write it would
+        // pass for the anchor write and drain the queued work under the lifecycle lock.
+        var depth = PropertyAccessObservation.EnterWrite();
         try
         {
             SubjectLifecycleAttachments.ReconcileMissedWrite(write.Property);
@@ -66,6 +69,7 @@ internal sealed class TrackingWriteObserver : IPropertyWriteObserver
         }
         finally
         {
+            PropertyAccessObservation.ExitWrite(depth);
             CompleteWrite(write);
         }
     }
