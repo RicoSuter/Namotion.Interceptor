@@ -114,10 +114,51 @@ public class CameraImageViewTests : BunitContext
     }
 
     [Fact]
-    public void WhenScriptDoesNotLoad_ThenAWarningIsLogged()
+    public async Task WhenViewIsGoneBeforeItsScriptHasStarted_ThenTheScriptIsStoppedAndReleasedAfterwards()
     {
         // Arrange
-        _javaScript.Failure = new JSException("Failed to fetch the module");
+        var start = new TaskCompletionSource();
+        _module.Running = start.Task;
+        RenderView(new TestCamera());
+        await DisposeComponentsAsync();
+        var callsBefore = _script.Calls.Count;
+
+        // Act
+        start.SetResult();
+
+        // Assert
+        Assert.Equal(0, callsBefore);
+        await AsyncTestHelpers.WaitUntilAsync(() => _script.IsReleased);
+        Assert.Equal(["dispose"], _script.Calls);
+        Assert.Empty(_logger.Warnings);
+    }
+
+    [Fact]
+    public async Task WhenPageClosesWhileTheScriptStarts_ThenNothingIsLogged()
+    {
+        // Arrange
+        var start = new TaskCompletionSource();
+        _javaScript.Running = start.Task;
+        var view = RenderView(new TestCamera());
+        await DisposeComponentsAsync();
+
+        // Act
+        start.SetCanceled();
+        await view.InvokeAsync(() => { });
+
+        // Assert
+        Assert.Empty(_logger.Warnings);
+    }
+
+    public static TheoryData<Exception> FailuresOfTheStart() =>
+        [new JSException("Failed to fetch the module"), new TaskCanceledException("The connection was interrupted")];
+
+    [Theory]
+    [MemberData(nameof(FailuresOfTheStart))]
+    public void WhenScriptDoesNotStart_ThenAWarningIsLogged(Exception failure)
+    {
+        // Arrange
+        _javaScript.Failure = failure;
 
         // Act
         RenderView(new TestCamera());
@@ -168,11 +209,32 @@ public class CameraImageViewTests : BunitContext
 
         // Act
         var second = await RefreshAsync(view, first!.Id);
+        var renderCount = view.RenderCount;
+        await RefreshAsync(view, first.Id);
 
         // Assert
         Assert.Equal(first.Id, second!.Id);
         Assert.Null(second.Data);
         Assert.Equal(10000, second.Delay);
+        Assert.Equal(renderCount, view.RenderCount);
+    }
+
+    [Fact]
+    public async Task WhenIntervalIsLong_ThenTheScriptStillAsksOftenEnoughToNoticeANewDay()
+    {
+        // Arrange
+        var camera = new TestCamera { LatestImage = TestImageProvider.CreateImage(_time.GetUtcNow()) };
+        var view = Render<CameraImageView>(parameters => parameters
+            .Add(component => component.Source, camera)
+            .Add(component => component.Interval, TimeSpan.FromHours(20)));
+        var first = await RefreshAsync(view, 0);
+
+        // Act
+        var second = await RefreshAsync(view, first!.Id);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromMinutes(5), TimeSpan.FromMilliseconds(second!.Delay));
+        Assert.Equal(0, camera.CaptureCount);
     }
 
     [Fact]

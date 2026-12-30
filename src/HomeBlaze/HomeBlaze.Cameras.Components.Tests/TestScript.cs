@@ -16,15 +16,19 @@ public sealed class TestScript : IJSRuntime, IJSObjectReference
     /// <summary>What every function throws, or null.</summary>
     public Exception? Failure { get; set; }
 
-    public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
+    /// <summary>What every function waits for before it returns.</summary>
+    public Task Running { get; set; } = Task.CompletedTask;
+
+    public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
     {
         Calls.Add(identifier);
+        await Running;
         if (Failure is not null)
         {
-            return ValueTask.FromException<TValue>(Failure);
+            throw Failure;
         }
 
-        return ValueTask.FromResult(Result is TValue result ? result : default!);
+        return Result is TValue result ? result : default!;
     }
 
     public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>

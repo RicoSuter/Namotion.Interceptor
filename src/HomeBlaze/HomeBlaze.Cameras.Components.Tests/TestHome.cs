@@ -15,4 +15,7 @@ public partial class TestHome
 
     [State]
     public partial TestHome? Garage { get; set; }
+
+    [State]
+    public TestHome Broken => throw new InvalidOperationException("The property cannot be read.");
 }

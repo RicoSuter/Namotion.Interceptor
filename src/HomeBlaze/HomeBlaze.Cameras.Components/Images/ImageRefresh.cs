@@ -122,9 +122,6 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
             // The status after the failure, because the failure itself can change it.
             Failures.AddOrUpdate(source, new Failure(
                 exception.Message, timeProvider.GetTimestamp(), GetStatus(source), (source as ICameraState)?.LatestImage));
-
-            // Only the failure decides about the next request, so that one can start at once when the wait ends early.
-            _lastRequest = null;
         }
         finally
         {

@@ -30,6 +30,9 @@
 @code {
     private const string ModulePath = "./_content/HomeBlaze.Cameras.Components/Images/CameraImageView.razor.js";
 
+    // Bounds how late a tile with a long interval notices a new day and adds the date to its picture.
+    private static readonly TimeSpan MaximumDelay = TimeSpan.FromMinutes(5);
+
     private readonly CancellationTokenSource _lifetime = new();
     private ImageRefresh? _refresh;
     private CameraImageStatus _status = new(null, null);
@@ -112,7 +115,7 @@
             GetId(image),
             image is null || isShown ? null : GetBytes(image.Data),
             image?.ContentType,
-            (int)Math.Min(delay, int.MaxValue));
+            (int)Math.Min(delay, MaximumDelay.TotalMilliseconds));
     }
 
     protected override void OnParametersSet() =>
@@ -145,8 +148,9 @@
                 await _script.InvokeVoidAsync("refresh");
             }
         }
-        catch (JSException exception)
+        catch (Exception exception) when (exception is JSException || (firstRender && IsLostWhileAlive(exception)))
         {
+            // Without a start there is no script that later renders could call.
             Logger.LogWarning(exception, "The script of a camera picture failed, so the picture is not refreshed.");
         }
         catch (Exception exception) when (IsInteropFailure(exception))
@@ -231,6 +235,9 @@
             await script.DisposeAsync();
         }
     }
+
+    private bool IsLostWhileAlive(Exception exception) =>
+        exception is OperationCanceledException && !_lifetime.IsCancellationRequested;
 
     private static bool IsInteropFailure(Exception exception) =>
         exception is JSDisconnectedException or JSException or OperationCanceledException;

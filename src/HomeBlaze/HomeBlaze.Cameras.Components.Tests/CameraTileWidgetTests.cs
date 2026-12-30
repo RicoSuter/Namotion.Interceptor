@@ -77,7 +77,7 @@ public class CameraTileWidgetTests : BunitContext
     [InlineData(null, "No camera is selected.")]
     [InlineData("/Missing", "No camera at the path: /Missing")]
     [InlineData("/Garage", "No camera at the path: /Garage")]
-    [InlineData("/[", "No camera at the path: /[")]
+    [InlineData("/Broken/Camera", "No camera at the path: /Broken/Camera")]
     public void WhenPathLeadsToNoImageSource_ThenTheTileSaysSo(string? path, string expected)
     {
         // Act
