@@ -578,6 +578,29 @@ public class RtspCameraMotionTests
     }
 
     [Fact]
+    public async Task WhenAReferenceParameterIsSlowToWrite_ThenItIsRefusedAndNotSentBack()
+    {
+        // Arrange
+        // To write each of the many attributes, every prefix of the outer element is compared with those of the inner one, until
+        // the one is found that is not declared again. Small enough to take only seconds for each request without the limit.
+        var parameter =
+            $"<a:Outer xmlns:a=\"urn:brand\" xmlns:q=\"urn:first\" {Declare("urn:first")}><a:Inner {Declare("urn:second")}>" +
+            $"{string.Concat(Enumerable.Repeat("<x q:y=\"\"/>", 3000))}</a:Inner></a:Outer>";
+        await using var server = new TestOnvifServer { ReferenceParameters = parameter };
+        var camera = CreateCamera(server);
+
+        // Act
+        await camera.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => camera.MotionStatusMessage is not null, TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(GetMessage(server, "sent data that cannot be read."), camera.MotionStatusMessage);
+        Assert.DoesNotContain(server.ReceivedRequests, request => request.Action == Pull);
+
+        string Declare(string name) => string.Join(' ', Enumerable.Range(0, 1000).Select(index => $"xmlns:p{index}=\"{name}\""));
+    }
+
+    [Fact]
     public async Task WhenDetectMotionIsOff_ThenTheCameraIsNotAsked()
     {
         // Arrange

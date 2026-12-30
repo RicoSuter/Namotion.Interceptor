@@ -18,11 +18,11 @@ namespace Namotion.Devices.RtspCameras.Onvif;
 internal sealed class OnvifClient(Uri deviceAddress, string? username, string? password, TimeProvider timeProvider)
 {
     public const string InvalidPortMessage = "The camera has no valid ONVIF port.";
+    public const string Unreadable = "sent data that cannot be read.";
 
     /// <summary>How long an answer may take, in addition to the time that the camera is asked to wait.</summary>
     public static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(10);
 
-    private const string Unreadable = "sent data that cannot be read.";
     private const int MaximumAnswerBytes = 256 * 1024;
 
     private const int MaximumYear = 2100; // A clock that was never set is in the past

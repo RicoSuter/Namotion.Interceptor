@@ -105,6 +105,9 @@ public sealed class TestOnvifServer : IAsyncDisposable
     /// </summary>
     public string? SubscriptionId { get; init; }
 
+    /// <summary>The reference parameters of a subscription as XML, in place of the one for <see cref="SubscriptionId"/>.</summary>
+    public string? ReferenceParameters { get; init; }
+
     /// <summary>What to answer to an action in place of the usual answer, or null for that.</summary>
     public Func<string, Answer?>? AnswerInstead { get; init; }
 
@@ -254,10 +257,9 @@ public sealed class TestOnvifServer : IAsyncDisposable
     private string CreateSubscriptionReference()
     {
         var address = SubscriptionAddress ?? $"http://{AnnouncedHost}:{SubscriptionPort}{SubscriptionPath}{(SubscriptionId is null ? "?id=1" : "")}";
-        var parameters = SubscriptionId is null
-            ? ""
-            : $"""<a:ReferenceParameters><b:SubscriptionId xmlns:b="{BrandNamespace}">{SubscriptionId}</b:SubscriptionId></a:ReferenceParameters>""";
-        return $"""<SubscriptionReference xmlns:a="{Addressing}"><a:Address>{address}</a:Address>{parameters}<a:Metadata><Other/></a:Metadata></SubscriptionReference>""";
+        var parameters = ReferenceParameters ??
+            (SubscriptionId is null ? null : $"""<b:SubscriptionId xmlns:b="{BrandNamespace}">{SubscriptionId}</b:SubscriptionId>""");
+        return $"""<SubscriptionReference xmlns:a="{Addressing}"><a:Address>{address}</a:Address>{(parameters is null ? "" : $"<a:ReferenceParameters>{parameters}</a:ReferenceParameters>")}<a:Metadata><Other/></a:Metadata></SubscriptionReference>""";
     }
 
     private bool IsSubscription(Uri url, XElement action)

@@ -16,6 +16,7 @@ internal sealed class OnvifMotionEvents(OnvifClient client)
     private const string SubscriptionManager = "http://docs.oasis-open.org/wsn/bw-2/SubscriptionManager";
     private const int MaximumSources = 64;
     private const int MaximumSourceLength = 1024;
+    private const int MaximumParameterNodes = 64;
 
     // What reports motion now, such as one of several rules or lenses. The names come from the camera.
     private readonly HashSet<string> _movingSources = [];
@@ -36,6 +37,14 @@ internal sealed class OnvifMotionEvents(OnvifClient client)
         var answer = await client.SendAsync(new OnvifRequest(eventsAddress, body) { Action = action }, cancellationToken).ConfigureAwait(false);
         var subscription = OnvifMessage.Find(answer, "SubscriptionReference");
         _subscriptionParameters = OnvifMessage.Find(subscription, "ReferenceParameters")?.Elements().ToArray() ?? [];
+
+        // Every request writes them again, which can take minutes when they declare thousands of namespaces. So they are counted
+        // before they are written, and Attributes includes these declarations.
+        if (_subscriptionParameters.DescendantsAndSelf().Sum(element => 1 + element.Attributes().Count()) > MaximumParameterNodes)
+        {
+            throw client.CreateException(OnvifClient.Unreadable);
+        }
+
         _subscriptionAddress = client.MoveToHost(OnvifMessage.Find(subscription, "Address")?.Value, "http");
     }
 
