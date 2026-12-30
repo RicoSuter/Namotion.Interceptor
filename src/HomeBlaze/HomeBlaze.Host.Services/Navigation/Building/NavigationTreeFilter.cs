@@ -37,14 +37,49 @@ internal sealed class NavigationTreeFilter
 
     /// <summary>
     /// Gets <paramref name="tree"/> with the entries the viewer of <paramref name="permissions"/> may read. A subject
-    /// whose check throws is left out and passed to <paramref name="onCheckFailed"/>. Returns <paramref name="previous"/>,
-    /// the last tree of the same viewer, when it shows the same, and keeps each node of it that shows the same; else the
-    /// nodes of <paramref name="tree"/> that the viewer is shown as they are.
+    /// whose check throws is left out and passed to <paramref name="onCheckFailed"/>. Returns the tree of
+    /// <paramref name="previous"/>, the last result of the same viewer, when it shows the same, and keeps each node of it
+    /// that shows the same; else the nodes of <paramref name="tree"/> that the viewer is shown as they are.
     /// </summary>
-    public static NavigationTree Filter(
-        NavigationTree tree, NavigationTree previous, IUserPermissions permissions,
+    /// <remarks>
+    /// Asks about every entry each time, also when nothing is built again, because the reads of the permissions are what a
+    /// render that calls this follows.
+    /// </remarks>
+    public static FilteredNavigationTree Filter(
+        NavigationTree tree, FilteredNavigationTree previous, IUserPermissions permissions,
         Action<IInterceptorSubject, Exception> onCheckFailed)
-        => tree.Root is null ? tree : new NavigationTreeFilter(permissions, onCheckFailed).Filter(tree, previous);
+    {
+        if (tree.Root is null)
+        {
+            return new FilteredNavigationTree(tree, tree, []);
+        }
+
+        if (ReferenceEquals(tree, previous.SharedTree) && HasSameAnswers(previous.Answers, permissions, onCheckFailed))
+        {
+            return previous;
+        }
+
+        var filter = new NavigationTreeFilter(permissions, onCheckFailed);
+        return new FilteredNavigationTree(tree, filter.Filter(tree, previous.Tree), filter.GetAnswers());
+    }
+
+    private static bool HasSameAnswers(
+        ImmutableArray<(IInterceptorSubject Subject, bool IsReadable)> answers, IUserPermissions permissions,
+        Action<IInterceptorSubject, Exception> onCheckFailed)
+    {
+        foreach (var (subject, isReadable) in answers)
+        {
+            if (IsReadable(subject, permissions, onCheckFailed) != isReadable)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private ImmutableArray<(IInterceptorSubject Subject, bool IsReadable)> GetAnswers()
+        => [.. _entries.Select(entry => (entry.Subject, entry.IsReadable))];
 
     private NavigationTree Filter(NavigationTree tree, NavigationTree previous)
     {
@@ -72,7 +107,7 @@ internal sealed class NavigationTreeFilter
     private void AddEntries(IInterceptorSubject root, ImmutableArray<NavigationNode> items)
     {
         _entryIndexes.Add(root, RootEntry);
-        _entries.Add(new Entry(root, IsReadable(root)) { Children = items });
+        _entries.Add(new Entry(root, IsReadable(root, _permissions, _onCheckFailed)) { Children = items });
 
         var pending = new Stack<ImmutableArray<NavigationNode>>();
         pending.Push(items);
@@ -85,7 +120,7 @@ internal sealed class NavigationTreeFilter
                 {
                     index = _entries.Count;
                     _entryIndexes.Add(item.Subject, index);
-                    _entries.Add(new Entry(item.Subject, IsReadable(item.Subject)));
+                    _entries.Add(new Entry(item.Subject, IsReadable(item.Subject, _permissions, _onCheckFailed)));
                 }
 
                 var entry = _entries[index];
@@ -102,16 +137,17 @@ internal sealed class NavigationTreeFilter
         }
     }
 
-    private bool IsReadable(IInterceptorSubject subject)
+    private static bool IsReadable(
+        IInterceptorSubject subject, IUserPermissions permissions, Action<IInterceptorSubject, Exception> onCheckFailed)
     {
         try
         {
-            return _permissions.CanRead(subject);
+            return permissions.CanRead(subject);
         }
         catch (Exception exception)
         {
             // An exception escaping here would end the circuit or fail the prerendering.
-            _onCheckFailed(subject, exception);
+            onCheckFailed(subject, exception);
             return false;
         }
     }
