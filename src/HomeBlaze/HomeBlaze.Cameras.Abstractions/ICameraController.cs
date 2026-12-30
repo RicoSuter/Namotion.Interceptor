@@ -12,8 +12,9 @@ namespace HomeBlaze.Cameras.Abstractions;
 public interface ICameraController
 {
     /// <summary>
-    /// Captures an image from the camera.
+    /// Captures a new image from the camera. A failed attempt throws.
     /// </summary>
+    /// <returns>The image, or null when there is no picture right now. A placeholder is never returned.</returns>
     [Operation]
     Task<Image?> CaptureImageAsync(CancellationToken cancellationToken);
 }

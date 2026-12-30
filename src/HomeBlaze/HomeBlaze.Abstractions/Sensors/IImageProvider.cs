@@ -17,8 +17,8 @@ public interface IImageProvider
     /// <param name="request">The wanted picture. The picture can be larger than asked for when the source cannot scale.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>
-    /// The picture, or null when there is no picture right now. The picture can be a recent one, and
-    /// <see cref="Image.CapturedAt"/> says so. A placeholder is never returned.
+    /// The picture, or null when there is no picture right now. The picture can be an earlier one, whose
+    /// <see cref="Image.CapturedAt"/> is then set. A placeholder is never returned.
     /// </returns>
     Task<Image?> GetImageAsync(ImageRequest request, CancellationToken cancellationToken);
 }
