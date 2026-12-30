@@ -344,6 +344,32 @@ public class LinkCountingTests
     }
 
     [Fact]
+    public async Task WhenAnAwakeNodeThatCanSleepMissesItsSupervisionAnswer_ThenEachAttemptIsATransmitFailure()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        var network = controller.Network;
+        var node = controller.Nodes[21];
+        await network.InvokeAsync(() => network.OnFrameReceived(node, isWakeUpSignal: true)).WaitAsync(TestTimeouts.Default);
+        simulator.Nodes[21].MissedAcknowledgements = 3;
+
+        // Act
+        simulator.SendCommand(21, new BatteryReport { BatteryLevel = 80 }, supervisionSessionId: 5);
+
+        // Assert
+        // Unlike a command, a Supervision answer has no wake-up sequence to judge by, so only a node marked asleep is skipped.
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message.Contains("Supervision Report of session 5", StringComparison.Ordinal)));
+        await network.InvokeAsync(static () => { }).WaitAsync(TestTimeouts.Default);
+        Assert.Equal(ZWaveNodeStatus.Awake, node.Status);
+        var statistics = node.LinkStatistics!.Value;
+        Assert.Equal(3, statistics.TransmitFailureCount);
+        Assert.Equal(0, statistics.CommandFailureCount);
+        Assert.Equal(ZWaveTransmitStatus.NoAck, statistics.LastTransmitStatus);
+    }
+
+    [Fact]
     public async Task WhenTheOptionIsOff_ThenNothingIsCountedOrReadAndOnlyTheCommandIsSent()
     {
         // Arrange
