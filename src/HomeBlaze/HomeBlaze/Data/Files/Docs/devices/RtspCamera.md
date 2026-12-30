@@ -131,7 +131,7 @@ When the camera cannot be asked, `MotionStatusMessage` says why, and `Status` do
 | `ImageResolution` | enum | `Full` | **Image resolution**: `Full` or `Low`, the stream that pictures are taken from |
 | `StreamIdleTimeout` | TimeSpan | `00:00:10` | **Keep live video open (seconds)**: How long the connection for live video stays open after the last viewer left, so that coming back needs no new connection |
 | `OnvifPort` | integer | | **ONVIF port**: Port of ONVIF on the host of `StreamUrl`, filled in by [Discovery](#discovery). Empty when it is not known. [Pan, tilt and zoom](#pan-tilt-and-zoom) and [motion](#motion) need it, video and pictures do not. |
-| `DetectMotion` | boolean | `false` | Whether the camera is asked all the time for [motion](#motion). Needs `OnvifPort`. |
+| `DetectMotion` | boolean | `false` | **Report motion**: Whether the camera is asked all the time for [motion](#motion). Needs `OnvifPort`. |
 
 ```json
 {
