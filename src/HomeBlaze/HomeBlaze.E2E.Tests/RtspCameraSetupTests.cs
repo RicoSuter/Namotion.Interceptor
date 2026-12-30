@@ -472,6 +472,36 @@ public class RtspCameraSetupTests
     }
 
     [Fact]
+    public async Task WhenAddressIsChangedToAnotherHost_ThenItsAddressesAreOnlyReadWithAnEnteredPassword()
+    {
+        // Arrange
+        await using var server = CreateServer();
+        await using var onvif = CreateOnvifServer(server);
+        await using var stored = await _fixture.AddStoredSubjectAsync<RtspCamera>(camera =>
+        {
+            camera.StreamUrl = "rtsp://192.168.1.123:554/stream1";
+            camera.OnvifPort = onvif.Port;
+            camera.Username = Username;
+            camera.Password = Password;
+        });
+        var (_, dialog) = await OpenEditDialogAsync(stored.Name);
+        await Assertions.Expect(ReadButton(dialog)).ToBeEnabledAsync();
+
+        // Act
+        await StreamAddressField(dialog).FillAsync("rtsp://127.0.0.1");
+
+        // Assert
+        await Assertions.Expect(ReadButton(dialog)).ToBeDisabledAsync();
+
+        // Act
+        await dialog.GetByLabel("Password", new() { Exact = true }).FillAsync(Password);
+        await ReadButton(dialog).ClickAsync();
+
+        // Assert
+        await Assertions.Expect(StreamAddressField(dialog)).ToHaveValueAsync(server.Url.AbsoluteUri);
+    }
+
+    [Fact]
     public async Task WhenAddressesOfAnExistingCameraAreRead_ThenTheStoredPasswordIsUsedAndNothingChangesBeforeSaving()
     {
         // Arrange

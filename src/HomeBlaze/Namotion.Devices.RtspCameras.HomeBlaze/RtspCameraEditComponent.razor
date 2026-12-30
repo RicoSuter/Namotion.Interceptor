@@ -68,7 +68,7 @@
                        Color="Color.Primary"
                        StartIcon="@Icons.Material.Filled.Download"
                        OnClick="ReadAddressesAsync"
-                       Disabled="@(OnvifHostAddress is null || _onvifPort is not (>= 1 and <= 65535))">
+                       Disabled="@(OnvifHostAddress is null || _onvifPort is not (>= 1 and <= 65535) || PasswordError is not null)">
                 Read addresses
             </MudButton>
         </MudItem>
