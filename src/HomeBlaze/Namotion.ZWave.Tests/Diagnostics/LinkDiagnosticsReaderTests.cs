@@ -43,7 +43,7 @@ public class LinkDiagnosticsReaderTests
         Assert.Null(node7.Route);
         Assert.NotNull(node7.LastReadTime);
         Assert.Equal<byte>([5], node7.Neighbors!.Value);
-        Assert.Null(controller.Nodes[SimulatedController.OwnNodeId].LinkStatistics!.Value.LastReadTime);
+        Assert.Null(controller.Nodes[SimulatedController.OwnNodeId].LinkStatistics);
     }
 
     [Fact]
@@ -602,17 +602,20 @@ public class LinkDiagnosticsReaderTests
     }
 
     [Fact]
-    public async Task WhenReadLinkDiagnosticsIsCalledForTheControllersOwnNode_ThenItThrows()
+    public async Task WhenTheNodeIsTheControllersOwnNode_ThenItHasNoLinkStatisticsAndReadLinkDiagnosticsThrows()
     {
         // Arrange
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2));
         await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        var ownNode = controller.Nodes[SimulatedController.OwnNodeId];
 
         // Act
-        var exception = Record.Exception(() => { _ = controller.Nodes[SimulatedController.OwnNodeId].ReadLinkDiagnosticsAsync(); });
+        var exception = Record.Exception(() => { _ = ownNode.ReadLinkDiagnosticsAsync(); });
 
         // Assert
         Assert.IsType<InvalidOperationException>(exception);
+        Assert.Null(ownNode.LinkStatistics);
+        Assert.NotNull(controller.Nodes[2].LinkStatistics);
     }
 
     private static Task WaitForConnectReadsAsync(ZWaveController controller) =>

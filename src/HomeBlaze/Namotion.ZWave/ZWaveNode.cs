@@ -25,7 +25,7 @@ public sealed class ZWaveNode
         _state = state with { InterviewOutcome = InterviewOutcomes.Compute(state) };
         Warnings = new WarningLimiter(network.Options.TimeProvider, WarningLimiter.OneMinute);
         SendQueue = new NodeSendQueue(network, this);
-        if (network.Options.ReadLinkDiagnostics)
+        if (network.Options.ReadLinkDiagnostics && id != network.OwnNodeId)
         {
             Link = new NodeLinkState(network, this);
         }
@@ -101,8 +101,8 @@ public sealed class ZWaveNode
     /// <summary>
     /// The link statistics of the current connection: transmissions and received commands counted from the connect on,
     /// the last known signal strength, route and neighbors; <see cref="ZWaveController.LinkStatisticsChanged"/> reports
-    /// changes. Null unless <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is set. Each read returns a new
-    /// snapshot whose values all come from the same change.
+    /// changes. Null unless <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is set, and null for the controller's
+    /// own node. Each read returns a new snapshot whose values all come from the same change.
     /// </summary>
     public ZWaveLinkStatistics? LinkStatistics => Link?.Snapshot;
 
@@ -244,7 +244,7 @@ public sealed class ZWaveNode
     /// <summary>Limits the Warnings about this node, such as retries and unknown commands, to one per minute.</summary>
     internal WarningLimiter Warnings { get; }
 
-    /// <summary>The link statistics, changed only on the dispatch loop; null unless <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is set.</summary>
+    /// <summary>The link statistics, changed only on the dispatch loop; null unless <see cref="ZWaveControllerOptions.ReadLinkDiagnostics"/> is set, and null for the controller's own node.</summary>
     internal NodeLinkState? Link { get; }
 
     /// <summary>The current snapshot; replaced only on the dispatch loop.</summary>
