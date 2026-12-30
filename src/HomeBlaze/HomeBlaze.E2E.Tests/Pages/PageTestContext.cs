@@ -30,6 +30,7 @@ internal sealed class PageTestContext : IAsyncDisposable
     private readonly BunitContext _context = new();
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("homeblaze-pages-");
     private readonly List<IHostedService> _startedServices = [];
+    private readonly BunitJSModuleInterop _editorModule;
     private readonly JSRuntimeInvocationHandler<string?> _editorText;
     private IRenderedComponent<MudPopoverProvider>? _popovers;
     private IRenderedComponent<MudDialogProvider>? _dialogs;
@@ -39,10 +40,10 @@ internal sealed class PageTestContext : IAsyncDisposable
     {
         // A text area stands in for Monaco, which needs a browser.
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        var editorModule = _context.JSInterop.SetupModule("./_content/HomeBlaze.Storage.Blazor/Files/MarkdownSourceEditor.razor.js");
-        editorModule.Mode = JSRuntimeMode.Loose;
-        editorModule.Setup<bool>("isCoarsePointer").SetResult(true);
-        _editorText = editorModule.Setup<string?>("getTextAreaText", _ => true);
+        _editorModule = _context.JSInterop.SetupModule("./_content/HomeBlaze.Storage.Blazor/Files/MarkdownSourceEditor.razor.js");
+        _editorModule.Mode = JSRuntimeMode.Loose;
+        _editorModule.Setup<bool>("isCoarsePointer").SetResult(true);
+        _editorText = _editorModule.Setup<string?>("getTextAreaText", _ => true);
 
         var rootPath = Path.Combine(_directory.FullName, "Root.json");
         Directory.CreateDirectory(Path.Combine(_directory.FullName, "Files"));
@@ -171,6 +172,9 @@ internal sealed class PageTestContext : IAsyncDisposable
         _editorText.SetResult(text);
         await page.Find("textarea").InputAsync(text);
     }
+
+    /// <summary>Lets the text editor wait with every text that the page sets until the returned handler gets its result.</summary>
+    public JSRuntimeInvocationHandler HoldSetText() => _editorModule.SetupVoid("setTextAreaText", _ => true);
 
     public Task ClickSaveAsync(IRenderedComponent<Components.Pages.Pages> page) =>
         page.Find("[data-testid=save-button] button").ClickAsync();

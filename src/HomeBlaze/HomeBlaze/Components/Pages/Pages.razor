@@ -243,9 +243,9 @@ else
     private ISubjectEditComponent? _watchedEditComponent;
     private bool _isPageEditorDirty;
 
-    // While true, a saved text does not make the page follow its path, which leads nowhere until the storage has found the
-    // file of a removed page again.
-    private bool _isSaving;
+    // Set by a save of a removed page, which keeps its subject until the storage has found the written file and the path
+    // leads somewhere again.
+    private bool _isFileAwaited;
 
     private bool IsEditing => _editMode != PageEditMode.View;
     private bool ShowEditor => _editMode is PageEditMode.Split or PageEditMode.Source;
@@ -361,17 +361,25 @@ else
         }
     }
 
-    protected override void OnParametersSet()
+    protected override void OnParametersSet() => ShowSubjectOfPath();
+
+    // Returns whether the path leads to another subject than the one that was shown.
+    private bool ShowSubjectOfPath()
     {
         var previousSubject = _subject;
-        LoadSubject();
+        _subject = ResolveSubject();
+        _title = _subject is { } subject ? GetTitle(subject) : "";
+        _isFileAwaited = false;
 
         // Another page in the same mode has an editor and widgets of its own, so it starts like a mode that was switched to.
+        var isOther = !ReferenceEquals(previousSubject, _subject);
         var mode = GetStartMode();
-        if (mode != _editMode || !ReferenceEquals(previousSubject, _subject))
+        if (mode != _editMode || isOther)
         {
             SetEditMode(mode);
         }
+
+        return isOther;
     }
 
     // Shows what the path leads to now once the shown subject has left the graph, such as with a removed or replaced file,
@@ -379,14 +387,13 @@ else
     // discarded or undone. Called on the renderer.
     private void FollowPath()
     {
-        if (_isDisposed || _subject?.TryGetRegisteredSubject() is not null || HasUnsavedText)
+        if (_isDisposed || _subject?.TryGetRegisteredSubject() is not null || HasUnsavedText ||
+            (_isFileAwaited && ResolveSubject() is null))
         {
             return;
         }
 
-        var previousSubject = _subject;
-        OnParametersSet();
-        if (!ReferenceEquals(previousSubject, _subject))
+        if (ShowSubjectOfPath())
         {
             // Another key, because the component would keep the subject that is gone in memory.
             _componentKey++;
@@ -397,12 +404,6 @@ else
 
     private IInterceptorSubject? ResolveSubject() =>
         string.IsNullOrEmpty(Path) || Root is null ? null : PathResolver.ResolveSubject(Path, PathStyle.Route);
-
-    private void LoadSubject()
-    {
-        _subject = ResolveSubject();
-        _title = _subject is { } subject ? GetTitle(subject) : "";
-    }
 
     private static string GetTitle(IInterceptorSubject subject)
         => (subject as ITitleProvider)?.Title ?? subject.GetType().Name;
@@ -483,11 +484,9 @@ else
         {
             _isPageEditorDirty = isDirty;
             StateHasChanged();
-            if (!_isSaving)
-            {
-                // The undone text may have kept a subject that is gone.
-                FollowPath();
-            }
+
+            // The saved or undone text may have kept a subject that is gone.
+            FollowPath();
         }
     });
 
@@ -564,32 +563,19 @@ else
         if (_subject is not IStorageFile && _subject?.TryGetRegisteredSubject() is null)
         {
             // Only a file writes itself again. Any other subject that left the graph would take the values with it.
-            Snackbar.Add("Not saved: this subject was removed or replaced. Choose another mode to discard the changes.", Severity.Error);
+            Snackbar.Add("Not saved: this page was deleted or replaced. Copy what you need, then choose View in the menu at the top right to discard your changes.", Severity.Error);
             return;
         }
 
-        bool isSaved;
-        _isSaving = true;
-        try
-        {
-            isSaved = await editPanel.SaveAsync(CancellationToken.None);
-        }
-        finally
-        {
-            _isSaving = false;
-        }
-
-        if (isSaved)
+        _isFileAwaited = _subject.TryGetRegisteredSubject() is null;
+        if (await editPanel.SaveAsync(CancellationToken.None))
         {
             _componentKey++;
-            if (ResolveSubject() is not null)
-            {
-                // Otherwise the storage finds the file of a removed page again soon, which changes the paths.
-                FollowPath();
-            }
         }
         else
         {
+            _isFileAwaited = false;
+
             // The button may have been enabled from a validity the form no longer has.
             await editPanel.RefreshIsValidAsync();
         }

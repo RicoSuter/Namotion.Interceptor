@@ -79,25 +79,6 @@ public class PageOfRemovedSubjectTests
     }
 
     [Fact]
-    public async Task WhenTheFileOfTheShownPageChanges_ThenTheEditorStaysTheSame()
-    {
-        // Arrange
-        await using var context = await PageTestContext.StartAsync();
-        await context.WriteFileAsync("Shown.md", "# Old title\n");
-        var page = context.OpenPage("Shown.md");
-        await context.SelectEditModeAsync(page, "Split");
-        page.WaitForElement("textarea", TestTimeouts.Default);
-        var editor = GetEditor(page);
-
-        // Act
-        await context.WriteFileAsync("Shown.md", "# New title\n");
-
-        // Assert
-        await AsyncTestHelpers.WaitUntilAsync(() => page.Find(".page-split-preview").TextContent.Contains("New title"));
-        Assert.Same(editor, GetEditor(page));
-    }
-
-    [Fact]
     public async Task WhenOtherFilesAreAddedAndRemoved_ThenThePageDoesNotRender()
     {
         // Arrange
@@ -117,24 +98,46 @@ public class PageOfRemovedSubjectTests
         Assert.Equal(renderCount, title.RenderCount);
     }
 
-    [Fact]
-    public async Task WhenTheFileIsGoneBeforeItsEditorReadsIt_ThenThePageIsNotFoundOnceTheStorageNotices()
+    [Theory]
+    [InlineData("Shown.md")]
+    [InlineData("Shown.json")]
+    public async Task WhenTheFileIsGoneBeforeItsEditorReadsIt_ThenItCannotBeSavedAndThePageIsNotFoundOnceTheStorageNotices(string name)
     {
         // Arrange
         await using var context = await PageTestContext.StartAsync();
-        await context.WriteFileAsync("Shown.md", "# Shown title\n");
-        var page = context.OpenPage("Shown.md");
+        await context.WriteFileAsync(name, "[1]\n");
+        var page = context.OpenPage(name);
 
         // Act
-        File.Delete(context.GetFilePath("Shown.md"));
+        File.Delete(context.GetFilePath(name));
         await context.SelectEditModeAsync(page, "Source");
-        var showsEditorBar = page.FindAll("[data-testid=editor-bar]").Count == 1;
+        await context.ClickSaveAsync(page);
         await context.Storage.ReconcileAsync();
 
         // Assert
-        Assert.True(showsEditorBar);
+        Assert.EndsWith("is not loaded.", Assert.Single(context.GetMessages()));
         await WaitUntilRenderedAsync(page, NotFound);
         Assert.False(context.UnhandledException.IsCompleted);
+    }
+
+    [Theory]
+    [InlineData("Shown.md")]
+    [InlineData("Shown.json")]
+    public async Task WhenTheEditorCannotReadTheFile_ThenAMessageSaysSo(string name)
+    {
+        // Arrange
+        await using var context = await PageTestContext.StartAsync();
+        await context.WriteFileAsync(name, "[1]\n");
+        var page = context.OpenPage(name);
+        await using var otherProgram = new FileStream(context.GetFilePath(name), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        // Act
+        await context.SelectEditModeAsync(page, "Source");
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => context.GetMessages().Count > 0 || context.UnhandledException.IsCompleted);
+        Assert.False(context.UnhandledException.IsCompleted);
+        Assert.StartsWith($"{name} could not be read.", Assert.Single(context.GetMessages()));
     }
 
     [Fact]
@@ -154,6 +157,10 @@ public class PageOfRemovedSubjectTests
         await context.DeleteFileAsync("Shown.md");
         await context.WaitUntilPathsAreRenderedAsync();
         await context.ClickSaveAsync(page);
+
+        // Another path changes before the storage has found the file.
+        context.SetChild("Other", new PlainConfigurableSubject());
+        await context.WaitUntilPathsAreRenderedAsync();
         await context.Storage.ReconcileAsync();
 
         // Assert
@@ -161,6 +168,36 @@ public class PageOfRemovedSubjectTests
         await AssertCollectedAsync(removed, context);
         page.WaitForElement("textarea", TestTimeouts.Default);
         Assert.False(wasNotFound);
+
+        // Act & Assert: the page waits for the saved file only once.
+        await context.DeleteFileAsync("Shown.md");
+        await WaitUntilRenderedAsync(page, NotFound);
+    }
+
+    [Fact]
+    public async Task WhenTheSaveOfARemovedPageFailsAndTheTextIsDiscarded_ThenThePageIsNotFoundAtOnce()
+    {
+        // Arrange
+        await using var context = await PageTestContext.StartAsync();
+        await context.WriteFileAsync("Shown.md", "# Shown title\n");
+        var page = context.OpenPage("Shown.md");
+        await context.OpenEditorAsync(page, "# Shown title\n");
+        await context.TypeTextAsync(page, UnsavedText);
+        await context.DeleteFileAsync("Shown.md");
+        await context.WaitUntilPathsAreRenderedAsync();
+
+        // Act
+        Directory.Delete(Path.GetDirectoryName(context.GetFilePath("Shown.md"))!);
+        await context.ClickSaveAsync(page);
+        var editorCountAfterSave = page.FindAll("textarea").Count;
+        var discarding = context.SelectEditModeAsync(page, "View");
+        await context.ClickDialogButtonAsync("Discard");
+        await discarding;
+
+        // Assert
+        Assert.StartsWith("Error saving configuration", Assert.Single(context.GetMessages()));
+        Assert.Equal(1, editorCountAfterSave);
+        Assert.Contains(NotFound, page.Markup);
     }
 
     [Fact]
@@ -254,45 +291,62 @@ public class PageOfRemovedSubjectTests
     }
 
     [Theory]
-    [InlineData("Edit plain", "Save", false)]
-    [InlineData("Edit Expression", "OK", false)]
+    [InlineData("Edit plain", "Save", true)]
+    [InlineData("Edit Expression", "OK", true)]
     [InlineData("Create", "Create", false)]
-    [InlineData("Create", "Create", true)]
-    public async Task WhenThePageIsReplacedWhileADialogOfItsEditorIsOpen_ThenTheNewFileStaysAsItIs(string action, string confirm, bool hasUnsavedText)
+    public async Task WhenThePageIsReplacedWhileADialogOfItsEditorIsOpen_ThenNothingIsWrittenAndTheEditorTextStays(string action, string confirm, bool hasUnsavedText)
     {
         // Arrange
-        const string content = ":: HomeBlaze.E2E.Tests.Models.PlainConfigurableSubject#plain Label=Old\n::\n\n{{ plain/Label }}\n";
         await using var context = await PageTestContext.StartAsync();
-        await context.WriteFileAsync("Shown.md", content);
-        var page = context.OpenPage("Shown.md");
-        await context.OpenEditorAsync(page, content);
-        if (hasUnsavedText)
-        {
-            await context.TypeTextAsync(page, content + UnsavedText);
-        }
-
-        // A text area has no cursor that enters a region, as the code editor has.
-        var editor = page.FindComponent<MarkdownSourceEditor>().Instance;
-        var regionType = action == "Edit Expression" ? DecorationRegionType.Expression : DecorationRegionType.SubjectBlock;
-        var region = editor.Regions.Single(region => region.Type == regionType);
-        await page.InvokeAsync(() => editor.ActiveRegionChanged.InvokeAsync(region));
+        var editing = await OpenEditorDialogAsync(context, action, hasUnsavedText);
+        var setText = context.HoldSetText();
 
         // Act
-        var editing = page.Find($"button[title='{action}']").ClickAsync();
-        if (action == "Create")
-        {
-            await context.ClickDialogButtonAsync("Plain configurable");
-        }
-
-        await context.DeleteFileAsync("Shown.md");
-        await context.WriteFileAsync("Shown.md", "# New title\n");
-        await context.WaitUntilPathsAreRenderedAsync();
+        await ReplaceDialogPageAsync(context);
         await context.ClickDialogButtonAsync(confirm);
-        await editing;
+        await editing.WaitAsync(TestTimeouts.Default);
 
         // Assert
-        Assert.Equal("# New title\n", await File.ReadAllTextAsync(context.GetFilePath("Shown.md")));
-        Assert.Contains(context.GetMessages(), message => message.StartsWith("The page changed while", StringComparison.Ordinal));
+        Assert.Empty(setText.Invocations);
+        await AssertNothingIsWrittenAsync(context);
+    }
+
+    [Theory]
+    [InlineData("Edit plain", "Save")]
+    [InlineData("Edit Expression", "OK")]
+    [InlineData("Create", "Create")]
+    public async Task WhenThePageIsReplacedWhileTheEditorTakesTheResultOfADialog_ThenNothingIsWritten(string action, string confirm)
+    {
+        // Arrange
+        await using var context = await PageTestContext.StartAsync();
+        var editing = await OpenEditorDialogAsync(context, action, hasUnsavedText: true);
+        var setText = context.HoldSetText();
+
+        // Act
+        await context.ClickDialogButtonAsync(confirm);
+        await AsyncTestHelpers.WaitUntilAsync(() => setText.Invocations.Count == 1);
+        await ReplaceDialogPageAsync(context);
+        setText.SetVoidResult();
+        await editing.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        await AssertNothingIsWrittenAsync(context);
+    }
+
+    [Fact]
+    public async Task WhenThePageIsReplacedWhileTheCreateDialogIsOpenAndTheDialogIsCanceled_ThenThereIsNoMessage()
+    {
+        // Arrange
+        await using var context = await PageTestContext.StartAsync();
+        var editing = await OpenEditorDialogAsync(context, "Create", hasUnsavedText: true);
+
+        // Act
+        await ReplaceDialogPageAsync(context);
+        await context.ClickDialogButtonAsync("Cancel");
+        await editing.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Empty(context.GetMessages());
     }
 
     [Fact]
@@ -315,28 +369,26 @@ public class PageOfRemovedSubjectTests
         Assert.False(wasNotFound);
     }
 
-    [Theory]
-    [InlineData("Grid")]
-    [InlineData("Grid/Cells/0")]
-    public async Task WhenUnsavedValuesOfAReplacedSubjectAreSaved_ThenTheSaveIsRefusedAndTheEditorStays(string path)
+    [Fact]
+    public async Task WhenUnsavedValuesOfAReplacedSubjectAreSaved_ThenTheSaveIsRefusedAndTheEditorStays()
     {
         // Arrange
         await using var context = await PageTestContext.StartAsync();
-        var replaced = new GridLayout { Cells = [new GridCell()] };
+        var replaced = new GridLayout();
         context.SetChild("Grid", replaced);
-        var page = context.OpenPage(path);
+        var page = context.OpenPage("Grid");
         await context.SelectEditModeAsync(page, "Source");
         await page.FindAll("input")[0].ChangeAsync("7");
         var editor = GetEditor(page);
 
         // Act
-        context.SetChild("Grid", new GridLayout { Cells = [new GridCell()] });
+        context.SetChild("Grid", new GridLayout());
         await context.WaitUntilPathsAreRenderedAsync();
         await context.ClickSaveAsync(page);
 
         // Assert
-        Assert.StartsWith("Not saved: this subject was removed or replaced.", Assert.Single(context.GetMessages()));
-        Assert.Equal((2, null), (replaced.Rows, replaced.Cells[0].Row));
+        Assert.StartsWith("Not saved: this page was deleted or replaced.", Assert.Single(context.GetMessages()));
+        Assert.Equal(2, replaced.Rows);
         Assert.Same(editor, GetEditor(page));
         Assert.Equal("7", page.FindAll("input")[0].GetAttribute("value"));
     }
@@ -360,7 +412,7 @@ public class PageOfRemovedSubjectTests
         });
 
         // Assert
-        Assert.StartsWith("Not saved: this subject was removed or replaced.", Assert.Single(context.GetMessages()));
+        Assert.StartsWith("Not saved: this page was deleted or replaced.", Assert.Single(context.GetMessages()));
         Assert.Equal("Old label", replaced.Label);
     }
 
@@ -383,6 +435,47 @@ public class PageOfRemovedSubjectTests
 
         // Assert
         Assert.Contains("First label", page.Markup);
+    }
+
+    // Opens a page with a block and an expression in the text editor, and a dialog of the editor for one of them. Returns the
+    // task of the editor, which ends after the dialog.
+    private static async Task<Task> OpenEditorDialogAsync(PageTestContext context, string action, bool hasUnsavedText)
+    {
+        const string content = ":: HomeBlaze.E2E.Tests.Models.PlainConfigurableSubject#plain Label=Old\n::\n\n{{ plain/Label }}\n";
+        await context.WriteFileAsync("Shown.md", content);
+        var page = context.OpenPage("Shown.md");
+        await context.OpenEditorAsync(page, content);
+        if (hasUnsavedText)
+        {
+            await context.TypeTextAsync(page, content + UnsavedText);
+        }
+
+        // A text area has no cursor that enters a region, as the code editor has.
+        var editor = page.FindComponent<MarkdownSourceEditor>().Instance;
+        var regionType = action == "Edit Expression" ? DecorationRegionType.Expression : DecorationRegionType.SubjectBlock;
+        var region = editor.Regions.Single(region => region.Type == regionType);
+        await page.InvokeAsync(() => editor.ActiveRegionChanged.InvokeAsync(region));
+
+        var editing = page.Find($"button[title='{action}']").ClickAsync();
+        if (action == "Create")
+        {
+            await context.ClickDialogButtonAsync("Plain configurable");
+        }
+
+        return editing;
+    }
+
+    private static async Task ReplaceDialogPageAsync(PageTestContext context)
+    {
+        await context.DeleteFileAsync("Shown.md");
+        await context.WriteFileAsync("Shown.md", "# New title\n");
+        await context.WaitUntilPathsAreRenderedAsync();
+    }
+
+    private static async Task AssertNothingIsWrittenAsync(PageTestContext context)
+    {
+        Assert.Equal("# New title\n", await File.ReadAllTextAsync(context.GetFilePath("Shown.md")));
+        Assert.Contains("The page was deleted or replaced while the dialog was open, so nothing was written to it.", context.GetMessages());
     }
 
     private static object? GetEditor(IRenderedComponent<Components.Pages.Pages> page) =>

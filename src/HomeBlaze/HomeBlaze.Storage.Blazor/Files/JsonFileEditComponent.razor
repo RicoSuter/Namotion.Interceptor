@@ -9,6 +9,8 @@
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(JsonFile))]
 @implements ISubjectEditComponent
 
+@inject ISnackbar Snackbar
+
 @* The editor takes its text once, when it is created, so one shown before the file was read would stay empty, and saving
    it would empty the file. *@
 @if (!_isLoaded)
@@ -65,19 +67,12 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        if (File != null)
+        if (File != null && await StorageFileReader.TryReadTextAsync(File, Snackbar) is { } content)
         {
-            _originalContent = await ReadTextAsync(File);
-            _currentContent = _originalContent;
+            _originalContent = content;
+            _currentContent = content;
             _isLoaded = true;
         }
-    }
-
-    private static async Task<string> ReadTextAsync(JsonFile file)
-    {
-        await using var stream = await file.ReadAsync(CancellationToken.None);
-        using var reader = new StreamReader(stream);
-        return await reader.ReadToEndAsync();
     }
 
     private void OnContentChanged(ModelContentChangedEvent e)
@@ -98,7 +93,8 @@ else
 
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
-        if (File == null || _editor == null) return;
+        if (File == null || _editor == null)
+            throw new InvalidOperationException("The text of the file is not loaded.");
 
         var content = await _editor.GetValue();
 
@@ -110,7 +106,7 @@ else
         string written;
         try
         {
-            written = await ReadTextAsync(File);
+            written = await StorageFileReader.ReadTextAsync(File) ?? content;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

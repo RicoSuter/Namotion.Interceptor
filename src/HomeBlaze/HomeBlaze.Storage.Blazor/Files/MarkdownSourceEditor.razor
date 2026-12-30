@@ -482,7 +482,9 @@ else
     /// first line until it had the focus, and a text area that never had the focus takes the block at the end. The
     /// configured subject is discarded, so that only its text lives on.
     /// </summary>
-    /// <returns>The new text, which the editor shows, or null when nothing was created.</returns>
+    /// <returns>
+    /// The new text, which the editor shows unless it was closed while the dialog was open, or null when nothing was created.
+    /// </returns>
     public async Task<string?> CreateAsync()
     {
         // Read now, because the text that the component around holds follows the editor with a delay.
@@ -509,9 +511,6 @@ else
             SubjectFactory.DiscardSubject(result.Subject);
         }
 
-        if (_isDisposed)
-            return null;
-
         // The editor gives the text with one line ending for all lines.
         var lineEnding = MarkdownBlockWriter.GetLineEnding(text);
         var typeName = result.Subject.GetType().FullName!;
@@ -534,6 +533,9 @@ else
     // The 1-based line of the cursor, or null without one.
     private async Task<int?> GetCursorLineAsync()
     {
+        if (_isDisposed)
+            return null;
+
         if (_usesTextArea == true)
         {
             return await GetModuleAsync() is { } module ? await module.InvokeAsync<int?>("getTextAreaCursorLine", _textArea) : null;
