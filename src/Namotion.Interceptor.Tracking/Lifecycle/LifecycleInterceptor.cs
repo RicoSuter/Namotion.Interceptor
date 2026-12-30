@@ -120,7 +120,7 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
                 }
                 finally
                 {
-                    if (isRoot && !_attachedSubjects.ContainsKey(subject))
+                    if (isRoot && !areChildrenAttached && !_attachedSubjects.ContainsKey(subject))
                     {
                         SubjectLifecycleAttachments.BeginDetach(subject, this).Dispose();
                     }
@@ -177,6 +177,7 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
             return;
         }
 
+        // Again for a root that a handler attached and detached while its children attached.
         SubjectLifecycleAttachments.Add(subject, this);
 
         var count = subject.GetReferenceCount();
