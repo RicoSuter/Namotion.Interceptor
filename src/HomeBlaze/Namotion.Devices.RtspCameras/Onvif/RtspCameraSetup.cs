@@ -23,8 +23,7 @@ public static class RtspCameraSetup
         string hostAddress, int onvifPort, string? username, string? password, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         var deviceAddress = new UriBuilder("http", hostAddress, onvifPort, "/onvif/device_service").Uri;
-        using var httpClient = OnvifClient.CreateHttpClient();
-        var client = new OnvifClient(httpClient, deviceAddress, username, password, timeProvider);
+        var client = new OnvifClient(deviceAddress, username, password, timeProvider);
         var profiles = await ReadProfilesAsync(client, timeProvider, cancellationToken).ConfigureAwait(false);
 
         var streams = profiles.Where(profile => profile.IsH264).ToArray();

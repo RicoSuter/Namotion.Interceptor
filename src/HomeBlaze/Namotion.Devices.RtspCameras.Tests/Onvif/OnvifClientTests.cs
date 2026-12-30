@@ -270,8 +270,7 @@ public class OnvifClientTests
     {
         // Arrange
         var port = LoopbackPorts.GetFreePort();
-        using var httpClient = OnvifClient.CreateHttpClient();
-        var client = new OnvifClient(httpClient, new Uri($"http://127.0.0.1:{port}/onvif/device_service"), Username, Password, TimeProvider.System);
+        var client = new OnvifClient(new Uri($"http://127.0.0.1:{port}/onvif/device_service"), Username, Password, TimeProvider.System);
 
         // Act
         var failure = await Assert.ThrowsAsync<CameraException>(() => client.GetMediaProfilesAsync(CancellationToken.None));
@@ -287,8 +286,7 @@ public class OnvifClientTests
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        using var httpClient = OnvifClient.CreateHttpClient();
-        var client = new OnvifClient(httpClient, new Uri($"http://127.0.0.1:{port}/onvif/device_service"), null, null, TimeProvider.System);
+        var client = new OnvifClient(new Uri($"http://127.0.0.1:{port}/onvif/device_service"), null, null, TimeProvider.System);
 
         // Act
         var reading = client.GetMediaProfilesAsync(CancellationToken.None);
@@ -374,8 +372,7 @@ public class OnvifClientTests
     private static async Task<OnvifMediaProfile[]> ReadAsync(
         TestOnvifServer server, string? username, string? password, TimeProvider? timeProvider, CancellationToken cancellationToken)
     {
-        using var httpClient = OnvifClient.CreateHttpClient();
-        var client = new OnvifClient(httpClient, server.DeviceAddress, username, password, timeProvider ?? TimeProvider.System);
+        var client = new OnvifClient(server.DeviceAddress, username, password, timeProvider ?? TimeProvider.System);
         return await client.GetMediaProfilesAsync(cancellationToken).WaitAsync(TestTimeouts.Default, CancellationToken.None);
     }
 

@@ -9,12 +9,11 @@ namespace Namotion.Devices.RtspCameras.Onvif;
 /// the host and the port of <paramref name="deviceAddress"/>. That is also the only host that is contacted: of the addresses
 /// that the camera names, only the port, the path and the query are used. Not thread-safe.
 /// </summary>
-/// <param name="httpClient">A client of <see cref="CreateHttpClient"/>.</param>
 /// <param name="deviceAddress">The address of the device service, over http.</param>
 /// <param name="username">Null or empty for a camera without a login.</param>
 /// <param name="password">The password of the user, which is only sent as a digest.</param>
 /// <param name="timeProvider">The clock that measures how long an answer takes.</param>
-internal sealed class OnvifClient(HttpClient httpClient, Uri deviceAddress, string? username, string? password, TimeProvider timeProvider)
+internal sealed class OnvifClient(Uri deviceAddress, string? username, string? password, TimeProvider timeProvider)
 {
     private const string Unreadable = "sent data that cannot be read.";
     private const int MaximumAnswerBytes = 256 * 1024;
@@ -23,24 +22,20 @@ internal sealed class OnvifClient(HttpClient httpClient, Uri deviceAddress, stri
 
     private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(10);
 
-    private TimeSpan? _clockOffset;
+    // Keeps no connection and no cookie, so all cameras can share it. A redirect or a proxy could pass the login to another host.
+    private static readonly HttpClient HttpClient = new(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        UseProxy = false,
+        UseCookies = false,
+        PooledConnectionLifetime = TimeSpan.Zero // A camera can close a kept connection just when a request is sent
+    })
+    {
+        MaxResponseContentBufferSize = MaximumAnswerBytes,
+        Timeout = Timeout.InfiniteTimeSpan // Each answer has its own limit
+    };
 
-    /// <summary>
-    /// Creates a client that follows no redirect and uses no proxy, because either could pass the login to another host, and
-    /// that refuses an answer above 256 kB.
-    /// </summary>
-    public static HttpClient CreateHttpClient() =>
-        new(new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseProxy = false,
-            UseCookies = false,
-            PooledConnectionLifetime = TimeSpan.Zero // A camera can close a kept connection just when a request is sent
-        })
-        {
-            MaxResponseContentBufferSize = MaximumAnswerBytes,
-            Timeout = Timeout.InfiniteTimeSpan // Each answer has its own limit
-        };
+    private TimeSpan? _clockOffset;
 
     /// <summary>Reads how the camera offers its video, in the order of the camera.</summary>
     public async Task<OnvifMediaProfile[]> GetMediaProfilesAsync(CancellationToken cancellationToken)
@@ -138,7 +133,7 @@ internal sealed class OnvifClient(HttpClient httpClient, Uri deviceAddress, stri
         try
         {
             using var message = new HttpRequestMessage(HttpMethod.Post, serviceAddress) { Content = OnvifMessage.Create(request, login) };
-            using var response = await httpClient.SendAsync(message, cancellation.Token).ConfigureAwait(false);
+            using var response = await HttpClient.SendAsync(message, cancellation.Token).ConfigureAwait(false);
             var answer = await response.Content.ReadAsByteArrayAsync(cancellation.Token).ConfigureAwait(false);
             return (response.StatusCode, OnvifMessage.ReadBody(answer));
         }
