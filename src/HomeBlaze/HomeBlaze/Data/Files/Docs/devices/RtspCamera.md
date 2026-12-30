@@ -122,7 +122,8 @@ Messages name only the IP address and port of the camera, never the rest of the 
 
 | Message | Cause and fix |
 |---|---|
-| "... did not answer.", "... stopped sending video." | The IP address or port is wrong, the camera is off, or RTSP is not turned on. Live video also stops when the camera restarts or loses its connection to the network. HomeBlaze then connects again as long as somebody watches. |
+| "... did not answer." | The IP address or port is wrong, the camera is off, or RTSP is not turned on. |
+| "... stopped sending video." | The camera restarted, was turned off or lost its connection to the network. HomeBlaze connects again as long as somebody watches. |
 | "... refused the login." | The username or password is wrong or missing. Many cameras use a separate account for RTSP, not the login of the app. |
 | "... offers only basic authentication. ..." | To allow it, set **Authentication** of the camera in HomeBlaze to **Basic**. The password is then sent in readable form, see [Authentication](#authentication). |
 | "... answered with error 404." | The path of the address, the part after the port, is wrong. |
