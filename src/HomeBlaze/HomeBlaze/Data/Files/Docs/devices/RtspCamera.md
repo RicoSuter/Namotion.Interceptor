@@ -84,7 +84,7 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 |---|---|
 | `LatestImage` | The last picture that was taken. Empty after a restart and after a change of the address that pictures are taken from. |
 | `IsStreaming` | Whether a connection for live video is open. It closes about 10 seconds after the last viewer left. |
-| `Status` | `Stopped` without a stream address, `Running` when the camera is configured and the last attempt to get a picture or video, if there was one, did not fail, `Unavailable` while the last attempt with one of the addresses failed or while live video keeps breaking off within 15 seconds, `Error` when one of the addresses is not valid |
+| `Status` | `Stopped` without a stream address, `Running` when the camera is configured and the last attempt to get a picture or video, if there was one, did not fail, `Unavailable` while the last attempt with one of the addresses failed or while live video keeps breaking off within 15 seconds (until taking a picture succeeds), `Error` when one of the addresses is not valid |
 | `StatusMessage` | The cause of the status |
 
 `Running` does not mean that the camera can be reached now: HomeBlaze only finds out when it connects the next time.
