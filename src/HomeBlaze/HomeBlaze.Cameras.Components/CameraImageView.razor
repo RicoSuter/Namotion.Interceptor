@@ -2,19 +2,23 @@
    visible: its script watches that and asks for each picture, so a browser that is gone causes no request. It fills the
    nearest positioned element around it. The view is made for one source, so give it the source as @key. *@
 @using System.Runtime.InteropServices
+@using Microsoft.Extensions.Logging
 @implements IAsyncDisposable
 @inject IJSRuntime JavaScript
 @inject TimeProvider TimeProvider
+@inject ITimeZoneDisplay TimeZone
+@inject ILogger<CameraImageView> Logger
 
 @{
     // Read here so that the view renders when the image of the camera changes, for example because another viewer got a
     // new one or the camera got another address. The script asks for it after each render.
     _ = (Source as ICameraState)?.LatestImage;
+    var title = (Source as IInterceptorSubject)?.GetTitle() ?? "the camera";
 }
 
 <div @ref="_container" class="camera-image">
     @* The script sets the source of the image and shows it. *@
-    <img @ref="_image" alt="Picture of the camera" style="@GetStyle(Fit)" hidden data-testid="camera-image" />
+    <img @ref="_image" alt="@($"Picture of {title}")" style="@GetStyle(Fit)" hidden data-testid="camera-image" />
     <div class="camera-image-placeholder" data-testid="camera-image-placeholder">
         <MudIcon Icon="@Icons.Material.Filled.Videocam" />
     </div>
@@ -27,6 +31,7 @@
     private readonly CancellationTokenSource _lifetime = new();
     private ImageRefresh? _refresh;
     private CameraImageStatus _status = new(null, null);
+    private DateOnly _day;
     private ElementReference _container;
     private ElementReference _image;
     private DotNetObjectReference<CameraImageView>? _reference;
@@ -40,7 +45,10 @@
     [Parameter, EditorRequired]
     public IImageProvider Source { get; set; } = null!;
 
-    /// <summary>The age at which a picture is replaced by a new one, at least 1 second.</summary>
+    /// <summary>
+    /// The age at which a picture is replaced by a new one. Less than <see cref="CameraTile.MinimumInterval"/> throws
+    /// <see cref="ArgumentOutOfRangeException"/>.
+    /// </summary>
     [Parameter]
     public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(15);
 
@@ -71,8 +79,10 @@
 
         _refresh ??= new ImageRefresh(TimeProvider);
         var image = _refresh.GetCurrent(Source);
-        if (GetId(image) == shownId)
+        var isShown = GetId(image) == shownId;
+        if (isShown)
         {
+            UpdateStatus(image);
             try
             {
                 image = await _refresh.GetAsync(Source, Interval, _lifetime.Token);
@@ -86,22 +96,38 @@
             {
                 return null;
             }
+
+            isShown = GetId(image) == shownId;
+            if (isShown)
+            {
+                UpdateStatus(image);
+            }
         }
 
-        var status = new CameraImageStatus(image?.CapturedAt, _refresh.Error);
-        if (status != _status)
-        {
-            _status = status;
-            StateHasChanged();
-        }
-
-        var id = GetId(image);
-        var delay = Math.Ceiling(_refresh.GetTimeUntilDue(Source, Interval).TotalMilliseconds);
+        // A picture that is not shown yet is followed by the next call at once, which updates the status.
+        var delay = isShown ? Math.Ceiling(_refresh.GetTimeUntilDue(Source, Interval).TotalMilliseconds) : 0;
         return new CameraImageUpdate(
-            id,
-            image is null || id == shownId ? null : new DotNetStreamReference(OpenRead(image.Data)),
+            GetId(image),
+            image is null || isShown ? null : new DotNetStreamReference(OpenRead(image.Data)),
             image?.ContentType,
             (int)Math.Min(delay, int.MaxValue));
+    }
+
+    protected override void OnParametersSet() =>
+        ArgumentOutOfRangeException.ThrowIfLessThan(Interval, CameraTile.MinimumInterval);
+
+    // Only for the picture that the browser shows. What is drawn over it can depend on whether the picture is of today, so
+    // a new day renders as well. An unchanged status must not, because each render makes the script call again.
+    private void UpdateStatus(Image? image)
+    {
+        var status = new CameraImageStatus(image?.CapturedAt, ImageRefresh.GetError(Source));
+        var day = DateOnly.FromDateTime(TimeZone.ToZoned(TimeProvider.GetUtcNow()));
+        if (status != _status || day != _day)
+        {
+            _status = status;
+            _day = day;
+            StateHasChanged();
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -117,9 +143,13 @@
                 await _script.InvokeVoidAsync("refresh");
             }
         }
+        catch (JSException exception)
+        {
+            Logger.LogWarning(exception, "The script of a camera picture failed, so the picture is not refreshed.");
+        }
         catch (Exception exception) when (IsInteropFailure(exception))
         {
-            // The circuit is gone or the script failed to load, which must not end the page.
+            // The circuit is gone.
         }
     }
 

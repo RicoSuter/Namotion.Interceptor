@@ -27,16 +27,18 @@
     right: 0;
     bottom: 0;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    column-gap: 8px;
     padding: 24px 12px 8px;
     background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
     font-size: 0.875rem;
     line-height: 1.25;
 }
 
+/* Keeps room for a short label, so that a date goes to a line of its own in a narrow tile. */
 .camera-tile-label {
-    flex: 1;
+    flex: 1 1 4rem;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -54,17 +56,22 @@
 }
 
 .camera-tile-time {
+    max-width: 100%;
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-/* A tile in a narrow place, such as one of three columns on a phone, needs its room for the label. */
+/* A tile in a narrow place, such as one of three columns on a phone, needs its room for the label. A date stays, because
+   without it an old picture looks like a new one. */
 @container camera-tile (width < 160px) {
     .camera-tile-caption {
-        gap: 4px;
+        column-gap: 4px;
         padding: 16px 6px 4px;
     }
 
-    .camera-tile-time {
+    .camera-tile-time:not(.camera-tile-date) {
         display: none;
     }
 }

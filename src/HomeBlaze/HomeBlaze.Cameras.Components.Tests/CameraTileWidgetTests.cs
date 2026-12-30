@@ -1,9 +1,11 @@
 using Bunit;
+using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using MudBlazor.Services;
+using Namotion.Devices.RtspCameras;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
@@ -111,6 +113,44 @@ public class CameraTileWidgetTests : BunitContext
     }
 
     [Fact]
+    public async Task WhenADayPassesWithTheSamePicture_ThenItsDateShows()
+    {
+        // Arrange
+        var capturedAt = _time.GetUtcNow();
+        var image = TestImageProvider.CreateImage(capturedAt);
+        _home.Doorbell!.Answer = _ => Task.FromResult<Image?>(image);
+        var widget = RenderTile(new CameraTile { Path = "/Doorbell" });
+        await RefreshAsync(widget);
+        var timeBefore = GetTime(widget);
+
+        // Act
+        _time.Advance(TimeSpan.FromHours(12));
+        await RefreshAsync(widget);
+
+        // Assert
+        Assert.Equal("14:32", timeBefore);
+        Assert.Equal(capturedAt.ToString("g"), GetTime(widget));
+    }
+
+    [Fact]
+    public async Task WhenRequestFails_ThenTheTooltipNamesTheErrorAndTheTimeOfThePicture()
+    {
+        // Arrange
+        _home.Camera!.LatestImage = TestImageProvider.CreateImage(_time.GetUtcNow() - TimeSpan.FromHours(1));
+        _home.Camera.Capture = () => throw new CameraException("The camera did not answer.");
+        var widget = RenderTile(new CameraTile { Path = "/Camera" });
+
+        // Act
+        await RefreshAsync(widget);
+
+        // Assert
+        Assert.Equal(
+            "The camera did not answer. Time of the picture: 13:32",
+            widget.Find("[data-testid=camera-tile-warning]").GetAttribute("title"));
+        Assert.Equal("Driveway", widget.Find("[data-testid=camera-tile-label]").GetAttribute("title"));
+    }
+
+    [Fact]
     public async Task WhenPathChanges_ThenTheTimeOfTheOldPictureIsGoneAndItsLatePictureIsDropped()
     {
         // Arrange
@@ -133,8 +173,13 @@ public class CameraTileWidgetTests : BunitContext
     private IRenderedComponent<CameraTileWidget> RenderTile(CameraTile tile) =>
         Render<CameraTileWidget>(parameters => parameters.Add(component => component.Subject, tile));
 
-    private static Task RefreshAsync(IRenderedComponent<CameraTileWidget> widget) =>
-        widget.InvokeAsync(() => widget.FindComponent<CameraImageView>().Instance.RefreshAsync(0));
+    // As the script does: the second call says that the browser shows the picture of the first one.
+    private static Task RefreshAsync(IRenderedComponent<CameraTileWidget> widget) => widget.InvokeAsync(async () =>
+    {
+        var view = widget.FindComponent<CameraImageView>().Instance;
+        var update = await view.RefreshAsync(0);
+        await view.RefreshAsync(update!.Id);
+    });
 
     private static string GetLabel(IRenderedComponent<CameraTileWidget> widget) => widget.Find("[data-testid=camera-tile-label]").TextContent;
 

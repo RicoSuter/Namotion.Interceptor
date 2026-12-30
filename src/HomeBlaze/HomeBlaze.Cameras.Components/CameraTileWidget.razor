@@ -41,16 +41,20 @@
 
     private RenderFragment RenderCaption(string? label, CameraImageStatus status) =>
         @<div class="camera-tile-caption">
-            <span class="camera-tile-label" data-testid="camera-tile-label">@label</span>
-            @if (status.Error is { } error)
+            @{
+                var (time, isToday) = FormatTime(status.CapturedAt);
+            }
+            <span class="camera-tile-label" title="@label" data-testid="camera-tile-label">@label</span>
+            @if (status.Error is not null)
             {
+                var error = time is null ? status.Error : $"{status.Error} Time of the picture: {time}";
                 <span class="camera-tile-warning" role="img" aria-label="@error" title="@error" data-testid="camera-tile-warning">
                     <MudIcon Icon="@Icons.Material.Filled.Warning" />
                 </span>
             }
-            @if (status.CapturedAt is { } capturedAt)
+            @if (time is not null)
             {
-                <span class="camera-tile-time" data-testid="camera-tile-time">@FormatTime(capturedAt)</span>
+                <span class="@(isToday ? "camera-tile-time" : "camera-tile-time camera-tile-date")" data-testid="camera-tile-time">@time</span>
             }
         </div>;
 
@@ -58,14 +62,20 @@
         source is ITitleProvider { Title: { Length: > 0 } title } ? title : null;
 
     // The time of day for a picture of today, otherwise with the date, so that an old picture does not look like a new one.
-    private string FormatTime(DateTimeOffset value)
+    private (string? Time, bool IsToday) FormatTime(DateTimeOffset? value)
     {
-        if (!TimeZone.IsResolved)
+        if (value is not { } time)
         {
-            return TimeZone.Placeholder;
+            return (null, false);
         }
 
-        var zoned = TimeZone.ToZoned(value);
-        return zoned.ToString(zoned.Date == TimeZone.ToZoned(TimeProvider.GetUtcNow()).Date ? "HH:mm" : "g", CultureInfo.CurrentCulture);
+        if (!TimeZone.IsResolved)
+        {
+            return (TimeZone.Placeholder, true);
+        }
+
+        var zoned = TimeZone.ToZoned(time);
+        var isToday = zoned.Date == TimeZone.ToZoned(TimeProvider.GetUtcNow()).Date;
+        return (zoned.ToString(isToday ? "HH:mm" : "g", CultureInfo.CurrentCulture), isToday);
     }
 }

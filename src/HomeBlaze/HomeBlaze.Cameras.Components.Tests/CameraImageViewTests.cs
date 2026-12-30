@@ -1,8 +1,16 @@
 using Bunit;
 using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Components.Abstractions.TimeZones;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.JSInterop;
 using Namotion.Devices.RtspCameras;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Blazor;
+using Namotion.Interceptor.Testing;
+using Namotion.Interceptor.Tracking;
 using Xunit;
 
 namespace HomeBlaze.Cameras.Components.Tests;
@@ -11,11 +19,21 @@ namespace HomeBlaze.Cameras.Components.Tests;
 public class CameraImageViewTests : BunitContext
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 1, 1, 14, 32, 0, TimeSpan.Zero));
+    private readonly RecordingLogger<CameraImageView> _logger = new();
+    private readonly TestScript _script = new();
+    private readonly TestScript _module;
+    private readonly TestScript _javaScript;
 
     public CameraImageViewTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
+        _module = new TestScript { Result = _script };
+        _javaScript = new TestScript { Result = _module };
+        Services.AddSingleton<IJSRuntime>(_javaScript);
+        Services.AddBlazorSubjectTracking(options => options.ThrottleMilliseconds = 0);
         Services.AddSingleton<TimeProvider>(_time);
+        Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
+        Services.AddSingleton<ILogger<CameraImageView>>(_logger);
+        SetRendererInfo(new RendererInfo("Server", isInteractive: true));
     }
 
     [Fact]
@@ -39,8 +57,111 @@ public class CameraImageViewTests : BunitContext
         Assert.Equal(captured.Data.ToArray(), await ReadAsync(second));
         Assert.Equal("image/png", second!.ContentType);
         Assert.NotEqual(first.Id, second.Id);
-        Assert.Equal(15000, second.Delay);
+        Assert.Equal(0, second.Delay);
         Assert.Equal(1, camera.CaptureCount);
+
+        // Act & Assert
+        var third = await RefreshAsync(view, second.Id);
+        Assert.Null(third!.Data);
+        Assert.Equal(15000, third.Delay);
+        Assert.Equal(1, camera.CaptureCount);
+    }
+
+    [Fact]
+    public async Task WhenANewPictureIsSent_ThenItsTimeShowsOnlyOnceTheBrowserShowsIt()
+    {
+        // Arrange
+        var camera = new TestCamera
+        {
+            LatestImage = TestImageProvider.CreateImage(_time.GetUtcNow() - TimeSpan.FromHours(1)),
+            Capture = () => Task.FromResult<Image?>(TestImageProvider.CreateImage(_time.GetUtcNow()))
+        };
+        var view = RenderView(camera);
+        var first = await RefreshAsync(view, 0);
+
+        // Act & Assert
+        Assert.Equal(string.Empty, GetStatus(view));
+        var second = await RefreshAsync(view, first!.Id);
+        Assert.Equal("13:32", GetStatus(view));
+        await RefreshAsync(view, second!.Id);
+        Assert.Equal("14:32", GetStatus(view));
+    }
+
+    [Fact]
+    public void WhenLatestImageChanges_ThenTheScriptRefreshes()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithReadPropertyRecorder();
+        var camera = new TestCamera(context);
+        var view = RenderView(camera);
+        var callsBefore = _script.Calls.Count;
+
+        // Act
+        camera.LatestImage = TestImageProvider.CreateImage();
+
+        // Assert
+        Assert.Equal(0, callsBefore);
+        view.WaitForAssertion(() => Assert.Equal(["refresh"], _script.Calls), TestTimeouts.Default);
+    }
+
+    [Fact]
+    public async Task WhenViewIsGone_ThenItsScriptIsStoppedAndReleased()
+    {
+        // Arrange
+        RenderView(new TestCamera());
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.Equal(["watchImage"], _module.Calls);
+        Assert.Equal(["dispose"], _script.Calls);
+        Assert.True(_script.IsReleased);
+        Assert.True(_module.IsReleased);
+    }
+
+    [Fact]
+    public void WhenScriptDoesNotLoad_ThenAWarningIsLogged()
+    {
+        // Arrange
+        _javaScript.Failure = new JSException("Failed to fetch the module");
+
+        // Act
+        RenderView(new TestCamera());
+
+        // Assert
+        Assert.Single(_logger.Warnings);
+    }
+
+    [Fact]
+    public void WhenIntervalIsShorterThanASecond_ThenTheViewThrows()
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentOutOfRangeException>(() => Render<CameraImageView>(parameters => parameters
+            .Add(component => component.Source, new TestCamera())
+            .Add(component => component.Interval, TimeSpan.FromMilliseconds(999))));
+    }
+
+    [Fact]
+    public void WhenSourceHasATitle_ThenItNamesThePicture()
+    {
+        // Act
+        var view = RenderView(new TestCamera());
+
+        // Assert
+        Assert.Equal("Picture of Driveway", view.Find("img").GetAttribute("alt"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void WhenSourceHasNoTitle_ThenTheNameOfItsTypeNamesThePicture(string? title)
+    {
+        // Act
+        var view = RenderView(new TestCamera { Title = title });
+
+        // Assert
+        Assert.Equal("Picture of TestCamera", view.Find("img").GetAttribute("alt"));
     }
 
     [Fact]
@@ -83,15 +204,17 @@ public class CameraImageViewTests : BunitContext
         var camera = new TestCamera { LatestImage = TestImageProvider.CreateImage(_time.GetUtcNow()) };
         var view = RenderView(camera);
         var first = await RefreshAsync(view, 0);
+        await RefreshAsync(view, first!.Id);
         camera.LatestImage = null;
 
         // Act
-        var second = await RefreshAsync(view, first!.Id);
+        var second = await RefreshAsync(view, first.Id);
 
         // Assert
         Assert.Equal(0, second!.Id);
         Assert.Null(second.Data);
-        Assert.Equal(string.Empty, view.Find(".status").TextContent);
+        await RefreshAsync(view, second.Id);
+        Assert.Equal(string.Empty, GetStatus(view));
     }
 
     [Fact]
@@ -153,7 +276,7 @@ public class CameraImageViewTests : BunitContext
         // Assert
         Assert.Equal(first.Id, second!.Id);
         Assert.Equal(60000, second.Delay);
-        Assert.Equal("13:32 The camera did not answer.", view.Find(".status").TextContent);
+        Assert.Equal("13:32 The camera did not answer.", GetStatus(view));
     }
 
     [Theory]
@@ -176,6 +299,8 @@ public class CameraImageViewTests : BunitContext
             .Add(component => component.Source, source)
             .Add(component => component.IsPaused, isPaused)
             .Add(component => component.ChildContent, status => $"<span class=\"status\">{$"{status.CapturedAt:HH:mm} {status.Error}".Trim()}</span>"));
+
+    private static string GetStatus(IRenderedComponent<CameraImageView> view) => view.Find(".status").TextContent;
 
     private static Task<CameraImageUpdate?> RefreshAsync(IRenderedComponent<CameraImageView> view, int shownId) =>
         view.InvokeAsync(() => view.Instance.RefreshAsync(shownId));

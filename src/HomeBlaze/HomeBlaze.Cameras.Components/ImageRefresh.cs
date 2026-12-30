@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Cameras.Abstractions;
 
@@ -5,7 +6,8 @@ namespace HomeBlaze.Cameras.Components;
 
 /// <summary>
 /// Decides for one viewer of one source when a new image is asked for. Viewers of a source that implements
-/// <see cref="ICameraState"/> share its latest image, any other source is asked by each viewer. Not thread-safe.
+/// <see cref="ICameraState"/> share its latest image, any other source is asked by each viewer. After a failure all
+/// viewers of a source wait together. An instance is not thread-safe.
 /// </summary>
 internal sealed class ImageRefresh(TimeProvider timeProvider)
 {
@@ -14,51 +16,79 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
     // Without a maximum size, because only such an image becomes the latest one of a camera, which all viewers share.
     private static readonly ImageRequest FullSize = new();
 
+    // Shared by the viewers of a source, because some cameras lock out a login that fails too often.
+    private static readonly ConditionalWeakTable<IImageProvider, Failure> Failures = [];
+
     // The last image that this viewer asked for, of a source without ICameraState or of a camera that reported none after it.
     private Image? _ownImage;
     private long? _lastRequest;
     private bool _isRequesting;
 
-    /// <summary>Why the last request failed, or null when there is a newer image or the last request did not fail.</summary>
-    public string? Error { get; private set; }
+    /// <summary>
+    /// Gets why the last request of any viewer of the source failed, or null when it did not fail or the camera has got a
+    /// newer image since.
+    /// </summary>
+    public static string? GetError(IImageProvider source) => GetFailure(source)?.Error;
 
     /// <summary>Gets the last image of the source, which can be old, without asking for a new one.</summary>
     public Image? GetCurrent(IImageProvider source) => (source as ICameraState)?.LatestImage ?? _ownImage;
 
     /// <summary>
-    /// Gets how long <see cref="GetAsync"/> asks for no new image: while the current one is younger than the interval, and
-    /// for the interval after a request of this viewer, or for 60 seconds after a failed one when that is longer.
+    /// Gets how long <see cref="GetAsync"/> asks for no new image: while the current one is younger than the interval, for
+    /// the interval after a request of this viewer, and after a failed request of any viewer for 60 seconds or the interval,
+    /// whichever is longer.
     /// </summary>
     public TimeSpan GetTimeUntilDue(IImageProvider source, TimeSpan interval)
     {
-        var wait = Error is not null && interval < MinimumWaitAfterFailure ? MinimumWaitAfterFailure : interval;
         if (_isRequesting)
         {
-            return wait;
+            return interval;
         }
 
-        var afterRequest = _lastRequest is { } timestamp ? wait - timeProvider.GetElapsedTime(timestamp) : TimeSpan.Zero;
-        var remaining = TimeSpan.FromTicks(Math.Max(afterRequest.Ticks, GetRemainingFreshness(source, interval).Ticks));
-        return remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
+        var remaining = GetRemainingFreshness(source, interval);
+        if (_lastRequest is { } timestamp)
+        {
+            remaining = Longer(remaining, interval - timeProvider.GetElapsedTime(timestamp));
+        }
+
+        if (GetFailure(source) is { } failure)
+        {
+            remaining = Longer(remaining, Longer(interval, MinimumWaitAfterFailure) - timeProvider.GetElapsedTime(failure.Timestamp));
+        }
+
+        return Longer(remaining, TimeSpan.Zero);
     }
 
     /// <summary>
-    /// Gets the current image, after asking the source for a new one when that is due. A failed request does not throw but
-    /// sets <see cref="Error"/>. Throws <see cref="OperationCanceledException"/> when the caller cancels.
+    /// Gets the current image, after asking the source for a new one when that is due. A failed request does not throw, see
+    /// <see cref="GetError"/>. Throws <see cref="OperationCanceledException"/> when the caller cancels.
     /// </summary>
     public async Task<Image?> GetAsync(IImageProvider source, TimeSpan interval, CancellationToken cancellationToken)
     {
-        if (GetRemainingFreshness(source, interval) > TimeSpan.Zero)
-        {
-            // Also after a failure, when another viewer got this image.
-            Error = null;
-        }
-        else if (GetTimeUntilDue(source, interval) == TimeSpan.Zero)
+        if (GetTimeUntilDue(source, interval) == TimeSpan.Zero)
         {
             await RequestAsync(source, cancellationToken);
         }
 
         return GetCurrent(source);
+    }
+
+    private static TimeSpan Longer(TimeSpan first, TimeSpan second) => first > second ? first : second;
+
+    private static Failure? GetFailure(IImageProvider source)
+    {
+        if (!Failures.TryGetValue(source, out var failure))
+        {
+            return null;
+        }
+
+        if (source is ICameraState { LatestImage: { } latest } && !failure.IsImageBefore(latest))
+        {
+            Failures.Remove(source);
+            return null;
+        }
+
+        return failure;
     }
 
     // A time in the future comes from a wrong clock and says nothing about the age, so such an image is not fresh.
@@ -74,19 +104,33 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
         try
         {
             var image = await source.GetImageAsync(FullSize, cancellationToken);
-            Error = null;
+            Failures.Remove(source);
 
             // Not kept beside a latest image, so that nothing is shown after the camera dropped that one.
             _ownImage = source is ICameraState { LatestImage: not null } ? null : image ?? _ownImage;
         }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception)
         {
-            Error = exception.Message;
+            cancellationToken.ThrowIfCancellationRequested();
+            Failures.AddOrUpdate(source, new Failure(exception.Message, timeProvider.GetTimestamp(), (source as ICameraState)?.LatestImage));
         }
         finally
         {
             _isRequesting = false;
             _lastRequest = timeProvider.GetTimestamp();
         }
+    }
+
+    private sealed class Failure(string error, long timestamp, Image? imageBefore)
+    {
+        // Weak, so that the failure does not keep the bytes of an image that the camera replaced.
+        private readonly WeakReference<Image?> _imageBefore = new(imageBefore);
+
+        public string Error { get; } = error;
+
+        public long Timestamp { get; } = timestamp;
+
+        /// <summary>Whether the image was already the latest one of the camera when the request failed.</summary>
+        public bool IsImageBefore(Image image) => _imageBefore.TryGetTarget(out var before) && ReferenceEquals(before, image);
     }
 }

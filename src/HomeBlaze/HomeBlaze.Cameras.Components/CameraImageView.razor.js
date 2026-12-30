@@ -1,5 +1,6 @@
 // An answer is lost when the connection to the server breaks before it arrives, and its promise then stays open. This is
-// longer than a camera takes for a picture, in milliseconds.
+// longer than a camera takes for a picture, in milliseconds. The download after the answer has no limit: it fails by itself
+// when the connection breaks.
 const answerTimeout = 60000;
 
 // The wait after a call that failed or got no answer, in milliseconds.
@@ -32,20 +33,29 @@ export function watchImage(container, image, server) {
         }
     };
 
-    const load = async () => {
+    // The answer includes the start of the download, whose message can be lost as well.
+    const ask = async () => {
         const update = await server.invokeMethodAsync('RefreshAsync', shownId);
-        return { update, data: update?.data ? await update.data.arrayBuffer() : null };
+        return { update, stream: update?.data ? await update.data.stream() : null };
+    };
+
+    const waitForAnswer = async answer => {
+        let timeout;
+        try {
+            return await Promise.race([
+                answer,
+                new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('No answer')), answerTimeout); })
+            ]);
+        } finally {
+            clearTimeout(timeout);
+        }
     };
 
     // Returns the milliseconds until the next call, or null when the server says when to call.
     const loadAndShow = async () => {
-        let timeout;
         try {
-            const { update, data } = await Promise.race([
-                load(),
-                new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('No answer')), answerTimeout); })
-            ]);
-
+            const { update, stream } = await waitForAnswer(ask());
+            const data = stream ? await new Response(stream).arrayBuffer() : null;
             if (!isDisposed && update && update.id !== shownId) {
                 show(update, data);
             }
@@ -53,8 +63,6 @@ export function watchImage(container, image, server) {
             return update ? update.delay : null;
         } catch {
             return retryDelay;
-        } finally {
-            clearTimeout(timeout);
         }
     };
 

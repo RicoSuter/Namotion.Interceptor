@@ -27,6 +27,7 @@
     <ProjectReference Include="..\HomeBlaze.Cameras.Components\HomeBlaze.Cameras.Components.csproj" />
     <ProjectReference Include="..\Namotion.Devices.RtspCameras\Namotion.Devices.RtspCameras.csproj" />
     <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
   </ItemGroup>
 
 </Project>
