@@ -20,6 +20,8 @@ internal sealed class OnvifClient(HttpClient httpClient, Uri deviceAddress, stri
     private const int MaximumAnswerBytes = 256 * 1024;
     private const int MaximumStreams = 64;
 
+    private const int MaximumYear = 2100; // A clock that was never set is in the past
+
     private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(10);
 
     private TimeSpan? _clockOffset;
@@ -108,23 +110,34 @@ internal sealed class OnvifClient(HttpClient httpClient, Uri deviceAddress, stri
         return StreamAddress.TryParse(streamUrl.AbsoluteUri, out _, out _) ? streamUrl : throw CreateUnusableAddressException();
     }
 
-    /// <summary>Returns how far the clock of the camera is ahead, or zero when the camera names no usable time.</summary>
+    /// <summary>
+    /// Returns how far the clock of the camera is ahead, or zero when the camera answers anything but a usable time, such
+    /// as a refusal without a login.
+    /// </summary>
     private async Task<TimeSpan> ReadClockOffsetAsync(CancellationToken cancellationToken)
     {
         var request = XElement.Parse("""<GetSystemDateAndTime xmlns="http://www.onvif.org/ver10/device/wsdl"/>""");
-        var answer = await SendAsync(deviceAddress, null, request, cancellationToken).ConfigureAwait(false);
-        var parts = answer.Descendants().FirstOrDefault(element => element.Name.LocalName == "UTCDateTime")?.Descendants()
+        var (_, answer) = await ExchangeAsync(deviceAddress, null, request, cancellationToken).ConfigureAwait(false);
+        var parts = answer?.Descendants().FirstOrDefault(element => element.Name.LocalName == "UTCDateTime")?.Descendants()
             .Where(element => !element.HasElements)
             .ToLookup(element => element.Name.LocalName, element => element.Value);
         var isRead = DateTimeOffset.TryParseExact(
             $"{Part("Year")}-{Part("Month")}-{Part("Day")} {Part("Hour")}:{Part("Minute")}:{Part("Second")}",
             "yyyy-M-d H:m:s", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time);
-        return isRead ? time - timeProvider.GetUtcNow() : TimeSpan.Zero;
+        return isRead && time.Year <= MaximumYear ? time - timeProvider.GetUtcNow() : TimeSpan.Zero;
 
         string? Part(string name) => parts?[name].FirstOrDefault();
     }
 
     private async Task<XElement> SendAsync(Uri serviceAddress, XElement? login, XElement request, CancellationToken cancellationToken)
+    {
+        var (status, body) = await ExchangeAsync(serviceAddress, login, request, cancellationToken).ConfigureAwait(false);
+        return ReadAnswer(status, body, request.Name.LocalName);
+    }
+
+    /// <summary>Returns whatever the camera answers, without a body when that cannot be read. Throws only when there is no answer.</summary>
+    private async Task<(HttpStatusCode Status, XElement? Body)> ExchangeAsync(
+        Uri serviceAddress, XElement? login, XElement request, CancellationToken cancellationToken)
     {
         using var timeout = new CancellationTokenSource(AnswerTimeout, timeProvider);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
@@ -133,24 +146,26 @@ internal sealed class OnvifClient(HttpClient httpClient, Uri deviceAddress, stri
             using var message = new HttpRequestMessage(HttpMethod.Post, serviceAddress) { Content = OnvifMessage.Create(request, login) };
             using var response = await httpClient.SendAsync(message, cancellation.Token).ConfigureAwait(false);
             var answer = await response.Content.ReadAsByteArrayAsync(cancellation.Token).ConfigureAwait(false);
-            return ReadAnswer(response.StatusCode, answer, request.Name.LocalName);
+            return (response.StatusCode, OnvifMessage.ReadBody(answer));
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
             throw CreateException("did not answer.", exception);
         }
+        catch (HttpRequestException exception) when (
+            exception.HttpRequestError is HttpRequestError.InvalidResponse or HttpRequestError.ConfigurationLimitExceeded)
+        {
+            // An answer that is no HTTP, or too large.
+            return (HttpStatusCode.OK, null);
+        }
         catch (HttpRequestException exception)
         {
-            // Without the inner exception for unreadable data, because its text can contain what the camera sent.
-            throw exception.HttpRequestError is HttpRequestError.InvalidResponse or HttpRequestError.ConfigurationLimitExceeded
-                ? CreateException(Unreadable)
-                : CreateException("did not answer.", exception);
+            throw CreateException("did not answer.", exception);
         }
     }
 
-    private XElement ReadAnswer(HttpStatusCode status, byte[] answer, string action)
+    private XElement ReadAnswer(HttpStatusCode status, XElement? body, string action)
     {
-        var body = OnvifMessage.ReadBody(answer);
         if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden || OnvifMessage.IsLoginFault(body))
         {
             throw CreateException("refused the login.");

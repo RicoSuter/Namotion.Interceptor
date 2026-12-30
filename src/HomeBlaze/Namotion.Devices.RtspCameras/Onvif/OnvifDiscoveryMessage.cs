@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Xml;
 
 namespace Namotion.Devices.RtspCameras.Onvif;
 
@@ -18,16 +17,9 @@ internal sealed record OnvifDiscoveryMessage(string? Name, string? Model, int Po
 {
     private const int DefaultPort = 80;
     private const int MaximumTextLength = 64;
-    private const int MaximumDepth = 32;
+    private const int MaximumBytes = 64 * 1024;
     private const string NameScope = "onvif://www.onvif.org/name/";
     private const string ModelScope = "onvif://www.onvif.org/hardware/";
-
-    private static readonly XmlReaderSettings ReaderSettings = new()
-    {
-        DtdProcessing = DtdProcessing.Prohibit,
-        XmlResolver = null,
-        MaxCharactersInDocument = 64 * 1024
-    };
 
     /// <summary>Creates a probe for cameras. Its message ID is new, because a camera ignores a message it has already seen.</summary>
     public static byte[] CreateProbe() => Encoding.UTF8.GetBytes(
@@ -44,48 +36,17 @@ internal sealed record OnvifDiscoveryMessage(string? Name, string? Model, int Po
          """);
 
     /// <summary>Reads the first camera of an answer. Names are compared without their namespace.</summary>
-    /// <param name="payload">The answer, at most 64 kB.</param>
+    /// <param name="payload">The answer.</param>
     /// <param name="hostAddress">The address the answer came from.</param>
     /// <returns>The camera, or null when the answer is of another device, damaged, or beyond the limits.</returns>
-    public static OnvifDiscoveryMessage? TryParse(byte[] payload, string hostAddress)
-    {
-        OnvifDiscoveryMessage? message = null;
-        string? element = null, types = null, scopes = null, addresses = null;
-        try
-        {
-            using var reader = XmlReader.Create(new MemoryStream(payload), ReaderSettings);
-            while (reader.Read())
-            {
-                switch (reader.NodeType)
-                {
-                    case XmlNodeType.Element when reader.Depth > MaximumDepth:
-                        return null;
-                    case XmlNodeType.Element:
-                        element = reader.LocalName;
-                        break;
-                    case XmlNodeType.Text when element == "Types":
-                        types = reader.Value;
-                        break;
-                    case XmlNodeType.Text when element == "Scopes":
-                        scopes = reader.Value;
-                        break;
-                    case XmlNodeType.Text when element == "XAddrs":
-                        addresses = reader.Value;
-                        break;
-                    case XmlNodeType.EndElement when reader.LocalName == "ProbeMatch":
-                        message ??= Create(types, scopes, addresses, hostAddress);
-                        types = scopes = addresses = null;
-                        break;
-                }
-            }
-        }
-        catch (XmlException)
-        {
-            return null;
-        }
-
-        return message;
-    }
+    public static OnvifDiscoveryMessage? TryParse(byte[] payload, string hostAddress) =>
+        payload.Length > MaximumBytes
+            ? null
+            : OnvifMessage.ReadBody(payload)?.Elements()
+                .Where(element => element.Name.LocalName == "ProbeMatch")
+                .Select(match => Create(
+                    OnvifMessage.Find(match, "Types")?.Value, OnvifMessage.Find(match, "Scopes")?.Value, OnvifMessage.Find(match, "XAddrs")?.Value, hostAddress))
+                .FirstOrDefault(message => message is not null);
 
     private static OnvifDiscoveryMessage? Create(string? types, string? scopes, string? addresses, string hostAddress) =>
         SplitList(types).Any(type => type[(type.IndexOf(':') + 1)..] == "NetworkVideoTransmitter")

@@ -142,6 +142,8 @@ Messages name only the IP address and port of the camera, never the rest of the 
 | "... refused the login." | The username or password is wrong or missing. Many cameras use a separate account for RTSP, not the login of the app. |
 | "... offers only basic authentication. ..." | To allow it, set **Authentication** of the camera in HomeBlaze to **Basic**. The password is then sent in readable form, see [Authentication](#authentication). |
 | "... answered with error 404." | The path of the address, the part after the port, is wrong. For **Read addresses**, the port is not the one of ONVIF. |
+| "... answered with error ...", with another number, after **Read addresses** | The camera cannot answer the question. Numbers from 300 to 399 mean that it redirects, often to https, which is not supported: allow http for ONVIF on the camera. Otherwise enter the addresses by hand. |
+| "... offers more than 64 streams." | **Read addresses** does not support such a device, usually a recorder. Enter the addresses by hand. |
 | "... offers its video only in H.265. ...", "... names no stream in H.264." | **Read addresses** found no stream that HomeBlaze can use. See [Video Format](#video-format). |
 | "... sent an address that cannot be used." | The camera answered **Read addresses** with an address that is not an RTSP address. Enter the addresses by hand. |
 | "... sends H.265. Only H.264 is supported: ..." | See [Video Format](#video-format). |

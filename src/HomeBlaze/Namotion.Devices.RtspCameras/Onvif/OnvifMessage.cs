@@ -11,6 +11,8 @@ namespace Namotion.Devices.RtspCameras.Onvif;
 /// </summary>
 internal static class OnvifMessage
 {
+    private const int MaximumDepth = 32;
+
     private static readonly XNamespace Envelope = "http://www.w3.org/2003/05/soap-envelope";
 
     private static readonly XmlReaderSettings ReaderSettings = new() { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
@@ -30,12 +32,28 @@ internal static class OnvifMessage
         };
     }
 
-    /// <summary>Returns the element in the body of a message, or null when the message is damaged or contains a DTD.</summary>
+    /// <summary>
+    /// Returns the element in the body of a message, or null when the message is damaged, contains a DTD or is nested too
+    /// deeply. Zero bytes at the end are ignored, because a camera can send the end of its text along.
+    /// </summary>
     public static XElement? ReadBody(byte[] message)
     {
         try
         {
-            using var reader = XmlReader.Create(new MemoryStream(message), ReaderSettings);
+            // In UTF-16, the last character can have a zero byte of its own.
+            var length = message is [0xFF, 0xFE, ..] or [_, 0, ..] ? message.Length : message.AsSpan().TrimEnd((byte)0).Length;
+
+            // Before the tree is built, because XElement.Value needs stack for each level, which would end the process.
+            using var depthReader = XmlReader.Create(new MemoryStream(message, 0, length), ReaderSettings);
+            while (depthReader.Read())
+            {
+                if (depthReader.Depth > MaximumDepth)
+                {
+                    return null;
+                }
+            }
+
+            using var reader = XmlReader.Create(new MemoryStream(message, 0, length), ReaderSettings);
             return Find(XElement.Load(reader), "Body")?.Elements().FirstOrDefault();
         }
         catch (XmlException)
@@ -44,10 +62,10 @@ internal static class OnvifMessage
         }
     }
 
-    /// <summary>Whether the body says that the login was refused.</summary>
+    /// <summary>Whether the body says that the login was refused, also in the form of SOAP 1.1.</summary>
     public static bool IsLoginFault(XElement? body) =>
         body?.Name.LocalName == "Fault" &&
-        body.Descendants().Any(element => element.Name.LocalName == "Value" && element.Value.Split(':')[^1] is "NotAuthorized" or "FailedAuthentication");
+        body.Descendants().Any(element => element.Name.LocalName is "Value" or "faultcode" && element.Value.Split(':')[^1] is "NotAuthorized" or "FailedAuthentication");
 
     /// <summary>Follows the names from an element to its first descendant with that path, or null.</summary>
     public static XElement? Find(XElement? element, params ReadOnlySpan<string> path)

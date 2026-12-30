@@ -36,6 +36,7 @@ public class RtspCameraDiscoveryTests
         Assert.Equal("dn:NetworkVideoTransmitter", types.Value);
         Assert.Equal("http://www.onvif.org/ver10/network/wsdl", types.GetNamespaceOfPrefix("dn")?.NamespaceName);
         Assert.Equal("http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe", probes[0].Descendants(addressing + "Action").Single().Value);
+        Assert.Equal("urn:schemas-xmlsoap-org:ws:2005:04:discovery", probes[0].Descendants(addressing + "To").Single().Value);
 
         // A camera ignores a message that it has already seen.
         Assert.NotEqual(
@@ -55,6 +56,22 @@ public class RtspCameraDiscoveryTests
         Assert.Equal(HostAddress, result.Key);
         Assert.Equal("Driveway", result.DisplayName);
         Assert.Equal("Model 1, 192.168.1.123", result.Detail);
+    }
+
+    [Theory]
+    [InlineData("utf-8", "\0")]
+    [InlineData("utf-8", "\0\0\0")]
+    [InlineData("utf-16", "")]
+    public async Task WhenAnAnswerEndsWithZeroBytes_ThenTheCameraIsFound(string encoding, string end)
+    {
+        // Arrange: a camera can send the end of its text along, and in UTF-16 the last character has such a byte.
+        var payload = Encoding.GetEncoding(encoding).GetBytes("\uFEFF" + Answer() + end);
+
+        // Act
+        var results = await DiscoverAsync(new FakeUdpDiscovery(new UdpDatagram(payload, IPAddress.Parse(HostAddress))));
+
+        // Assert
+        Assert.Equal("Driveway", Assert.Single(results).Name);
     }
 
     [Fact]

@@ -95,12 +95,39 @@ public class OnvifClientTests
 
     [Theory]
     [InlineData("<GetSystemDateAndTimeResponse/>")]
+    [InlineData("<GetSystemDateAndTimeResponse><UTCDateTime><Time><Hour>23</Hour><Minute>59</Minute><Second>59</Second></Time><Date><Year>9999</Year><Month>12</Month><Day>31</Day></Date></UTCDateTime></GetSystemDateAndTimeResponse>")]
     [InlineData("<GetSystemDateAndTimeResponse><UTCDateTime><Time><Hour>25</Hour><Minute>0</Minute><Second>0</Second></Time><Date><Year>2026</Year><Month>13</Month><Day>1</Day></Date></UTCDateTime></GetSystemDateAndTimeResponse>")]
     [InlineData("<GetSystemDateAndTimeResponse><UTCDateTime><Time><Hour>23</Hour><Minute>59</Minute><Second>59</Second></Time><Date><Year>99999</Year><Month>12</Month><Day>31</Day></Date></UTCDateTime></GetSystemDateAndTimeResponse>")]
     public async Task WhenTheCameraNamesNoUsableTime_ThenTheOwnTimeIsUsed(string answer)
     {
         // Arrange
         await using var server = CreateServer(action => action == "GetSystemDateAndTime" ? TestOnvifServer.CreateAnswer(answer) : null);
+
+        // Act
+        var profiles = await ReadAsync(server);
+
+        // Assert
+        Assert.Equal(4, profiles.Length);
+    }
+
+    [Theory]
+    [InlineData("Unauthorized")]
+    [InlineData("LoginFault")]
+    [InlineData("OtherFault")]
+    [InlineData("Text")]
+    [InlineData("Large")]
+    public async Task WhenTheCameraRefusesToTellItsTime_ThenTheOwnTimeIsUsed(string answer)
+    {
+        // Arrange
+        var instead = answer switch
+        {
+            "Unauthorized" => new TestOnvifServer.Answer(HttpStatusCode.Unauthorized, []),
+            "LoginFault" => TestOnvifServer.CreateFault("NotAuthorized"),
+            "OtherFault" => TestOnvifServer.CreateFault("ActionNotSupported", HttpStatusCode.InternalServerError),
+            "Text" => new TestOnvifServer.Answer(HttpStatusCode.OK, "text"u8.ToArray()),
+            _ => TestOnvifServer.CreateAnswer(new string(' ', 256 * 1024))
+        };
+        await using var server = CreateServer(action => action == "GetSystemDateAndTime" ? instead : null);
 
         // Act
         var profiles = await ReadAsync(server);
@@ -129,6 +156,8 @@ public class OnvifClientTests
     {
         { "Unauthorized", "refused the login." },
         { "FaultWithSuccess", "refused the login." },
+        { "OldFault", "refused the login." },
+        { "DeepFault", "answered with error 400." },
         { "OtherFault", "answered with error 400." },
         { "OtherFaultWithSuccess", Unreadable },
         { "NotFound", "answered with error 404." },
@@ -152,6 +181,8 @@ public class OnvifClientTests
         {
             "Unauthorized" => new TestOnvifServer.Answer(HttpStatusCode.Unauthorized, []),
             "FaultWithSuccess" => TestOnvifServer.CreateFault("NotAuthorized", HttpStatusCode.OK),
+            "OldFault" => TestOnvifServer.CreateAnswer("<e:Fault><faultcode>ter:NotAuthorized</faultcode></e:Fault>", HttpStatusCode.InternalServerError),
+            "DeepFault" => TestOnvifServer.CreateAnswer($"<e:Fault><e:Value>{Nest("ter:NotAuthorized")}</e:Value></e:Fault>", HttpStatusCode.BadRequest),
             "OtherFault" => TestOnvifServer.CreateFault(Username),
             "OtherFaultWithSuccess" => TestOnvifServer.CreateFault("ActionNotSupported", HttpStatusCode.OK),
             "NotFound" => new TestOnvifServer.Answer(HttpStatusCode.NotFound, "<html><br></html>"u8.ToArray()),
@@ -174,6 +205,23 @@ public class OnvifClientTests
         Assert.Empty(other.ReceivedRequests);
 
         static TestOnvifServer.Answer CreateAnswer(string text) => new(HttpStatusCode.OK, Encoding.UTF8.GetBytes(text));
+    }
+
+    [Fact]
+    public async Task WhenAnAddressIsNestedDeeply_ThenTheAnswerIsRefused()
+    {
+        // Arrange: the address is usable, so only the depth can be the reason.
+        var address = Nest("http://127.0.0.2:80/onvif/media_service");
+        await using var server = CreateServer(action => action == "GetCapabilities"
+            ? TestOnvifServer.CreateAnswer($"<GetCapabilitiesResponse><Capabilities><Media><XAddr>{address}</XAddr></Media></Capabilities></GetCapabilitiesResponse>")
+            : null);
+
+        // Act
+        var failure = await GetFailureAsync(server);
+
+        // Assert
+        Assert.Equal(GetMessage(server, Unreadable), failure.Message);
+        Assert.Equal("GetCapabilities", server.ReceivedRequests[^1].Action);
     }
 
     [Fact]
@@ -238,7 +286,7 @@ public class OnvifClientTests
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         using var httpClient = OnvifClient.CreateHttpClient();
-        var client = new OnvifClient(httpClient, new Uri($"http://127.0.0.1:{port}/onvif/device_service"), Username, Password, TimeProvider.System);
+        var client = new OnvifClient(httpClient, new Uri($"http://127.0.0.1:{port}/onvif/device_service"), null, null, TimeProvider.System);
 
         // Act
         var reading = client.GetMediaProfilesAsync(CancellationToken.None);
@@ -356,6 +404,10 @@ public class OnvifClientTests
     [AssertionMethod]
     private static void AssertIsPrivate(CameraException failure) =>
         Assert.All([Username, Password, SecretPath], secret => Assert.DoesNotContain(secret, failure.ToString(), StringComparison.Ordinal));
+
+    /// <summary>Puts the text below more elements than an answer may have, but few enough for every stack.</summary>
+    private static string Nest(string text) =>
+        string.Concat(Enumerable.Repeat("<a>", 40)) + text + string.Concat(Enumerable.Repeat("</a>", 40));
 
     private static string GetMessage(TestOnvifServer server, string problem) => $"The camera at 127.0.0.1:{server.Port} {problem}";
 }

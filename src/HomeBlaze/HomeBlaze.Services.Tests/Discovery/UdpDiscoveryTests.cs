@@ -152,6 +152,29 @@ public class UdpDiscoveryTests
     }
 
     [Fact]
+    public async Task WhenAnAdapterCannotSend_ThenTheRequestIsStillSentOnTheNext()
+    {
+        // Arrange: the first address is not on this machine, so nothing is sent for it.
+        using var member = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        member.Bind(new IPEndPoint(IPAddress.Any, 0));
+        member.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, new MulticastOption(Group, IPAddress.Loopback));
+        var port = ((IPEndPoint)member.LocalEndPoint!).Port;
+        await using var enumerator = CreateDiscovery()
+            .MulticastAsync(Group, port, Request, [IPAddress.Parse("192.0.2.1"), IPAddress.Loopback], UdpDiscovery.MaximumWindow, CancellationToken.None)
+            .GetAsyncEnumerator();
+
+        // Act
+        var moveNext = enumerator.MoveNextAsync().AsTask();
+        var received = new byte[16];
+        var request = await member.ReceiveFromAsync(received, new IPEndPoint(IPAddress.Any, 0)).WaitAsync(TestTimeouts.Default);
+        member.SendTo([1], request.RemoteEndPoint);
+
+        // Assert
+        Assert.Equal(Request, received[..request.ReceivedBytes]);
+        Assert.True(await moveNext.WaitAsync(TestTimeouts.Default));
+    }
+
+    [Fact]
     public async Task WhenAnEmptyDatagramArrives_ThenItIsYieldedWithItsSenderAddress()
     {
         // Arrange
