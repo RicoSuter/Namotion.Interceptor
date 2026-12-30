@@ -6,12 +6,15 @@ using Namotion.Devices.RtspCameras.Streaming;
 namespace Namotion.Devices.RtspCameras;
 
 /// <summary>
-/// One key frame of a camera, shared by all pictures that are made from it. It comes from the live video if that is open,
-/// otherwise from a connection of its own.
+/// One key frame of a camera, shared by all pictures that are made from it. It comes from the live video if that is open
+/// and has one soon, otherwise from a connection of its own.
 /// </summary>
 internal sealed class ImageCapture(
     RtspConnectionOptions options, SharedStream? video, TimeProvider timeProvider, CancellationToken cancellationToken)
 {
+    // Some cameras send a key frame only at the start of a connection and then rarely, so a new connection is faster.
+    private static readonly TimeSpan VideoTimeout = TimeSpan.FromSeconds(5);
+
     private readonly Task<(H264Format Format, H264Frame Frame, DateTimeOffset CapturedAt)> _keyFrame =
         Task.Run(() => ReadKeyFrameAsync(options, video, timeProvider, cancellationToken), cancellationToken);
 
@@ -45,7 +48,7 @@ internal sealed class ImageCapture(
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
         try
         {
-            if (video is not null && await video.GetNextKeyFrameAsync().WaitAsync(cancellation.Token).ConfigureAwait(false) is var (format, keyFrame))
+            if (await ReadKeyFrameOfVideoAsync(video, timeProvider, cancellation.Token).ConfigureAwait(false) is var (format, keyFrame))
             {
                 return (format, keyFrame, timeProvider.GetUtcNow());
             }
@@ -60,6 +63,25 @@ internal sealed class ImageCapture(
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
             throw options.CreatePictureTimeoutException(exception);
+        }
+    }
+
+    /// <summary>Returns null when the video is not open, ends before its next key frame or has none for too long.</summary>
+    private static async Task<(H264Format, H264Frame)?> ReadKeyFrameOfVideoAsync(
+        SharedStream? video, TimeProvider timeProvider, CancellationToken cancellationToken)
+    {
+        if (video is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return await video.GetNextKeyFrameAsync().WaitAsync(VideoTimeout, timeProvider, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return null;
         }
     }
 }

@@ -235,6 +235,27 @@ public class RtspCameraLiveTests
     }
 
     [Fact]
+    public async Task WhenKeyFramesAreRareDuringVideo_ThenCaptureConnectsItselfAfterFiveSeconds()
+    {
+        // Arrange, with a camera that sends one key frame per connection
+        var clock = new TimerRecordingTimeProvider();
+        await using var server = new TestRtspServer { PlayInstead = CreatePictures() };
+        var camera = await StartAsync(server, timeProvider: clock);
+        await OpenAsync(camera);
+
+        // Act
+        var capture = CaptureAsync(camera);
+        await clock.WaitForTimerAsync(TimeSpan.FromSeconds(5));
+        clock.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        Assert.NotNull(await capture);
+        Assert.Equal(2, server.ConnectionCount);
+        Assert.Equal((ServiceStatus.Running, null), (camera.Status, camera.StatusMessage));
+        Assert.True(camera.IsStreaming);
+    }
+
+    [Fact]
     public async Task WhenOnlyOneOfTwoAddressesWorks_ThenStatusStaysUnavailableUntilItIsRecovered()
     {
         // Arrange
