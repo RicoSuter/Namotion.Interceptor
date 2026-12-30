@@ -212,6 +212,7 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
             ApplyRoute(statistics.Route);
             FailedHopNodeIds = statistics.LastFailedHop;
         }
+
         if (statistics.Neighbors is { } neighbors && !ContentEquals(NeighborNodeIds, neighbors))
         {
             NeighborNodeIds = ToNodeIds(neighbors);

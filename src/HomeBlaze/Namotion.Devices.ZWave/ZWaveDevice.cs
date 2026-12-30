@@ -404,7 +404,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// <exception cref="InvalidOperationException">The device is no longer part of the hub, the stick is not connected, the device has no link because the connection does not read link diagnostics, or the reads of this connection stopped after an unexpected error, which is logged.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection while the reads ran, as it reconnected or stopped.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed while the reads ran.</exception>
-    [Operation(Title = "Read Link Diagnostics", Icon = "Route", Position = 6, Description = "Reads the route and the neighbors of the device from the stick's memory, without sending anything to the device, and returns whether the stick provided either.")]
+    [Operation(Title = "Read Link Diagnostics", Icon = "Route", Position = 6, Description = "Reads the route and the neighbors of the device from the stick's memory, without sending anything to the device. The result is False when the stick provides neither.")]
     public async Task<bool> ReadLinkDiagnosticsAsync(CancellationToken cancellationToken)
     {
         var node = GetNode();
