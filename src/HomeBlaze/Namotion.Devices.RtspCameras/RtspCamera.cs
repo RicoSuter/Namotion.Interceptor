@@ -251,7 +251,7 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         {
             return await image.WaitAsync(leaving.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || capture.CancellationToken.IsCancellationRequested)
         {
             cancellationToken.ThrowIfCancellationRequested();
         }

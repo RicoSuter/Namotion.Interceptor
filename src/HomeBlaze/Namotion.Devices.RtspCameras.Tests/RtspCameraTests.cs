@@ -304,6 +304,25 @@ public class RtspCameraTests
     }
 
     [Fact]
+    public async Task WhenListenerOfTheImageCancels_ThenCaptureIsNotRepeated()
+    {
+        // Arrange
+        await using var server = new TestRtspServer();
+        var camera = await StartAsync(server);
+        camera.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(RtspCamera.LatestImage))
+            {
+                throw new OperationCanceledException();
+            }
+        };
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CaptureAsync(camera));
+        Assert.Equal(1, server.ConnectionCount);
+    }
+
+    [Fact]
     public async Task WhenListenerOfTheStatusStopsTheCamera_ThenNoMessageStays()
     {
         // Arrange
