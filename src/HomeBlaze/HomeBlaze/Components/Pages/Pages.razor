@@ -24,7 +24,7 @@
 @inject PageEditModeChoice EditModeChoice
 @inject ITimeZoneDisplay TimeZone
 @inject IDialogService DialogService
-@inject TimeProvider TimeProvider
+@inject ISnackbar Snackbar
 
 <PageTitle>@_title - HomeBlaze</PageTitle>
 
@@ -199,13 +199,6 @@ else
     private IInterceptorSubject? _subject;
     private string _title = "";
 
-    // How long a subject that left the graph stays shown while its path leads nowhere. The storage finds a file again that
-    // was removed and written once more, such as by a save of the removed page, more than a second later.
-    private static readonly TimeSpan RemovalDelay = TimeSpan.FromSeconds(3);
-
-    // The subject that left the graph and is hidden once the delay has passed.
-    private IInterceptorSubject? _leavingSubject;
-
     // Set by the render that replaces or hides the subject, which another render has to follow, see OnAfterRenderAsync.
     private bool _releasesPreviousRender;
 
@@ -249,6 +242,10 @@ else
     // The edit component of the page editor whose dirty state the browser asks about before it leaves, and that state.
     private ISubjectEditComponent? _watchedEditComponent;
     private bool _isPageEditorDirty;
+
+    // While true, a saved text does not make the page follow its path, which leads nowhere until the storage has found the
+    // file of a removed page again.
+    private bool _isSaving;
 
     private bool IsEditing => _editMode != PageEditMode.View;
     private bool ShowEditor => _editMode is PageEditMode.Split or PageEditMode.Source;
@@ -377,54 +374,25 @@ else
         }
     }
 
-    // Shows what the path leads to now when the shown subject has left the graph, such as with a removed or replaced file,
-    // or when there was none. A subject that only moved stays shown. Called on the renderer after a change of the paths.
+    // Shows what the path leads to now once the shown subject has left the graph, such as with a removed or replaced file,
+    // or when there was none. A subject that only moved stays shown, and unsaved text keeps its page until it is saved,
+    // discarded or undone. Called on the renderer.
     private void FollowPath()
     {
-        if (_isDisposed || IsSubjectInGraph() || _editPanel is { IsDirty: true })
-        {
-            // Unsaved text keeps its page until it is saved or discarded.
-            return;
-        }
-
-        if (ResolveSubject() is not null)
-        {
-            ReloadSubject();
-        }
-        else if (_subject is not null && !ReferenceEquals(_subject, _leavingSubject))
-        {
-            _leavingSubject = _subject;
-            _ = HideAfterDelayAsync(_subject);
-        }
-    }
-
-    private async Task HideAfterDelayAsync(IInterceptorSubject subject)
-    {
-        await Task.Delay(RemovalDelay, TimeProvider);
-        if (!ReferenceEquals(subject, _leavingSubject))
+        if (_isDisposed || _subject?.TryGetRegisteredSubject() is not null || HasUnsavedText)
         {
             return;
         }
 
-        _leavingSubject = null;
-        if (!_isDisposed && ReferenceEquals(subject, _subject) && !IsSubjectInGraph() && _editPanel is not { IsDirty: true })
+        var previousSubject = _subject;
+        OnParametersSet();
+        if (!ReferenceEquals(previousSubject, _subject))
         {
-            ReloadSubject();
+            // Another key, because the component would keep the subject that is gone in memory.
+            _componentKey++;
+            _releasesPreviousRender = true;
+            StateHasChanged();
         }
-    }
-
-    private bool IsSubjectInGraph() => _subject?.TryGetRegisteredSubject() is not null;
-
-    private void ReloadSubject()
-    {
-        var isReplaced = _subject is not null;
-        LoadSubject();
-
-        // The new subject keeps the mode of the one it replaces, which can differ from the chosen one, see RevealAsync.
-        SetEditMode(!isReplaced ? GetStartMode() : CanEdit() ? _editMode : PageEditMode.View);
-        _componentKey++;
-        _releasesPreviousRender = true;
-        StateHasChanged();
     }
 
     private IInterceptorSubject? ResolveSubject() =>
@@ -468,12 +436,9 @@ else
 
         EditModeChoice.Mode = mode;
         SetEditMode(mode);
-        if (!IsSubjectInGraph())
-        {
-            // At once: the unsaved text that kept the subject is discarded, and an editor of the new mode would read a file
-            // that may be gone.
-            ReloadSubject();
-        }
+
+        // The discarded text may have kept a subject that is gone.
+        FollowPath();
     }
 
     private async Task OnBeforeInternalNavigationAsync(LocationChangingContext context)
@@ -484,9 +449,11 @@ else
         }
     }
 
+    private bool HasUnsavedText => ShowEditor && _editPanel?.EditComponent is ISubjectEditComponent { IsDirty: true };
+
     // Whether the unsaved text of the page editor may be thrown away: without a change at once, otherwise once the user says so.
     private async Task<bool> ConfirmDiscardAsync() =>
-        !(ShowEditor && _editPanel?.EditComponent is ISubjectEditComponent { IsDirty: true }) ||
+        !HasUnsavedText ||
         await DialogService.ShowMessageBoxAsync("Discard changes", "Discard your changes?", yesText: "Discard", cancelText: "Keep editing") == true;
 
     private void WatchEditComponent(ISubjectEditComponent? editComponent)
@@ -516,6 +483,11 @@ else
         {
             _isPageEditorDirty = isDirty;
             StateHasChanged();
+            if (!_isSaving)
+            {
+                // The undone text may have kept a subject that is gone.
+                FollowPath();
+            }
         }
     });
 
@@ -523,7 +495,8 @@ else
     {
         if (mode != _editMode)
         {
-            // Blazor does not clear the reference to a panel that is gone, which keeps its subject and its discarded text.
+            // Blazor does not clear the reference to a panel that is gone. Its discarded text would still count as unsaved in
+            // the next mode with an editor, so the page would not follow its path.
             _editPanel = null;
         }
 
@@ -588,10 +561,24 @@ else
             return;
         }
 
-        if (await editPanel.SaveAsync(CancellationToken.None))
+        if (_subject is not IStorageFile && _subject?.TryGetRegisteredSubject() is null)
+        {
+            // Only a file writes itself again. Any other subject that left the graph would take the values with it.
+            Snackbar.Add("Not saved: this subject was removed or replaced. Choose another mode to discard the changes.", Severity.Error);
+            return;
+        }
+
+        _isSaving = true;
+        var isSaved = await editPanel.SaveAsync(CancellationToken.None);
+        _isSaving = false;
+        if (isSaved)
         {
             _componentKey++;
-            FollowPath();
+            if (ResolveSubject() is not null)
+            {
+                // Otherwise the storage finds the file of a removed page again soon, which changes the paths.
+                FollowPath();
+            }
         }
         else
         {

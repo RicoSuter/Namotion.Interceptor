@@ -1855,7 +1855,6 @@ namespace HomeBlaze.Components.Editors
     {
         public ConfigurationPropertiesEditor() { }
         public bool HasErrors { get; }
-        public bool IsDirty { get; }
         public bool IsValid { get; }
         [Microsoft.AspNetCore.Components.Parameter]
         public Microsoft.AspNetCore.Components.EventCallback<bool> IsValidChanged { get; set; }
@@ -1893,7 +1892,6 @@ namespace HomeBlaze.Components.Editors
         public System.Collections.Generic.IReadOnlyDictionary<string, object?>? EditorParameters { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]
         public bool IsCreating { get; set; }
-        public bool IsDirty { get; }
         public bool IsValid { get; }
         [Microsoft.AspNetCore.Components.Parameter]
         public Microsoft.AspNetCore.Components.EventCallback<bool> IsValidChanged { get; set; }

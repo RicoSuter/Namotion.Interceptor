@@ -178,9 +178,6 @@
     /// </summary>
     public bool IsValid => (_subjectComponent as ISubjectEditComponent)?.IsValid ?? _propertiesEditor?.IsValid ?? true;
 
-    /// <summary>Gets whether the hosted editor has changes that were not applied.</summary>
-    public bool IsDirty => (_subjectComponent as ISubjectEditComponent)?.IsDirty ?? _propertiesEditor?.IsDirty ?? false;
-
     /// <summary>Gets the edit component of the subject once it has rendered, or null.</summary>
     public ISubjectComponent? EditComponent => _subjectComponent;
 

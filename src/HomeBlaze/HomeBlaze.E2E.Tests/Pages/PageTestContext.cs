@@ -3,6 +3,7 @@ using Bunit;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.Components.Pages;
+using HomeBlaze.E2E.Tests.Models;
 using HomeBlaze.Host;
 using HomeBlaze.Services;
 using HomeBlaze.Storage;
@@ -14,7 +15,6 @@ using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Time.Testing;
 using MudBlazor;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Testing;
@@ -23,14 +23,14 @@ using Toolbelt.Blazor.Extensions.DependencyInjection;
 namespace HomeBlaze.E2E.Tests.Pages;
 
 /// <summary>
-/// The page component in bUnit over a storage in a temporary directory, without a browser and a server. The clock of the
-/// page stands still until a test advances it.
+/// The page component in bUnit over a storage in a temporary directory, without a browser and a server.
 /// </summary>
 internal sealed class PageTestContext : IAsyncDisposable
 {
     private readonly BunitContext _context = new();
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("homeblaze-pages-");
     private readonly List<IHostedService> _startedServices = [];
+    private readonly JSRuntimeInvocationHandler<string?> _editorText;
     private IRenderedComponent<MudPopoverProvider>? _popovers;
     private IRenderedComponent<MudDialogProvider>? _dialogs;
     private IRenderedComponent<PathsVersionWitness>? _witness;
@@ -42,7 +42,7 @@ internal sealed class PageTestContext : IAsyncDisposable
         var editorModule = _context.JSInterop.SetupModule("./_content/HomeBlaze.Storage.Blazor/Files/MarkdownSourceEditor.razor.js");
         editorModule.Mode = JSRuntimeMode.Loose;
         editorModule.Setup<bool>("isCoarsePointer").SetResult(true);
-        editorModule.Setup<string?>("getTextAreaText", _ => true).SetResult(EditorText);
+        _editorText = editorModule.Setup<string?>("getTextAreaText", _ => true);
 
         var rootPath = Path.Combine(_directory.FullName, "Root.json");
         Directory.CreateDirectory(Path.Combine(_directory.FullName, "Files"));
@@ -53,7 +53,6 @@ internal sealed class PageTestContext : IAsyncDisposable
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
             .AddInMemoryCollection([KeyValuePair.Create<string, string?>("HomeBlaze:RootConfigFile", rootPath)])
             .Build());
-        services.AddSingleton<TimeProvider>(Time);
         services.AddHomeBlazeHost();
         services.AddHomeBlazeStorage();
         services.AddHotKeys2();
@@ -63,13 +62,10 @@ internal sealed class PageTestContext : IAsyncDisposable
         _context.Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
     }
 
-    /// <summary>The text that the editor has when the page saves it.</summary>
-    public const string EditorText = "# Unsaved title\n";
-
-    /// <summary>The clock of the page.</summary>
-    public FakeTimeProvider Time { get; } = new();
-
     public FluentStorageContainer Storage => (FluentStorageContainer)_context.Services.GetRequiredService<RootManager>().Root!;
+
+    /// <summary>Completes with the first exception that no component handled, which would end the circuit.</summary>
+    public Task<Exception> UnhandledException => _context.Renderer.UnhandledException;
 
     public static async Task<PageTestContext> StartAsync()
     {
@@ -82,7 +78,9 @@ internal sealed class PageTestContext : IAsyncDisposable
     {
         _context.Services.GetRequiredService<TypeProvider>()
             .AddAssembly(typeof(FluentStorageContainer).Assembly)
-            .AddAssembly(typeof(MarkdownFilePageComponent).Assembly);
+            .AddAssembly(typeof(MarkdownFilePageComponent).Assembly)
+            .AddAssembly(typeof(GridLayout).Assembly)
+            .AddAssembly(typeof(PlainConfigurableSubject).Assembly);
 
         foreach (var service in _context.Services.GetServices<IHostedService>())
         {
@@ -158,19 +156,37 @@ internal sealed class PageTestContext : IAsyncDisposable
         await _popovers!.FindAll(".mud-menu-item").Single(item => item.TextContent.Trim() == mode).ClickAsync();
     }
 
-    /// <summary>Opens the text editor of the page and types a text into it that is not saved.</summary>
-    public async Task TypeUnsavedTextAsync(IRenderedComponent<Components.Pages.Pages> page)
+    /// <summary>Opens the text editor of the page, which gives the text when the page asks for it.</summary>
+    public async Task OpenEditorAsync(IRenderedComponent<Components.Pages.Pages> page, string text)
     {
+        _editorText.SetResult(text);
         await SelectEditModeAsync(page, "Source");
         page.WaitForElement("textarea", TestTimeouts.Default);
         page.WaitForAssertion(() => Assert.False(page.Find("[data-testid=save-button] button").HasAttribute("disabled")), TestTimeouts.Default);
-        await page.Find("textarea").InputAsync(EditorText);
     }
 
+    /// <summary>Replaces the text of the open text editor without saving it.</summary>
+    public async Task TypeTextAsync(IRenderedComponent<Components.Pages.Pages> page, string text)
+    {
+        _editorText.SetResult(text);
+        await page.Find("textarea").InputAsync(text);
+    }
+
+    public Task ClickSaveAsync(IRenderedComponent<Components.Pages.Pages> page) =>
+        page.Find("[data-testid=save-button] button").ClickAsync();
+
+    /// <summary>Gets the messages that are shown in the corner of the window.</summary>
+    public IReadOnlyList<string> GetMessages() =>
+        [.. _context.Services.GetRequiredService<ISnackbar>().ShownSnackbars.Select(snackbar => snackbar.Message?.ToString() ?? "")];
+
+    /// <summary>Clicks the button of the open dialog that starts with the text, once it is enabled.</summary>
     public async Task ClickDialogButtonAsync(string text)
     {
-        _dialogs!.WaitForElement(".mud-dialog button", TestTimeouts.Default);
-        await _dialogs!.FindAll(".mud-dialog button").Single(button => button.TextContent.Trim() == text).ClickAsync();
+        AngleSharp.Dom.IElement FindButton() =>
+            _dialogs!.FindAll(".mud-dialog button:not([disabled])").First(button => button.TextContent.Trim().StartsWith(text, StringComparison.Ordinal));
+
+        _dialogs!.WaitForAssertion(() => FindButton(), TestTimeouts.Default);
+        await FindButton().ClickAsync();
     }
 
     public async ValueTask DisposeAsync()

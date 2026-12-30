@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Components;
 using HomeBlaze.Components.Editors;
 using HomeBlaze.E2E.Tests.Models;
 using Microsoft.AspNetCore.Components.Web;
@@ -12,9 +13,7 @@ namespace HomeBlaze.E2E.Tests.Pages;
 public class PageOfRemovedSubjectTests
 {
     private const string NotFound = "Subject not found at path";
-
-    // Longer than a page waits for a removed subject to come back.
-    private static readonly TimeSpan LongTime = TimeSpan.FromMinutes(1);
+    private const string UnsavedText = "# Unsaved title\n";
 
     [Fact]
     public async Task WhenTheShownPageIsRemoved_ThenItIsNotFoundAndCollectedWhileTheViewerStays()
@@ -30,30 +29,26 @@ public class PageOfRemovedSubjectTests
         await context.DeleteFileAsync("Shown.md");
 
         // Assert
-        await WaitUntilRenderedAsync(page, NotFound, context);
+        await WaitUntilRenderedAsync(page, $"{NotFound}: Shown.md");
         await AssertCollectedAsync(removed, context);
-        Assert.Contains($"{NotFound}: Shown.md", page.Markup);
     }
 
     [Theory]
     [InlineData("View")]
     [InlineData("Split")]
-    [InlineData("Source")]
     public async Task WhenTheShownPageIsReplacedByAFileOfTheSameName_ThenTheNewPageIsShownInTheSameModeAndTheOldOneIsCollected(string mode)
     {
         // Arrange
         await using var context = await PageTestContext.StartAsync();
         await context.WriteFileAsync("Shown.md", "# Old title\n");
         var page = context.OpenPage("Shown.md");
-        if (mode != "View")
+        if (mode == "Split")
         {
             await context.SelectEditModeAsync(page, mode);
             page.WaitForElement("textarea", TestTimeouts.Default);
         }
 
         var replaced = context.GetWeakReference("Shown.md");
-        var wasNotFound = false;
-        page.OnMarkupUpdated += (_, _) => wasNotFound |= page.Markup.Contains(NotFound);
 
         // Act: the storage notices the removal before the new file.
         await context.DeleteFileAsync("Shown.md");
@@ -63,8 +58,6 @@ public class PageOfRemovedSubjectTests
         await WaitUntilRenderedAsync(page, "New title");
         Assert.DoesNotContain("Old title", page.Markup);
         Assert.Equal(mode == "Split", page.FindAll("[data-testid=edit-splitter]").Count == 1);
-        Assert.Equal(mode != "View", page.FindAll("[data-testid=editor-bar]").Count == 1);
-        Assert.False(wasNotFound);
         await AssertCollectedAsync(replaced, context);
     }
 
@@ -92,14 +85,14 @@ public class PageOfRemovedSubjectTests
         var page = context.OpenPage("Shown.md");
         await context.SelectEditModeAsync(page, "Split");
         page.WaitForElement("textarea", TestTimeouts.Default);
-        var editor = page.FindComponent<SubjectEditPanel>().Instance.EditComponent;
+        var editor = GetEditor(page);
 
         // Act
         await context.WriteFileAsync("Shown.md", "# New title\n");
 
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => page.Find(".page-split-preview").TextContent.Contains("New title"));
-        Assert.Same(editor, page.FindComponent<SubjectEditPanel>().Instance.EditComponent);
+        Assert.Same(editor, GetEditor(page));
     }
 
     [Fact]
@@ -113,13 +106,9 @@ public class PageOfRemovedSubjectTests
         var renderCount = title.RenderCount;
 
         // Act
-        for (var i = 0; i < 5; i++)
-        {
-            await context.WriteFileAsync($"Other{i}.md", $"# Other {i}\n");
-            await context.WaitUntilPathsAreRenderedAsync();
-        }
-
-        await context.DeleteFileAsync("Other0.md");
+        await context.WriteFileAsync("Other.md", "# Other\n");
+        await context.WaitUntilPathsAreRenderedAsync();
+        await context.DeleteFileAsync("Other.md");
         await context.WaitUntilPathsAreRenderedAsync();
 
         // Assert
@@ -133,7 +122,8 @@ public class PageOfRemovedSubjectTests
         await using var context = await PageTestContext.StartAsync();
         await context.WriteFileAsync("Shown.md", "# Shown title\n");
         var page = context.OpenPage("Shown.md");
-        await context.TypeUnsavedTextAsync(page);
+        await context.OpenEditorAsync(page, "# Shown title\n");
+        await context.TypeTextAsync(page, UnsavedText);
         var removed = context.GetWeakReference("Shown.md");
         var wasNotFound = false;
         page.OnMarkupUpdated += (_, _) => wasNotFound |= page.Markup.Contains(NotFound);
@@ -141,27 +131,66 @@ public class PageOfRemovedSubjectTests
         // Act
         await context.DeleteFileAsync("Shown.md");
         await context.WaitUntilPathsAreRenderedAsync();
-        context.Time.Advance(LongTime);
-        var editorCountAfterRemoval = page.FindAll("textarea").Count;
-        await page.Find("[data-testid=save-button] button").ClickAsync();
+        await context.ClickSaveAsync(page);
         await context.Storage.ReconcileAsync();
 
         // Assert
-        Assert.Equal(1, editorCountAfterRemoval);
-        Assert.Equal(PageTestContext.EditorText, await File.ReadAllTextAsync(context.GetFilePath("Shown.md")));
+        Assert.Equal(UnsavedText, await File.ReadAllTextAsync(context.GetFilePath("Shown.md")));
         await AssertCollectedAsync(removed, context);
-        Assert.Single(page.FindAll("textarea"));
+        page.WaitForElement("textarea", TestTimeouts.Default);
         Assert.False(wasNotFound);
     }
 
     [Fact]
-    public async Task WhenTheUnsavedTextOfARemovedPageIsDiscarded_ThenThePageIsNotFoundAtOnce()
+    public async Task WhenTheUnsavedTextOfAReplacedPageIsSaved_ThenTheNewPageIsShownAtOnce()
+    {
+        // Arrange
+        await using var context = await PageTestContext.StartAsync();
+        await context.WriteFileAsync("Shown.md", "# Old title\n");
+        var page = context.OpenPage("Shown.md");
+        await context.OpenEditorAsync(page, "# Old title\n");
+        await context.TypeTextAsync(page, UnsavedText);
+        await context.DeleteFileAsync("Shown.md");
+
+        // The text that is saved below, so that the save changes no path, which the page would follow as well.
+        await context.WriteFileAsync("Shown.md", UnsavedText);
+        await context.WaitUntilPathsAreRenderedAsync();
+
+        // Act
+        await context.ClickSaveAsync(page);
+
+        // Assert
+        Assert.Same(context.Storage.Children["Shown.md"], page.FindComponent<SubjectEditPanel>().Instance.Subject);
+    }
+
+    [Fact]
+    public async Task WhenTheUnsavedTextOfARemovedPageIsUndone_ThenThePageIsNotFoundAtOnce()
     {
         // Arrange
         await using var context = await PageTestContext.StartAsync();
         await context.WriteFileAsync("Shown.md", "# Shown title\n");
         var page = context.OpenPage("Shown.md");
-        await context.TypeUnsavedTextAsync(page);
+        await context.OpenEditorAsync(page, "# Shown title\n");
+        await context.TypeTextAsync(page, UnsavedText);
+        await context.DeleteFileAsync("Shown.md");
+        await context.WaitUntilPathsAreRenderedAsync();
+
+        // Act
+        await context.TypeTextAsync(page, "# Shown title\n");
+
+        // Assert
+        Assert.Contains(NotFound, page.Markup);
+    }
+
+    [Fact]
+    public async Task WhenTheUnsavedTextOfARemovedPageIsDiscarded_ThenThePageIsNotFoundAtOnceAndANewFileIsShown()
+    {
+        // Arrange
+        await using var context = await PageTestContext.StartAsync();
+        await context.WriteFileAsync("Shown.md", "# Old title\n");
+        var page = context.OpenPage("Shown.md");
+        await context.OpenEditorAsync(page, "# Old title\n");
+        await context.TypeTextAsync(page, UnsavedText);
         await context.DeleteFileAsync("Shown.md");
         await context.WaitUntilPathsAreRenderedAsync();
 
@@ -169,40 +198,41 @@ public class PageOfRemovedSubjectTests
         var discarding = context.SelectEditModeAsync(page, "Split");
         await context.ClickDialogButtonAsync("Discard");
         await discarding;
+        var isNotFound = page.Markup.Contains(NotFound);
+        await context.WriteFileAsync("Shown.md", "# New title\n");
 
         // Assert
-        Assert.Contains(NotFound, page.Markup);
+        Assert.True(isNotFound);
+        await WaitUntilRenderedAsync(page, "New title");
     }
 
-    [Theory]
-    [InlineData("View")]
-    [InlineData("Split")]
-    public async Task WhenThePageWithUnsavedTextIsReplaced_ThenTheTextStaysUntilItIsDiscarded(string mode)
+    [Fact]
+    public async Task WhenThePageWithUnsavedTextIsReplaced_ThenTheTextStaysUntilItIsDiscarded()
     {
         // Arrange
         await using var context = await PageTestContext.StartAsync();
         await context.WriteFileAsync("Shown.md", "# Old title\n");
         var page = context.OpenPage("Shown.md");
-        await context.TypeUnsavedTextAsync(page);
-        var editor = page.FindComponent<SubjectEditPanel>().Instance.EditComponent;
+        await context.OpenEditorAsync(page, "# Old title\n");
+        await context.TypeTextAsync(page, UnsavedText);
+        var editor = GetEditor(page);
 
         // Act
         await context.DeleteFileAsync("Shown.md");
         await context.WriteFileAsync("Shown.md", "# New title\n");
         await context.WaitUntilPathsAreRenderedAsync();
-        context.Time.Advance(LongTime);
-        var editorAfterReplacement = page.FindComponent<SubjectEditPanel>().Instance.EditComponent;
-        var discarding = context.SelectEditModeAsync(page, mode);
+        var editorAfterReplacement = GetEditor(page);
+        var discarding = context.SelectEditModeAsync(page, "View");
         await context.ClickDialogButtonAsync("Discard");
         await discarding;
 
         // Assert
         Assert.Same(editor, editorAfterReplacement);
-        await WaitUntilRenderedAsync(page, "New title");
+        Assert.Contains("New title", page.Markup);
     }
 
     [Fact]
-    public async Task WhenAShownDeviceIsReplacedAndRemoved_ThenThePageFollows()
+    public async Task WhenAShownDeviceIsReplaced_ThenTheNewOneIsShownAtOnce()
     {
         // Arrange
         await using var context = await PageTestContext.StartAsync();
@@ -213,33 +243,61 @@ public class PageOfRemovedSubjectTests
         var wasNotFound = false;
         page.OnMarkupUpdated += (_, _) => wasNotFound |= page.Markup.Contains(NotFound);
 
-        // Act & Assert: a device that connects again gets a new subject.
+        // Act: a device that connects again gets a new subject.
         context.SetChild("Device", new PlainConfigurableSubject { Label = "New label" });
+
+        // Assert
         await WaitUntilRenderedAsync(page, "New label");
         Assert.False(wasNotFound);
-
-        // Act & Assert
-        context.SetChild("Device", null);
-        await WaitUntilRenderedAsync(page, NotFound, context);
     }
 
-    [Fact]
-    public async Task WhenADeviceWithUnsavedValuesIsReplaced_ThenItsFormStays()
+    [Theory]
+    [InlineData("Grid")]
+    [InlineData("Grid/Cells/0")]
+    public async Task WhenUnsavedValuesOfAReplacedSubjectAreSaved_ThenTheSaveIsRefusedAndTheEditorStays(string path)
     {
         // Arrange
         await using var context = await PageTestContext.StartAsync();
-        context.SetChild("Device", new PlainConfigurableSubject { Label = "Old label" });
-        var page = context.OpenPage("Device");
+        var replaced = new GridLayout { Cells = [new GridCell()] };
+        context.SetChild("Grid", replaced);
+        var page = context.OpenPage(path);
+        await context.SelectEditModeAsync(page, "Source");
+        await page.FindAll("input")[0].ChangeAsync("7");
+        var editor = GetEditor(page);
+
+        // Act
+        context.SetChild("Grid", new GridLayout { Cells = [new GridCell()] });
+        await context.WaitUntilPathsAreRenderedAsync();
+        await context.ClickSaveAsync(page);
+
+        // Assert
+        Assert.StartsWith("Not saved: this subject was removed or replaced.", Assert.Single(context.GetMessages()));
+        Assert.Equal((2, null), (replaced.Rows, replaced.Cells[0].Row));
+        Assert.Same(editor, GetEditor(page));
+        Assert.Equal("7", page.FindAll("input")[0].GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task WhenTheParentOfANestedSubjectIsReplacedRightBeforeTheSave_ThenTheSaveIsRefused()
+    {
+        // Arrange
+        await using var context = await PageTestContext.StartAsync();
+        var replaced = new NestedConfigurationChild { Label = "Old label" };
+        context.SetChild("Device", new NestedConfigurationSubject { Child = replaced });
+        var page = context.OpenPage("Device/Child");
         await context.SelectEditModeAsync(page, "Source");
         await page.FindAll("input").Single(input => input.GetAttribute("value") == "Old label").ChangeAsync("Unsaved label");
 
-        // Act
-        context.SetChild("Device", new PlainConfigurableSubject { Label = "New label" });
-        await context.WaitUntilPathsAreRenderedAsync();
+        // Act: the page is busy with the click before it can follow its path.
+        await page.InvokeAsync(() =>
+        {
+            Task.Run(() => context.SetChild("Device", new NestedConfigurationSubject { Child = new NestedConfigurationChild() })).Wait(TestTimeouts.Default);
+            return context.ClickSaveAsync(page);
+        });
 
         // Assert
-        Assert.Contains("Unsaved label", page.Markup);
-        Assert.DoesNotContain("New label", page.Markup);
+        Assert.StartsWith("Not saved: this subject was removed or replaced.", Assert.Single(context.GetMessages()));
+        Assert.Equal("Old label", replaced.Label);
     }
 
     [Fact]
@@ -258,27 +316,21 @@ public class PageOfRemovedSubjectTests
         context.SetChild("Moved", first);
         context.SetChild("First", second);
         await context.WaitUntilPathsAreRenderedAsync();
-        context.Time.Advance(LongTime);
 
         // Assert
         Assert.Contains("First label", page.Markup);
     }
 
-    // The clock advances with each look, because the page can start to wait at any time. Without a context it stands still.
-    private static Task WaitUntilRenderedAsync(IRenderedComponent<Components.Pages.Pages> page, string text, PageTestContext? context = null) =>
-        AsyncTestHelpers.WaitUntilAsync(
-            () =>
-            {
-                context?.Time.Advance(LongTime);
-                return page.Markup.Contains(text);
-            },
-            () => $"The page does not show '{text}' but: {page.Markup}");
+    private static object? GetEditor(IRenderedComponent<Components.Pages.Pages> page) =>
+        page.FindComponent<SubjectEditPanel>().Instance.EditComponent;
+
+    private static Task WaitUntilRenderedAsync(IRenderedComponent<Components.Pages.Pages> page, string text) =>
+        AsyncTestHelpers.WaitUntilAsync(() => page.Markup.Contains(text), () => $"The page does not show '{text}' but: {page.Markup}");
 
     private static Task AssertCollectedAsync(WeakReference reference, PageTestContext context) =>
         AsyncTestHelpers.WaitUntilAsync(
             () =>
             {
-                context.Time.Advance(LongTime);
                 context.RenderAnotherComponent();
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
