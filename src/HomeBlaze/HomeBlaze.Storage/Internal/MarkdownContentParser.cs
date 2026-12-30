@@ -332,7 +332,7 @@ public sealed partial class MarkdownContentParser
         var valueText = context.ToText(expression.Evaluate(ref context));
         if (!includeSourcePaths ||
             expression.SinglePath is not { } path ||
-            _pathResolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, parent) is not { } property ||
+            _pathResolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, parent) is not { } property ||
             !property.IsDisplayable() || // The reader of the path is not a page.
             GetAbsolutePath(property) is not { } sourcePath)
         {

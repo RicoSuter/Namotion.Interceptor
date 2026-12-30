@@ -562,7 +562,7 @@ internal static partial class HistoryChartSeriesResolver
 
         try
         {
-            return resolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, series);
+            return resolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, series);
         }
         catch
         {
