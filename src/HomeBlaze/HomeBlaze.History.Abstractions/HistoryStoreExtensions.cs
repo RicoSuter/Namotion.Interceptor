@@ -9,7 +9,7 @@ namespace HomeBlaze.History.Abstractions;
 public static class HistoryStoreExtensions
 {
     /// <summary>
-    /// Gets the history stores among the known subjects. They are searched again on each enumeration.
+    /// Gets the history stores that are known at the time of the call. Call it again to find stores added later.
     /// </summary>
     public static IEnumerable<IHistoryStore> GetHistoryStores(this ISubjectRegistry registry) =>
         registry.KnownSubjects.Keys.OfType<IHistoryStore>();

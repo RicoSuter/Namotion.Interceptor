@@ -22,7 +22,7 @@ public static class SubjectPathResolverPropertyExtensions
     /// <returns>The property, or null when the path leads to none.</returns>
     /// <remarks>
     /// Every property is found, also one that is secret or holds secrets. Use <see cref="ResolveReadableProperty"/> to
-    /// read, show or pass on its value.
+    /// read or show its value.
     /// </remarks>
     public static RegisteredSubjectProperty? ResolveProperty(
         this ISubjectPathResolver resolver,
@@ -55,6 +55,10 @@ public static class SubjectPathResolverPropertyExtensions
     /// <see cref="PropertyMetadataExtensions.IsReadable"/>.
     /// </summary>
     /// <returns>The property, or null when the path leads to none or its value may not be read.</returns>
+    /// <remarks>
+    /// The remarks of <see cref="PropertyMetadataExtensions.IsReadable"/> apply: the value may have no change
+    /// notifications, and it can hold secret members.
+    /// </remarks>
     public static RegisteredSubjectProperty? ResolveReadableProperty(
         this ISubjectPathResolver resolver,
         string path,

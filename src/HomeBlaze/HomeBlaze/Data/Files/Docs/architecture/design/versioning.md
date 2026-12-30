@@ -35,11 +35,11 @@ As domains stabilize, extract focused packages:
 
 New capabilities are added as new interfaces, not changes to existing ones. A plugin that does not implement a new interface simply does not provide that capability.
 
-An abstractions package holds contracts and the helpers that read them: the metadata, paths and history of properties. Formatting for display, editing and the resolution relative to a page belong to the host.
+An abstractions package holds contracts, the helpers that read them (the metadata, paths and history of properties) and small helpers that device libraries share, such as `AtomicFile`. Formatting for display, editing and the resolution relative to a page belong to the host.
 
 ## Plugin Compatibility [Implemented]
 
-The host provides its own version of every abstractions package, whatever version a plugin was built against. A plugin therefore gets the fixes of the host, and its changes of behavior too. All packages of HomeBlaze have the version 1.0.0 for now, so the version does not say whether a plugin fits. Instead, the loader checks when it loads a plugin that every type and member it references exists, and refuses the plugin with the names of the missing ones. A plugin that is refused is rebuilt against the packages of the host.
+The host provides its own version of every abstractions package, whatever version a plugin was built against. A plugin therefore gets the fixes of the host, and its changes of behavior too. The loader refuses a plugin that requires a newer major or minor version of a package than the host has. All packages of HomeBlaze have the version 1.0.0 for now, so the version does not yet say whether a plugin fits. The loader therefore also checks when it loads a plugin that every type and member it references exists, and refuses the plugin with the names of the missing ones. A plugin that is refused is rebuilt against the packages of the host.
 
 ## Breaking Change Detection [Implemented]
 
