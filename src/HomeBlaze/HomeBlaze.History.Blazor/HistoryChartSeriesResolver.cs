@@ -95,7 +95,7 @@ internal static partial class HistoryChartSeriesResolver
         {
             var (path, label, color, aggregation, negate) = configurations[index];
             var property = ResolveProperty(resolver, series[index], path);
-            var metadata = property?.GetStateMetadata();
+            var metadata = property?.TryGetStateMetadata();
             var hasHistory = property?.HasHistory() ?? false;
             var kind =
                 property is null ? HistoryChartSeriesKind.Missing :

@@ -3,6 +3,7 @@ using System.Collections.Frozen;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
 
 namespace HomeBlaze.Automation.Persistence;
@@ -204,12 +205,11 @@ internal sealed class AutomationCheckpointStore
 
     private void DeleteTemporaryFiles()
     {
-        if (_file is null || Path.GetDirectoryName(FilePath) is not { } directory || !Directory.Exists(directory))
+        if (_file is null)
         {
             return;
         }
 
-        var fileName = Path.GetFileName(FilePath);
         lock (_file.Lock)
         {
             if (!ReferenceEquals(_file.Store, this))
@@ -219,15 +219,7 @@ internal sealed class AutomationCheckpointStore
 
             try
             {
-                // The pattern only narrows the files down; the name decides, so that the temporary files of another
-                // checkpoint whose name starts the same stay.
-                foreach (var path in Directory.EnumerateFiles(directory, fileName + ".*"))
-                {
-                    if (AtomicFile.IsTemporaryFile(Path.GetFileName(path.AsSpan()), fileName))
-                    {
-                        File.Delete(path);
-                    }
-                }
+                AtomicFile.DeleteTemporaryFiles(FilePath!);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

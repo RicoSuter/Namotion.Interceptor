@@ -1000,7 +1000,8 @@ public partial class Widget : IConfigurable
 
 | Service | Purpose |
 |---------|---------|
-| `SubjectPathResolver` | Resolve subjects from paths |
+| `ISubjectPathResolver` | Resolve subjects and properties from paths and get the paths of subjects; from `HomeBlaze.Abstractions`, so the one for plugins |
+| `SubjectPathResolver` | The same with the page-aware and displayable resolutions of `HomeBlaze.Services` |
 | `RootManager` | Access root subject |
 | `SubjectTypeRegistry` | Resolve types by name |
 | `ConfigurableSubjectSerializer` | Serialize/deserialize subjects |

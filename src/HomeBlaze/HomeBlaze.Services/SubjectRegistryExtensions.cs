@@ -44,26 +44,9 @@ public static class SubjectRegistryExtensions
 
         foreach (var property in registered.Properties)
         {
-            if (property.GetStateMetadata() != null)
+            if (property.TryGetStateMetadata() != null)
                 yield return property;
         }
-    }
-
-    /// <summary>
-    /// Checks if a property has [Configuration] attribute via registry lookup.
-    /// </summary>
-    public static bool IsConfigurationProperty(this RegisteredSubjectProperty property)
-    {
-        return property.TryGetAttribute(KnownAttributes.Configuration) != null;
-    }
-
-    /// <summary>
-    /// Gets the <see cref="StateMetadata"/> for a property, or null if not present.
-    /// Uses registry attribute lookup instead of reflection.
-    /// </summary>
-    public static StateMetadata? GetStateMetadata(this RegisteredSubjectProperty property)
-    {
-        return property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
     }
 
     /// <summary>
@@ -81,7 +64,7 @@ public static class SubjectRegistryExtensions
         property.IsRenderable() &&
         // The metadata is only read where it can say no: a reader that is derived would depend on it.
         (property.Reference.Metadata is { IsIntercepted: true } or { IsDerived: true } ||
-         property.GetStateMetadata()?.PublishesChanges != false);
+         property.TryGetStateMetadata()?.PublishesChanges != false);
 
     /// <summary>
     /// Gets whether the render of a page may show the value of the property: one that <see cref="IsDisplayable"/>, or one whose
@@ -93,7 +76,7 @@ public static class SubjectRegistryExtensions
     /// </remarks>
     public static bool IsRenderable(this RegisteredSubjectProperty property)
     {
-        if (property.GetConfigurationMetadata()?.IsSecret == true)
+        if (property.TryGetConfigurationMetadata()?.IsSecret == true)
         {
             return false;
         }
@@ -109,7 +92,7 @@ public static class SubjectRegistryExtensions
             isDerived |= attribute is DerivedAttribute;
         }
 
-        return isDerived || property.Reference.Metadata.IsIntercepted || property.GetStateMetadata() is not null;
+        return isDerived || property.Reference.Metadata.IsIntercepted || property.TryGetStateMetadata() is not null;
     }
 
     /// <summary>Gets the property when it is <see cref="IsDisplayable"/>, else null.</summary>
@@ -121,20 +104,11 @@ public static class SubjectRegistryExtensions
         property is not null && property.IsRenderable() ? property : null;
 
     /// <summary>
-    /// Gets the <see cref="ConfigurationMetadata"/> for a property, or null if not present.
-    /// Uses registry attribute lookup instead of reflection.
-    /// </summary>
-    public static ConfigurationMetadata? GetConfigurationMetadata(this RegisteredSubjectProperty property)
-    {
-        return property.TryGetAttribute(KnownAttributes.Configuration)?.GetValue() as ConfigurationMetadata;
-    }
-
-    /// <summary>
     /// Gets the display name for a property: its <see cref="StateMetadata"/> title, else the property name.
     /// </summary>
     public static string GetDisplayName(this RegisteredSubjectProperty property)
     {
-        var metadata = property.GetStateMetadata();
+        var metadata = property.TryGetStateMetadata();
 
         if (!string.IsNullOrEmpty(metadata?.Title))
             return metadata.Title;
@@ -147,7 +121,7 @@ public static class SubjectRegistryExtensions
     /// </summary>
     public static int GetDisplayPosition(this RegisteredSubjectProperty property)
     {
-        return property.GetStateMetadata()?.Position ?? int.MaxValue;
+        return property.TryGetStateMetadata()?.Position ?? int.MaxValue;
     }
 
     /// <summary>

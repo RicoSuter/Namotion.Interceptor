@@ -1,4 +1,5 @@
 using HomeBlaze.History.Abstractions;
+using HomeBlaze.History.Abstractions.Querying;
 using Xunit;
 
 namespace HomeBlaze.History.Parity.Tests;

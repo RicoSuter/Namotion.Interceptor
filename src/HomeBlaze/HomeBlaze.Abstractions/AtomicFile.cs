@@ -1,7 +1,7 @@
 using System.Buffers;
 using System.Text;
 
-namespace HomeBlaze.Services;
+namespace HomeBlaze.Abstractions;
 
 /// <summary>
 /// Replaces a file so that readers see the old or the new content and never a part of it, also after a power loss: the
@@ -100,11 +100,38 @@ public static class AtomicFile
         fileName.EndsWith(TemporaryExtension, StringComparison.Ordinal) &&
         !fileName.Slice(targetFileName.Length + 1, TemporaryIdLength).ContainsAnyExcept(LowercaseHexDigits);
 
+    /// <summary>
+    /// Deletes the temporary files of <paramref name="path"/> that a crash left behind. No write of the file may run
+    /// meanwhile, because its temporary file is deleted as well.
+    /// </summary>
+    /// <exception cref="IOException">A temporary file cannot be deleted.</exception>
+    /// <exception cref="UnauthorizedAccessException">A temporary file cannot be deleted.</exception>
+    public static void DeleteTemporaryFiles(string path)
+    {
+        var directory = GetDirectory(path);
+        if (!Directory.Exists(directory))
+        {
+            return;
+        }
+
+        var targetFileName = Path.GetFileName(path);
+        foreach (var file in Directory.EnumerateFiles(directory, "*" + TemporaryExtension))
+        {
+            if (IsTemporaryFile(Path.GetFileName(file.AsSpan()), targetFileName))
+            {
+                File.Delete(file);
+            }
+        }
+    }
+
     private static string CreateTemporaryPath(string path)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        Directory.CreateDirectory(GetDirectory(path));
         return path + "." + Guid.NewGuid().ToString("N") + TemporaryExtension;
     }
+
+    // Through the full path, because a name without a directory means the working directory.
+    private static string GetDirectory(string path) => Path.GetDirectoryName(Path.GetFullPath(path))!;
 
     private static void DeleteIfExists(string path)
     {

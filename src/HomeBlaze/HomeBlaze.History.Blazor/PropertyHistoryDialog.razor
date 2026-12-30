@@ -1,5 +1,6 @@
 @using HomeBlaze.Abstractions
 @using HomeBlaze.Abstractions.Attributes
+@using HomeBlaze.Abstractions.Metadata
 @using HomeBlaze.History
 @using HomeBlaze.History.Abstractions
 @using HomeBlaze.Services
@@ -364,7 +365,7 @@
             return null;
         }
 
-        var metadata = property.GetStateMetadata();
+        var metadata = property.TryGetStateMetadata();
         return await ShowAsync(
             dialogService, registry, path, displayName, property.Type, metadata?.IsCumulative ?? false,
             metadata?.Unit ?? StateUnit.Default, metadata?.IsDiscrete ?? false, settings);

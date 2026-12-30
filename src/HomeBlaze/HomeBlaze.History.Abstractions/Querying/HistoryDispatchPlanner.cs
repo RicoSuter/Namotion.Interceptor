@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
-using HomeBlaze.History.Abstractions;
 
-namespace HomeBlaze.History;
+namespace HomeBlaze.History.Abstractions.Querying;
 
 /// <summary>
 /// Builds non-overlapping store dispatch plans from immutable coverage snapshots.

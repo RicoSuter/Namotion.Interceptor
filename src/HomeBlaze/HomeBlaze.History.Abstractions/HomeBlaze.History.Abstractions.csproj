@@ -1,8 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <!-- No project references by design. The query contract, coverage algebra, bucket alignment, move
-         chain and value routing stay free of object-graph coupling, so a future generic engine can
-         implement IHistoryStore without depending on the interceptor registry or on HomeBlaze. The one
-         piece of eligibility that does need the graph lives in HomeBlaze.History. -->
+    <!-- References only HomeBlaze.Abstractions, for the metadata and the paths of properties, so that a plugin can query
+         history without the implementation projects of HomeBlaze. -->
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="HomeBlaze.History.Abstractions.Tests" />
+        <InternalsVisibleTo Include="HomeBlaze.History.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\HomeBlaze.Abstractions\HomeBlaze.Abstractions.csproj" />
+    </ItemGroup>
 
 </Project>

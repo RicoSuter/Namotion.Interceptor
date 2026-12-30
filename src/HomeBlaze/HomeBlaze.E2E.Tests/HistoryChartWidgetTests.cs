@@ -3,8 +3,8 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.E2E.Tests.Models;
-using HomeBlaze.History;
 using HomeBlaze.History.Abstractions;
+using HomeBlaze.History.Abstractions.Querying;
 using HomeBlaze.History.Blazor;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
@@ -97,7 +97,7 @@ public class HistoryChartWidgetTests
 
                 if (lookup is null || lookup.IsCompleted)
                 {
-                    lookup = registry.GetValueAtAsync(path, DateTimeOffset.UtcNow, CancellationToken.None);
+                    lookup = registry.KnownSubjects.Keys.OfType<IHistoryStore>().GetValueAtAsync(path, DateTimeOffset.UtcNow, CancellationToken.None);
                 }
 
                 return false;

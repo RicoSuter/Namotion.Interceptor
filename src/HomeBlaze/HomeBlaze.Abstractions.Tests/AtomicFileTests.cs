@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace HomeBlaze.Services.Tests;
+namespace HomeBlaze.Abstractions.Tests;
 
 public sealed class AtomicFileTests : IDisposable
 {
@@ -94,5 +94,57 @@ public sealed class AtomicFileTests : IDisposable
 
         // Assert
         Assert.Equal(isTemporaryFile, result);
+    }
+
+    [Fact]
+    public async Task WhenTemporaryFilesAreDeleted_ThenTheFileAndTheTemporaryFilesOfOthersStay()
+    {
+        // Arrange
+        const string suffix = ".0123456789abcdef0123456789abcdef.tmp";
+        var path = Path.Combine(_directory, "file.json");
+        var otherTemporaryFile = Path.Combine(_directory, "file.json.other" + suffix);
+        Directory.CreateDirectory(_directory);
+        await File.WriteAllTextAsync(path, "content");
+        await File.WriteAllTextAsync(path + suffix, "part");
+        await File.WriteAllTextAsync(otherTemporaryFile, "part");
+
+        // Act
+        AtomicFile.DeleteTemporaryFiles(path);
+
+        // Assert
+        Assert.Equal([path, otherTemporaryFile], Directory.GetFiles(_directory).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void WhenTheDirectoryIsMissing_ThenNoTemporaryFileIsDeleted()
+    {
+        // Arrange
+        var path = Path.Combine(_directory, "Missing", "file.json");
+
+        // Act
+        AtomicFile.DeleteTemporaryFiles(path);
+
+        // Assert
+        Assert.False(Directory.Exists(Path.GetDirectoryName(path)));
+    }
+
+    [Fact]
+    public void WhenAPathHasNoDirectory_ThenTheFileIsWrittenToTheWorkingDirectory()
+    {
+        // Arrange
+        var path = $"AtomicFileTests-{Guid.NewGuid():N}.json";
+        var fullPath = Path.GetFullPath(path);
+        try
+        {
+            // Act
+            AtomicFile.WriteAllBytes(path, "{}"u8);
+
+            // Assert
+            Assert.True(File.Exists(fullPath));
+        }
+        finally
+        {
+            File.Delete(fullPath);
+        }
     }
 }

@@ -1,8 +1,7 @@
 using System.Text.Json;
-using HomeBlaze.History;
-using HomeBlaze.History.Abstractions;
+using HomeBlaze.History.Abstractions.Querying;
 
-namespace HomeBlaze.History.Tests;
+namespace HomeBlaze.History.Abstractions.Tests.Querying;
 
 public class HistoryStoreMergerTests
 {

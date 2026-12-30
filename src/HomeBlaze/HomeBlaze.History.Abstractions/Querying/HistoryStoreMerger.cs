@@ -1,8 +1,6 @@
 using System.Collections.Immutable;
-using HomeBlaze.History.Abstractions;
-using Namotion.Interceptor.Registry.Abstractions;
 
-namespace HomeBlaze.History;
+namespace HomeBlaze.History.Abstractions.Querying;
 
 /// <summary>
 /// Stateless cross-store query merger. Resolves a single <see cref="HistoryQuery"/> against a set
@@ -39,14 +37,6 @@ public static class HistoryStoreMerger
     }
 
     /// <summary>
-    /// Queries the registry's history stores (the subjects implementing <see cref="IHistoryStore"/>)
-    /// for a single property path. Convenience overload over the store-set entry point.
-    /// </summary>
-    public static Task<HistorySeries> QueryHistoryAsync(
-        this ISubjectRegistry registry, HistoryQuery query, CancellationToken cancellationToken) =>
-        registry.KnownSubjects.Keys.OfType<IHistoryStore>().QueryHistoryAsync(query, cancellationToken);
-
-    /// <summary>
     /// Gets the value held at <paramref name="asOf"/> from the store set: the newest sample at or before
     /// it, taking the first hit in priority order. A store whose coverage holds the instant without a
     /// sample vouches that the value did not change since the start of that coverage range, so the value
@@ -58,14 +48,6 @@ public static class HistoryStoreMerger
     public static Task<HistoryPoint?> GetValueAtAsync(
         this IEnumerable<IHistoryStore> stores, string propertyPath, DateTimeOffset asOf, CancellationToken cancellationToken) =>
         ResolveHeldValueAsync(OrderByPriority(stores), propertyPath, asOf, cancellationToken);
-
-    /// <summary>
-    /// Gets the value held at <paramref name="asOf"/> from the registry's history stores. Convenience
-    /// overload over the store-set lookup.
-    /// </summary>
-    public static Task<HistoryPoint?> GetValueAtAsync(
-        this ISubjectRegistry registry, string propertyPath, DateTimeOffset asOf, CancellationToken cancellationToken) =>
-        registry.KnownSubjects.Keys.OfType<IHistoryStore>().GetValueAtAsync(propertyPath, asOf, cancellationToken);
 
     /// <summary>
     /// Orders the stores highest priority first. The store set comes from a dictionary's key
@@ -105,22 +87,6 @@ public static class HistoryStoreMerger
 
         return await Task.WhenAll(tasks).ConfigureAwait(false);
     }
-
-    /// <summary>
-    /// Fans the query out across multiple property paths against the registry's history stores.
-    /// Convenience overload over the multi-path store-set entry point.
-    /// </summary>
-    public static Task<IReadOnlyList<HistorySeries>> QueryHistoryAsync(
-        this ISubjectRegistry registry,
-        IReadOnlyList<string> propertyPaths,
-        DateTimeOffset from,
-        DateTimeOffset to,
-        HistoryBucket? bucket,
-        string aggregation,
-        int maxPoints,
-        CancellationToken cancellationToken) =>
-        registry.KnownSubjects.Keys.OfType<IHistoryStore>()
-            .QueryHistoryAsync(propertyPaths, from, to, bucket, aggregation, maxPoints, cancellationToken);
 
     /// <summary>
     /// Executes the planned segments under the shared point budget and merges their points.

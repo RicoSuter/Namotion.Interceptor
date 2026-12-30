@@ -1,7 +1,7 @@
 using HomeBlaze.Abstractions;
 using Namotion.Interceptor.Registry.Abstractions;
 
-namespace HomeBlaze.History;
+namespace HomeBlaze.History.Abstractions;
 
 /// <summary>
 /// Builds the path the history of a property is recorded and queried under.
@@ -22,6 +22,6 @@ public static class HistoryPaths
     /// Joins a canonical subject path and a property name: "/Temperature" for the root subject "/",
     /// "/Child/Temperature" for "/Child".
     /// </summary>
-    internal static string Join(string subjectPath, string propertyName) =>
+    public static string Join(string subjectPath, string propertyName) =>
         subjectPath == "/" ? "/" + propertyName : subjectPath + "/" + propertyName;
 }

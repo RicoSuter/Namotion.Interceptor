@@ -495,7 +495,7 @@
     }
 
     private bool IsOfferedState(RegisteredSubjectProperty property) =>
-        property.GetStateMetadata() is { } state && (state.PublishesChanges || LocalSubjects is not null);
+        property.TryGetStateMetadata() is { } state && (state.PublishesChanges || LocalSubjects is not null);
 
     private bool HasExpandableProperties(IInterceptorSubject subject)
     {

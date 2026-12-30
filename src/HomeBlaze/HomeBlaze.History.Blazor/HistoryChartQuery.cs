@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.History.Abstractions;
+using HomeBlaze.History.Abstractions.Querying;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.History.Blazor;

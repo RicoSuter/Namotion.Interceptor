@@ -1,4 +1,5 @@
 using HomeBlaze.History.Abstractions;
+using HomeBlaze.History.Abstractions.Querying;
 using HomeBlaze.History.InMemory;
 using HomeBlaze.History.Sqlite;
 using Xunit;

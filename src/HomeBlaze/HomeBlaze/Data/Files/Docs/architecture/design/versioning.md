@@ -19,14 +19,15 @@ Namotion.Interceptor                    <- stable core (interception, attributes
                                            registry, change tracking)
 
 HomeBlaze.Abstractions                  <- minimal shared platform interfaces
-                                           (ITitleProvider, IIconProvider, etc.)
+                                           (ITitleProvider, IIconProvider, etc.),
+                                           property metadata and paths
 
 HomeBlaze.Components.Abstractions       <- UI component contracts
 
 HomeBlaze.Storage.Abstractions          <- document/storage contracts
 
 As domains stabilize, extract focused packages:
-  HomeBlaze.History.Abstractions        <- IHistoryStore, history query interfaces
+  HomeBlaze.History.Abstractions        <- IHistoryStore, history queries across stores
   HomeBlaze.Sensors.Abstractions        <- ITemperatureSensor, IHumiditySensor
   HomeBlaze.Devices.Abstractions        <- ISwitchDevice, IControllable
   MyCompany.Industrial.Abstractions     <- third-party domain abstractions

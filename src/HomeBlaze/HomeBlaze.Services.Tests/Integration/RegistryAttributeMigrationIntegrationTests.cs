@@ -37,7 +37,7 @@ public class RegistryAttributeMigrationIntegrationTests
 
         // Assert — State properties
         var tempProperty = registered.TryGetProperty(nameof(FullIntegrationSubject.Temperature))!;
-        var stateMetadata = tempProperty.GetStateMetadata();
+        var stateMetadata = tempProperty.TryGetStateMetadata();
         Assert.NotNull(stateMetadata);
         Assert.Equal("Temp", stateMetadata.Title);
         Assert.Equal(StateUnit.DegreeCelsius, stateMetadata.Unit);

@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.History.Abstractions;
+using HomeBlaze.History.Abstractions.Querying;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Mcp;
@@ -553,7 +554,7 @@ public class HistoryMcpToolProvider : IMcpToolProvider
                 valueType = HistoryToolParsing.ValueType(match.Property.Type);
             }
 
-            var state = resolved?.Property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
+            var state = resolved?.Property.TryGetStateMetadata();
             if (state is { Unit: not StateUnit.Default })
             {
                 unit = state.Unit.ToString();

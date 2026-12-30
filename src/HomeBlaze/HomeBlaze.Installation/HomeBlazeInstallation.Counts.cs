@@ -24,7 +24,7 @@ public partial class HomeBlazeInstallation
             properties += subjectProperties.Length;
             foreach (var property in subjectProperties)
             {
-                // GetStateMetadata and IsConfigurationProperty scan all properties per call; counting the attributes
+                // TryGetStateMetadata and IsConfigurationProperty scan all properties per call; counting the attributes
                 // themselves keeps the pass linear.
                 if (property.IsAttribute)
                 {

@@ -1,8 +1,8 @@
 using System.Collections.Immutable;
 using System.Text.Json;
-using HomeBlaze.History.Abstractions;
+using HomeBlaze.History.Abstractions.Querying;
 
-namespace HomeBlaze.History.Tests;
+namespace HomeBlaze.History.Abstractions.Tests.Querying;
 
 /// <summary>
 /// Configurable in-memory <see cref="IHistoryStore"/> for deterministic merger tests. Holds a flat

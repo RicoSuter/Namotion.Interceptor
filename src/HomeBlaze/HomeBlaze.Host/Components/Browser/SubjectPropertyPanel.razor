@@ -1122,7 +1122,7 @@
     private SubjectMemberGroups<RegisteredSubjectProperty, MethodMetadata> GetMemberGroups() =>
         SubjectMemberGrouping.Group(
             GetPrimitiveProperties().ToList(),
-            static property => property.GetStateMetadata()?.Category,
+            static property => property.TryGetStateMetadata()?.Category,
             static property => property.GetDisplayPosition(),
             _registeredSubject?.GetAllMethods(browsableOnly: true, excludeMethodsWithPurpose: true) ?? [],
             static method => method.Category,

@@ -90,8 +90,11 @@ Storage.Abs.   Components.Abs.   Abstractions
 - `KnownAttributes` - Well-known attribute names (e.g., `IsEnabled`)
 - `[Operation]` - Mark methods as executable operations
 - `[Query]` - Mark methods as read-only queries
+- `ISubjectPathResolver` - Paths of subjects and properties (`ResolveSubject`, `GetPath`, `ResolveProperty`)
+- `PropertyMetadataExtensions` - The state and configuration metadata of a property (`TryGetStateMetadata`, `TryGetConfigurationMetadata`)
+- `AtomicFile` - Files that are replaced as a whole
 
-**Dependencies**: `Namotion.Interceptor`
+**Dependencies**: `Namotion.Interceptor`, `Namotion.Interceptor.Registry` (the metadata is stored as registry attributes)
 
 **Use when**: Any subject needing display metadata.
 
@@ -299,7 +302,7 @@ services.AddHomeBlazePlugins(pluginConfigPath);
 
 | Method | Services |
 |--------|----------|
-| `AddHomeBlazeServices()` | `TypeProvider`, `SubjectTypeRegistry`, `ConfigurableSubjectSerializer`, `SubjectPathResolver`, `RootManager` |
+| `AddHomeBlazeServices()` | `TypeProvider`, `SubjectTypeRegistry`, `ConfigurableSubjectSerializer`, `SubjectPathResolver` (also as `ISubjectPathResolver`), `RootManager` |
 | `AddHomeBlazeHostServices()` | `SubjectComponentRegistry`, `NavigationTreeService`, `DeveloperModeService` |
 | `AddHomeBlazeHost()` | MudBlazor services + all above |
 | `AddHomeBlazePlugins(path)` | `PluginLoader` (reads `Files/Plugins.json`, loads NuGet plugins at startup) |

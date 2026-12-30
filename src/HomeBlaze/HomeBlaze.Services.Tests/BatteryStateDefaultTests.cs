@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions.Devices.Energy;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services.Lifecycle;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
@@ -21,7 +22,7 @@ public class BatteryStateDefaultTests
         var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(IBatteryState.IsBatteryLow))!;
 
         // Assert
-        var metadata = property.GetStateMetadata();
+        var metadata = property.TryGetStateMetadata();
         Assert.True(property.Reference.Metadata.IsDerived);
         Assert.NotNull(metadata);
         Assert.True(metadata.IsDiscrete);

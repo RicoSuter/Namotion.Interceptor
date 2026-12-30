@@ -38,51 +38,8 @@ public static class SubjectPathResolverExtensions
         this SubjectPathResolver resolver,
         string path,
         PathStyle style,
-        IInterceptorSubject from)
-    {
-        var lastSlash = path.LastIndexOf('/');
-        var name = lastSlash < 0 ? path : path[(lastSlash + 1)..];
-        if (name.Length == 0)
-        {
-            return null;
-        }
-
-        var owner = lastSlash < 0 ? from : resolver.ResolveSubject(lastSlash == 0 ? "/" : path[..lastSlash], style, from);
-        return owner?.TryGetRegisteredProperty(name).AsRenderable();
-    }
-
-    /// <summary>
-    /// Resolves a property from a path: the part up to the last '/' resolves the subject, the rest names the property.
-    /// </summary>
-    /// <returns>The resolved property, or null if not found.</returns>
-    internal static RegisteredSubjectProperty? ResolveProperty(
-        this SubjectPathResolver resolver,
-        string path,
-        PathStyle style,
-        IInterceptorSubject? relativeTo = null)
-    {
-        if (string.IsNullOrEmpty(path))
-            return null;
-
-        var lastSlash = path.LastIndexOf('/');
-
-        if (lastSlash < 0)
-        {
-            // No slash - just a property name on relativeTo or root
-            var subject = relativeTo ?? resolver.ResolveSubject("/", style);
-            return subject?.TryGetRegisteredProperty(path);
-        }
-
-        // Split: subject path up to last slash, property name after
-        var subjectPath = lastSlash == 0 ? "/" : path[..lastSlash];
-        var propertyName = path[(lastSlash + 1)..];
-
-        if (string.IsNullOrEmpty(propertyName))
-            return null; // Path ends with '/' - no property name
-
-        var resolvedSubject = resolver.ResolveSubject(subjectPath, style, relativeTo);
-        return resolvedSubject?.TryGetRegisteredProperty(propertyName);
-    }
+        IInterceptorSubject from) =>
+        resolver.ResolveProperty(path, style, from).AsRenderable();
 
     /// <summary>
     /// Finds a child subject by index in a collection/dictionary property.

@@ -63,7 +63,7 @@ public class SubjectRegistryExtensionsTests
         var property = registered.TryGetProperty(nameof(ExtensionsTestSubject.Temperature))!;
 
         // Act
-        var metadata = property.GetStateMetadata();
+        var metadata = property.TryGetStateMetadata();
 
         // Assert
         Assert.NotNull(metadata);
@@ -82,7 +82,7 @@ public class SubjectRegistryExtensionsTests
         var property = registered.TryGetProperty(nameof(ExtensionsTestSubject.Config))!;
 
         // Act & Assert
-        Assert.Null(property.GetStateMetadata());
+        Assert.Null(property.TryGetStateMetadata());
     }
 
     [Fact]
@@ -350,7 +350,7 @@ public class SubjectRegistryExtensionsTests
             null);
 
         // Assert
-        var metadata = property.GetStateMetadata();
+        var metadata = property.TryGetStateMetadata();
         Assert.NotNull(metadata);
         Assert.Equal("Dynamic Value", metadata.Title);
         Assert.Equal(StateUnit.Watt, metadata.Unit);
@@ -365,7 +365,7 @@ public class SubjectRegistryExtensionsTests
         var property = subject.TryGetRegisteredProperty(nameof(CategorizedTestSubject.Bass))!;
 
         // Act
-        var category = property.GetStateMetadata()?.Category;
+        var category = property.TryGetStateMetadata()?.Category;
 
         // Assert
         Assert.Equal("Sound", category);
@@ -379,7 +379,7 @@ public class SubjectRegistryExtensionsTests
         var property = subject.TryGetRegisteredProperty(nameof(CategorizedTestSubject.Status))!;
 
         // Act
-        var category = property.GetStateMetadata()?.Category;
+        var category = property.TryGetStateMetadata()?.Category;
 
         // Assert
         Assert.Null(category);
@@ -393,7 +393,7 @@ public class SubjectRegistryExtensionsTests
         var property = subject.TryGetRegisteredProperty(nameof(CategorizedTestSubject.Volume))!;
 
         // Act
-        var category = property.GetStateMetadata()?.Category;
+        var category = property.TryGetStateMetadata()?.Category;
 
         // Assert
         Assert.Equal("Volume", category);
@@ -407,7 +407,7 @@ public class SubjectRegistryExtensionsTests
         var property = subject.TryGetRegisteredProperty(nameof(CategorizedTestSubject.IsMuted))!;
 
         // Act
-        var category = property.GetStateMetadata()?.Category;
+        var category = property.TryGetStateMetadata()?.Category;
 
         // Assert
         Assert.Equal("Sound", category);
@@ -421,7 +421,7 @@ public class SubjectRegistryExtensionsTests
         var property = subject.TryGetRegisteredProperty(nameof(CategorizedTestSubject.Balance))!;
 
         // Act
-        var category = property.GetStateMetadata()?.Category;
+        var category = property.TryGetStateMetadata()?.Category;
 
         // Assert
         Assert.Null(category);
@@ -435,7 +435,7 @@ public class SubjectRegistryExtensionsTests
         var property = subject.TryGetRegisteredProperty(nameof(CategorizedTestSubject.Treble))!;
 
         // Act
-        var category = property.GetStateMetadata()?.Category;
+        var category = property.TryGetStateMetadata()?.Category;
 
         // Assert
         Assert.Equal("Sound", category);
