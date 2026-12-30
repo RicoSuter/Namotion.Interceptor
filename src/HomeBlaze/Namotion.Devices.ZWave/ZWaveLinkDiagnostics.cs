@@ -40,7 +40,8 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
         ReceivedCount = null;
         ReceiveErrorCount = null;
         LastTransmitStatus = null;
-        Rssi = null;
+        SignalStrength = null;
+        SignalStrengthText = null;
         RepeaterNodeIds = null;
         NeighborNodeIds = null;
         RouteSpeed = null;
@@ -94,14 +95,12 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
     };
 
     /// <summary>Gets the signal strength of the last transmissions in dBm; null when unknown, saturated or no signal was detected.</summary>
-    [Derived]
     [State(Position = 108, Unit = StateUnit.DecibelMilliwatt, IsHistorized = false)]
-    public int? SignalStrength => Rssi?.Dbm;
+    public partial int? SignalStrength { get; internal set; }
 
     /// <summary>Gets the signal strength as text, such as "-71 dBm" or "Receiver saturated"; null when unknown.</summary>
-    [Derived]
     [State(Position = 109, IsHistorized = false)]
-    public string? SignalStrengthText => Rssi?.ToString();
+    public partial string? SignalStrengthText { get; internal set; }
 
     /// <summary>Gets the node IDs of the repeaters of the last known route in order; empty for a direct route, null when unknown.</summary>
     [State(Position = 110, IsHistorized = false)]
@@ -160,9 +159,6 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
     [Derived]
     public string IconName => "Route";
 
-    // Tracked, so that the derived signal strength properties change.
-    internal partial ZWaveRssi? Rssi { get; set; }
-
     // The last working and the first failed node of the failed hop; tracked, so that the derived text changes.
     internal partial (byte LastWorking, byte FirstFailed)? FailedHopNodeIds { get; set; }
 
@@ -205,7 +201,8 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
 
         if (statistics.SignalStrength is { } signalStrength)
         {
-            Rssi = signalStrength;
+            SignalStrength = signalStrength.Dbm;
+            SignalStrengthText = signalStrength.ToString();
         }
 
         // The failed hop comes with a transmit report, which always has a route, so it is kept with the route.

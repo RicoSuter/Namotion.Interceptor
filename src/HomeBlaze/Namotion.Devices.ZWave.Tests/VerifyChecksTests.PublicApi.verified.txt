@@ -507,10 +507,8 @@ namespace Namotion.Devices.ZWave
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=112)]
         public string? RouteSpeed { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=108, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.DecibelMilliwatt)]
-        [Namotion.Interceptor.Attributes.Derived]
         public int? SignalStrength { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=109)]
-        [Namotion.Interceptor.Attributes.Derived]
         public string? SignalStrengthText { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
