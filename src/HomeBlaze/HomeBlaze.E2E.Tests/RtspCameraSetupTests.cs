@@ -110,8 +110,7 @@ public class RtspCameraSetupTests
         await address.FillAsync("rtsp://viewer:secret@192.168.1.123:554/stream1");
 
         // Assert
-        var field = address.Locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' mud-input-control ')][1]");
-        await Assertions.Expect(field).ToContainTextAsync("Enter the username and password in their own fields, not in the address.");
+        await Assertions.Expect(GetField(address)).ToContainTextAsync("Enter the username and password in their own fields, not in the address.");
         await Assertions.Expect(TestButton(dialog)).ToBeDisabledAsync();
         await Assertions.Expect(SubjectSetupDialogTests.CreateButton(page)).ToBeDisabledAsync();
     }
@@ -201,6 +200,63 @@ public class RtspCameraSetupTests
         Assert.NotNull(await stored.Subject.CaptureImageAsync(CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData("Stream address")]
+    [InlineData("Low resolution stream address (optional)")]
+    public async Task WhenAddressIsChangedToAnotherHost_ThenThePasswordHasToBeEnteredAgain(string label)
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<RtspCamera>(camera =>
+        {
+            camera.StreamUrl = "rtsp://192.168.1.123:554/stream1";
+            camera.Username = Username;
+            camera.Password = Password;
+        });
+        var (_, dialog) = await OpenEditDialogAsync(stored.Name);
+        var address = dialog.GetByLabel(label, new() { Exact = true });
+        var password = dialog.GetByLabel("Password", new() { Exact = true });
+        await address.FillAsync("rtsp://192.168.1.123:8554/stream2");
+        await Assertions.Expect(SaveButton(dialog)).ToBeEnabledAsync();
+
+        // Act
+        await address.FillAsync("rtsp://192.168.1.124:554/stream1");
+
+        // Assert
+        await Assertions.Expect(GetField(password)).ToContainTextAsync("The camera has another address. Enter its password again.");
+        await Assertions.Expect(TestButton(dialog)).ToBeDisabledAsync();
+        await Assertions.Expect(SaveButton(dialog)).ToBeDisabledAsync();
+
+        // Act
+        await password.FillAsync("another-password");
+        await SaveAsync(dialog);
+
+        // Assert
+        Assert.Contains("rtsp://192.168.1.124:554/stream1", new[] { stored.Subject.StreamUrl, stored.Subject.LowResolutionStreamUrl });
+        Assert.Equal("another-password", stored.Subject.Password);
+    }
+
+    [Fact]
+    public async Task WhenAddressIsChangedToAnotherHostWithoutALogin_ThenTheStoredPasswordIsRemoved()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<RtspCamera>(camera =>
+        {
+            camera.StreamUrl = "rtsp://192.168.1.123:554/stream1";
+            camera.Username = Username;
+            camera.Password = Password;
+        });
+        var (_, dialog) = await OpenEditDialogAsync(stored.Name);
+
+        // Act
+        await dialog.GetByLabel("Stream address", new() { Exact = true }).FillAsync("rtsp://192.168.1.124:554/stream1");
+        await dialog.GetByLabel("Username", new() { Exact = true }).FillAsync("");
+        await SaveAsync(dialog);
+
+        // Assert
+        Assert.Equal("rtsp://192.168.1.124:554/stream1", stored.Subject.StreamUrl);
+        Assert.Null(stored.Subject.Password);
+    }
+
     [Fact]
     public async Task WhenBasicAndLowResolutionAreChosen_ThenTheyAreTestedAndSaved()
     {
@@ -248,6 +304,28 @@ public class RtspCameraSetupTests
         // Assert
         Assert.Equal("Driveway", stored.Subject.Name);
         Assert.Equal("changed-elsewhere", stored.Subject.Username);
+    }
+
+    [Fact]
+    public async Task WhenCameraGetsAnotherHostWhileItIsEdited_ThenItsNewPasswordIsNotUsedForTheOldHost()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<RtspCamera>(camera =>
+        {
+            camera.StreamUrl = "rtsp://192.168.1.123:554/stream1";
+            camera.Username = Username;
+            camera.Password = Password;
+        });
+        var (_, dialog) = await OpenEditDialogAsync(stored.Name);
+        stored.Subject.StreamUrl = "rtsp://192.168.1.124:554/stream1";
+        stored.Subject.Password = "another-password";
+
+        // Act
+        await dialog.GetByLabel("Stream address", new() { Exact = true }).FillAsync("rtsp://192.168.1.123:554/stream2");
+
+        // Assert
+        await Assertions.Expect(GetField(dialog.GetByLabel("Password", new() { Exact = true }))).ToContainTextAsync("Enter its password again.");
+        await Assertions.Expect(TestButton(dialog)).ToBeDisabledAsync();
     }
 
     [Theory]
@@ -298,6 +376,12 @@ public class RtspCameraSetupTests
 
     private static TestRtspServer CreateServer() => new() { Username = Username, Password = Password };
 
+    /// <summary>The field of an input with its label, help and error.</summary>
+    private static ILocator GetField(ILocator input) =>
+        input.Locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' mud-input-control ')][1]");
+
+    private static ILocator SaveButton(ILocator dialog) => dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true });
+
     private static ILocator TestButton(ILocator dialog) => dialog.GetByRole(AriaRole.Button, new() { Name = "Test", Exact = true });
 
     private async Task<ILocator> OpenCreateDialogAsync(IPage page, string name)
@@ -327,7 +411,7 @@ public class RtspCameraSetupTests
 
     private static async Task SaveAsync(ILocator editDialog)
     {
-        await editDialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await SaveButton(editDialog).ClickAsync();
         await Assertions.Expect(editDialog).ToHaveCountAsync(0);
     }
 

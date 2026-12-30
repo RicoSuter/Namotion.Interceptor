@@ -21,7 +21,7 @@ A camera needs to send its video over RTSP in the format H.264. HomeBlaze connec
 
 Give the camera a fixed IP address in your router, so that its stream address stays the same.
 
-To change a camera, open its edit dialog. An empty password field keeps the stored password, and **Test** then uses the stored one.
+To change a camera, open its edit dialog. An empty password field keeps the stored password, and **Test** then uses the stored one. When an address changes to another host, enter the password again, so that the stored one is not sent to another device. Without a username, the stored password is removed then.
 
 ### Addresses
 
