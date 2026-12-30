@@ -387,8 +387,13 @@ else
     // discarded or undone. Called on the renderer.
     private void FollowPath()
     {
-        if (_isDisposed || _subject?.TryGetRegisteredSubject() is not null || HasUnsavedText ||
-            (_isFileAwaited && ResolveSubject() is null))
+        if (_isDisposed || _subject?.TryGetRegisteredSubject() is not null)
+        {
+            return;
+        }
+
+        _isFileAwaited = _isFileAwaited && ResolveSubject() is null;
+        if (HasUnsavedText || _isFileAwaited)
         {
             return;
         }
@@ -438,7 +443,8 @@ else
         EditModeChoice.Mode = mode;
         SetEditMode(mode);
 
-        // The discarded text may have kept a subject that is gone.
+        // The discarded text, or a save that the storage has not found yet, may have kept a subject that is gone.
+        _isFileAwaited = false;
         FollowPath();
     }
 
@@ -567,9 +573,11 @@ else
             return;
         }
 
-        _isFileAwaited = _subject.TryGetRegisteredSubject() is null;
+        // The file can also be removed while it is saved.
+        _isFileAwaited = _subject is IStorageFile;
         if (await editPanel.SaveAsync(CancellationToken.None))
         {
+            _isFileAwaited = _subject?.TryGetRegisteredSubject() is null;
             _componentKey++;
         }
         else

@@ -32,7 +32,7 @@ internal static class StorageFileReader
         }
         catch (Exception exception) when (MarkdownPageStructureEditor.IsStorageFailure(exception))
         {
-            snackbar.Add($"{file.Name} could not be read. {exception.Message}", Severity.Error);
+            snackbar.Add($"{file.Name} could not be read. {exception.Message} Switch to View and back to try again.", Severity.Error);
             return null;
         }
     }

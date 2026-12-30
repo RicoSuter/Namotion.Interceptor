@@ -240,6 +240,82 @@ public class PageOfRemovedSubjectTests
     }
 
     [Fact]
+    public async Task WhenASavedPageIsFoundAndRemovedAgainWhileItsTextIsEdited_ThenItIsNotFoundOnceTheTextIsDiscarded()
+    {
+        // Arrange
+        await using var context = await PageTestContext.StartAsync();
+        await context.WriteFileAsync("Shown.md", "# Shown title\n");
+        var page = context.OpenPage("Shown.md");
+        await context.OpenEditorAsync(page, "# Shown title\n");
+        await context.TypeTextAsync(page, UnsavedText);
+        await context.DeleteFileAsync("Shown.md");
+        await context.WaitUntilPathsAreRenderedAsync();
+        await context.ClickSaveAsync(page);
+        await context.TypeTextAsync(page, UnsavedText + "More\n");
+        await context.Storage.ReconcileAsync();
+        await context.WaitUntilPathsAreRenderedAsync();
+        await context.DeleteFileAsync("Shown.md");
+
+        // Act
+        var discarding = context.SelectEditModeAsync(page, "View");
+        await context.ClickDialogButtonAsync("Discard");
+        await discarding;
+        await context.WaitUntilPathsAreRenderedAsync();
+
+        // Assert
+        Assert.Contains(NotFound, page.Markup);
+    }
+
+    [Fact]
+    public async Task WhenTheModeChangesBeforeTheStorageFindsASavedPage_ThenThePageFollowsItsPathAgain()
+    {
+        // Arrange
+        await using var context = await PageTestContext.StartAsync();
+        await context.WriteFileAsync("Shown.md", "# Shown title\n");
+        var page = context.OpenPage("Shown.md");
+        await context.OpenEditorAsync(page, "# Shown title\n");
+        await context.TypeTextAsync(page, UnsavedText);
+        await context.DeleteFileAsync("Shown.md");
+        await context.WaitUntilPathsAreRenderedAsync();
+        await context.ClickSaveAsync(page);
+
+        // Act
+        await context.SelectEditModeAsync(page, "View");
+
+        // Assert
+        Assert.Contains(NotFound, page.Markup);
+    }
+
+    [Fact]
+    public async Task WhenThePageIsRemovedWhileItsSaveWaits_ThenItStaysUntilTheStorageFindsTheFileAgain()
+    {
+        // Arrange
+        await using var context = await PageTestContext.StartAsync();
+        await context.WriteFileAsync("Shown.md", "# Shown title\n");
+        var page = context.OpenPage("Shown.md");
+        await context.OpenEditorAsync(page, "# Shown title\n");
+        await context.TypeTextAsync(page, UnsavedText);
+        var isWorkerFree = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var holding = context.Storage.Connection.Worker.RunAsync(_ => isWorkerFree.Task, CancellationToken.None);
+        File.Delete(context.GetFilePath("Shown.md"));
+
+        // Act
+        var removing = context.Storage.ReconcileAsync();
+        var saving = context.ClickSaveAsync(page);
+        isWorkerFree.SetResult();
+        await holding;
+        await removing;
+        await saving;
+        await context.WaitUntilPathsAreRenderedAsync();
+
+        // Assert
+        Assert.DoesNotContain(NotFound, page.Markup);
+        await context.Storage.ReconcileAsync();
+        await context.WaitUntilPathsAreRenderedAsync();
+        Assert.Same(context.Storage.Children["Shown.md"], page.FindComponent<SubjectEditPanel>().Instance.Subject);
+    }
+
+    [Fact]
     public async Task WhenTheUnsavedTextOfARemovedPageIsUndone_ThenThePageIsNotFoundAtOnce()
     {
         // Arrange
