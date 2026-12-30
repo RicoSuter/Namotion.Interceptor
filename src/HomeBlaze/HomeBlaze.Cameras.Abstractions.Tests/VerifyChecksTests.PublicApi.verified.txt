@@ -5,7 +5,8 @@ namespace HomeBlaze.Cameras.Abstractions
     public sealed class CameraMovementCapabilities : System.IEquatable<HomeBlaze.Cameras.Abstractions.CameraMovementCapabilities>
     {
         public CameraMovementCapabilities() { }
-        public bool CanPanAndTilt { get; init; }
+        public bool CanPan { get; init; }
+        public bool CanTilt { get; init; }
         public bool CanZoom { get; init; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]

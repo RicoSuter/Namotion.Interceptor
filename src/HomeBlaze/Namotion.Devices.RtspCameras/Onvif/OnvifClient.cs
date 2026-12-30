@@ -24,6 +24,9 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
 
     private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(10);
 
+    // The time of a camera has whole seconds and takes a moment to arrive.
+    private static readonly TimeSpan ClockTolerance = TimeSpan.FromSeconds(5);
+
     // Keeps no connection and no cookie, so all cameras can share it. A redirect or a proxy could pass the login to another host.
     private static readonly HttpClient HttpClient = new(new SocketsHttpHandler
     {
@@ -90,22 +93,30 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
     {
         if (string.IsNullOrEmpty(username))
         {
-            return await SendAsync(serviceAddress, null, request, cancellationToken).ConfigureAwait(false);
+            var answer = await ExchangeAsync(serviceAddress, null, request, cancellationToken).ConfigureAwait(false);
+            return ReadAnswer(answer, request);
         }
 
         // A camera refuses a login whose time is not its own, and many have a wrong clock.
-        var isOffsetNew = _clockOffset is null;
-        _clockOffset ??= await ReadClockOffsetAsync(cancellationToken).ConfigureAwait(false);
-        var login = OnvifSecurityHeader.Create(username, password, timeProvider.GetUtcNow() + _clockOffset.Value);
-        try
+        var keptOffset = _clockOffset;
+        var offset = keptOffset ?? await ReadClockOffsetAsync(cancellationToken).ConfigureAwait(false);
+        _clockOffset = offset;
+        var result = await ExchangeWithLoginAsync(offset).ConfigureAwait(false);
+        if (keptOffset is not null && IsLoginRefused(result))
         {
-            return await SendAsync(serviceAddress, login, request, cancellationToken).ConfigureAwait(false);
+            // Only a clock that was set since then is a reason to try again, because wrong logins can lock the account.
+            offset = await ReadClockOffsetAsync(cancellationToken).ConfigureAwait(false);
+            _clockOffset = offset;
+            if ((offset - keptOffset.Value).Duration() > ClockTolerance)
+            {
+                result = await ExchangeWithLoginAsync(offset).ConfigureAwait(false);
+            }
         }
-        catch (CameraException) when (!isOffsetNew && _clockOffset is null)
-        {
-            // The login was accepted before, so one of the clocks was probably set since then.
-            return await SendAsync(serviceAddress, request, cancellationToken).ConfigureAwait(false);
-        }
+
+        return ReadAnswer(result, request);
+
+        Task<(HttpStatusCode, XElement?)> ExchangeWithLoginAsync(TimeSpan clockOffset) => ExchangeAsync(
+            serviceAddress, OnvifSecurityHeader.Create(username, password, timeProvider.GetUtcNow() + clockOffset), request, cancellationToken);
     }
 
     /// <summary>A failure with a message for the user: the camera, followed by the problem as the rest of the sentence.</summary>
@@ -158,12 +169,6 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
         string? Part(string name) => parts?[name].FirstOrDefault();
     }
 
-    private async Task<XElement> SendAsync(Uri serviceAddress, XElement? login, XElement request, CancellationToken cancellationToken)
-    {
-        var (status, body) = await ExchangeAsync(serviceAddress, login, request, cancellationToken).ConfigureAwait(false);
-        return ReadAnswer(status, body, request.Name.LocalName);
-    }
-
     /// <summary>Returns whatever the camera answers, without a body when that cannot be read. Throws only when there is no answer.</summary>
     private async Task<(HttpStatusCode Status, XElement? Body)> ExchangeAsync(
         Uri serviceAddress, XElement? login, XElement request, CancellationToken cancellationToken)
@@ -193,20 +198,22 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
         }
     }
 
-    private XElement ReadAnswer(HttpStatusCode status, XElement? body, string action)
+    private static bool IsLoginRefused((HttpStatusCode Status, XElement? Body) answer) =>
+        answer.Status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden || OnvifMessage.IsLoginFault(answer.Body);
+
+    private XElement ReadAnswer((HttpStatusCode Status, XElement? Body) answer, XElement request)
     {
-        if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden || OnvifMessage.IsLoginFault(body))
+        if (IsLoginRefused(answer))
         {
-            _clockOffset = null;
             throw CreateException("refused the login.");
         }
 
-        if (status != HttpStatusCode.OK)
+        if (answer.Status != HttpStatusCode.OK)
         {
-            throw CreateException($"answered with error {(int)status}.");
+            throw CreateException($"answered with error {(int)answer.Status}.");
         }
 
-        return body?.Name.LocalName == action + "Response" ? body : throw CreateException(Unreadable);
+        return answer.Body?.Name.LocalName == request.Name.LocalName + "Response" ? answer.Body : throw CreateException(Unreadable);
     }
 
     private static OnvifMediaProfile ReadProfile(XElement profile)
@@ -223,12 +230,11 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
     /// <summary>ONVIF requires the default unit of a speed for what can move at one until it is stopped, so that unit says what can.</summary>
     private static CameraMovementCapabilities? ReadMovement(XElement? configuration)
     {
-        var capabilities = new CameraMovementCapabilities
-        {
-            CanPanAndTilt = !string.IsNullOrWhiteSpace(OnvifMessage.Find(configuration, "DefaultContinuousPanTiltVelocitySpace")?.Value),
-            CanZoom = !string.IsNullOrWhiteSpace(OnvifMessage.Find(configuration, "DefaultContinuousZoomVelocitySpace")?.Value)
-        };
-        return capabilities is { CanPanAndTilt: false, CanZoom: false } ? null : capabilities;
+        var canPanAndTilt = !string.IsNullOrWhiteSpace(OnvifMessage.Find(configuration, "DefaultContinuousPanTiltVelocitySpace")?.Value);
+        var canZoom = !string.IsNullOrWhiteSpace(OnvifMessage.Find(configuration, "DefaultContinuousZoomVelocitySpace")?.Value);
+        return canPanAndTilt || canZoom
+            ? new CameraMovementCapabilities { CanPan = canPanAndTilt, CanTilt = canPanAndTilt, CanZoom = canZoom }
+            : null;
     }
 
     private static int ReadSize(XElement? element) =>

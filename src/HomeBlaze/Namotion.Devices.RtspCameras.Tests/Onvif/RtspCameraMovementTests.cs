@@ -16,8 +16,8 @@ public class RtspCameraMovementTests
     private const string Password = "correct-horse-battery";
     private const string NotOffered = "The camera offers no pan, tilt or zoom over ONVIF.";
 
-    private static readonly CameraMovementCapabilities Everything = new() { CanPanAndTilt = true, CanZoom = true };
-    private static readonly CameraMovementCapabilities PanAndTilt = new() { CanPanAndTilt = true };
+    private static readonly CameraMovementCapabilities Everything = new() { CanPan = true, CanTilt = true, CanZoom = true };
+    private static readonly CameraMovementCapabilities PanAndTilt = new() { CanPan = true, CanTilt = true };
     private static readonly CameraMovementCapabilities Zoom = new() { CanZoom = true };
     private static readonly CameraMovementCapabilities Nothing = new();
 
@@ -82,11 +82,12 @@ public class RtspCameraMovementTests
         // Act
         await MoveAsync(camera, 0, 0, -1);
         await StopAsync(camera);
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => MoveAsync(camera, 0, 0.1, 0));
+        var pan = await Assert.ThrowsAsync<InvalidOperationException>(() => MoveAsync(camera, 0.1, 0, 0));
+        var tilt = await Assert.ThrowsAsync<InvalidOperationException>(() => MoveAsync(camera, 0, 0.1, 0));
 
         // Assert
         Assert.Equal(Zoom, await GetCapabilitiesAsync(camera));
-        Assert.Equal("The camera cannot pan or tilt.", failure.Message);
+        Assert.Equal(("The camera cannot pan.", "The camera cannot tilt."), (pan.Message, tilt.Message));
         AssertBody(CreateMove("main", """<Zoom x="-1" xmlns="http://www.onvif.org/ver10/schema"/>"""), server.ReceivedRequests[3]);
         AssertBody(CreateStop("main", "false", "true"), server.ReceivedRequests[4]);
         Assert.Equal(5, server.ReceivedRequests.Count);
@@ -295,6 +296,25 @@ public class RtspCameraMovementTests
         var moves = server.ReceivedRequests.Skip(3).ToArray();
         Assert.Equal(2, moves.Length);
         Assert.Contains("x=\"0.3\"", moves[1].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenSeveralStopsWaitBeforeAMove_ThenOnlyTheMoveIsSentAfterwards()
+    {
+        // Arrange
+        var answers = new TaskCompletionSource();
+        await using var server = CreateHeldServer("Stop", answers);
+        var camera = await StartAsync(server);
+        var first = StopAsync(camera);
+        await WaitForRequestAsync(server, "Stop");
+
+        // Act
+        var waiting = new[] { StopAsync(camera), StopAsync(camera), MoveAsync(camera, 1, 0, 0) };
+        answers.SetResult();
+        await Task.WhenAll([first, .. waiting]);
+
+        // Assert
+        Assert.Equal(["Stop", "ContinuousMove"], server.ReceivedRequests.Skip(3).Select(request => request.Action));
     }
 
     [Fact]
@@ -556,6 +576,24 @@ public class RtspCameraMovementTests
         Assert.Equal(GetMessage(server, "refused the login."), failure.Message);
         Assert.All([Username, "wrong-password", "stream1"], secret => Assert.DoesNotContain(secret, failure.ToString(), StringComparison.Ordinal));
         Assert.Equal(["GetSystemDateAndTime", "GetCapabilities"], server.ReceivedRequests.Select(request => request.Action));
+    }
+
+    [Fact]
+    public async Task WhenUserMayNotMoveTheCamera_ThenEachMoveTriesTheLoginOnce()
+    {
+        // Arrange
+        await using var server = CreateServer(
+            action => action == "ContinuousMove" ? TestOnvifServer.CreateFault("NotAuthorized") : null, Profile("main", Everything));
+        var camera = await StartAsync(server);
+
+        // Act
+        var first = await Assert.ThrowsAsync<CameraException>(() => MoveAsync(camera, 1, 0, 0));
+        var second = await Assert.ThrowsAsync<CameraException>(() => MoveAsync(camera, 1, 0, 0));
+
+        // Assert
+        Assert.Equal(GetMessage(server, "refused the login."), first.Message);
+        Assert.Equal(first.Message, second.Message);
+        Assert.Equal(2, server.ReceivedRequests.Count(request => request.Action == "ContinuousMove"));
     }
 
     [Theory]

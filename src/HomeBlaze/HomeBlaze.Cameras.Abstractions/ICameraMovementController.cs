@@ -40,9 +40,10 @@ public interface ICameraMovementController
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Stops the movement. No earlier call of <see cref="MoveAsync"/> moves the camera afterwards.
+    /// Stops the movement. No earlier call of <see cref="MoveAsync"/> moves the camera afterwards. A call that waits for the
+    /// camera is dropped when a later one moves or stops it.
     /// </summary>
-    /// <param name="cancellationToken">Ends only the waiting. The stop is still sent.</param>
+    /// <param name="cancellationToken">Ends only the waiting and does not keep the stop from being sent.</param>
     /// <exception cref="InvalidOperationException">
     /// Also when the configuration changes before the stop is sent. The stop is then not sent, and the movement ends by itself
     /// after its 2 seconds. Another call stops it at once.

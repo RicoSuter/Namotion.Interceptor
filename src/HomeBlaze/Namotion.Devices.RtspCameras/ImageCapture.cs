@@ -31,7 +31,7 @@ internal sealed class ImageCapture(
         if (!_images.TryGetValue(request, out var image))
         {
             image = RunShared(createImageAsync);
-            ObserveFailure(image);
+            image.ObserveFailure();
             _images.Add(request, image);
         }
 
@@ -48,13 +48,6 @@ internal sealed class ImageCapture(
         var jpeg = await KeyFrameDecoder.DecodeToJpegAsync(format, frame, request, cancellationToken).ConfigureAwait(false);
         return new Image { Data = jpeg, ContentType = "image/jpeg", CapturedAt = capturedAt };
     }
-
-    /// <summary>Keeps a failure from being reported as unobserved when all callers have left.</summary>
-    public static void ObserveFailure(Task task) => _ = task.ContinueWith(
-        static failed => failed.Exception,
-        CancellationToken.None,
-        TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-        TaskScheduler.Default);
 
     private static Task<T> RunShared<T>(Func<Task<T>> run)
     {

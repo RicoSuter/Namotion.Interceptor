@@ -59,6 +59,9 @@ public sealed class TestOnvifServer : IAsyncDisposable
 
     public string? Password { get; init; }
 
+    /// <summary>Whether the capabilities need no login, which ONVIF allows.</summary>
+    public bool HasOpenCapabilities { get; init; }
+
     /// <summary>How far the clock of the camera is ahead.</summary>
     public TimeSpan ClockOffset { get; set; }
 
@@ -144,7 +147,8 @@ public sealed class TestOnvifServer : IAsyncDisposable
             return CreateAnswer(CreateTime());
         }
 
-        if (Username is not null && !IsAuthorized(action.Document!.Root!.Element(Envelope + "Header")))
+        var isOpen = HasOpenCapabilities && action.Name == Device + "GetCapabilities";
+        if (Username is not null && !isOpen && !IsAuthorized(action.Document!.Root!.Element(Envelope + "Header")))
         {
             return CreateFault("NotAuthorized");
         }
@@ -208,7 +212,7 @@ public sealed class TestOnvifServer : IAsyncDisposable
             return "";
         }
 
-        var panAndTilt = movement.CanPanAndTilt ? "http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace" : "";
+        var panAndTilt = movement.CanPan && movement.CanTilt ? "http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace" : "";
         var zoom = movement.CanZoom ? "http://www.onvif.org/ver10/tptz/ZoomSpaces/VelocityGenericSpace" : "";
         return $"""
                 <t:PTZConfiguration token="movement"><t:NodeToken>node</t:NodeToken>

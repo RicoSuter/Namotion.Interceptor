@@ -6,9 +6,14 @@ namespace HomeBlaze.Cameras.Abstractions;
 public sealed record CameraMovementCapabilities
 {
     /// <summary>
-    /// Whether the camera can turn to the sides and up and down.
+    /// Whether the camera can turn to the left and right.
     /// </summary>
-    public bool CanPanAndTilt { get; init; }
+    public bool CanPan { get; init; }
+
+    /// <summary>
+    /// Whether the camera can turn up and down.
+    /// </summary>
+    public bool CanTilt { get; init; }
 
     /// <summary>
     /// Whether the camera can zoom.

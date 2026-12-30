@@ -157,7 +157,7 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
 
         var options = new RtspConnectionOptions(url, username, password, authentication);
         var image = new ImageCapture(options, null, TimeProvider.System, cancellationToken).CreateImageAsync(FullSize);
-        ImageCapture.ObserveFailure(image);
+        image.ObserveFailure();
         return image.WaitAsync(cancellationToken);
     }
 

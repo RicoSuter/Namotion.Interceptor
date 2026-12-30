@@ -61,24 +61,24 @@ internal sealed class OnvifMovement
         }
         catch (OperationCanceledException)
         {
-            // Aborting the request would not help, because the camera may already have received it. A later command replaces
-            // this move anyway and must not be stopped, which is only certain when it is the turn of the stop.
-            _ = Start(target => IsLatest(command) ? SendStopAsync(target) : Task.CompletedTask);
+            // Aborting the request would not help, because the camera may already have received it. The stop has the number of
+            // the move, so that it does not end a later one.
+            _ = Start(target => SendStopAsync(target, command));
             throw;
         }
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
     {
-        Interlocked.Increment(ref _latestCommand); // Drops every move that is not sent yet
-        return Start(SendStopAsync).WaitAsync(cancellationToken);
+        var command = Interlocked.Increment(ref _latestCommand);
+        return Start(target => SendStopAsync(target, command)).WaitAsync(cancellationToken);
     }
 
     /// <summary>Sends when it is its turn, also when the caller does not wait for it anymore.</summary>
     private Task Start(Func<Target, Task> sendAsync)
     {
         var running = RunAsync(GetTargetAsync(), sendAsync);
-        ImageCapture.ObserveFailure(running);
+        running.ObserveFailure();
         return running;
     }
 
@@ -105,22 +105,17 @@ internal sealed class OnvifMovement
     private static InvalidOperationException CreateStoppedException(OperationCanceledException exception) =>
         new("The camera was stopped or its settings were changed.", exception);
 
+    /// <summary>Whether to send the command now that it is its turn. A later one replaces every command that is not sent yet.</summary>
     private bool IsLatest(int command) => command == Volatile.Read(ref _latestCommand);
 
     private async Task SendMoveAsync(
         Target target, int command, double pan, double tilt, double zoom, CancellationToken cancellationToken)
     {
         var (client, address, token) = GetProfile(target);
-        var (canPanAndTilt, canZoom) = (target.Capabilities.CanPanAndTilt, target.Capabilities.CanZoom);
-        if (!canPanAndTilt && (pan != 0 || tilt != 0))
-        {
-            throw new InvalidOperationException("The camera cannot pan or tilt.");
-        }
-
-        if (!canZoom && zoom != 0)
-        {
-            throw new InvalidOperationException("The camera cannot zoom.");
-        }
+        var capabilities = target.Capabilities;
+        ThrowIfNotSupported(capabilities.CanPan, pan, "pan");
+        ThrowIfNotSupported(capabilities.CanTilt, tilt, "tilt");
+        ThrowIfNotSupported(capabilities.CanZoom, zoom, "zoom");
 
         // The token only keeps the move from being sent and does not abort it.
         if (cancellationToken.IsCancellationRequested || !IsLatest(command))
@@ -135,26 +130,42 @@ internal sealed class OnvifMovement
             $"""
              <ContinuousMove xmlns="http://www.onvif.org/ver20/ptz/wsdl">
              <ProfileToken>{new XText(token)}</ProfileToken>
-             <Velocity>{(canPanAndTilt ? panAndTilt : "")}{(canZoom ? zooming : "")}</Velocity>
+             <Velocity>{(CanPanOrTilt(capabilities) ? panAndTilt : "")}{(capabilities.CanZoom ? zooming : "")}</Velocity>
              <Timeout>PT2S</Timeout>
              </ContinuousMove>
              """);
         await client.SendAsync(address, request, _stopping).ConfigureAwait(false);
     }
 
-    private Task SendStopAsync(Target target)
+    private async Task SendStopAsync(Target target, int command)
     {
         var (client, address, token) = GetProfile(target);
+        if (!IsLatest(command))
+        {
+            return;
+        }
+
         var request = XElement.Parse(
             $"""
              <Stop xmlns="http://www.onvif.org/ver20/ptz/wsdl">
              <ProfileToken>{new XText(token)}</ProfileToken>
-             <PanTilt>{(target.Capabilities.CanPanAndTilt ? "true" : "false")}</PanTilt>
+             <PanTilt>{(CanPanOrTilt(target.Capabilities) ? "true" : "false")}</PanTilt>
              <Zoom>{(target.Capabilities.CanZoom ? "true" : "false")}</Zoom>
              </Stop>
              """);
-        return client.SendAsync(address, request, _stopping);
+        await client.SendAsync(address, request, _stopping).ConfigureAwait(false);
     }
+
+    private static void ThrowIfNotSupported(bool isSupported, double speed, string movement)
+    {
+        if (!isSupported && speed != 0)
+        {
+            throw new InvalidOperationException($"The camera cannot {movement}.");
+        }
+    }
+
+    /// <summary>ONVIF moves both with one element.</summary>
+    private static bool CanPanOrTilt(CameraMovementCapabilities capabilities) => capabilities.CanPan || capabilities.CanTilt;
 
     private (OnvifClient Client, Uri Address, string Token) GetProfile(Target target) => target.Profile ?? throw new InvalidOperationException(
         _client is null ? "The camera has no valid ONVIF port." : "The camera offers no pan, tilt or zoom over ONVIF.");
@@ -170,7 +181,7 @@ internal sealed class OnvifMovement
             if (_target is null or { IsFaulted: true })
             {
                 _target = StartReadingAsync();
-                ImageCapture.ObserveFailure(_target);
+                _target.ObserveFailure();
             }
 
             return _target;
