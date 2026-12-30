@@ -188,6 +188,23 @@ public class LinkDiagnosticsFramesTests
         Assert.NotEqual(first, second with { Repeaters = [3, 5] });
     }
 
+    [Fact]
+    public void WhenStatisticsHaveTheSameNeighborsInDifferentArrays_ThenTheyAreEqualAndHaveTheSameHash()
+    {
+        // Arrange
+        var route = new ZWaveRoute([3], ZWaveRouteSpeed.Speed100K);
+        var time = DateTimeOffset.UnixEpoch;
+        var first = new ZWaveLinkStatistics(1, 2, 3, 4, 5, 6, ZWaveTransmitStatus.Ok, new ZWaveRssi(-70), route, (3, 7), ImmutableArray.Create<byte>(1, 3), time);
+        var second = first with { Route = new ZWaveRoute([3], ZWaveRouteSpeed.Speed100K), Neighbors = ImmutableArray.Create<byte>(1, 3) };
+
+        // Act & Assert
+        Assert.Equal(first, second);
+        Assert.Equal(first.GetHashCode(), second.GetHashCode());
+        Assert.NotEqual(first, second with { Neighbors = ImmutableArray.Create<byte>(1, 4) });
+        Assert.NotEqual(first, second with { Neighbors = null });
+        Assert.NotEqual(first, second with { TransmitCount = 2 });
+    }
+
     [Theory]
     [InlineData(new byte[] { 7, 1, 3, 0, 0, 0, 2 }, new byte[] { 3 }, ZWaveRouteSpeed.Speed40K)]
     [InlineData(new byte[] { 7, 1, 0, 0, 0, 0, 3 }, new byte[0], ZWaveRouteSpeed.Speed100K)]

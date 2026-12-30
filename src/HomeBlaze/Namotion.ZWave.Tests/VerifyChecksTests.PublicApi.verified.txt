@@ -12668,6 +12668,8 @@ namespace Namotion.ZWave.Diagnostics
         public Namotion.ZWave.Diagnostics.ZWaveRssi? SignalStrength { get; init; }
         public long TransmitCount { get; init; }
         public long TransmitFailureCount { get; init; }
+        public bool Equals(Namotion.ZWave.Diagnostics.ZWaveLinkStatistics other) { }
+        public override int GetHashCode() { }
     }
     public sealed class ZWaveRoute : System.IEquatable<Namotion.ZWave.Diagnostics.ZWaveRoute>
     {

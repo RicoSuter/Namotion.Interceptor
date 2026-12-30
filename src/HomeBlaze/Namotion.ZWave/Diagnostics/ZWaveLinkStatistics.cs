@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Namotion.ZWave.CommandClasses;
 
 namespace Namotion.ZWave.Diagnostics;
 
@@ -33,4 +34,32 @@ public readonly record struct ZWaveLinkStatistics(
     ZWaveRoute? Route,
     (byte LastWorking, byte FirstFailed)? LastFailedHop,
     ImmutableArray<byte>? Neighbors,
-    DateTimeOffset? LastReadTime);
+    DateTimeOffset? LastReadTime)
+{
+    /// <summary>Gets whether the other statistics have the same values; the neighbors are compared by content.</summary>
+    public bool Equals(ZWaveLinkStatistics other)
+        => (TransmitCount, TransmitFailureCount, CommandFailureCount, ResponseTimeoutCount, ReceivedCount, ReceiveErrorCount)
+           == (other.TransmitCount, other.TransmitFailureCount, other.CommandFailureCount, other.ResponseTimeoutCount, other.ReceivedCount, other.ReceiveErrorCount)
+           && (LastTransmitStatus, SignalStrength, LastFailedHop, LastReadTime) == (other.LastTransmitStatus, other.SignalStrength, other.LastFailedHop, other.LastReadTime)
+           && Equals(Route, other.Route)
+           && ZWaveEquality.ArraysEqual(Neighbors, other.Neighbors);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(TransmitCount);
+        hash.Add(TransmitFailureCount);
+        hash.Add(CommandFailureCount);
+        hash.Add(ResponseTimeoutCount);
+        hash.Add(ReceivedCount);
+        hash.Add(ReceiveErrorCount);
+        hash.Add(LastTransmitStatus);
+        hash.Add(SignalStrength);
+        hash.Add(Route);
+        hash.Add(LastFailedHop);
+        ZWaveEquality.AddArray(ref hash, Neighbors);
+        hash.Add(LastReadTime);
+        return hash.ToHashCode();
+    }
+}
