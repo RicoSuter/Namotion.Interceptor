@@ -81,7 +81,7 @@ On the next write of the same property, in `ReconcileProperty`:
 
 ```csharp
 // lastProcessed is null when nothing was ever processed for this property
-_lastProcessedValues.TryGetValue(property, out var lastProcessed)
+_lastProcessedValues.TryGetValue(property, out var lastProcessed);
 ```
 
 The fallback to `null` handles the rare case where no entry exists (e.g., the first write of a property that was added to the subject after its attach). Using `null` rather than `context.CurrentValue` is important: `context.CurrentValue` reflects what is *in the backing store*, not what the lifecycle *actually processed*. If the property already contains children that were never attached, `context.CurrentValue` would make them look "already processed", causing `ReferenceEquals` to skip re-discovery. `null` honestly represents "nothing was processed" and ensures the diff discovers all children in the backing store.
