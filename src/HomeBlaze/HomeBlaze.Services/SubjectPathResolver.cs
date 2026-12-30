@@ -155,9 +155,10 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
                 var resolved = ResolveInternal(registry, root, path[1..], style, buffer);
                 cached = (version, resolved, buffer?.Release(cached.Route));
 
-                // As for the paths below: no clear follows for a subject that the registry does not know, such as one that a
-                // property without interception still returns.
-                if (resolved is null || registry?.TryGetRegisteredSubject(resolved) is not null)
+                // No clear follows for a subject outside the graph, which only a property without interception returns, and such
+                // a property makes the route unbounded. A lookup on another route would only make a derived getter depend on
+                // the parents of the result.
+                if (resolved is null || cached.Route is { IsUnbounded: false } || registry?.TryGetRegisteredSubject(resolved) is not null)
                     AddToCache(_resolveCache, key, cached, version, registry);
             }
 
@@ -266,7 +267,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
             var paths = ComputeCanonicalPaths(subject, root, registry, buffer);
             cached = (version, paths ?? Array.Empty<string>(), buffer?.Release(cached.Route));
 
-            // No clear follows for a subject that already left the registry, and computing its paths again is a single lookup.
+            // No clear follows for a subject outside the graph, and computing its paths again is a single lookup.
             if (paths is not null)
                 AddToCache(_canonicalPathsCache, subject, cached, version, registry);
         }
@@ -531,8 +532,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
         if (subject == root)
             return ["/"];
 
-        var registered = registry?.TryGetRegisteredSubject(subject);
-        if (registry == null || registered == null)
+        if (registry?.TryGetRegisteredSubject(subject) is not { } registered)
         {
             recorder?.MarkUnbounded();
             return null;

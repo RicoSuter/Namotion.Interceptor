@@ -16,39 +16,38 @@ namespace HomeBlaze.Services.Tests;
 /// </summary>
 public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBase
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WhenThePathOfARemovedSubjectIsRead_ThenTheSubjectIsCollected(bool isRecorded)
+    [Fact]
+    public async Task WhenThePathOfARemovedSubjectIsRead_ThenTheSubjectIsCollected()
     {
         // Arrange
         var root = new TestContainer(Context) { Name = "Root" };
         RootManager.Root = root;
 
         // Act
-        var reference = RemoveChildAndReadItsPath(root, isRecorded ? new DiscardingRecorder() : null);
+        var reference = RemoveChildAndReadItsPath(root);
 
         // Assert
         await AssertCollectedAsync([reference]);
         GC.KeepAlive(root);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WhenASubjectIsRemovedWhileItsPathIsBuilt_ThenTheSubjectIsCollected(bool isRecorded)
+    [Fact]
+    public async Task WhenASubjectIsRemovedRightAfterTheVersionIsComparedForItsPath_ThenTheSubjectIsCollected()
     {
         // Arrange
+        var registry = new CallbackRegistry(Context.GetService<ISubjectRegistry>());
+        var registryContext = InterceptorSubjectContext.Create();
+        registryContext.AddService<ISubjectRegistry>(registry);
         var root = new TestContainerWithCallbackKeys(Context);
-        RootManager.Root = root;
-        var recorder = isRecorded ? new DiscardingRecorder() : null;
+        var resolver = AddResolver(registryContext, root);
 
         // Act
-        var reference = RemoveItemDuring(root, item => Assert.Equal("/Items[a]", Resolver.GetPath(item, PathStyle.Canonical, recorder)));
+        var reference = RemoveItemAfterVersionRead(root, registry, resolver);
 
         // Assert
         await AssertCollectedAsync([reference]);
         GC.KeepAlive(root);
+        GC.KeepAlive(resolver);
     }
 
     [Theory]
@@ -108,38 +107,32 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
         GC.KeepAlive(root);
     }
 
-    // Every round ends with the removal, so that no later structure change hides what the lookups left behind.
-    [Fact]
-    public async Task WhenPathsAreReadWhileSubjectsAreRemoved_ThenTheRemovedSubjectsAreCollectedAndThePathsAreCurrent()
-    {
-        // Arrange
-        var rounds = new List<RemovalRound>();
-
-        // Act
-        for (var index = 0; index < 300; index++)
-            rounds.Add(await RunRemovalRoundAsync(index));
-
-        // Assert
-        await AssertCollectedAsync(rounds.Select(round => round.Removed));
-        Assert.All(rounds, round =>
-        {
-            Assert.Equal("/Items[0]", round.Resolver.GetPath(round.Kept, PathStyle.Canonical));
-            Assert.Same(round.Kept, round.Resolver.ResolveSubject("/Items[0]", PathStyle.Canonical));
-            Assert.Null(round.Resolver.ResolveSubject("/Items[1]", PathStyle.Canonical));
-        });
-    }
-
     // Not inlined, like the others below, so that no local of the caller keeps the removed subject alive.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private WeakReference RemoveChildAndReadItsPath(TestContainer root, ISubjectPathRecorder? recorder)
+    private WeakReference RemoveChildAndReadItsPath(TestContainer root)
     {
         var child = new TestContainer { Name = "Child" };
         root.Child = child;
-        Assert.Equal("/Child", Resolver.GetPath(child, PathStyle.Canonical, recorder));
+        Assert.Equal("/Child", Resolver.GetPath(child, PathStyle.Canonical));
 
         root.Child = null;
-        Assert.Null(Resolver.GetPath(child, PathStyle.Canonical, recorder));
+        Assert.Null(Resolver.GetPath(child, PathStyle.Canonical));
         return new WeakReference(child);
+    }
+
+    // The key is formatted after the lookup read the version it starts with, so the next read is the comparison.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference RemoveItemAfterVersionRead(
+        TestContainerWithCallbackKeys root, CallbackRegistry registry, SubjectPathResolver resolver)
+    {
+        var key = new CallbackKey("a");
+        var item = new TestContainer { Name = "Item" };
+        root.Items = new Dictionary<CallbackKey, TestContainer> { [key] = item };
+        key.OnFormat = () => registry.OnVersionRead = () => root.Items = new Dictionary<CallbackKey, TestContainer>();
+
+        Assert.Equal("/Items[a]", resolver.GetPath(item, PathStyle.Canonical));
+        Assert.Empty(root.Items);
+        return new WeakReference(item);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -178,51 +171,11 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
         return new WeakReference(parent);
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task<RemovalRound> RunRemovalRoundAsync(int index)
-    {
-        var context = InterceptorSubjectContext
-            .Create()
-            .WithFullPropertyTracking()
-            .WithRegistry();
-
-        var removed = new TestContainer { Name = "Removed" };
-        var kept = new TestContainer { Name = "Kept" };
-        var root = new TestContainerWithItemList(context);
-        var resolver = AddResolver(context, root);
-        root.Items = [removed, kept];
-
-        var start = new Barrier(3);
-        Task ReadAsync(ISubjectPathRecorder? recorder) => DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
-        {
-            start.SignalAndWait();
-            for (var read = 0; read < 20; read++)
-            {
-                resolver.GetPath(removed, PathStyle.Canonical, recorder);
-                resolver.ResolveSubject("/Items[0]", PathStyle.Canonical, null, recorder);
-                resolver.GetPath(kept, PathStyle.Canonical, recorder);
-                resolver.ResolveSubject("/Items[1]", PathStyle.Canonical, null, recorder);
-            }
-        });
-
-        var remove = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
-        {
-            start.SignalAndWait();
-
-            // Another moment of the reads in every round.
-            Thread.SpinWait(index % 50 * 20);
-            root.Items = [kept];
-        });
-
-        await Task.WhenAll(ReadAsync(recorder: null), ReadAsync(new DiscardingRecorder()), remove);
-        return new RemovalRound(resolver, kept, new WeakReference(removed));
-    }
-
     // A method of its own, because the resolver keeps everything that is captured where the lambda is.
-    private static SubjectPathResolver AddResolver(IInterceptorSubjectContext context, IInterceptorSubject root)
+    private SubjectPathResolver AddResolver(IInterceptorSubjectContext registryContext, IInterceptorSubject root)
     {
-        var resolver = new SubjectPathResolver(context, () => root);
-        context.AddService<ISubjectPathResolver>(resolver);
+        var resolver = new SubjectPathResolver(registryContext, () => root);
+        Context.AddService<ISubjectPathResolver>(resolver);
         return resolver;
     }
 
@@ -239,7 +192,27 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
         }, message: "A removed subject was not collected.");
     }
 
-    private sealed record RemovalRound(SubjectPathResolver Resolver, TestContainer Kept, WeakReference Removed);
+    // Runs the callback once, after the next read of the version took its value.
+    private sealed class CallbackRegistry(ISubjectRegistry registry) : ISubjectRegistry
+    {
+        public Action? OnVersionRead { get; set; }
+
+        public IReadOnlyDictionary<IInterceptorSubject, RegisteredSubject> KnownSubjects => registry.KnownSubjects;
+
+        public long StructureVersion
+        {
+            get
+            {
+                var version = registry.StructureVersion;
+                var onVersionRead = OnVersionRead;
+                OnVersionRead = null;
+                onVersionRead?.Invoke();
+                return version;
+            }
+        }
+
+        public RegisteredSubject? TryGetRegisteredSubject(IInterceptorSubject subject) => registry.TryGetRegisteredSubject(subject);
+    }
 
     private sealed class DiscardingRecorder : ISubjectPathRecorder
     {

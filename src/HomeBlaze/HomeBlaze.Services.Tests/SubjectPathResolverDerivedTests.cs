@@ -45,6 +45,26 @@ public class SubjectPathResolverDerivedTests : SubjectPathResolverTestBase
     [InlineData("Absolute", true)]
     [InlineData("Relative", false)]
     [InlineData("Parent", false)]
+    public void WhenTheTargetGetsAnotherParent_ThenADerivedPropertyThatResolvesItIsNotEvaluatedAgain(string kind, bool isServedFromCache)
+    {
+        // Arrange
+        var graph = CreateGraph();
+        var watcher = CreateWatcher(CreateResolve(kind, graph), isServedFromCache);
+        var evaluations = watcher.EvaluationCount;
+
+        // Act
+        graph.Start.Child = graph.Target;
+
+        // Assert
+        Assert.Equal(evaluations, watcher.EvaluationCount);
+        Assert.Same(graph.Target, watcher.LastResult);
+    }
+
+    [Theory]
+    [InlineData("Absolute", false)]
+    [InlineData("Absolute", true)]
+    [InlineData("Relative", false)]
+    [InlineData("Parent", false)]
     [InlineData("Path", false)]
     [InlineData("Path", true)]
     public void WhenTheTargetIsReplaced_ThenADerivedPropertyThatResolvesAPathHasTheNewResult(string kind, bool isServedFromCache)
