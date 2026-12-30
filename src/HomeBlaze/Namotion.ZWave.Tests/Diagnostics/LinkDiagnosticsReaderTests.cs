@@ -295,6 +295,35 @@ public class LinkDiagnosticsReaderTests
     }
 
     [Fact]
+    public async Task WhenACommandIsCanceledDuringTheRetryDelayAfterAFailedAttempt_ThenTheRouteOfTheNodeIsStillReadAfterIt()
+    {
+        // Arrange
+        var jammedDelay = TimeSpan.FromSeconds(1);
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(30));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        await WaitForConnectReadsAsync(controller);
+        simulator.Nodes[20].JammedTransmissions = 1;
+        using var cancellation = new CancellationTokenSource();
+        var endpoint = controller.Nodes[20].Endpoints[0];
+        // The response timeout of the diagnostic requests has the same due time.
+        var delayOccurrence = simulator.Time.Timers.Count(timer => timer.DueTime == jammedDelay) + 1;
+
+        // Act
+        var canceled = endpoint.SendAsync(new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.On }, cancellation.Token);
+        await simulator.Time.WaitForTimerAsync(jammedDelay, delayOccurrence);
+        await cancellation.CancelAsync();
+        var exception = await Record.ExceptionAsync(() => canceled.WaitAsync(TestTimeouts.Default));
+        // The queue sends the next command once the canceled one ended, and reads are made in the order of their requests.
+        await endpoint.SendAsync(new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.Off }).WaitAsync(TestTimeouts.Default);
+        await controller.Nodes[30].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        Assert.Equal(1, controller.Nodes[20].LinkStatistics!.Value.TransmitFailureCount);
+        Assert.Equal(2, Frames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 20)));
+    }
+
+    [Fact]
     public async Task WhenTheCallerCancelsReadLinkDiagnostics_ThenTheWaitStopsAndTheReadsStillComplete()
     {
         // Arrange

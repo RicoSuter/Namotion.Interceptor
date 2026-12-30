@@ -341,6 +341,7 @@ internal sealed class NodeSendQueue
         catch (OperationCanceledException) when (request.CancellationToken.IsCancellationRequested)
         {
             // The caller canceled; its task is already canceled. In flight, the driver still consumes the callback.
+            RequestRouteAfterFailure(request);
         }
         catch (Exception exception)
         {
