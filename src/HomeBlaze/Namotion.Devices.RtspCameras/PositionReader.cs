@@ -38,7 +38,7 @@ internal sealed class PositionReader(
     /// <summary>
     /// Has to be called for every command that tells the camera to move or stop. Ends a reading that is running, so that the
     /// command does not wait for it. A moment after the command has ended, also with a failure, it reads the position until it
-    /// stays the same.
+    /// stays the same, for at most 30 seconds.
     /// </summary>
     public void ReadUntilUnchanged(Task command)
     {
@@ -89,7 +89,7 @@ internal sealed class PositionReader(
         await Task.Delay(FirstDelay, timeProvider, cancellationToken).ConfigureAwait(false);
         var position = await ReadAsync(cancellationToken).ConfigureAwait(false);
         OnvifPosition? previous = null;
-        while (position != previous && timeProvider.GetElapsedTime(startedAt) + Interval <= MaximumTime)
+        while ((position is null || position != previous) && timeProvider.GetElapsedTime(startedAt) + Interval <= MaximumTime)
         {
             await Task.Delay(Interval, timeProvider, cancellationToken).ConfigureAwait(false);
             previous = position;
@@ -97,10 +97,11 @@ internal sealed class PositionReader(
         }
     }
 
-    private async Task<OnvifPosition> ReadAsync(CancellationToken cancellationToken)
+    /// <summary>Returns null when the reading failed.</summary>
+    private async Task<OnvifPosition?> ReadAsync(CancellationToken cancellationToken)
     {
         stopping.ThrowIfCancellationRequested(); // Reaches the other token only after a moment
-        var position = new OnvifPosition();
+        OnvifPosition? position = null;
         try
         {
             position = await readAsync(cancellationToken).ConfigureAwait(false);
@@ -116,7 +117,7 @@ internal sealed class PositionReader(
             }
         }
 
-        Report(position);
+        Report(position ?? new OnvifPosition());
         return position;
     }
 

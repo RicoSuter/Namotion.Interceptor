@@ -380,6 +380,31 @@ public class RtspCameraPositionTests
     }
 
     [Fact]
+    public async Task WhenReadingsFailWhileTheCameraMoves_ThenThePositionIsReadUntilItStays()
+    {
+        // Arrange
+        var fails = false;
+        await using var server = CreateServer(action => fails && action == GetStatus ? TestOnvifServer.CreateFault("Busy") : null);
+        var camera = await StartAsync(server);
+        fails = true;
+        await MoveAsync(camera);
+
+        // Act
+        await AdvanceToReadingAsync(server, FirstDelay, 1, 2);
+        await AdvanceToReadingAsync(server, OneSecond, 1, 3);
+        await AdvanceToReadingAsync(server, OneSecond, 2, 4);
+        fails = false;
+        await AdvanceToReadingAsync(server, OneSecond, 3, 5);
+        await WaitForPanAsync(camera, 0);
+        await AdvanceToReadingAsync(server, OneSecond, 4, 6);
+
+        // Assert
+        await WaitUntilNothingIsReadAsync(server, camera);
+        Assert.Equal(4, CountDelays(OneSecond));
+        Assert.Single(_logger.Entries);
+    }
+
+    [Fact]
     public async Task WhenCameraDoesNotAnswerAtTheStart_ThenThePositionIsReadAfterTheNextCommand()
     {
         // Arrange
