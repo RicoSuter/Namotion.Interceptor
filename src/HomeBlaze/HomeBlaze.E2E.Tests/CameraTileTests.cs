@@ -359,8 +359,10 @@ public class CameraTileTests : IAsyncLifetime
         await Assertions.Expect(tile.GetByTestId("camera-tile-warning")).ToHaveCountAsync(0);
     }
 
-    [Fact]
-    public async Task WhenDialogIsOpenedWithTheKeyboard_ThenItHasTheFocusAndEscapeGivesItBackToTheTile()
+    [Theory]
+    [InlineData("Enter")]
+    [InlineData("Space")]
+    public async Task WhenDialogIsOpenedWithTheKeyboard_ThenItHasTheFocusAndEscapeGivesItBackToTheTile(string key)
     {
         // Arrange
         var page = await OpenTileAsync(LongInterval);
@@ -368,7 +370,7 @@ public class CameraTileTests : IAsyncLifetime
         var dialog = page.GetByRole(AriaRole.Dialog);
 
         // Act
-        await button.PressAsync("Enter");
+        await button.PressAsync(key);
 
         // Assert
         await dialog.WaitForDialogFocusAsync();
