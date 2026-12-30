@@ -1,4 +1,3 @@
-using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 
@@ -12,12 +11,12 @@ public partial class MarkdownFragment
 {
     public MarkdownFragment()
     {
-        Children = new Dictionary<string, IInterceptorSubject>();
+        Children = MarkdownContent.Empty;
     }
 
     /// <summary>
-    /// The segments of the content, keyed like the children of a page.
+    /// The content, with the widgets keyed like the children of a page.
     /// </summary>
     [InlinePaths]
-    public partial IDictionary<string, IInterceptorSubject> Children { get; internal set; }
+    public partial MarkdownContent Children { get; internal set; }
 }

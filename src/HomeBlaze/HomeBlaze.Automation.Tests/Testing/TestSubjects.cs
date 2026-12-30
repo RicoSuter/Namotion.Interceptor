@@ -1,5 +1,7 @@
+using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Devices;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Abstractions.Sensors;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
@@ -50,6 +52,17 @@ public partial class TestSensor
 
     [State]
     public partial object? Reading { get; set; }
+}
+
+/// <summary>A value that is calculated on each read and reports no change.</summary>
+[InterceptorSubject]
+public partial class TestCalculatedValue
+{
+    public object? Value => 5m;
+
+    [Derived]
+    [PropertyAttribute(nameof(Value), KnownAttributes.State)]
+    public StateMetadata Value_State => new() { PublishesChanges = false };
 }
 
 /// <summary>A reading whose text cannot be shown, because a getter that its text reads fails, as a faulty device value does.</summary>
