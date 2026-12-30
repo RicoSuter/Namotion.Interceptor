@@ -44,7 +44,7 @@ public class MarkdownSlotContentWriteTests : IAsyncLifetime
         var content = Assert.IsType<MarkdownFragment>(alert.Content);
         var written = Assert.IsType<HtmlSegment>(result.Subject);
         Assert.Contains("Added.", written.Html);
-        Assert.Contains(written, content.Children.Values);
+        Assert.Contains(written, content.Children.Items);
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public class MarkdownSlotContentWriteTests : IAsyncLifetime
         Assert.Contains($"::: Footer\n:::: {LeafType}#footerleaf Name=f\n::::\n\nFoot.\n\n:::\n::\n", ReadPage());
         Assert.Same(footer, card.Footer);
         Assert.Same(footerLeaf, ((MarkdownFragment)card.Footer!).Children.Values.OfType<TestLeaf>().Single());
-        Assert.Contains(Assert.IsType<HtmlSegment>(result.Subject), ((MarkdownFragment)card.Footer!).Children.Values);
+        Assert.Contains(Assert.IsType<HtmlSegment>(result.Subject), ((MarkdownFragment)card.Footer!).Children.Items);
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public class MarkdownSlotContentWriteTests : IAsyncLifetime
         Assert.True(result.IsWritten);
         Assert.Contains($":::\n::: HeaderRight\n\nRight.\n\n:::\n::: Footer\n:::: {LeafType}#footerleaf", ReadPage());
         Assert.Same(footer, card.Footer);
-        Assert.Contains(Assert.IsType<HtmlSegment>(result.Subject), Assert.IsType<MarkdownFragment>(card.HeaderRight).Children.Values);
+        Assert.Contains(Assert.IsType<HtmlSegment>(result.Subject), Assert.IsType<MarkdownFragment>(card.HeaderRight).Children.Items);
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public class MarkdownSlotContentWriteTests : IAsyncLifetime
         Assert.Same(body, card.Content);
         var written = Assert.IsType<HtmlSegment>(result.Subject);
         Assert.Contains("Foot.", written.Html);
-        Assert.Contains(written, Assert.IsType<MarkdownFragment>(card.Footer).Children.Values);
+        Assert.Contains(written, Assert.IsType<MarkdownFragment>(card.Footer).Children.Items);
     }
 
     [Fact]
@@ -294,7 +294,7 @@ public class MarkdownSlotContentWriteTests : IAsyncLifetime
         Assert.Same(firstItem, flow.Items[0]);
         Assert.Same(firstLeaf, ((MarkdownFragment)flow.Items[0]).Children.Values.OfType<TestLeaf>().Single());
         Assert.Contains(widgetResult.Subject!, ((MarkdownFragment)flow.Items[1]).Children.Values);
-        Assert.Contains(textResult.Subject!, ((MarkdownFragment)flow.Items[2]).Children.Values);
+        Assert.Contains(textResult.Subject!, ((MarkdownFragment)flow.Items[2]).Children.Items);
     }
 
     [Theory]

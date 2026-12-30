@@ -86,7 +86,7 @@ public class DemoPagesTests
         Assert.Single(FindInTab<ExpansionPanels>(widgets.Tabs[4]));
         var dashboard = Assert.Single(FindInTab<TabLayout>(widgets.Tabs[5]));
         Assert.Equal(["Devices", "Grid and Canvas", "On This Page"], dashboard.Tabs.Select(tab => tab.Title));
-        Assert.Equal(5, PageErrorBoxes.Flatten(page.Children.Values).OfType<TabLayout>().Count());
+        Assert.Equal(5, PageErrorBoxes.Flatten(page.Children.Items).OfType<TabLayout>().Count());
 
         // Tabs three levels deep: the tab of the devices holds a tab layout, and its tab of the fans holds another one.
         var devices = Assert.Single(FindInTab<TabLayout>(dashboard.Tabs[0]));
@@ -119,7 +119,7 @@ public class DemoPagesTests
         var page = await AddDemoPageAsync(fixture, "Dashboard.md");
 
         // Assert
-        var subjects = PageErrorBoxes.Flatten(page.Children.Values).ToList();
+        var subjects = PageErrorBoxes.Flatten(page.Children.Items).ToList();
         var map = Assert.IsType<ValueMap>(((IPathScope)page).TryGetNamedSubject("motorstate"));
         Assert.Equal(Enum.GetNames<MotorStatus>(), map.Cases.Select(valueCase => valueCase.Value));
 
@@ -161,7 +161,7 @@ public class DemoPagesTests
         var page = await AddDemoPageAsync(fixture, "Dashboard.md");
 
         // Assert
-        var subjects = PageErrorBoxes.Flatten(page.Children.Values).ToList();
+        var subjects = PageErrorBoxes.Flatten(page.Children.Items).ToList();
         var shownTypes = subjects.Select(subject => subject.GetType()).ToHashSet();
         Assert.Contains(widgetTypes, type => type.Name == nameof(Responsive));
         Assert.Empty(widgetTypes.Where(type => !shownTypes.Contains(type)).Select(type => type.Name));
@@ -185,7 +185,7 @@ public class DemoPagesTests
         var page = await AddDemoPageAsync(fixture, "Dashboard.md");
 
         // Assert: development runs against the checked-in files, which a control that saves would change.
-        var subjects = PageErrorBoxes.Flatten(page.Children.Values).ToList();
+        var subjects = PageErrorBoxes.Flatten(page.Children.Items).ToList();
         var writtenPaths = subjects.OfType<Switch>().Select(control => control.Path)
             .Concat(subjects.OfType<Slider>().Select(control => control.Path))
             .Concat(subjects.OfType<Select>().Select(control => control.Path))
@@ -285,7 +285,7 @@ public class DemoPagesTests
         // One colon too few: the motor is beside the card and not in it.
         var outerCard = Assert.IsType<MarkdownFragment>(cards["Outer Card"].Content);
         Assert.Equal("\n<p>The body of the card.</p>\n", MarkdownPageFixture.Html(outerCard.Children));
-        Assert.All(outerCard.Children.Values, child => Assert.IsType<HtmlSegment>(child));
+        Assert.All(outerCard.Children.Items, child => Assert.IsType<HtmlSegment>(child));
         Assert.Equal("Short Motor", Assert.IsType<Motor>(page.Children["shortmotor"]).Name);
 
         // A forgotten closing line: the text for the page is in the card, up to the head line of the next card.

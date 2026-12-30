@@ -12,12 +12,10 @@ namespace HomeBlaze.Components.Calculations;
 internal readonly struct CalculatedValueContext(
     SubjectPathResolver resolver,
     CalculatedValue scope,
-    CalculatedValueGraph? graph,
-    CalculatedValueEvaluation evaluation) : IExpressionContext
+    CalculatedValueGraph? graph) : IExpressionContext
 {
     public ExpressionValue ResolvePath(string path)
     {
-        evaluation.CurrentPath = path;
         var permissions = scope.GetReadPermissions();
         if (ValueReader.ResolveProperty(resolver, scope, path, permissions) is not { } property)
         {
@@ -26,10 +24,8 @@ internal readonly struct CalculatedValueContext(
 
         try
         {
-            // Only a value read here shares the graph. A read by another subject can run in a dependency recording of its own, or in
-            // none, so that a reused result would miss its sources, and in a circle it can see a fallback of that subject.
             var value = graph is not null && property is { Subject: CalculatedValue used, Name: nameof(CalculatedValue.Value) }
-                ? graph.GetResult(used, evaluation)
+                ? graph.GetResult(used)
                 : permissions.GetValue(property);
 
             // As on every path that shows a value: the text of a value that holds a secret member could show the secret.
@@ -37,7 +33,7 @@ internal readonly struct CalculatedValueContext(
         }
         catch
         {
-            // A getter that throws must not fail the value, which is read while its subject attaches.
+            // A getter that throws must not fail the value, which the render of a page reads.
             return ExpressionValue.Missing;
         }
     }

@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor.Expressions;
@@ -75,11 +76,11 @@ public class ValueBindingTests
     }
 
     [Fact]
-    public void WhenPropertyIsOfACalculatedValue_ThenItsValueIsBoundAlthoughItsTypeCouldHoldASubject()
+    public void WhenPropertyIsAStateOfAnyType_ThenItsValueIsBoundAlthoughItsTypeCouldHoldASubject()
     {
         // Arrange
-        var calculated = new BindingCalculatedValue(CreateContext()) { Result = 5m };
-        var property = calculated.TryGetRegisteredProperty(nameof(BindingCalculatedValue.Result))!;
+        var subject = new BindingResult(CreateContext()) { Result = 5m };
+        var property = subject.TryGetRegisteredProperty(nameof(BindingResult.Result))!;
 
         // Act
         var binding = ValueBinding.FromProperty(property, FixedPermissions.Unrestricted);
@@ -87,9 +88,28 @@ public class ValueBindingTests
 
         // Assert
         Assert.Equal(5m, binding.Value);
-        Assert.Same(calculated, binding.Subject);
+        Assert.Same(subject, binding.Subject);
         Assert.Equal(5m, fromResult.Value);
-        Assert.Same(calculated, fromResult.Subject);
+        Assert.Same(subject, fromResult.Subject);
+    }
+
+    [Fact]
+    public void WhenAStateOfAnyTypeHoldsASubject_ThenTheSubjectIsBound()
+    {
+        // Arrange
+        var context = CreateContext();
+        var session = new BindingSession(context);
+        var property = new BindingResult(context) { Result = session }.TryGetRegisteredProperty(nameof(BindingResult.Result))!;
+
+        // Act
+        var binding = ValueBinding.FromProperty(property, FixedPermissions.Unrestricted);
+        var fromResult = ValueBinding.FromExpressionValue(ExpressionValue.FromProperty(property, session));
+
+        // Assert
+        Assert.Same(session, binding.Subject);
+        Assert.Null(binding.Value);
+        Assert.Same(session, fromResult.Subject);
+        Assert.Null(fromResult.Value);
     }
 
     [Fact]
@@ -135,7 +155,8 @@ public partial class BindingSession
 }
 
 [InterceptorSubject]
-public partial class BindingCalculatedValue : ICalculatedValue
+public partial class BindingResult
 {
+    [State]
     public partial object? Result { get; set; }
 }

@@ -167,8 +167,8 @@ public class WidgetPagesTests : IClassFixture<AdministrationFolderFixture>
             layouts.Select(layout => layout.Position));
 
         var notes = Assert.IsType<MarkdownFragment>(layouts[0].Tabs[2].Content);
-        Assert.NotEmpty(notes.Children);
-        Assert.All(notes.Children.Values, child => Assert.IsType<HtmlSegment>(child));
+        Assert.NotEmpty(notes.Children.Items);
+        Assert.All(notes.Children.Items, child => Assert.IsType<HtmlSegment>(child));
 
         // Every other tab has a name, which keeps it selected while the page is edited.
         IPathScope scope = page;
@@ -193,7 +193,7 @@ public class WidgetPagesTests : IClassFixture<AdministrationFolderFixture>
 
         var lastCell = Assert.IsType<MarkdownFragment>(grid.Cells[2].Child).Children.Values;
         var card = Assert.Single(lastCell.OfType<Card>());
-        var body = Assert.IsType<MarkdownFragment>(card.Content).Children.Values;
+        var body = Assert.IsType<MarkdownFragment>(card.Content).Children.Items;
         Assert.Empty(body.OfType<Widget>());
         Assert.Equal([$"{PumpPath}/TargetSpeed", $"{FanPath}/TargetSpeed"], body.OfType<RenderExpression>().Select(expression => expression.Text));
     }
@@ -242,7 +242,7 @@ public class WidgetPagesTests : IClassFixture<AdministrationFolderFixture>
         Assert.Equal(8, cards.Count);
 
         var fullCard = cards[0];
-        var body = Assert.IsType<MarkdownFragment>(fullCard.Content).Children.Values;
+        var body = Assert.IsType<MarkdownFragment>(fullCard.Content).Children.Items;
         Assert.Equal(("Pump", "WaterDrop"), (fullCard.Title, fullCard.Icon));
         Assert.Contains(body, child => child is RenderExpression);
         Assert.Contains(body, child => child is Widget);
@@ -253,7 +253,7 @@ public class WidgetPagesTests : IClassFixture<AdministrationFolderFixture>
 
         var optionCard = cards[2];
         Assert.Equal(("Sample motor", "../pages.md", MudBlazor.Color.Primary, false, 6), (optionCard.Subtitle, optionCard.Href, optionCard.IconColor, optionCard.Outlined, optionCard.Elevation));
-        Assert.Contains(Assert.IsType<MarkdownFragment>(optionCard.HeaderRight).Children.Values, child => child is RenderExpression { Text: $"{PumpPath}/Status" });
+        Assert.Contains(Assert.IsType<MarkdownFragment>(optionCard.HeaderRight).Children.Items, child => child is RenderExpression { Text: $"{PumpPath}/Status" });
 
         var templateCard = cards[3];
         Assert.Equal(($"Pump {{{{ {PumpPath}/Status }}}}", $"Target {{{{ {PumpPath}/TargetSpeed }}}} RPM"), (templateCard.Title, templateCard.Subtitle));

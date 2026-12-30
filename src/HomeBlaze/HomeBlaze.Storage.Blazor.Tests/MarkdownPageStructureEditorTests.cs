@@ -29,7 +29,7 @@ public class MarkdownPageStructureEditorTests
         var graph = await PageTestGraph.CreateAsync("Some text.");
         var permissions = new TestUserPermissions();
         var editor = CreateEditor(graph.Page, permissions, _dialogService.Object, _snackbarMessages);
-        var segment = graph.Page.Children.Values.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Some text."));
+        var segment = graph.Page.Children.Items.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Some text."));
         var content = await graph.ReadTextAsync("page.md");
         var canChangeBefore = editor.GetActions(segment).CanDelete;
 
@@ -59,7 +59,7 @@ public class MarkdownPageStructureEditorTests
         // Arrange
         var graph = await PageTestGraph.CreateAsync("Some text.");
         var editor = CreateEditor(graph.Page, new TestUserPermissions(), _dialogService.Object, _snackbarMessages);
-        var segment = graph.Page.Children.Values.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Some text."));
+        var segment = graph.Page.Children.Items.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Some text."));
         _dialogService
             .Setup(service => service.ShowMessageBoxAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DialogOptions?>()))

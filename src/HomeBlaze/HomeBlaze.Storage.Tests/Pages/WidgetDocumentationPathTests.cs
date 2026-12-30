@@ -40,7 +40,7 @@ public class WidgetDocumentationPathTests : IClassFixture<AdministrationFolderFi
         var page = _folder.FindPage(pagePath);
 
         // Assert
-        var expressions = DocumentationFolderFixture.FindSubjects(page).OfType<RenderExpression>().ToList();
+        var expressions = PageErrorBoxes.Flatten(page.Children.Items).OfType<RenderExpression>().ToList();
         var expressionsWithAnError = expressions
             .Where(expression => expression.Error is not null)
             .Select(expression => $"{pagePath}: the expression '{expression.Text}' does not parse: {expression.Error}");

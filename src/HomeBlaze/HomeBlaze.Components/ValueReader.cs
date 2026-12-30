@@ -71,7 +71,7 @@ public static class ValueReader
     /// <param name="resolver">The resolver of the paths of the cases.</param>
     /// <param name="subject">The subject that has the property, for example a row of a table.</param>
     /// <param name="propertyName">The name of the property. Null, empty, unknown or a property that is not
-    /// <see cref="HomeBlaze.Services.SubjectRegistryExtensions.IsDisplayable"/>, as for a path, gives a missing reading, and so
+    /// <see cref="HomeBlaze.Services.SubjectRegistryExtensions.IsRenderable"/>, as for a path, gives a missing reading, and so
     /// does one the viewer may not read.</param>
     /// <param name="valueMap">The resolved map, or null for none.</param>
     /// <param name="timeZone">The time zone of the viewer for dates, or null for that of the server.</param>
@@ -85,7 +85,7 @@ public static class ValueReader
         IUserPermissions permissions)
     {
         var property = string.IsNullOrEmpty(propertyName) ? null : subject.TryGetRegisteredProperty(propertyName);
-        var binding = property is not null && property.IsDisplayable() && permissions.CanRead(property) ? ValueBinding.FromProperty(property, permissions) : default;
+        var binding = property is not null && property.IsRenderable() && permissions.CanRead(property) ? ValueBinding.FromProperty(property, permissions) : default;
         return ReadCore(binding, valueMap, mapError: null, resolver, timeZone, permissions);
     }
 
@@ -225,8 +225,8 @@ public static class ValueReader
     }
 
     /// <summary>
-    /// Resolves the path of a widget to a property, or to null when the path is null, empty, malformed, leads nowhere or
-    /// ends at a property the viewer may not read.
+    /// Resolves the path of a widget to a property for its render, or to null when the path is null, empty, malformed,
+    /// leads nowhere or ends at a property the viewer may not read.
     /// </summary>
     public static RegisteredSubjectProperty? ResolveProperty(SubjectPathResolver resolver, IInterceptorSubject widget, string? path, IUserPermissions permissions)
     {
@@ -262,7 +262,7 @@ public static class ValueReader
     {
         try
         {
-            var property = resolver.ResolveScopedDisplayableProperty(path, PathStyle.Canonical, widget, permissions);
+            var property = resolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, widget, permissions);
             if (property is null)
             {
                 return resolver.ResolveScopedSubject(path, PathStyle.Canonical, widget, permissions);
