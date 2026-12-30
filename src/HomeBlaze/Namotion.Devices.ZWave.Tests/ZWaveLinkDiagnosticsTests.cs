@@ -310,19 +310,17 @@ public class ZWaveLinkDiagnosticsTests
     {
         // Arrange
         var link = CreateLink();
-        link.Bind(CreateStatistics(transmitCount: 5, failureCount: 1));
-        link.Apply(CreateStatistics(transmitCount: 7, failureCount: 2));
+        link.Bind(CreateCounts(5, 1, 1, 2, 30, 3));
+        link.Apply(CreateCounts(70, 2, 3, 4, 50, 5));
 
         // Act
-        link.Bind(CreateStatistics(transmitCount: 0, failureCount: 0));
-        var afterBind = (link.TransmitCount, link.TransmitFailureCount);
-        link.Apply(CreateStatistics(transmitCount: 3, failureCount: 1));
+        link.Bind(CreateCounts(0, 0, 0, 0, 0, 0));
+        var afterBind = ReadCounts(link);
+        link.Apply(CreateCounts(30, 10, 20, 40, 60, 80));
 
         // Assert
-        Assert.Equal(7, afterBind.TransmitCount);
-        Assert.Equal(2, afterBind.TransmitFailureCount);
-        Assert.Equal(10, link.TransmitCount);
-        Assert.Equal(3, link.TransmitFailureCount);
+        Assert.Equal((70, 2, 50, 3, 4, 5), afterBind);
+        Assert.Equal((100, 12, 110, 23, 44, 85), ReadCounts(link));
     }
 
     [Fact]
@@ -612,6 +610,44 @@ public class ZWaveLinkDiagnosticsTests
     }
 
     [Fact]
+    public async Task WhenTheHubReadsAllLinkDiagnostics_ThenTheReadsOfAllDevicesAreRequestedBeforeTheFirstEnds()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(21), SimulatedNodes.BinarySwitch(22));
+        var hub = ZWaveTestHost.CreateHub(simulator, configure: hub =>
+        {
+            hub.HomeId = SimulatedController.HomeId;
+            hub.DeviceConfigurations = new() { [22] = new ZWaveDeviceConfiguration { IsHidden = true } };
+        });
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 21, 0);
+        // Node 22 is read last at the connect.
+        await AsyncTestHelpers.WaitUntilAsync(() => hub.Controller!.Nodes[22].LinkStatistics is { Neighbors: not null });
+        var framesBefore = simulator.Stick.ReceivedDataFrames.Count;
+        simulator.PriorityRouteAnswer = SimulatedAnswer.Silent;
+
+        // Act
+        var readAll = hub.ReadAllLinkDiagnosticsAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            simulator.Stick.ReceivedDataFrames.Skip(framesBefore).Any(frame => frame.Function == FunctionId.GetPriorityRoute) &&
+            simulator.Time.CountActiveTimers(SerialApiDriver.DiagnosticResponseTimeout) > 0);
+        // The nodes are read in the order of their first request, so the hidden node comes after both devices only when
+        // the read of device 21 was requested before the held read of device 20 ended.
+        var hiddenNodeRead = hub.Controller!.Nodes[22].ReadLinkDiagnosticsAsync(CancellationToken.None);
+        simulator.Time.Advance(SerialApiDriver.DiagnosticResponseTimeout);
+        var hasRead = await readAll.WaitAsync(TestTimeouts.Default);
+        await hiddenNodeRead.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(hasRead);
+        Assert.Equal(
+            [(FunctionId.GetPriorityRoute, (byte)20), (FunctionId.GetRoutingInfo, (byte)20), (FunctionId.GetRoutingInfo, (byte)21), (FunctionId.GetRoutingInfo, (byte)22)],
+            simulator.Stick.ReceivedDataFrames.Skip(framesBefore)
+                .Where(frame => frame.Function is FunctionId.GetPriorityRoute or FunctionId.GetRoutingInfo)
+                .Select(frame => (frame.Function, frame.Payload[0])));
+    }
+
+    [Fact]
     public async Task WhenTheStickIsNotConnected_ThenTheOperationsAreDisabledAndThrow()
     {
         // Arrange
@@ -765,6 +801,16 @@ public class ZWaveLinkDiagnosticsTests
         ImmutableArray<byte>? neighbors = null,
         DateTimeOffset? lastReadTime = null) =>
         new(transmitCount, failureCount, 0, 0, 0, 0, null, signalStrength, route, lastFailedHop, neighbors, lastReadTime);
+
+    private static ZWaveLinkStatistics CreateCounts(
+        long transmitCount, long transmitFailureCount, long commandFailureCount, long responseTimeoutCount, long receivedCount, long receiveErrorCount) =>
+        CreateStatistics(transmitCount, transmitFailureCount) with
+        {
+            CommandFailureCount = commandFailureCount,
+            ResponseTimeoutCount = responseTimeoutCount,
+            ReceivedCount = receivedCount,
+            ReceiveErrorCount = receiveErrorCount
+        };
 
     // Turns the switch on with a callback that reports the given acknowledgment signal strength, waits until the link took
     // the node's counts, and returns the link's signal strength.

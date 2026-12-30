@@ -181,6 +181,30 @@ public class LinkCountingTests
     }
 
     [Fact]
+    public async Task WhenTheControllerDoesNotAcceptWakeUpNoMoreInformation_ThenNothingIsCounted()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        var node = controller.Nodes[21];
+        var battery = node.Endpoints[0].GetAsync<BatteryReport>(new BatteryGet());
+        await AsyncTestHelpers.WaitUntilAsync(() => node.Status == ZWaveNodeStatus.Asleep);
+        simulator.WakeUp(21);
+        await battery.WaitAsync(TestTimeouts.Default);
+        var before = node.LinkStatistics!.Value;
+        simulator.RejectedSendData = 1;
+
+        // Act
+        await simulator.AdvanceUntilAsleepAsync(node);
+
+        // Assert
+        Assert.Equal(0, simulator.RejectedSendData);
+        Assert.IsType<BatteryGet>(simulator.Nodes[21].Received[^1].Command);
+        Assert.Equal(1, before.TransmitCount);
+        Assert.Equal(before, node.LinkStatistics.Value);
+    }
+
+    [Fact]
     public async Task WhenTheControllerDoesNotAcceptAnAttempt_ThenTheAttemptIsNotCounted()
     {
         // Arrange
@@ -244,6 +268,28 @@ public class LinkCountingTests
         // Assert
         var statistics = controller.Nodes[20].LinkStatistics!.Value;
         Assert.Equal(0, statistics.ResponseTimeoutCount);
+        Assert.Equal(1, statistics.ReceivedCount);
+        Assert.Equal(0, statistics.ReceiveErrorCount);
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0xF0, 0x01 }, UnknownCommandReason.Unknown)]
+    [InlineData(new byte[] { 0x98, 0x81, 0x01 }, UnknownCommandReason.Unsupported)]
+    public async Task WhenAnUnknownOrUnsupportedCommandIsReceived_ThenOneReceivedAndNoReceiveErrorAreCounted(byte[] bytes, UnknownCommandReason expectedReason)
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        var received = new TaskCompletionSource<IZWaveCommand>(TaskCreationOptions.RunContinuationsAsynchronously);
+        controller.CommandReceived += (_, args) => received.TrySetResult(args.Received.Command);
+
+        // Act
+        simulator.Stick.SendFrame(FrameType.Request, FunctionId.ApplicationCommandHandler, [0x00, 20, (byte)bytes.Length, .. bytes]);
+        var command = await received.Task.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(expectedReason, Assert.IsType<UnknownCommand>(command).Reason);
+        var statistics = controller.Nodes[20].LinkStatistics!.Value;
         Assert.Equal(1, statistics.ReceivedCount);
         Assert.Equal(0, statistics.ReceiveErrorCount);
     }
