@@ -267,6 +267,25 @@ public sealed class ViewerNavigationTests : IDisposable
     }
 
     [Fact]
+    public void WhenTheTreeIsTheSameAsBefore_ThenARenderStillFollowsWhatThePermissionsRead()
+    {
+        // Arrange
+        var permissions = new Mock<IUserPermissions>();
+        permissions
+            .Setup(viewer => viewer.CanRead(It.IsAny<RegisteredSubject>()))
+            .Returns((RegisteredSubject _) => _pathResolver.PathsVersion >= 0);
+        var navigation = CreateNavigation(permissions.Object);
+        var first = navigation.GetTree(_root);
+
+        // Act
+        var readProperties = GetReadProperties(navigation);
+
+        // Assert
+        Assert.Contains(GetPathsVersionProperty(), readProperties);
+        Assert.Same(first, navigation.GetTree(_root));
+    }
+
+    [Fact]
     public void WhenNothingCanBePublished_ThenTheBuildIsRetriedUntilTheReadersAreNotified()
     {
         // Arrange

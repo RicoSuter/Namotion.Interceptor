@@ -16,6 +16,7 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     private readonly CurrentUser _currentUser;
     private readonly ILogger<PolicyUserPermissions> _logger;
     private readonly Lock _computeLock = new();
+    private readonly ChangedHandlers _changedHandlers = new();
 
     // Replaced as a whole under _computeLock, so that a computation from older inputs never overwrites a newer one.
     private volatile IUserPermissions _permissions = FixedPermissions.DenyAll;
@@ -37,7 +38,11 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     }
 
     /// <summary>Raised when the answers may have changed; a handler that throws is logged and skips no other handler.</summary>
-    public event Action? Changed;
+    public event Action? Changed
+    {
+        add => _changedHandlers.Add(value);
+        remove => _changedHandlers.Remove(value);
+    }
 
     /// <inheritdoc />
     public bool IsFullAdministrator => _permissions.IsFullAdministrator;
@@ -76,7 +81,7 @@ internal sealed partial class PolicyUserPermissions : IUserPermissions, IDisposa
     private void OnChanged()
     {
         Recompute();
-        ChangedHandlers.Raise(Changed, _logger, nameof(PolicyUserPermissions));
+        _changedHandlers.Raise(_logger, nameof(PolicyUserPermissions));
     }
 
     private void Recompute()
