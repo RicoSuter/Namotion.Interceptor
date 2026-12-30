@@ -221,7 +221,7 @@ public static class ValueReader
 
         try
         {
-            return resolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, widget);
+            return resolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, widget);
         }
         catch
         {
