@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Namotion.Interceptor.Interceptors;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Tests.Models;
 using Namotion.Interceptor.Tracking;
@@ -493,6 +494,41 @@ public class HandlerWriteDuringAttachTests
     }
 
     [Fact]
+    public void WhenAReadWritesAPropertyThatTheAttachHasRead_ThenOnlyTheNewChildIsAttached()
+    {
+        // Arrange
+        var oldChild = new RaceNode();
+        var newChild = new RaceNode();
+        var root = new RaceNode { Child = oldChild };
+        var isChildRead = false;
+        _context.AddService<IReadInterceptor>(new ReadInterceptor(property =>
+        {
+            if (!ReferenceEquals(property.Subject, root))
+            {
+                return;
+            }
+
+            if (property.Name == nameof(RaceNode.Child))
+            {
+                isChildRead = true;
+            }
+            else if (isChildRead && property.Name == nameof(RaceNode.Children))
+            {
+                isChildRead = false;
+                root.Child = newChild;
+            }
+        }));
+
+        // Act
+        Attach(root);
+
+        // Assert
+        AssertGraph(root, (newChild, null));
+        Assert.Equal(0, oldChild.GetReferenceCount());
+        AssertNothingIsLeftAfterDetach(root);
+    }
+
+    [Fact]
     public void WhenHandlerRemovesTheContextOfARootWhileItsChildrenAttach_ThenTheRegistryIsEmpty()
     {
         // Arrange
@@ -541,5 +577,15 @@ public class HandlerWriteDuringAttachTests
     {
         Detach(root);
         Assert.Empty(_context.GetService<ISubjectRegistry>().KnownSubjects);
+    }
+
+    private sealed class ReadInterceptor(Action<PropertyReference> onRead) : IReadInterceptor
+    {
+        public TProperty ReadProperty<TProperty>(ref PropertyReadContext<TProperty> context, ReadInterceptionDelegate<TProperty> next)
+        {
+            var value = next(ref context);
+            onRead(context.Property);
+            return value;
+        }
     }
 }

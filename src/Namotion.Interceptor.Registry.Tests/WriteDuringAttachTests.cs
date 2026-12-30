@@ -473,6 +473,40 @@ public class WriteDuringAttachTests
         Assert.Equal(["registered"], states);
     }
 
+    [Fact]
+    public void WhenAGetterMakesAMissedWrite_ThenWhatTheHandlersOfTheChildReadIsNotADependencyOfTheGetter()
+    {
+        // Arrange
+        var context = CreateContext();
+        var holder = new GraphStateHolder(context);
+        var root = new RaceNode(context);
+        var source = new RaceNode(context) { Name = "old" };
+        var child = new RaceNode();
+        var namesInHandler = new List<string?>();
+        var evaluations = 0;
+        context.OnAttach(child, isAfterInheritance: true, () => namesInHandler.Add(source.Name));
+        holder.Reader = new GraphStateReader
+        {
+            Read = () =>
+            {
+                if (evaluations++ == 0)
+                {
+                    var node = new RaceNode();
+                    node.SetChildWithoutContext(child, () => root.Child = node);
+                }
+
+                return "value";
+            }
+        };
+
+        // Act
+        source.Name = "new";
+
+        // Assert
+        Assert.Equal(["old"], namesInHandler);
+        Assert.Equal(1, evaluations);
+    }
+
     private static IInterceptorSubjectContext CreateContext() =>
         InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithParents();
 

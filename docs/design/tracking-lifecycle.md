@@ -144,14 +144,14 @@ The detach removed the entry, so the update of the entry finds out without anoth
 
 ## Changes While the Children Attach
 
-A lifecycle handler that runs for a child can write the properties of the subject whose children attach now, or attach the subject a second time: as a child of its own child, or to another context. The attach read the properties before, so it may hold children that are no longer in them. Every such change is part of a reconciliation or a context detach, which count `_lastProcessedValuesVersion` up. `TryAttachChildren` compares it after every child, and does nothing else while it stays the same.
+A lifecycle handler that runs for a child can write the properties of the subject whose children attach now, or attach the subject a second time: as a child of its own child, or to another context. The attach read the properties before, so it may hold children that are no longer in them. Every such change is part of a reconciliation or a context detach, which count `_lastProcessedValuesVersion` up. `TryAttachChildren` compares it after the properties are read and after every child, and does nothing else while it stays the same.
 
 When it changed, `TryReconcileChildren` takes over and goes through the structural properties one by one. The entry always names the children that the lifecycle attached or is about to attach, so it reads the property, attaches the children in it that are not attached yet, and compares the entry with that value after every child:
 
 - **The entry holds another value.** The rest of the old value is not attached. The property is read again and gone through from the start, because the diff of the write took children that both values hold for attached.
 - **The entry is gone.** A handler released the subject. No further child is attached, and a root is not attached either.
 
-A second attach finds the entries of the first one, so it uses `TryReconcileChildren` as well and reconciles each property from its entry. This also covers a write that waits for the lock, whose value it reads. A handler must not write a property that is being reconciled (see the remarks of `WriteProperty`). A property whose children attach for the first time is not one of these, so a handler may write it; one that a second attach reconciles is.
+A second attach finds the entries of the first one, so it uses `TryReconcileChildren` as well and reconciles each property from its entry. This also covers a write that waits for the lock, whose value it reads. A handler must not write a property that is being reconciled (see the remarks of `WriteProperty`). A property whose children attach for the first time is not one of these, so a handler may write it. One that a second attach reconciles is, and so is one that another thread wrote while its children attached.
 
 ## Write That Missed the Attach
 
@@ -259,7 +259,7 @@ The lifecycle reports every change of a subject's graph state and children it ma
 
 ## Handler Order Around the Descent
 
-`ContextInheritanceHandler` is the handler that walks down into a newly attached subtree. Where a handler sits relative to it decides both the order it sees subjects in and what it can look up. When a handler ahead of it releases the attaching subject or moves it to another parent, the subject inherits no context, or the one of the parent that holds it then.
+`ContextInheritanceHandler` is the handler that walks down into a newly attached subtree. Where a handler sits relative to it decides both the order it sees subjects in and what it can look up. When a handler ahead of it releases the attaching subject or moves it to another parent, the subject inherits no context, or the one of the parent that holds it then. The handlers after it still get the attach, so a subject that a handler ahead of the registry releases stays in the registry.
 
 Take a subtree built first and attached in one assignment:
 
@@ -315,7 +315,7 @@ Pinned by `RegistryHandlerOrderTests`, and for the derived-getter path by `Regis
 After all concurrent `WriteProperty` / `DetachFromProperty` / `AttachSubjectToContext` / `DetachSubjectFromContext` operations complete:
 
 1. **Reachable → Registered**: Every subject reachable from the root through intercepted properties is in `_attachedSubjects`. Properties that are not intercepted, such as non-partial `[Derived]` getters, never attach the subjects they return, so they do not make a subject reachable.
-2. **Not reachable → Not registered**: Every subject NOT reachable from the root through intercepted properties is NOT in `_attachedSubjects`. A root whose context a handler of its child removes is attached first and then detached as usual, so that every handler that knows it already as the parent of that child sees it leave. A known limitation: a root whose attach throws stays in the registry when a child registered it, until the root is attached and detached again
+2. **Not reachable → Not registered**: Every subject NOT reachable from the root through intercepted properties is NOT in `_attachedSubjects`. A root whose context a handler of its child removes is attached first and then detached as usual, so that every handler that knows it already as the parent of that child sees it leave. A known limitation: a root whose attach throws stays in the registry when a child registered it, until the root is attached and detached again. The same holds for the children that a write attached to a root when a handler of one of them detaches that root: they are detached, but the context no longer reaches the registry that has to forget them
 3. **`_lastProcessedValues` matches attachment state**: For every attached subject, `_lastProcessedValues` entries exist for all structural properties that have been written or seeded
 4. **No dangling entries**: No `_lastProcessedValues` entries exist for detached subjects. A root whose attach threw keeps its entries until it is removed from the context
 
