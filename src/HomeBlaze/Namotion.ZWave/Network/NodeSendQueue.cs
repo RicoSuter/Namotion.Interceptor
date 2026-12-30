@@ -408,18 +408,23 @@ internal sealed class NodeSendQueue
                 return await waiter.Report.ConfigureAwait(false);
             }
 
-            if (_node.Link is not null)
-            {
-                await UpdateStatusAsync(() => _node.Link?.OnResponseTimeout()).ConfigureAwait(false);
-            }
-
-            if (request.ReturnsNullOnTimeout)
-            {
-                return null;
-            }
-
-            throw new ZWaveTimeoutException($"Node {_node.Id} endpoint {waiter.Endpoint} did not answer {waiter.Description} within {options.ReportTimeout.TotalSeconds} s.");
+            return await OnReportTimeoutAsync(request, waiter, options).ConfigureAwait(false);
         }
+    }
+
+    private async Task<IZWaveCommand?> OnReportTimeoutAsync(PendingRequest request, ReportWaiter waiter, ZWaveControllerOptions options)
+    {
+        if (_node.Link is not null)
+        {
+            await UpdateStatusAsync(() => _node.Link?.OnResponseTimeout()).ConfigureAwait(false);
+        }
+
+        if (request.ReturnsNullOnTimeout)
+        {
+            return null;
+        }
+
+        throw new ZWaveTimeoutException($"Node {_node.Id} endpoint {waiter.Endpoint} did not answer {waiter.Description} within {options.ReportTimeout.TotalSeconds} s.");
     }
 
     // Returns once the node acknowledged the command, or when the caller canceled before the next attempt.
