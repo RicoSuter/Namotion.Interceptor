@@ -16,6 +16,8 @@ internal sealed class TestVideoStream(string codec, Action<TestVideoStream> leav
         ParameterSets = [new byte[] { 0x67, 0x4D, 0x00, 0x32 }, new byte[] { 0x68, 0x01 }]
     };
 
+    public bool IsEverythingRead => _frames.Reader.Count == 0;
+
     public IAsyncEnumerable<VideoFrame> ReadFramesAsync(CancellationToken cancellationToken) =>
         _frames.Reader.ReadAllAsync(cancellationToken);
 

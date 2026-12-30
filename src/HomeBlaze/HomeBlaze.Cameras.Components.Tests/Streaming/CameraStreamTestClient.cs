@@ -16,8 +16,9 @@ internal sealed class CameraStreamTestClient : IDisposable
     /// <param name="server">The server.</param>
     /// <param name="path">The path of the subject, with the query.</param>
     /// <param name="origin">The site of the page, null for a page of the server and empty for none.</param>
+    /// <param name="host">The Host header, null for the address of the server.</param>
     /// <param name="version">The version of HTTP, null for 1.1.</param>
-    public CameraStreamTestClient(CameraStreamTestServer server, string path = "Video", string? origin = null, Version? version = null)
+    public CameraStreamTestClient(CameraStreamTestServer server, string path = "Video", string? origin = null, string? host = null, Version? version = null)
     {
         _url = new Uri($"{server.Origin.Replace("http://", "ws://", StringComparison.Ordinal)}/camera-streams/{path}");
         Socket.Options.CollectHttpResponseDetails = true;
@@ -26,6 +27,11 @@ internal sealed class CameraStreamTestClient : IDisposable
         if (origin != string.Empty)
         {
             Socket.Options.SetRequestHeader("Origin", origin ?? server.Origin);
+        }
+
+        if (host is not null)
+        {
+            Socket.Options.SetRequestHeader("Host", host);
         }
     }
 

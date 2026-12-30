@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Net;
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text;
 using HomeBlaze.Cameras.Components.Streaming;
@@ -89,6 +90,7 @@ public class CameraStreamHandlerTests
     [InlineData("Video", "http://example.com", HttpStatusCode.Forbidden)]
     [InlineData("Video", "http://127.0.0.1:1", HttpStatusCode.Forbidden)]
     [InlineData("Missing", "", HttpStatusCode.Forbidden)]
+    [InlineData("Broken/Camera", "http://example.com", HttpStatusCode.Forbidden)]
     [InlineData("Missing", null, HttpStatusCode.NotFound)]
     [InlineData("Garage", null, HttpStatusCode.NotFound)]
     [InlineData("", null, HttpStatusCode.NotFound)]
@@ -104,6 +106,63 @@ public class CameraStreamHandlerTests
 
         // Assert
         Assert.Equal(expected, client.Socket.HttpStatusCode);
+    }
+
+    [Theory]
+    [InlineData("http://home.example", "home.example")]
+    [InlineData("https://home.example", "HOME.example")]
+    [InlineData("https://home.example", "home.example:443")]
+    [InlineData("http://home.example", "home.example:80")]
+    [InlineData("https://home.example:8443", "home.example:8443")]
+    [InlineData("https://xn--bcher-kva.example", "xn--bcher-kva.example")]
+    [InlineData("http://[::1]:8080", "[::1]:8080")]
+    [InlineData("http://[::ffff:c0a8:101]", "[::ffff:c0a8:101]")]
+    public async Task WhenPageIsFromTheSameSite_ThenTheSocketOpens(string origin, string host)
+    {
+        // Arrange
+        await using var server = await CameraStreamTestServer.StartAsync(new TestVideoProvider());
+        using var client = new CameraStreamTestClient(server, origin: origin, host: host);
+
+        // Act
+        await client.ConnectAsync();
+
+        // Assert
+        await client.ReadStartAsync();
+    }
+
+    [Theory]
+    [InlineData("http://home.example:8080", "home.example")]
+    [InlineData("http://home.example", "home.example:443")]
+    [InlineData("http://home.example.evil.example", "home.example")]
+    [InlineData("http://home.example@evil.example", "home.example")]
+    [InlineData("chrome-extension://home", "home")]
+    [InlineData("file://", "")]
+    [InlineData("null", "null")]
+    public async Task WhenPageIsFromAnotherSite_ThenItIsForbidden(string origin, string host)
+    {
+        // Arrange
+        await using var server = await CameraStreamTestServer.StartAsync(new TestVideoProvider());
+
+        // Act
+        var status = await RequestAsync(server, host, origin);
+
+        // Assert
+        Assert.Equal("HTTP/1.1 403 Forbidden", status);
+    }
+
+    [Theory]
+    [InlineData("http://home.example", "http://evil.example")]
+    [InlineData("http://evil.example", "http://home.example")]
+    public async Task WhenThereAreTwoOrigins_ThenItIsForbidden(string first, string second)
+    {
+        // Arrange
+        await using var server = await CameraStreamTestServer.StartAsync(new TestVideoProvider());
+
+        // Act
+        var status = await RequestAsync(server, "home.example", first, second);
+
+        // Assert
+        Assert.Equal("HTTP/1.1 403 Forbidden", status);
     }
 
     [Fact]
@@ -183,6 +242,22 @@ public class CameraStreamHandlerTests
 
         // Assert
         Assert.Equal(start + string.Concat(Enumerable.Repeat(character, expectedCount)), client.Socket.CloseStatusDescription);
+    }
+
+    [Fact]
+    public async Task WhenReasonHasHalfACharacter_ThenTheSocketStillClosesWithIt()
+    {
+        // Arrange
+        var video = new TestVideoProvider { Opening = _ => throw new CameraException("No video \ud83d") };
+        await using var server = await CameraStreamTestServer.StartAsync(video);
+
+        // Act
+        using var client = await CameraStreamTestClient.ConnectAsync(server);
+        await client.ReadAsync();
+
+        // Assert
+        Assert.Equal("No video \ufffd", client.Socket.CloseStatusDescription);
+        Assert.Empty(server.Problems);
     }
 
     [Fact]
@@ -397,5 +472,49 @@ public class CameraStreamHandlerTests
         // Assert
         Assert.Equal(0, video.ViewerCount);
         Assert.Empty(server.Problems);
+    }
+
+    [Fact]
+    public async Task WhenApplicationStopsWhileAPictureCannotBeSent_ThenTheRequestEnds()
+    {
+        // Arrange
+        var video = new TestVideoProvider();
+        await using var server = await CameraStreamTestServer.StartAsync(video,
+            new CameraStreamHandler { KeepAliveInterval = Timeout.InfiniteTimeSpan, SendTimeout = Timeout.InfiniteTimeSpan });
+        using var client = await CameraStreamTestClient.ConnectAsync(server);
+        await client.ReadStartAsync();
+        video.Send(new byte[32 * 1024 * 1024]); // More than the system buffers
+        video.Send(Unit); // The first picture is sent when this one was read
+        await AsyncTestHelpers.WaitUntilAsync(() => video.IsEverythingRead);
+
+        // Act
+        await server.StopAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(0, video.ViewerCount);
+        Assert.Empty(server.Problems);
+    }
+
+    /// <summary>Asks for the video with exactly these headers and returns the first line of the answer.</summary>
+    private static async Task<string?> RequestAsync(CameraStreamTestServer server, string host, params string[] origins)
+    {
+        using var timeout = new CancellationTokenSource(TestTimeouts.Default);
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, new Uri(server.Origin).Port, timeout.Token);
+        string[] lines =
+        [
+            "GET /camera-streams/Video HTTP/1.1",
+            $"Host: {host}",
+            .. origins.Select(origin => $"Origin: {origin}"),
+            "Connection: Upgrade",
+            "Upgrade: websocket",
+            "Sec-WebSocket-Version: 13",
+            $"Sec-WebSocket-Key: {Convert.ToBase64String(new byte[16])}",
+            "",
+            ""
+        ];
+        await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes(string.Join("\r\n", lines)), timeout.Token);
+        using var reader = new StreamReader(client.GetStream());
+        return await reader.ReadLineAsync(timeout.Token);
     }
 }

@@ -2,7 +2,9 @@ using System.Buffers;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Unicode;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Cameras.Abstractions.Video;
+using HomeBlaze.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -29,8 +31,8 @@ internal sealed class CameraStreamHandler
     /// <summary>The time that the browser has to confirm the end, which also delays a shutdown.</summary>
     public TimeSpan CloseTimeout { get; init; } = TimeSpan.FromSeconds(2);
 
-    /// <summary>Sends the video of <paramref name="subject"/> until it ends, the browser leaves or the application stops.</summary>
-    public async Task HandleAsync(HttpContext context, IInterceptorSubject? subject)
+    /// <summary>Sends the video at the requested path until it ends, the browser leaves or the application stops.</summary>
+    public async Task HandleAsync(HttpContext context)
     {
         VideoResolution? resolution = context.Request.Query["resolution"].ToString() switch
         {
@@ -47,7 +49,7 @@ internal sealed class CameraStreamHandler
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
         }
-        else if (subject is not IVideoStreamProvider provider)
+        else if (ResolveSubject(context) is not IVideoStreamProvider provider)
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
         }
@@ -57,10 +59,21 @@ internal sealed class CameraStreamHandler
         }
     }
 
-    // Browsers let any website open a WebSocket, and only this header tells which one it is.
+    // Browsers let any website open a WebSocket, and only this header tells which one it is. The raw host is read the same way
+    // as the origin, because HttpRequest.Host decodes international names and keeps a default port.
     private static bool IsSameOrigin(HttpRequest request) =>
         Uri.TryCreate(request.Headers.Origin, UriKind.Absolute, out var origin) &&
-        string.Equals(origin.Authority, request.Host.Value, StringComparison.OrdinalIgnoreCase);
+        origin.Scheme is "http" or "https" &&
+        Uri.TryCreate($"{origin.Scheme}://{request.Headers.Host}", UriKind.Absolute, out var host) &&
+        origin.Authority == host.Authority;
+
+    // Only for a request of the same origin, because it reads properties of the subjects on the path.
+    private static IInterceptorSubject? ResolveSubject(HttpContext context)
+    {
+        // Without leading slashes, so that the path does not resolve as an absolute path of its own.
+        var path = (context.Request.RouteValues["path"] as string)?.TrimStart('/') ?? string.Empty;
+        return context.RequestServices.GetRequiredService<SubjectPathResolver>().ResolveSubject(path, PathStyle.Route);
+    }
 
     private async Task StreamAsync(HttpContext context, IVideoStreamProvider provider, VideoStreamRequest request)
     {
@@ -190,7 +203,7 @@ internal sealed class CameraStreamHandler
     private static string Shorten(string reason)
     {
         Span<byte> buffer = stackalloc byte[MaximumReasonSize];
-        Utf8.FromUtf16(reason, buffer, out var length, out _);
-        return reason[..length];
+        Utf8.FromUtf16(reason, buffer, out _, out var length);
+        return Encoding.UTF8.GetString(buffer[..length]);
     }
 }

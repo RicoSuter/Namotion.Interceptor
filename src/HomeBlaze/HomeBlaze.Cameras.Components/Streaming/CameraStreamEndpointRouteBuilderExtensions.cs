@@ -1,10 +1,7 @@
-using HomeBlaze.Abstractions;
 using HomeBlaze.Cameras.Abstractions.Video;
-using HomeBlaze.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace HomeBlaze.Cameras.Components.Streaming;
 
@@ -22,7 +19,7 @@ public static class CameraStreamEndpointRouteBuilderExtensions
     /// </summary>
     /// <remarks>
     /// A request is refused with 400 when it is not for a WebSocket or has another resolution, with 403 when its
-    /// <c>Origin</c> is missing or has another authority than its <c>Host</c>, and with 404 when there is no video at the path.
+    /// <c>Origin</c> is missing or not the website of its <c>Host</c>, and with 404 when there is no video at the path.
     /// </remarks>
     /// <returns>The builder of the endpoint, for example to require authorization.</returns>
     public static IEndpointConventionBuilder MapCameraStreams(this IEndpointRouteBuilder endpoints) =>
@@ -30,11 +27,5 @@ public static class CameraStreamEndpointRouteBuilderExtensions
 
     internal static IEndpointConventionBuilder MapCameraStreams(this IEndpointRouteBuilder endpoints, CameraStreamHandler handler) =>
         // A WebSocket over HTTP/2 is a CONNECT request.
-        endpoints.MapMethods("/camera-streams/{**path}", [HttpMethods.Get, HttpMethods.Connect], context =>
-        {
-            // Without leading slashes, so that the path does not resolve as an absolute path of its own.
-            var path = (context.Request.RouteValues["path"] as string)?.TrimStart('/') ?? string.Empty;
-            var subject = context.RequestServices.GetRequiredService<SubjectPathResolver>().ResolveSubject(path, PathStyle.Route);
-            return handler.HandleAsync(context, subject);
-        });
+        endpoints.MapMethods("/camera-streams/{**path}", [HttpMethods.Get, HttpMethods.Connect], handler.HandleAsync);
 }

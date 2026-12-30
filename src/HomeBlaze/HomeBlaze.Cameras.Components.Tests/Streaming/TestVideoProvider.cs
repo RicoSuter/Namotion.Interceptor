@@ -16,6 +16,9 @@ public partial class TestVideoProvider : IVideoStreamProvider
 
     public int ViewerCount => _viewers.Count;
 
+    /// <summary>Whether every frame was taken by its viewer.</summary>
+    public bool IsEverythingRead => _viewers.Keys.All(viewer => viewer.IsEverythingRead);
+
     /// <summary>How often the video was opened.</summary>
     public int OpenCount => Volatile.Read(ref _openCount);
 
