@@ -428,7 +428,11 @@ public class RtspCameraSetupTests
     private static async Task SelectAsync(IPage page, string label, string option)
     {
         await page.GetByRole(AriaRole.Dialog).GetByLabel(label, new() { Exact = true }).ClickAsync();
-        await page.GetByRole(AriaRole.Option, new() { Name = option, Exact = true }).ClickAsync();
+        var item = page.GetByRole(AriaRole.Option, new() { Name = option, Exact = true });
+        await item.ClickAsync();
+
+        // Until the list is closed, the next field can get its old value back while it is filled.
+        await Assertions.Expect(item).ToHaveCountAsync(0);
     }
 
     private static async Task SaveAsync(ILocator editDialog)
