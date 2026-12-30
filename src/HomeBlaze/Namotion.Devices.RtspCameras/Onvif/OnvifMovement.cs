@@ -12,7 +12,6 @@ namespace Namotion.Devices.RtspCameras.Onvif;
 /// </summary>
 internal sealed class OnvifMovement
 {
-    private static readonly TimeSpan RefusedLoginDelay = TimeSpan.FromMinutes(1); // Some cameras lock a login that fails too often
     private static readonly TimeSpan ReadingTimeout = TimeSpan.FromSeconds(30);
 
     // Held from before a request until its answer, because the camera could handle a request on another connection first. It
@@ -180,7 +179,7 @@ internal sealed class OnvifMovement
     /// <summary>Asks the camera, or repeats the failure without asking when it refused the login less than a minute ago.</summary>
     private async Task<T> AskAsync<T>(Func<Task<T>> askAsync)
     {
-        if (_refusedLogin is var (failure, refusedAt) && _timeProvider.GetElapsedTime(refusedAt) < RefusedLoginDelay)
+        if (_refusedLogin is var (failure, refusedAt) && _timeProvider.GetElapsedTime(refusedAt) < RetryDelays.RefusedLogin)
         {
             throw new CameraException(failure.Message, failure);
         }
