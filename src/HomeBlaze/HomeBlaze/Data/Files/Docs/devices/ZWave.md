@@ -348,7 +348,7 @@ These features are not supported yet and may follow later:
 - **S0 and S2 encryption**, see [Supported Devices](#supported-devices).
 - **No signal strength and only the stored route** on sticks without transmit reports, such as the Aeotec Z-Stick Gen5, see [Link Diagnostics](#link-diagnostics).
 - **Link values can be stale** between reads, as there is no timer, see [Link Diagnostics](#link-diagnostics).
-- **The counts of link diagnostics start at 0** when HomeBlaze restarts, when a device is hidden and shown again, when the stick of another network was connected in between, and when `ReadLinkDiagnostics` is turned off and on again.
+- **The counts of link diagnostics are not saved,** see [Link Diagnostics](#link-diagnostics).
 - **Values of other command classes are read only.** Setting them needs typed support.
 - **Labels of these values** come from the Z-Wave definitions and can read technically, such as `Local Protection State`.
 
