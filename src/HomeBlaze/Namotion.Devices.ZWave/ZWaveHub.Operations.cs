@@ -167,18 +167,7 @@ public partial class ZWaveHub : IPairingController
     }
 
     // Follows the connection, not the configured flag, which a change applies only at the reconnect.
-    private bool HasLink()
-    {
-        foreach (var device in Devices.Values)
-        {
-            if (device.Link is not null)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private bool HasLink() => Devices.Values.Any(static device => device.Link is not null);
 
     private void OnNetworkManagementStateChanged(object? sender, EventArgs eventArgs) => Operations.RefreshState();
 }

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 
@@ -5,14 +6,12 @@ namespace Namotion.ZWave.Diagnostics;
 
 /// <summary>
 /// The transmit report of a SendData callback: how the transmission traveled. Holds no heap objects; the repeaters
-/// are fixed fields, and <see cref="ToRoute"/> allocates only when the route changed.
+/// are packed into one field, and <see cref="ToRoute"/> allocates only when the route changed.
 /// </summary>
 internal readonly struct TransmitReport
 {
-    private readonly byte _repeater0;
-    private readonly byte _repeater1;
-    private readonly byte _repeater2;
-    private readonly byte _repeater3;
+    // The four repeater bytes of the report, the first one in the lowest byte.
+    private readonly uint _repeaters;
 
     // The number of repeaters, 0 to 4.
     private readonly byte _repeaterCount;
@@ -29,10 +28,7 @@ internal readonly struct TransmitReport
         AckRssi = isAcknowledged ? LinkDiagnosticsFrames.ParseRssi(report[3]) : null;
         Speed = ReadSpeed(report[15]);
         FailedHop = ReadFailedHop(report);
-        _repeater0 = report[11];
-        _repeater1 = report[12];
-        _repeater2 = report[13];
-        _repeater3 = report[14];
+        _repeaters = BinaryPrimitives.ReadUInt32LittleEndian(report[11..]);
     }
 
     /// <summary>The shortest report that is read: everything up to the routing attempts.</summary>
@@ -88,11 +84,5 @@ internal readonly struct TransmitReport
         return true;
     }
 
-    private byte GetRepeater(int index) => index switch
-    {
-        0 => _repeater0,
-        1 => _repeater1,
-        2 => _repeater2,
-        _ => _repeater3
-    };
+    private byte GetRepeater(int index) => (byte)(_repeaters >> (index * 8));
 }

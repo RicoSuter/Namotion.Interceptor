@@ -25,7 +25,6 @@ internal sealed class NodeSendQueue
     private readonly ZWaveNode _node;
     private readonly ILogger _logger;
     private readonly CancellationToken _stopping;
-    private readonly bool _readsRouteAfterFailure;
     private readonly Channel<PendingRequest> _requests = Channel.CreateUnbounded<PendingRequest>(new UnboundedChannelOptions { SingleReader = true });
     private volatile Task _pump = Task.CompletedTask;
 
@@ -50,7 +49,6 @@ internal sealed class NodeSendQueue
         _node = node;
         _logger = network.Logger;
         _stopping = network.Stopping;
-        _readsRouteAfterFailure = network.Controller.LinkDiagnostics is not null && !network.Info.HasTransmitReports;
         if (node.Status != ZWaveNodeStatus.Asleep)
         {
             _wakeUp.SetResult();
@@ -354,7 +352,8 @@ internal sealed class NodeSendQueue
     // Before the request completes, so that a caller who awaited it finds the read requested.
     private void RequestRouteAfterFailure(PendingRequest request)
     {
-        if (_readsRouteAfterFailure && request.HasCountedTransmitFailure)
+        // A failure is counted only when the node has link statistics, so the reader exists.
+        if (request.HasCountedTransmitFailure && !_network.Info.HasTransmitReports)
         {
             _network.Controller.LinkDiagnostics!.RequestRoute(_node);
         }

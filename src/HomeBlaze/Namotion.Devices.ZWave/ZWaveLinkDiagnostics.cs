@@ -147,7 +147,7 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
     internal partial ZWaveRssi? Rssi { get; set; }
 
     // The last working and the first failed node of the failed hop; tracked, so that the derived text changes.
-    internal partial (int LastWorking, int FirstFailed)? FailedHopNodeIds { get; set; }
+    internal partial (byte LastWorking, byte FirstFailed)? FailedHopNodeIds { get; set; }
 
     /// <summary>
     /// Binds to the statistics of a new connection, whose counts start at 0: the last counts of the previous connection are
@@ -192,7 +192,7 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
         if (_hasRoute)
         {
             ApplyRoute(statistics.Route);
-            FailedHopNodeIds = statistics.LastFailedHop is var (lastWorking, firstFailed) ? (lastWorking, firstFailed) : null;
+            FailedHopNodeIds = statistics.LastFailedHop;
         }
         if (statistics.Neighbors is { } neighbors && !ContentEquals(NeighborNodeIds, neighbors))
         {
@@ -242,7 +242,7 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
             return current is null && nodeIds is null;
         }
 
-        if (current.Length != (value.IsDefault ? 0 : value.Length))
+        if (current.Length != value.Length)
         {
             return false;
         }
@@ -258,13 +258,5 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
         return true;
     }
 
-    private static int[] ToNodeIds(ImmutableArray<byte> nodeIds)
-    {
-        if (nodeIds.IsDefaultOrEmpty)
-        {
-            return [];
-        }
-
-        return [.. nodeIds];
-    }
+    private static int[] ToNodeIds(ImmutableArray<byte> nodeIds) => [.. nodeIds];
 }
