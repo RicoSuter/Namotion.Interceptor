@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
@@ -5,7 +6,8 @@ using HomeBlaze.Storage.Pages;
 using HomeBlaze.Storage.Tests.RecreateOnChange;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Tracking.Lifecycle;
+using Namotion.Interceptor.Interceptors;
+using Namotion.Interceptor.Testing;
 using static HomeBlaze.Storage.Tests.Pages.TestTypeNames;
 
 namespace HomeBlaze.Storage.Tests.Pages;
@@ -46,6 +48,33 @@ public class MarkdownUnchangedBlockTests
         Assert.Same(inner, page.GetBlockSubject(4));
         Assert.Same(first, scope.TryGetNamedSubject("first"));
         Assert.Same(inner, scope.TryGetNamedSubject("inner"));
+    }
+
+    [Fact]
+    public async Task WhenABlockAndTheOneInsideItAreKeptByAReload_ThenTheTextOfTheEarlierVersionIsCollected()
+    {
+        // Arrange
+        var fixture = await MarkdownPageFixture.CreateAsync();
+        var kept = $":: {BoardType} Columns=2\n::: Tile Position=1\n:::\n::\n\n";
+        var page = await fixture.AddPageAsync("page.md", $"{kept}First version\n");
+        var board = Assert.IsType<TestBoard>(page.GetBlockSubject(0));
+        var tile = Assert.Single(board.Tiles);
+        var earlierText = GetContentReference(page);
+
+        // Act
+        await fixture.UpdatePageAsync(page, $"{kept}Second version\n");
+
+        // Assert
+        Assert.Same(board, page.GetBlockSubject(0));
+        Assert.Same(tile, Assert.Single(board.Tiles));
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+        {
+            GC.Collect();
+            return !earlierText.IsAlive;
+        });
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static WeakReference GetContentReference(MarkdownFile page) => new(page.Content);
     }
 
     [Fact]
@@ -398,8 +427,8 @@ public class MarkdownUnchangedBlockTests
         var fixture = await MarkdownPageFixture.CreateAsync();
         var block = $":: {BoardType}#board\n::: Tile\n:::: {Namespace}.TestRow#inner\nB [n]\n::::\n:::\n::\n";
         var page = await fixture.AddPageAsync("page.md", block);
-        var handler = new FailingHandler();
-        fixture.Services.GetRequiredService<IInterceptorSubjectContext>().AddService<ILifecycleHandler>(handler);
+        var handler = new FailingContentWrite();
+        fixture.Services.GetRequiredService<IInterceptorSubjectContext>().AddService<IWriteInterceptor>(handler);
         handler.FailsFor = "https://example.com";
         await fixture.UpdatePageAsync(page, block + "\n[n]: https://example.com\n");
         Assert.Single(PageErrorBoxes.FindMessages(page));
@@ -458,33 +487,38 @@ public class MarkdownUnchangedBlockTests
     }
 
     // What the subject shows, in the order of the page, with the lines of each text that can be edited or shown in the source.
-    private static string GetText(IInterceptorSubject? subject, MarkdownFile? page = null)
+    private static string GetText(object? item, MarkdownFile? page = null)
     {
-        page ??= subject as MarkdownFile;
-        return subject switch
+        page ??= item as MarkdownFile;
+        return item switch
         {
             null => string.Empty,
             HtmlSegment html => $"{(page is null ? null : page.GetTextBlockLines(html))}{html.Html}",
             RenderExpression expression => $"{{{expression.Text}}}",
-            MarkdownFile file => string.Concat(file.Children.Values.Select(child => GetText(child, page))),
-            MarkdownFragment fragment => string.Concat(fragment.Children.Values.Select(child => GetText(child, page))),
+            MarkdownFile file => string.Concat(file.Children.Items.Select(child => GetText(child, page))),
+            MarkdownFragment fragment => string.Concat(fragment.Children.Items.Select(child => GetText(child, page))),
             TestPanel panel => string.Concat(
                 new[] { panel.Content, panel.Footer }.Concat(panel.Rows).Concat(panel.Items).Select(child => $"[{GetText(child, page)}]")),
             TestRow row => GetText(row.Content, page),
-            _ => subject.GetType().Name
+            _ => item.GetType().Name
         };
     }
 
-    private sealed class FailingHandler : ILifecycleHandler
+    // Fails for the content of a slot, when it is assigned to its fragment and when the fragment is assigned to the slot.
+    private sealed class FailingContentWrite : IWriteInterceptor
     {
         public string? FailsFor { get; set; }
 
-        public void HandleLifecycleChange(SubjectLifecycleChange change)
+        public void WriteProperty<TProperty>(ref PropertyWriteContext<TProperty> context, WriteInterceptionDelegate<TProperty> next)
         {
-            if (change.IsContextAttach && FailsFor is { } text && change.Subject is HtmlSegment html && html.Html.Contains(text))
+            var content = context.NewValue is MarkdownFragment fragment ? fragment.Children : context.NewValue as MarkdownContent;
+            if (FailsFor is { } text && content is not null && context.Property.Subject is not MarkdownFile &&
+                MarkdownPageFixture.Html(content).Contains(text))
             {
                 throw new InvalidOperationException("Fails.");
             }
+
+            next(ref context);
         }
     }
 }
