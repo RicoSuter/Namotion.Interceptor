@@ -30,7 +30,7 @@ The Discover page of the create dialog finds cameras that support ONVIF, a stand
 
 The query reaches only the network the HomeBlaze host is in. A camera in another network, or HomeBlaze in a container on a bridge network, does not see it. Enter the values by hand then.
 
-**Read addresses** asks the camera over ONVIF for its streams. It takes the H.264 stream with the largest picture as the stream address and the smallest other one of the same lens as the low resolution stream address. It saves nothing, and when it fails, the entered values stay as they are. The password is only sent as a digest, never in readable form, and only the entered or discovered address is contacted, whatever addresses the camera names.
+**Read addresses** asks the camera over ONVIF for its streams. It takes the H.264 stream with the largest picture as the stream address and the smallest other one of the same lens as the low resolution stream address. It saves nothing, and when it fails, the entered values stay as they are. The password is only sent as a digest, never in readable form, and only the entered or discovered address is contacted, whatever addresses the camera names. Some cameras put the login into the stream address they return, which is then stored and shown in readable form.
 
 It also works for a camera that was not discovered: enter `rtsp://` and the IP address of the camera as the stream address, and its **ONVIF port**. The port is 2020 for Tapo and often 80 or 8000 for other brands.
 
@@ -137,14 +137,14 @@ Messages name only the IP address and port of the camera, never the rest of the 
 
 | Message | Cause and fix |
 |---|---|
-| "... did not answer." | The IP address or port is wrong, the camera is off, or RTSP is not turned on. For **Read addresses**, ONVIF is not turned on or its port is wrong. |
+| "... did not answer." | The IP address or port is wrong, the camera is off, or RTSP is not turned on. For **Read addresses**, ONVIF is not turned on or its port is wrong, or another port of the camera, which the camera names itself, does not answer. |
 | "... stopped sending video." | The camera restarted, was turned off or lost its connection to the network. HomeBlaze connects again as long as somebody watches. |
 | "... refused the login." | The username or password is wrong or missing. Many cameras use a separate account for RTSP, not the login of the app. |
 | "... offers only basic authentication. ..." | To allow it, set **Authentication** of the camera in HomeBlaze to **Basic**. The password is then sent in readable form, see [Authentication](#authentication). |
 | "... answered with error 404." | The path of the address, the part after the port, is wrong. For **Read addresses**, the port is not the one of ONVIF. |
-| "... answered with error ...", with another number, after **Read addresses** | The camera cannot answer the question. Numbers from 300 to 399 mean that it redirects, often to https, which is not supported: allow http for ONVIF on the camera. Otherwise enter the addresses by hand. |
-| "... offers more than 64 streams." | **Read addresses** does not support such a device, usually a recorder. Enter the addresses by hand. |
+| "... answered with error ...", with another number, after **Read addresses** | The camera cannot answer the question. Numbers from 300 to 399 mean that it redirects, often to https, which is not supported: allow http for ONVIF on the camera. An offline channel of a recorder also ends the reading. In both cases, enter the addresses by hand. |
+| "... sent data that cannot be read." | For **Read addresses**, the port is not the one of ONVIF, for example the one of RTSP. |
 | "... offers its video only in H.265. ...", "... names no stream in H.264." | **Read addresses** found no stream that HomeBlaze can use. See [Video Format](#video-format). |
-| "... sent an address that cannot be used." | The camera answered **Read addresses** with an address that is not an RTSP address. Enter the addresses by hand. |
+| "... sent an address that cannot be used." | The camera answered **Read addresses** with an address that is not an RTSP address, or with one over https: allow http for ONVIF on the camera then. Otherwise enter the addresses by hand. |
 | "... sends H.265. Only H.264 is supported: ..." | See [Video Format](#video-format). |
 | "... sent no complete picture within 15 seconds." | The connection is slow, or the camera sends full pictures too rarely. Set the interval of key frames (also called I-frames) of the camera to a few seconds, or use the low resolution stream. |

@@ -56,7 +56,7 @@
             <MudNumericField @bind-Value="_onvifPort"
                              @bind-Value:after="OnFieldChanged"
                              Label="ONVIF port (optional)"
-                             HelperText="Lets HomeBlaze read the stream addresses. Tapo: 2020"
+                             HelperText="@(_discovered is null ? "Reads the stream addresses. Needs at least rtsp:// and the IP address below. Tapo: 2020" : "Lets HomeBlaze read the stream addresses. Tapo: 2020")"
                              Min="1"
                              Max="65535"
                              HideSpinButtons="true"

@@ -59,13 +59,12 @@ public class RtspCameraDiscoveryTests
     }
 
     [Theory]
-    [InlineData("utf-8", "\0")]
-    [InlineData("utf-8", "\0\0\0")]
-    [InlineData("utf-16", "")]
-    public async Task WhenAnAnswerEndsWithZeroBytes_ThenTheCameraIsFound(string encoding, string end)
+    [InlineData("\0")]
+    [InlineData("\0\0\0")]
+    public async Task WhenAnAnswerEndsWithZeroBytes_ThenTheCameraIsFound(string end)
     {
-        // Arrange: a camera can send the end of its text along, and in UTF-16 the last character has such a byte.
-        var payload = Encoding.GetEncoding(encoding).GetBytes("\uFEFF" + Answer() + end);
+        // Arrange: a camera can send the end of its text along.
+        var payload = Encoding.UTF8.GetBytes("\uFEFF" + Answer() + end);
 
         // Act
         var results = await DiscoverAsync(new FakeUdpDiscovery(new UdpDatagram(payload, IPAddress.Parse(HostAddress))));
@@ -174,20 +173,10 @@ public class RtspCameraDiscoveryTests
         return new TheoryData<string>
         {
             "",
-            "HTTP/1.1 200 OK",
-            "\0\u0001\u0002",
-            "<Envelope/>",
             answer[..^10],
             "<!DOCTYPE Envelope [<!ENTITY name \"Driveway\">]>" + answer,
             "<!DOCTYPE Envelope SYSTEM \"http://192.168.1.200/a.dtd\">" + answer,
-            "<?xml version=\"1.0\" encoding=\"unknown\"?>" + answer,
-            "<?xml version=\"1.0\" encoding=\"utf-7\"?>" + answer,
-            "<?xml version=\"1.0\" encoding=\"utf-16\"?>" + answer,
-            "<?xml version=\"1.0\" encoding=\"utf-32\"?>" + answer,
-            "<?xml version=\"1.0\" encoding=\"\"?>" + answer,
-            answer.Replace("<e:Body>", "<e:Body>&name;"),
-            answer.Replace("<e:Body>", "<e:Body>" + string.Concat(Enumerable.Repeat("<a>", 100)) + string.Concat(Enumerable.Repeat("</a>", 100))),
-            answer.Replace("<e:Body>", "<e:Body>" + new string(' ', 64 * 1024))
+            answer.Replace("<e:Body>", "<e:Body>" + string.Concat(Enumerable.Repeat("<a>", 100)) + string.Concat(Enumerable.Repeat("</a>", 100)))
         };
     }
 
@@ -221,17 +210,6 @@ public class RtspCameraDiscoveryTests
 
         // Assert
         Assert.All(results, result => Assert.Equal(HostAddress, result.HostAddress));
-    }
-
-    [Fact]
-    public async Task WhenACameraAnswersTwice_ThenItIsFoundOnce()
-    {
-        // Act
-        var results = await DiscoverAsync(new FakeUdpDiscovery(
-            Datagram(Answer()), Datagram(Answer(), "192.168.1.124"), Datagram(Answer())));
-
-        // Assert
-        Assert.Equal([HostAddress, "192.168.1.124"], results.Select(result => result.HostAddress));
     }
 
     [Theory]

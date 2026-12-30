@@ -157,6 +157,7 @@ public class OnvifClientTests
         { "Unauthorized", "refused the login." },
         { "FaultWithSuccess", "refused the login." },
         { "OldFault", "refused the login." },
+        { "SpacedFault", "refused the login." },
         { "DeepFault", "answered with error 400." },
         { "OtherFault", "answered with error 400." },
         { "OtherFaultWithSuccess", Unreadable },
@@ -182,6 +183,7 @@ public class OnvifClientTests
             "Unauthorized" => new TestOnvifServer.Answer(HttpStatusCode.Unauthorized, []),
             "FaultWithSuccess" => TestOnvifServer.CreateFault("NotAuthorized", HttpStatusCode.OK),
             "OldFault" => TestOnvifServer.CreateAnswer("<e:Fault><faultcode>ter:NotAuthorized</faultcode></e:Fault>", HttpStatusCode.InternalServerError),
+            "SpacedFault" => TestOnvifServer.CreateAnswer("<e:Fault><e:Value>\n ter:NotAuthorized\n </e:Value></e:Fault>", HttpStatusCode.BadRequest),
             "DeepFault" => TestOnvifServer.CreateAnswer($"<e:Fault><e:Value>{Nest("ter:NotAuthorized")}</e:Value></e:Fault>", HttpStatusCode.BadRequest),
             "OtherFault" => TestOnvifServer.CreateFault(Username),
             "OtherFaultWithSuccess" => TestOnvifServer.CreateFault("ActionNotSupported", HttpStatusCode.OK),
@@ -359,23 +361,6 @@ public class OnvifClientTests
             var failure = await Assert.ThrowsAsync<CameraException>(() => reading);
             Assert.Equal(GetMessage(server, "sent an address that cannot be used."), failure.Message);
         }
-    }
-
-    [Fact]
-    public async Task WhenTheCameraHasTooManyProfiles_ThenTheirAddressesAreNotAsked()
-    {
-        // Arrange
-        await using var server = new TestOnvifServer
-        {
-            Profiles = [.. Enumerable.Range(0, 65).Select(index => new TestOnvifServer.Profile($"profile{index}", "H264", 640, 360, "rtsp://127.0.0.2/live"))]
-        };
-
-        // Act
-        var failure = await GetFailureAsync(server, null, null);
-
-        // Assert
-        Assert.Equal(GetMessage(server, "offers more than 64 streams."), failure.Message);
-        Assert.DoesNotContain(server.ReceivedRequests, request => request.Action == "GetStreamUri");
     }
 
     private static TestOnvifServer CreateServer(Func<string, TestOnvifServer.Answer?>? answerInstead = null) =>

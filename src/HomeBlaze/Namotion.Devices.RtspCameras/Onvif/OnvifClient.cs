@@ -18,7 +18,6 @@ internal sealed class OnvifClient(HttpClient httpClient, Uri deviceAddress, stri
 {
     private const string Unreadable = "sent data that cannot be read.";
     private const int MaximumAnswerBytes = 256 * 1024;
-    private const int MaximumStreams = 64;
 
     private const int MaximumYear = 2100; // A clock that was never set is in the past
 
@@ -55,11 +54,6 @@ internal sealed class OnvifClient(HttpClient httpClient, Uri deviceAddress, stri
         var answer = await SendAsync(
             mediaAddress, XElement.Parse("""<GetProfiles xmlns="http://www.onvif.org/ver10/media/wsdl"/>"""), cancellationToken).ConfigureAwait(false);
         var profiles = answer.Elements().Where(element => element.Name.LocalName == "Profiles").Select(ReadProfile).ToArray();
-        if (profiles.Count(profile => profile.IsH264) > MaximumStreams)
-        {
-            throw CreateException($"offers more than {MaximumStreams} streams.");
-        }
-
         for (var index = 0; index < profiles.Length; index++)
         {
             if (profiles[index].IsH264)

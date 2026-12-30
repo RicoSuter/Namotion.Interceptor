@@ -17,7 +17,6 @@ internal sealed record OnvifDiscoveryMessage(string? Name, string? Model, int Po
 {
     private const int DefaultPort = 80;
     private const int MaximumTextLength = 64;
-    private const int MaximumBytes = 64 * 1024;
     private const string NameScope = "onvif://www.onvif.org/name/";
     private const string ModelScope = "onvif://www.onvif.org/hardware/";
 
@@ -40,13 +39,11 @@ internal sealed record OnvifDiscoveryMessage(string? Name, string? Model, int Po
     /// <param name="hostAddress">The address the answer came from.</param>
     /// <returns>The camera, or null when the answer is of another device, damaged, or beyond the limits.</returns>
     public static OnvifDiscoveryMessage? TryParse(byte[] payload, string hostAddress) =>
-        payload.Length > MaximumBytes
-            ? null
-            : OnvifMessage.ReadBody(payload)?.Elements()
-                .Where(element => element.Name.LocalName == "ProbeMatch")
-                .Select(match => Create(
-                    OnvifMessage.Find(match, "Types")?.Value, OnvifMessage.Find(match, "Scopes")?.Value, OnvifMessage.Find(match, "XAddrs")?.Value, hostAddress))
-                .FirstOrDefault(message => message is not null);
+        OnvifMessage.ReadBody(payload)?.Elements()
+            .Where(element => element.Name.LocalName == "ProbeMatch")
+            .Select(match => Create(
+                OnvifMessage.Find(match, "Types")?.Value, OnvifMessage.Find(match, "Scopes")?.Value, OnvifMessage.Find(match, "XAddrs")?.Value, hostAddress))
+            .FirstOrDefault(message => message is not null);
 
     private static OnvifDiscoveryMessage? Create(string? types, string? scopes, string? addresses, string hostAddress) =>
         SplitList(types).Any(type => type[(type.IndexOf(':') + 1)..] == "NetworkVideoTransmitter")

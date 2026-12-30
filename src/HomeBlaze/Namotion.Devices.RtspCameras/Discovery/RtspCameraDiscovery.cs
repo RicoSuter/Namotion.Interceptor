@@ -19,12 +19,11 @@ public sealed class RtspCameraDiscovery(IUdpDiscovery udpDiscovery) : SubjectDis
     protected override async IAsyncEnumerable<RtspCameraDiscoveryResult> DiscoverAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var foundHostAddresses = new HashSet<string>();
         await foreach (var datagram in udpDiscovery.MulticastAsync(
             DiscoveryGroup, DiscoveryPort, OnvifDiscoveryMessage.CreateProbe(), ListeningWindow, cancellationToken))
         {
             var hostAddress = datagram.SenderAddress.ToString();
-            if (OnvifDiscoveryMessage.TryParse(datagram.Payload.ToArray(), hostAddress) is { } message && foundHostAddresses.Add(hostAddress))
+            if (OnvifDiscoveryMessage.TryParse(datagram.Payload.ToArray(), hostAddress) is { } message)
             {
                 yield return new RtspCameraDiscoveryResult(hostAddress, message.Port, message.Name, message.Model);
             }

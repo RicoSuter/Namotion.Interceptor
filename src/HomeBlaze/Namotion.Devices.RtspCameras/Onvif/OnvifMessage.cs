@@ -40,8 +40,7 @@ internal static class OnvifMessage
     {
         try
         {
-            // In UTF-16, the last character can have a zero byte of its own.
-            var length = message is [0xFF, 0xFE, ..] or [_, 0, ..] ? message.Length : message.AsSpan().TrimEnd((byte)0).Length;
+            var length = message.AsSpan().TrimEnd((byte)0).Length;
 
             // Before the tree is built, because XElement.Value needs stack for each level, which would end the process.
             using var depthReader = XmlReader.Create(new MemoryStream(message, 0, length), ReaderSettings);
@@ -65,7 +64,7 @@ internal static class OnvifMessage
     /// <summary>Whether the body says that the login was refused, also in the form of SOAP 1.1.</summary>
     public static bool IsLoginFault(XElement? body) =>
         body?.Name.LocalName == "Fault" &&
-        body.Descendants().Any(element => element.Name.LocalName is "Value" or "faultcode" && element.Value.Split(':')[^1] is "NotAuthorized" or "FailedAuthentication");
+        body.Descendants().Any(element => element.Name.LocalName is "Value" or "faultcode" && element.Value.Trim().Split(':')[^1] is "NotAuthorized" or "FailedAuthentication");
 
     /// <summary>Follows the names from an element to its first descendant with that path, or null.</summary>
     public static XElement? Find(XElement? element, params ReadOnlySpan<string> path)
