@@ -304,6 +304,28 @@ public class RtspCameraTests
     }
 
     [Fact]
+    public async Task WhenListenerOfTheStatusStopsTheCamera_ThenNoMessageStays()
+    {
+        // Arrange
+        await using var server = new TestRtspServer { Username = "viewer", Password = "secret" };
+        var camera = await StartAsync(server, camera => camera.Password = "wrong");
+        camera.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(RtspCamera.Status) && camera.Status == ServiceStatus.Unavailable)
+            {
+                camera.StopAsync(CancellationToken.None);
+            }
+        };
+
+        // Act
+        await Record.ExceptionAsync(() => CaptureAsync(camera));
+        await camera.ApplyConfigurationAsync(CancellationToken.None); // Waits for the lock, which the capture may still have
+
+        // Assert
+        Assert.Equal((ServiceStatus.Stopped, null), (camera.Status, camera.StatusMessage));
+    }
+
+    [Fact]
     public async Task WhenPictureOfAnOlderCaptureIsLate_ThenItKeepsTheStatusOfTheNewerOne()
     {
         // Arrange, with the decoder held between the two pictures of the older capture

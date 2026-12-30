@@ -209,8 +209,13 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
     // Called inside the lock.
     private void SetStatus(ServiceStatus status, string? message)
     {
-        StatusMessage = message;
         Status = status;
+
+        // A listener of the status can have stopped the camera, which then has no message.
+        if (Status == status)
+        {
+            StatusMessage = message;
+        }
     }
 
     private async Task<Image?> CaptureAsync(ImageRequest request, CancellationToken cancellationToken)
@@ -287,7 +292,11 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
             // Later callers get a new image, also when another size of this one is still being made. Before the first write of
             // the state, because a listener can throw.
             var isFirst = _capture == capture;
-            _capture = isFirst ? null : _capture;
+            if (isFirst)
+            {
+                _capture = null;
+            }
+
             LatestImage = image ?? LatestImage;
 
             // Only the first picture of a capture decides about the status. A newer capture may already have done so when
