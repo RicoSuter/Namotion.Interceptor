@@ -89,7 +89,7 @@
                 {
                     @if (!Device.ReadLinkDiagnostics_IsEnabled)
                     {
-                        <MudText Typo="Typo.caption" Class="d-block mb-2 mud-text-secondary">The stick is not connected; these are the last known values.</MudText>
+                        <MudText Typo="Typo.caption" Class="d-block mb-2 mud-text-secondary">These are the last known values: the stick is not connected, or the device is no longer part of the hub.</MudText>
                     }
                     <MudText Typo="Typo.subtitle2">Route</MudText>
                     <MudText Typo="Typo.body2">@(link.Route ?? "-")</MudText>

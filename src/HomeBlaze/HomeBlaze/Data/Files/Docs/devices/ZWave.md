@@ -105,7 +105,7 @@ The hub widget shows the connection, the counts and the warnings.
 | Stop Pairing | Stops waiting, also when **Start Pairing** is about to start again. A device that was already found is still finished |
 | Start Removing Device | Asks for confirmation, then waits 60 seconds for a device to remove, see [Removing a Device](#removing-a-device) |
 | Stop Removing Device | Stops waiting. A device that was already found is still finished |
-| Read Link Diagnostics | Reads the route and the neighbors of every device from the stick's memory, one device after another, see [Link Diagnostics](#link-diagnostics). A stick that provides neither routes nor neighbors reads nothing. Available while the stick is connected and a device has a link, which follows the connection: a changed `ReadLinkDiagnostics` applies at the reconnect |
+| Read Link Diagnostics | Reads the route and the neighbors of every device from the stick's memory, one device after another, see [Link Diagnostics](#link-diagnostics). The result is false when the stick provides neither routes nor neighbors. Available while the stick is connected and a device has a link, which follows the connection: a changed `ReadLinkDiagnostics` applies at the reconnect |
 
 ## Adding and Removing Devices
 
@@ -210,7 +210,7 @@ A request to a sleeping device waits for its next wake-up, at most 10 minutes, a
 
 ### Link Diagnostics
 
-While the hub option `ReadLinkDiagnostics` is on, each device has a `Link` subject that shows how well the stick reaches the device. It is null when the option is off. Values that are not known show as null in the subject browser and as "-" in the edit dialog.
+While the hub option `ReadLinkDiagnostics` is on, each device has a `Link` subject that shows how well the stick reaches the device. It is null when the option is off. Values that are not known are listed under "No value" in the subject browser and show as "-" in the edit dialog.
 
 | Property | Description |
 |----------|-------------|
@@ -220,7 +220,7 @@ While the hub option `ReadLinkDiagnostics` is on, each device has a `Link` subje
 | `Neighbors`, `NeighborNodeIds` | The nodes that the device reaches directly by name, or "None", as the stick recorded them when the device was added or at the last network rebuild by another tool; they do not follow a move |
 | `LastReadTime` | When the route or the neighbors were last read |
 | `TransmitCount`, `TransmitFailureCount` | The acknowledged transmission attempts, and the attempts that failed. A command that was acknowledged at the third attempt counts 2 failures and 1 transmission |
-| `CommandFailureCount` | The commands and pings that failed after all attempts; answers to the device's Supervision requests and the message that sends a device back to sleep are not counted here |
+| `CommandFailureCount` | The commands and pings that failed after all attempts; a command that the stick did not accept or did not report back on is not counted, nor are answers to the device's Supervision requests and the message that sends a device back to sleep |
 | `ResponseTimeoutCount` | The acknowledged Get requests that got no report in time. A Get that is never acknowledged counts as transmit failures and a command failure instead |
 | `ReceivedCount`, `ReceiveErrorCount` | The commands that were received from the device, and those received with an error |
 | `LastTransmitStatus`, `LastTransmitStatusText` | The result of the last transmission, and as text, such as "Acknowledged" or "No acknowledgment" |
@@ -228,7 +228,7 @@ While the hub option `ReadLinkDiagnostics` is on, each device has a `Link` subje
 
 The device widget shows the route, **Failed transmissions** as "failed of all attempts", such as "2 of 40", once there are some, and the signal strength when known. The **Link** tab of the device's edit dialog shows every value.
 
-**When the values are read.** The route and the neighbors are read from the stick's memory, never from the device, so nothing is sent over the radio and a sleeping device is not woken up. They are read when the hub connects, for a device that is added while the hub is connected, after a command that needed more than one attempt or failed (unless the stick's transmit report of the failed attempt gave the route), and by the **Read Link Diagnostics** operations of the hub and the device. There is no timer, so the values can be stale between reads. After moving a device, first send it a command, for example with **Refresh**, so that the stick finds and stores its new route, then run **Read Link Diagnostics**. The neighbors stay as the stick recorded them when the device was added or at the last network rebuild by another tool. On sticks with transmit reports, the route also changes with each transmission, while `LastReadTime` only moves when the stick's memory is read.
+**When the values are read.** The route and the neighbors are read from the stick's memory, never from the device, so nothing is sent over the radio and a sleeping device is not woken up. They are read when the hub connects, for a device that is added while the hub is connected, after a command with a failed attempt that was counted as a transmit failure (unless the stick's transmit report of that attempt gave the route), and by the **Read Link Diagnostics** operations of the hub and the device. A missed acknowledgment of a device that is presumed asleep is not counted and reads nothing, and neither does a command that the stick did not accept or did not report back on. There is no timer, so the values can be stale between reads. After moving a device, first send it a command, for example with **Refresh**, so that the stick finds and stores its new route, then run **Read Link Diagnostics**. The neighbors stay as the stick recorded them when the device was added or at the last network rebuild by another tool. On sticks with transmit reports, the route also changes with each transmission, while `LastReadTime` only moves when the stick's memory is read.
 
 **The counts** are totals since HomeBlaze started, only while link diagnostics are read. They are kept when the stick reconnects, but not saved, so they start at 0 after a restart. They also start at 0 when a device is hidden and shown again, when the stick of another network was connected in between, and when `ReadLinkDiagnostics` is turned off and on again. For commands and pings, a missed acknowledgment of a device that can sleep is not counted when the device is presumed asleep, that is, any missed acknowledgment it did not follow with a frame. Wake Up No More Information, the message that sends the device back to sleep, is the exception: its missed acknowledgment counts as a transmit failure. The answer to a Supervision request of the device has no such rule: its missed acknowledgment is not counted only when the device is already marked asleep. The history records the four failure counts (transmit failures, command failures, response timeouts and receive errors) and the route; the other values are not recorded.
 
@@ -347,7 +347,7 @@ These features are not supported yet and may follow later:
 - **Rebuilding routes** (healing the network), for example after devices were moved. The hub sends its commands with automatic routing, so the stick tries other routes when it cannot reach a device on the known one.
 - **S0 and S2 encryption**, see [Supported Devices](#supported-devices).
 - **Link diagnostics:** no signal strength and only the stored route on sticks without transmit reports, values can be stale between reads, and counts are not saved, see [Link Diagnostics](#link-diagnostics).
-- **Failure counts of battery devices:** a failure while such a device is awake is taken as the device going to sleep, so its failure counts mostly show Wake Up No More Information. Use `ResponseTimeoutCount` and the route for it, see [Link Diagnostics](#link-diagnostics).
+- **Failure counts of battery devices:** a missed acknowledgment while such a device is awake is taken as the device going to sleep, so its failure counts mostly show Wake Up No More Information. Use `ResponseTimeoutCount` and the route for it, see [Link Diagnostics](#link-diagnostics).
 - **Values of other command classes are read only.** Setting them needs typed support.
 - **Labels of these values** come from the Z-Wave definitions and can read technically, such as `Local Protection State`.
 
