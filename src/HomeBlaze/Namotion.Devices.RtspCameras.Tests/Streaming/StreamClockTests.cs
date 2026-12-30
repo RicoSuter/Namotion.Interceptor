@@ -49,6 +49,20 @@ public class StreamClockTests
     }
 
     [Fact]
+    public void WhenClockRunsForYears_ThenTimeStillIncreasesByWhatHasPassed()
+    {
+        // Arrange
+        var before = _clock.GetTime(0);
+        _timeProvider.Advance(TimeSpan.FromDays(10 * 365));
+
+        // Act
+        var after = _clock.GetTime(100 * Second);
+
+        // Assert
+        Assert.Equal(10 * 365, (after - before).TotalDays, precision: 3);
+    }
+
+    [Fact]
     public void WhenTimestampRepeatsOrGoesBack_ThenTimeStillIncreasesAndDoesNotDrift()
     {
         // Act

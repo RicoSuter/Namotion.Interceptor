@@ -14,7 +14,8 @@ namespace Namotion.Devices.RtspCameras.Streaming;
 /// also the lock of their queues. No code from outside runs inside the lock: it is never held during an await, and what it
 /// wakes there continues on another thread. <paramref name="onChanged"/> is called by the loop, outside the lock and one
 /// call after the other: with true when a connection delivers its first picture, and with false when it has ended or could
-/// not be opened, then with the failure if there is one.
+/// not be opened, then with the failure if there is one. It is not called for a connection that ends because of
+/// <paramref name="stopping"/>.
 /// </remarks>
 /// <param name="options">The camera, for the messages.</param>
 /// <param name="open">Opens a connection.</param>
@@ -50,6 +51,8 @@ internal sealed class SharedStream(
     /// </summary>
     public async Task<IVideoStream> OpenAsync(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var viewer = new SharedStreamViewer(_lock, Leave);
         lock (_lock)
         {
@@ -111,6 +114,7 @@ internal sealed class SharedStream(
     {
         lock (_lock)
         {
+            viewer.Drop();
             viewer.End();
             RemoveViewers(other => other == viewer);
         }

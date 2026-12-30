@@ -93,7 +93,16 @@ internal sealed class TestVideoCamera : IDisposable
 
         var connection = new TestVideoConnection(Format, () => Interlocked.Decrement(ref _connectionCount)) { Closing = Closing };
         _latestConnection = connection;
-        _mostConnections = Math.Max(_mostConnections, Interlocked.Increment(ref _connectionCount));
+        RecordConnectionCount(Interlocked.Increment(ref _connectionCount));
         return connection;
+    }
+
+    private void RecordConnectionCount(int count)
+    {
+        var most = MostConnections;
+        while (count > most && Interlocked.CompareExchange(ref _mostConnections, count, most) != most)
+        {
+            most = MostConnections;
+        }
     }
 }

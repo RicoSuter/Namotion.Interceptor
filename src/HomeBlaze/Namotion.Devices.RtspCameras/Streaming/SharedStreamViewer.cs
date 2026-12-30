@@ -66,13 +66,7 @@ internal sealed class SharedStreamViewer(Lock streamLock, Action<SharedStreamVie
     {
         if (_frames.Reader.Count >= MaximumFrames || _bytes + size > MaximumBytes)
         {
-            while (_frames.Reader.TryRead(out _))
-            {
-                // Dropped.
-            }
-
-            _bytes = 0;
-            _needsKeyFrame = true;
+            Drop();
         }
 
         if (_needsKeyFrame && !frame.IsKeyFrame)
@@ -83,6 +77,18 @@ internal sealed class SharedStreamViewer(Lock streamLock, Action<SharedStreamVie
         _needsKeyFrame = false;
         _bytes += size;
         _frames.Writer.TryWrite((frame, size));
+    }
+
+    /// <summary>Drops all frames that wait. The next one is a key frame.</summary>
+    internal void Drop()
+    {
+        while (_frames.Reader.TryRead(out _))
+        {
+            // Dropped.
+        }
+
+        _bytes = 0;
+        _needsKeyFrame = true;
     }
 
     /// <summary>Ends the reader after the frames that wait.</summary>

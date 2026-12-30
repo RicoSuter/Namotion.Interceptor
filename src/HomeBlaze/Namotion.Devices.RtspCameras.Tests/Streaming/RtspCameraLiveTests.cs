@@ -106,6 +106,62 @@ public class RtspCameraLiveTests
     }
 
     [Fact]
+    public async Task WhenVideoEndsWhileCaptureWaitsForItsKeyFrame_ThenCaptureConnectsItself()
+    {
+        // Arrange, with a camera that sends one key frame per connection
+        var clock = new TimerRecordingTimeProvider();
+        var pictures = H264Fixture.LoadPictures("ball-high.h264");
+        await using var server = new TestRtspServer
+        {
+            PlayInstead =
+            [
+                .. H264Fixture.PackFragmented(pictures[0]).Select(payload => TestRtspServer.CreatePacket(payload, 1)),
+                .. H264Fixture.PackFragmented(pictures[1]).Select(payload => TestRtspServer.CreatePacket(payload, 2))
+            ]
+        };
+        var camera = await StartAsync(server, timeProvider: clock);
+        await OpenAsync(camera);
+        var capture = CaptureAsync(camera);
+        await AsyncTestHelpers.WaitUntilAsync(() => clock.DueTimes.Count(dueTime => dueTime == TimeSpan.FromSeconds(15)) == 2);
+        await Assert.ThrowsAsync<TimeoutException>(() => AsyncTestHelpers.WaitUntilAsync(() => server.ConnectionCount > 1, TimeSpan.FromMilliseconds(300)));
+
+        // Act
+        server.DropConnections();
+
+        // Assert
+        Assert.Same(await capture, camera.LatestImage);
+        Assert.NotNull(camera.LatestImage);
+        Assert.Equal(2, server.ConnectionCount);
+    }
+
+    [Fact]
+    public async Task WhenSubscriberOfTheStateThrows_ThenItIsLoggedAndVideoPlays()
+    {
+        // Arrange
+        await using var server = new TestRtspServer();
+        var logger = new RecordingLogger<RtspCamera>();
+        var camera = await StartAsync(server, logger: logger);
+        var problem = new InvalidOperationException("The subscriber failed.");
+        camera.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(RtspCamera.IsStreaming))
+            {
+                throw problem;
+            }
+        };
+
+        // Act
+        var viewer = await OpenAsync(camera);
+
+        // Assert
+        Assert.True((await viewer.ReadAsync()).IsKeyFrame);
+        Assert.Same(problem, Assert.Single(logger.Entries).Exception);
+        server.DropConnections();
+        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Count > 1);
+        Assert.All(logger.Entries, entry => Assert.Same(problem, entry.Exception));
+    }
+
+    [Fact]
     public async Task WhenOnlyImagesAreCaptured_ThenCameraDoesNotStream()
     {
         // Arrange

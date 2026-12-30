@@ -35,6 +35,8 @@ internal sealed class StreamClock(TimeProvider timeProvider)
 
         // A timestamp that goes back is only corrected, so that the times stay close to those of the camera.
         _time = Math.Max(_time + 1, _cameraTime);
-        return TimeSpan.FromTicks(_time * TimeSpan.TicksPerSecond / UnitsPerSecond);
+
+        // Ticks per second divided by units per second, reduced, because the unreduced product overflows after 118 days.
+        return TimeSpan.FromTicks(_time * 1000 / 9);
     }
 }

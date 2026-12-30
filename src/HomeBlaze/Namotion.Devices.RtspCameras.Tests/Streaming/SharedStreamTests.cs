@@ -469,6 +469,73 @@ public sealed class SharedStreamTests : IDisposable
         Assert.Null(await reading);
     }
 
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 3)]
+    public async Task WhenVideoOfAViewerEndsWhileFramesWait_ThenOnlyLeavingDropsThem(bool isLeaving, int expectedCount)
+    {
+        // Arrange
+        var (fast, connection) = await _camera.StartAsync();
+        var viewer = await _camera.OpenViewerAsync();
+        for (var index = 1u; index <= 3; index++)
+        {
+            connection.Send(index, isKeyFrame: true);
+            await fast.ReadAsync();
+        }
+
+        // Act
+        if (isLeaving)
+        {
+            await viewer.DisposeAsync();
+        }
+        else
+        {
+            _camera.Stop();
+            await fast.TryReadAsync();
+        }
+
+        // Assert
+        var count = 0;
+        while (await viewer.TryReadAsync() is not null)
+        {
+            count++;
+        }
+
+        Assert.Equal(expectedCount, count);
+    }
+
+    [Fact]
+    public async Task WhenTokenIsCanceledAlready_ThenConnectionIsNeitherOpenedNorKeptOpen()
+    {
+        // Arrange
+        var canceled = new CancellationToken(canceled: true);
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _camera.OpenViewerAsync(canceled));
+        await AssertNoMoreAttemptsAsync(0);
+
+        var (viewer, connection) = await _camera.StartAsync();
+        await viewer.DisposeAsync();
+        _camera.Clock.Advance(IdleTimeout);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _camera.OpenViewerAsync(canceled));
+        connection.Send(1);
+        await _camera.WaitForClosedConnectionAsync();
+    }
+
+    [Fact]
+    public async Task WhenOpeningFailsUnexpectedly_ThenFailureNamesOnlyTheCamera()
+    {
+        // Arrange
+        _camera.Opening = _ => throw new InvalidOperationException("secret");
+
+        // Act
+        var failure = await Assert.ThrowsAsync<CameraException>(() => _camera.OpenViewerAsync());
+
+        // Assert
+        Assert.Equal("The camera at 192.168.1.123:554 cannot be played.", failure.Message);
+        Assert.Equal([(false, failure.Message)], _camera.Changes);
+    }
+
     [Fact]
     public async Task WhenKeyFrameIsAskedFor_ThenOnlyAnOpenConnectionDeliversItAndIsNotKeptOpen()
     {

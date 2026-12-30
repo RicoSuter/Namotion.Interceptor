@@ -31,7 +31,8 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
     // or a configuration is applied, because the properties are written one by one before, and a capture in between must not
     // send the old login to the new address. The source is replaced with them, so whatever holds a canceled token is
     // outdated. It is null while the camera is not started, and the streams also when an address is not valid. Both are the
-    // same stream when there is only one address. A stream never holds its own lock when it calls the camera.
+    // same stream when there is only one address. A stream never holds its own lock when it calls the camera. Replacing them
+    // does not wait, so for up to a second a connection can overlap with the one of the configuration before.
     private readonly Lock _lock = new();
     private CancellationTokenSource? _stopping;
     private CameraStream? _fullStream;
@@ -249,6 +250,19 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
         new(new RtspConnectionOptions(url, Username, Password, Authentication), TimeProvider, OnVideoChanged, stopping);
 
     private void OnVideoChanged(CameraStream stream, bool isStreaming, CameraException? failure)
+    {
+        try
+        {
+            UpdateVideoState(stream, isStreaming, failure);
+        }
+        catch (Exception exception)
+        {
+            // Somebody who is told about the state failed, which must not end the video of the others.
+            _logger.LogError(exception, "The state of the camera could not be updated.");
+        }
+    }
+
+    private void UpdateVideoState(CameraStream stream, bool isStreaming, CameraException? failure)
     {
         var isNewProblem = false;
         lock (_lock)
