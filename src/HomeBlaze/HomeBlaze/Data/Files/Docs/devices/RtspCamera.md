@@ -57,13 +57,13 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 
 | Property | Type | Default | Description |
 |---|---|---|---|
-| `Name` | string | `Camera` | Title |
-| `StreamUrl` | string | | Address of the stream in full resolution. Empty stops the camera. |
-| `LowResolutionStreamUrl` | string | | Address of the stream in low resolution, if the camera has one |
-| `Username` | string | | User of the camera. Empty for a camera without a login. |
-| `Password` | string | | Password of that user, stored as a secret |
-| `Authentication` | enum | `Digest` | `Digest` or `Basic`, see [Authentication](#authentication) |
-| `ImageResolution` | enum | `Full` | `Full` or `Low`, the stream that pictures are taken from |
+| `Name` | string | `Camera` | **Name**: Title |
+| `StreamUrl` | string | | **Stream address**: Address of the stream in full resolution. Empty stops the camera. |
+| `LowResolutionStreamUrl` | string | | **Low resolution stream address**: Address of the stream in low resolution, if the camera has one |
+| `Username` | string | | **Username**: User of the camera. Empty for a camera without a login. |
+| `Password` | string | | **Password**: Password of that user, stored as a secret |
+| `Authentication` | enum | `Digest` | **Authentication**: `Digest` or `Basic`, see [Authentication](#authentication) |
+| `ImageResolution` | enum | `Full` | **Image resolution**: `Full` or `Low`, the stream that pictures are taken from |
 
 ```json
 {
@@ -92,7 +92,7 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 
 | Operation | Description |
 |---|---|
-| `CaptureImage` | Takes a new picture and shows it. It waits up to 15 seconds for the camera. Decoding the picture comes on top. HomeBlaze decodes one picture at a time, and a small device needs longer for it. |
+| `CaptureImage` | **Capture image**: Takes a new picture and shows it. It waits up to 15 seconds for the camera. Decoding the picture comes on top. HomeBlaze decodes one picture at a time, and a small device needs longer for it. |
 
 ## Interfaces
 
