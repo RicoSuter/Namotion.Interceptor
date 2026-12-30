@@ -28,6 +28,7 @@ public sealed class TestOnvifServer : IAsyncDisposable
     private const string MovementPath = "/onvif/ptz_service";
     private const string EventsPath = "/onvif/event_service";
     private const string SubscriptionPath = "/event-1";
+    private const string BrandNamespace = "urn:brand";
 
     private static readonly TimeSpan ClockTolerance = TimeSpan.FromSeconds(30);
     private static readonly Answer WaitsForNotifications = new(HttpStatusCode.OK, []);
@@ -40,6 +41,7 @@ public sealed class TestOnvifServer : IAsyncDisposable
     private static readonly XNamespace MovementService = "http://www.onvif.org/ver20/ptz/wsdl";
     private static readonly XNamespace Events = "http://www.onvif.org/ver10/events/wsdl";
     private static readonly XNamespace Notifications = "http://docs.oasis-open.org/wsn/b-2";
+    private static readonly XNamespace Addressing = "http://www.w3.org/2005/08/addressing";
     private static readonly XNamespace Schema = "http://www.onvif.org/ver10/schema";
 
     private readonly WebApplication _application;
@@ -96,6 +98,12 @@ public sealed class TestOnvifServer : IAsyncDisposable
 
     /// <summary>The address of a subscription in the answer of the camera.</summary>
     public string? SubscriptionAddress { get; init; }
+
+    /// <summary>
+    /// What identifies a subscription in place of its address, as WS-Addressing allows. The camera names it as a reference
+    /// parameter and wants it in the header of each request.
+    /// </summary>
+    public string? SubscriptionId { get; init; }
 
     /// <summary>What to answer to an action in place of the usual answer, or null for that.</summary>
     public Func<string, Answer?>? AnswerInstead { get; init; }
@@ -237,10 +245,30 @@ public sealed class TestOnvifServer : IAsyncDisposable
                     ? CreateAnswer($"""<{name.LocalName}Response xmlns="{MovementService}"/>""")
                     : CreateFault("NoPTZProfile"),
             (EventsPath, var name) when name == Events + "CreatePullPointSubscription" =>
-                CreateAnswer($"""<CreatePullPointSubscriptionResponse xmlns="{Events}"><SubscriptionReference><Address xmlns="http://www.w3.org/2005/08/addressing">{SubscriptionAddress ?? $"http://{AnnouncedHost}:{SubscriptionPort}{SubscriptionPath}?id=1"}</Address></SubscriptionReference></CreatePullPointSubscriptionResponse>"""),
-            (SubscriptionPath, var name) when url.Port == SubscriptionPort && url.Query == "?id=1" => CreateSubscriptionAnswer(name),
+                CreateAnswer($"""<CreatePullPointSubscriptionResponse xmlns="{Events}">{CreateSubscriptionReference()}</CreatePullPointSubscriptionResponse>"""),
+            (SubscriptionPath, var name) when url.Port == SubscriptionPort && IsSubscription(url, action) => CreateSubscriptionAnswer(name),
             _ => CreateFault("ActionNotSupported")
         };
+    }
+
+    private string CreateSubscriptionReference()
+    {
+        var address = SubscriptionAddress ?? $"http://{AnnouncedHost}:{SubscriptionPort}{SubscriptionPath}{(SubscriptionId is null ? "?id=1" : "")}";
+        var parameters = SubscriptionId is null
+            ? ""
+            : $"""<a:ReferenceParameters><b:SubscriptionId xmlns:b="{BrandNamespace}">{SubscriptionId}</b:SubscriptionId></a:ReferenceParameters>""";
+        return $"""<SubscriptionReference xmlns:a="{Addressing}"><a:Address>{address}</a:Address>{parameters}<a:Metadata><Other/></a:Metadata></SubscriptionReference>""";
+    }
+
+    private bool IsSubscription(Uri url, XElement action)
+    {
+        if (SubscriptionId is null)
+        {
+            return url.Query == "?id=1";
+        }
+
+        var parameter = action.Document!.Root!.Element(Envelope + "Header")?.Element(XName.Get("SubscriptionId", BrandNamespace));
+        return parameter?.Value == SubscriptionId && parameter.Attribute(Addressing + "IsReferenceParameter")?.Value == "true";
     }
 
     private static Answer CreateSubscriptionAnswer(XName action)

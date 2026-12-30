@@ -28,8 +28,8 @@ internal sealed class MotionReader(
     private static readonly TimeSpan RefusedLoginDelay = TimeSpan.FromMinutes(1); // Some cameras lock a login that fails too often
     private static readonly int[] RetrySeconds = [1, 2, 4, 8, 15];
 
-    private int _failureCount; // Since a subscription was renewed, because one that cannot be renewed keeps failing
-    private string? _loggedProblem; // Since then
+    private int _failureCount; // Since a subscription lasted until its renewal, also when the camera refuses to renew it
+    private string? _loggedProblem; // Since a renewal, so that a camera that refuses each one is logged once
 
     /// <summary>Starts the reading in the background, without the context of the caller, such as its transaction.</summary>
     public void Start() => ThreadPool.UnsafeQueueUserWorkItem(static reader => _ = reader.RunAsync(), this, preferLocal: false);
@@ -90,8 +90,8 @@ internal sealed class MotionReader(
                 if (timeProvider.GetElapsedTime(renewedAt) >= RenewAfter)
                 {
                     renewedAt = timeProvider.GetTimestamp();
-                    await events.RenewAsync(stopping).ConfigureAwait(false);
                     _failureCount = 0;
+                    await events.RenewAsync(stopping).ConfigureAwait(false);
                     _loggedProblem = null;
                 }
             }

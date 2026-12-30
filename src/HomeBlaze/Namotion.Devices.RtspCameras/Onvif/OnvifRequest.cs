@@ -13,6 +13,12 @@ internal sealed record OnvifRequest(Uri Address, XElement Body)
     /// </summary>
     public string? Action { get; init; }
 
+    /// <summary>
+    /// The reference parameters that the camera has named together with the address. They are sent back with
+    /// <see cref="Action"/>, because they can be what identifies a subscription.
+    /// </summary>
+    public IReadOnlyList<XElement> ReferenceParameters { get; init; } = [];
+
     /// <summary>How long the camera may wait before it answers, in addition to the time that it has for every answer.</summary>
     public TimeSpan WaitTime { get; init; }
 }

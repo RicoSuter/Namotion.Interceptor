@@ -92,6 +92,36 @@ public class RtspCameraMotionTests
     }
 
     [Fact]
+    public async Task WhenTheSubscriptionIsNamedByAReferenceParameter_ThenItIsSentBackWithEveryRequestToIt()
+    {
+        // Arrange
+        await using var server = new TestOnvifServer { SubscriptionId = "subscription7" };
+        var camera = await StartAsync(server);
+        await NotifyAsync(server, CreateMotion("true"));
+
+        // Act
+        _timeProvider.Advance(TimeSpan.FromSeconds(29));
+        server.Notify();
+        await WaitForRequestsAsync(server, Pull, 3);
+        await camera.StopAsync(CancellationToken.None);
+        await WaitForRequestsAsync(server, "Unsubscribe", 1);
+
+        // Assert
+        Assert.Equal(["GetCapabilities", Subscribe, Pull, Pull, "Renew", Pull, "Unsubscribe"], server.ReceivedRequests.Select(request => request.Action));
+        Assert.Empty(_logger.Entries);
+        Assert.Equal(["Action", "To"], GetHeaderNames(server.ReceivedRequests[1]));
+        Assert.All(server.ReceivedRequests.Skip(2), request =>
+        {
+            Assert.Equal(["Action", "To", "SubscriptionId"], GetHeaderNames(request));
+            Assert.Contains(">subscription7</", request.Text, StringComparison.Ordinal);
+            Assert.Contains("IsReferenceParameter=\"true\"", request.Text, StringComparison.Ordinal);
+        });
+
+        static IEnumerable<string> GetHeaderNames(TestOnvifServer.Request request) =>
+            XDocument.Parse(request.Text).Root!.Elements().First().Elements().Select(element => element.Name.LocalName);
+    }
+
+    [Fact]
     public async Task WhenSeveralRulesReportMotion_ThenItIsPresentUntilAllHaveEnded()
     {
         // Arrange
@@ -359,7 +389,7 @@ public class RtspCameraMotionTests
     }
 
     [Fact]
-    public async Task WhenTheCameraFailsAgain_ThenItIsAskedLessOftenAndLoggedOnceUntilASubscriptionWasRenewed()
+    public async Task WhenTheCameraFailsAgain_ThenItIsAskedLessOftenUntilASubscriptionLastsAndLoggedOnceUntilOneIsRenewed()
     {
         // Arrange
         var fails = Pull;
@@ -372,7 +402,7 @@ public class RtspCameraMotionTests
         // Assert
         await FailAsync(1, 2, 4, 8, 15);
 
-        // Act: a subscription that fails before it is renewed
+        // Act: a subscription that fails before it is due to be renewed
         fails = null;
         _timeProvider.Advance(TimeSpan.FromSeconds(15));
         await WaitForRequestsAsync(server, Pull, 6);
@@ -395,12 +425,12 @@ public class RtspCameraMotionTests
         server.Notify();
 
         // Assert
-        await WaitForDelaysAsync(TimeSpan.FromSeconds(15), 3);
+        await WaitForDelaysAsync(OneSecond, 3);
         Assert.Single(_logger.Warnings);
 
         // Act: one that is renewed
         fails = null;
-        _timeProvider.Advance(TimeSpan.FromSeconds(15));
+        _timeProvider.Advance(OneSecond);
         await WaitForRequestsAsync(server, Pull, 10);
         _timeProvider.Advance(TimeSpan.FromSeconds(10));
         server.Notify();
@@ -412,7 +442,7 @@ public class RtspCameraMotionTests
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => _logger.Warnings.Count() == 2);
         Assert.Equal(2, CountRequests(server, "Renew"));
-        await WaitForDelaysAsync(OneSecond, 3);
+        await WaitForDelaysAsync(OneSecond, 4);
 
         async Task FailAsync(params int[] delays)
         {

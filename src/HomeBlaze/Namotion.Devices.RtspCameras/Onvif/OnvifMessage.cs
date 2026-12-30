@@ -35,7 +35,19 @@ internal static class OnvifMessage
 
     private static XElement[] CreateAddressing(OnvifRequest request) => request.Action is null
         ? []
-        : [new XElement(Addressing + "Action", request.Action), new XElement(Addressing + "To", request.Address.AbsoluteUri)];
+        :
+        [
+            new XElement(Addressing + "Action", request.Action),
+            new XElement(Addressing + "To", request.Address.AbsoluteUri),
+            .. request.ReferenceParameters.Select(CreateReferenceParameter)
+        ];
+
+    private static XElement CreateReferenceParameter(XElement parameter)
+    {
+        var header = new XElement(parameter);
+        header.SetAttributeValue(Addressing + "IsReferenceParameter", "true");
+        return header;
+    }
 
     /// <summary>
     /// Returns the element in the body of a message, or null when the message is damaged, contains a DTD or is nested too

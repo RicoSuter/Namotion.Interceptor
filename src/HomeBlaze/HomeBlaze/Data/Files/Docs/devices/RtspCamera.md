@@ -114,7 +114,7 @@ These ONVIF topics are read, and all others, such as people, tampering or line c
 | `RuleEngine/CellMotionDetector/Motion` | `IsMotion` |
 | `VideoSource/MotionAlarm` | `State` |
 
-A camera that reports motion only under another topic always shows no motion. Some cameras report only changes, so motion that began before HomeBlaze asked is not shown.
+A camera that reports motion only under another topic always shows no motion. Some cameras report only changes, so motion that began before HomeBlaze asked is not shown. When a camera does not support renewing a subscription, **Motion** becomes empty for a moment about twice a minute.
 
 When the camera cannot be asked, `MotionStatusMessage` says why, and `Status` does not change. HomeBlaze tries it again after 1, 2, 4, 8 and then every 15 seconds, but after a refused login only after a minute, because some cameras lock an account after several wrong logins.
 
@@ -190,11 +190,11 @@ Messages name only the IP address and port of the camera, never the rest of the 
 | "... did not answer." | The IP address or port is wrong, the camera is off, or RTSP is not turned on. For **Read addresses**, `Move` and motion, ONVIF is not turned on or its port is wrong, or another port of the camera, which the camera names itself, does not answer. |
 | "... stopped sending video." | The camera restarted, was turned off or lost its connection to the network. HomeBlaze connects again as long as somebody watches. |
 | "... took longer than 30 seconds to answer." | The camera answers **Read addresses** very slowly. Try it again or enter the addresses by hand. |
-| "... refused the login." | The username or password is wrong or missing. Many cameras use a separate account for RTSP, not the login of the app. After several wrong logins, some cameras also refuse the right one for some minutes, so wait or restart the camera. For `Move` and `StopMovement`, the user may also lack the right to move the camera. |
+| "... refused the login." | The username or password is wrong or missing. Many cameras use a separate account for RTSP, not the login of the app. After several wrong logins, some cameras also refuse the right one for some minutes, so wait or restart the camera. For `Move` and `StopMovement`, the user may also lack the right to move the camera, and for motion the right to read events. |
 | "... offers only basic authentication. ..." | To allow it, set **Authentication** of the camera in HomeBlaze to **Basic**. The password is then sent in readable form, see [Authentication](#authentication). |
 | "... answered with error 404." | The path of the address, the part after the port, is wrong. For **Read addresses**, `Move` and motion, the port is not the one of ONVIF. |
 | "... answered with error ...", with another number, after **Read addresses** or `Move` | The camera cannot answer the question or does not accept the movement. Numbers from 300 to 399 mean that it redirects, often to https, which is not supported: allow http for ONVIF on the camera. An offline channel of a recorder also ends **Read addresses**. When reading keeps failing, enter the addresses by hand. |
-| "... answered with error ...", as `MotionStatusMessage` | The camera refuses to report motion. Some cameras allow only a few subscriptions at a time, which other programs, such as a recorder, also use. |
+| "... answered with error ...", as `MotionStatusMessage` | The camera refuses to report motion. Numbers from 300 to 399 mean that it redirects, often to https, which is not supported: allow http for ONVIF on the camera. Some cameras allow only a few subscriptions at a time, which other programs, such as a recorder, also use. |
 | "... sent data that cannot be read." | For **Read addresses**, `Move` and motion, the port is not the one of ONVIF, for example the one of RTSP. |
 | "... offers its video only in H.265. ...", "... names no stream in H.264." | **Read addresses** found no stream that HomeBlaze can use. See [Video Format](#video-format). |
 | "... sent an address that cannot be used." | The camera named an address over https, which is not supported: allow http for ONVIF on the camera. This also concerns `Move` and motion. For **Read addresses**, it can also be one that is not an RTSP address: enter the addresses by hand then. |

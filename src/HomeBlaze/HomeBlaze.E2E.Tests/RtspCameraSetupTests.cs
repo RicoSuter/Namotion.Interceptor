@@ -549,6 +549,8 @@ public class RtspCameraSetupTests
         await Assertions.Expect(motion).ToBeDisabledAsync();
         await dialog.GetByLabel("ONVIF port (optional)", new() { Exact = true }).FillAsync($"{onvif.Port}");
 
+        await Assertions.Expect(motion).ToBeEnabledAsync();
+
         // Act
         await motion.CheckAsync(new() { Force = true });
         foreach (var (width, height) in new[] { (390, 844), (1440, 900) })

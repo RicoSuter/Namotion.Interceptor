@@ -20,6 +20,7 @@ internal sealed class OnvifMotionEvents(OnvifClient client)
     // What reports motion now, such as one of several rules or lenses. The names come from the camera.
     private readonly HashSet<string> _movingSources = [];
     private Uri? _subscriptionAddress;
+    private XElement[] _subscriptionParameters = [];
 
     /// <summary>Starts a subscription, which knows of no motion yet.</summary>
     public async Task SubscribeAsync(CancellationToken cancellationToken)
@@ -33,7 +34,9 @@ internal sealed class OnvifMotionEvents(OnvifClient client)
             $"""<CreatePullPointSubscription xmlns="http://www.onvif.org/ver10/events/wsdl"><InitialTerminationTime>PT{Lifetime.TotalSeconds:0}S</InitialTerminationTime></CreatePullPointSubscription>""");
         var action = $"{body.Name.NamespaceName}/EventPortType/CreatePullPointSubscriptionRequest";
         var answer = await client.SendAsync(new OnvifRequest(eventsAddress, body) { Action = action }, cancellationToken).ConfigureAwait(false);
-        _subscriptionAddress = client.MoveToHost(OnvifMessage.Find(answer, "SubscriptionReference", "Address")?.Value, "http");
+        var subscription = OnvifMessage.Find(answer, "SubscriptionReference");
+        _subscriptionParameters = OnvifMessage.Find(subscription, "ReferenceParameters")?.Elements().ToArray() ?? [];
+        _subscriptionAddress = client.MoveToHost(OnvifMessage.Find(subscription, "Address")?.Value, "http");
     }
 
     /// <summary>
@@ -72,7 +75,8 @@ internal sealed class OnvifMotionEvents(OnvifClient client)
     private Task<XElement> SendAsync(XElement body, string action, TimeSpan waitTime, CancellationToken cancellationToken)
     {
         var address = _subscriptionAddress ?? throw new InvalidOperationException("There is no subscription.");
-        return client.SendAsync(new OnvifRequest(address, body) { Action = action, WaitTime = waitTime }, cancellationToken);
+        var request = new OnvifRequest(address, body) { Action = action, ReferenceParameters = _subscriptionParameters, WaitTime = waitTime };
+        return client.SendAsync(request, cancellationToken);
     }
 
     /// <summary>Takes over a message about motion and ignores every other one, because the camera also reports what is not read here.</summary>
