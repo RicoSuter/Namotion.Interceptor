@@ -4,6 +4,7 @@ using Namotion.Interceptor.OpcUa.Client.Loading;
 using Namotion.Interceptor.OpcUa.Tests.Client.Loading.Models;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace Namotion.Interceptor.OpcUa.Tests.Client.Loading;
@@ -210,26 +211,95 @@ public class OpcUaSubjectLoaderCyclicReconnectTests : OpcUaSubjectLoaderTestsBas
         area.First = child;
         child.First = grandchild;
         var (subject, writeHook) = CreateModel();
-        subject.First = new CyclicSubject();
-        var parentSubject = subject.Second = new CyclicSubject();
         var (loader, _, source) = CreateLoaderFor(subject);
-        writeHook.AfterWrite = _ =>
+
+        // Twice, because the load after a repeated one has to be repeated again.
+        for (var change = 0; change < 2; change++)
         {
-            writeHook.AfterWrite = null;
-            subject.First = null;
+            subject.First = new CyclicSubject();
+            var parentSubject = subject.Second = new CyclicSubject();
+            writeHook.AfterWrite = _ =>
+            {
+                writeHook.AfterWrite = null;
+                subject.First = null;
+            };
+
+            // Act
+            await Assert.ThrowsAsync<InvalidOperationException>(() => LoadAsync(loader, subject, nodes));
+
+            // Assert: nothing of the load is left, and the next one is complete.
+            Assert.Null(subject.First);
+            Assert.Null(parentSubject.First);
+            Assert.Equal(
+                new HashSet<IInterceptorSubject> { subject, parentSubject },
+                ((IInterceptorSubject)subject).Context.GetService<ISubjectRegistry>().KnownSubjects.Keys.ToHashSet());
+            Assert.All(source.Ownership.Properties, property => Assert.Same(subject, property.Subject));
+            await LoadAndAssertAsync(loader, subject, nodes);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenAHandlerRemovesASharedSubjectInEveryLoad_ThenTheSecondLoadIsKeptWithAWarning(bool isReplaced)
+    {
+        // Arrange: the handler takes the shared subject out of the items before the root holds it.
+        var nodes = CreateNodes(4);
+        var (root, shared, area, child) = (nodes[0], nodes[1], nodes[2], nodes[3]);
+        (root.First, root.Second) = (shared, area);
+        area.Items = [shared];
+        shared.First = child;
+        var (subject, writeHook) = CreateModel();
+        var logger = new RecordingLogger();
+        var (loader, _, _) = CreateLoaderFor(subject, logger: logger);
+        var replacement = new CyclicSubject();
+        writeHook.AfterWrite = property =>
+        {
+            if (property is { Name: nameof(CyclicSubject.Items), Subject: CyclicSubject { Items: [var item] } owner } && item != replacement)
+            {
+                owner.Items = isReplaced ? [replacement] : [];
+            }
         };
 
         // Act
         await Assert.ThrowsAsync<InvalidOperationException>(() => LoadAsync(loader, subject, nodes));
+        await LoadAsync(loader, subject, nodes);
 
-        // Assert: nothing of the load is left, and the next one is complete.
-        Assert.Null(subject.First);
-        Assert.Null(parentSubject.First);
-        Assert.Empty(source.Ownership.Properties);
-        Assert.Equal(
-            new HashSet<IInterceptorSubject> { subject, parentSubject },
-            ((IInterceptorSubject)subject).Context.GetService<ISubjectRegistry>().KnownSubjects.Keys.ToHashSet());
+        // Assert
+        Assert.NotNull(subject.First!.TryGetRegisteredSubject());
+        Assert.NotNull(subject.First!.First!.TryGetRegisteredSubject());
+        Assert.Single(logger.Warnings, warning => warning.Contains($"s={shared.Id}"));
+        writeHook.AfterWrite = null;
         await LoadAndAssertAsync(loader, subject, nodes);
+    }
+
+    [Fact]
+    public async Task WhenTheParentThatFoundASharedNodeIsRemovedInEveryLoad_ThenTheSecondLoadIsKeptWithAWarning()
+    {
+        // Arrange: the shared node is found below the area, which the application removes during each load.
+        var nodes = CreateNodes(4);
+        var (root, area, other, shared) = (nodes[0], nodes[1], nodes[2], nodes[3]);
+        (root.First, root.Second) = (area, other);
+        (area.First, other.First) = (shared, shared);
+        var subject = new CyclicSubject(CreateSubjectContext());
+        var otherSubject = subject.Second = new CyclicSubject();
+        var logger = new RecordingLogger();
+        var (loader, _, _) = CreateLoaderFor(subject, logger: logger);
+
+        // Act
+        await Assert.ThrowsAsync<InvalidOperationException>(LoadWithoutAreaAsync);
+        await LoadWithoutAreaAsync();
+
+        // Assert
+        Assert.NotNull(otherSubject.First!.TryGetRegisteredSubject());
+        Assert.Contains(logger.Warnings, warning => warning.Contains($"s={shared.Id}"));
+        await LoadAndAssertAsync(loader, subject, nodes);
+
+        Task LoadWithoutAreaAsync()
+        {
+            subject.First = new CyclicSubject();
+            return LoadAsync(loader, subject, nodes, () => subject.First = null);
+        }
     }
 
     [Fact]

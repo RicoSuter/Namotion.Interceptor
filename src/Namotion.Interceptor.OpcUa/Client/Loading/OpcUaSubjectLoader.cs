@@ -17,6 +17,7 @@ internal sealed class OpcUaSubjectLoader
     private readonly OpcUaSubjectClientSource _source;
     private readonly ILogger _logger;
     private readonly OpcUaAttributeLoader _attributeLoader;
+    private bool _isRepeat;
 
     public OpcUaSubjectLoader(
         IInterceptorSubject subject,
@@ -86,6 +87,7 @@ internal sealed class OpcUaSubjectLoader
             _source,
             _configuration,
             _logger,
+            _isRepeat,
             cancellationToken);
 
         // The context of a root that is attached only from here on has no services to shed its staged subjects with.
@@ -104,7 +106,14 @@ internal sealed class OpcUaSubjectLoader
         // A detached root is not an error, which would be retried for as long as it stays detached.
         if (context.IsRootAttached)
         {
-            context.Commit();
+            try
+            {
+                context.Commit();
+            }
+            finally
+            {
+                _isRepeat = context.IsRepeat;
+            }
         }
         else
         {

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Namotion.Interceptor.Connectors;
@@ -64,7 +65,8 @@ public class OpcUaSubjectLoaderTestsBase
         OpcUaTypeResolver? typeResolver = null,
         OpcUaSubjectFactory? subjectFactory = null,
         uint? maxReferencesPerNode = null,
-        string[]? rootPath = null)
+        string[]? rootPath = null,
+        ILogger? logger = null)
     {
         var config = new OpcUaClientConfiguration
         {
@@ -84,7 +86,7 @@ public class OpcUaSubjectLoaderTestsBase
             subject,
             config,
             source,
-            NullLogger<OpcUaSubjectClientSource>.Instance);
+            logger ?? NullLogger.Instance);
         return (loader, source.Ownership, source);
     }
 

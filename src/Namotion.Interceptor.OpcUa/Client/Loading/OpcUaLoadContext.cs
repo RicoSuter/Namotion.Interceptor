@@ -36,12 +36,14 @@ internal sealed class OpcUaLoadContext : IDisposable
         OpcUaSubjectClientSource source,
         OpcUaClientConfiguration configuration,
         ILogger logger,
+        bool isRepeat,
         CancellationToken cancellationToken)
     {
         Session = session;
         _source = source;
         _configuration = configuration;
         _logger = logger;
+        IsRepeat = isRepeat;
         CancellationToken = cancellationToken;
 
         // The root subject reaches these services no more once it or an ancestor is detached.
@@ -56,6 +58,11 @@ internal sealed class OpcUaLoadContext : IDisposable
     /// Gets whether the root subject is in the graph. The application can detach it at any time.
     /// </summary>
     public bool IsRootAttached => _lifecycle is not null && _source.RootSubject.TryGetRegisteredSubject() is not null;
+
+    /// <summary>
+    /// Gets whether a commit had to be repeated and none has succeeded since. <see cref="Commit"/> then keeps its result.
+    /// </summary>
+    public bool IsRepeat { get; private set; }
 
     public ISession Session { get; }
     public List<MonitoredItem> MonitoredItems { get; } = new();
@@ -142,6 +149,12 @@ internal sealed class OpcUaLoadContext : IDisposable
         }
 
         _sharedSubjects.Add((subject, property));
+        if (IsRepeat)
+        {
+            // Kept even if the parent that found the subject is detached, so the subject needs its services from this one.
+            _reusedSubjects.Add((subject, property));
+        }
+
         return subject;
     }
 
@@ -265,7 +278,7 @@ internal sealed class OpcUaLoadContext : IDisposable
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// The application detached a parent of a subject that another parent shares, or a subject that was removed for a
-    /// while during the commit, so the load has to be repeated.
+    /// while during the commit, so the load has to be repeated. Not thrown for a repeat.
     /// </exception>
     public void Commit()
     {
@@ -273,7 +286,7 @@ internal sealed class OpcUaLoadContext : IDisposable
         var appliedBindings = new List<(RegisteredSubjectProperty Property, object? PreviousValue, object? AssignedValue)>(_pendingBindings.Count);
         try
         {
-            ThrowIfASharedSubjectWasDetached();
+            RepeatIfASharedSubjectWasDetached();
 
             foreach (var (property, nodeId) in _pendingClaims)
             {
@@ -331,8 +344,9 @@ internal sealed class OpcUaLoadContext : IDisposable
             LinkReusedSubjects();
 
             // Again, for a detach during the commit.
-            ThrowIfASharedSubjectWasDetached();
-            ThrowIfASubjectWasRemovedForAWhile();
+            RepeatIfASharedSubjectWasDetached();
+            RepeatIfASubjectWasRemovedForAWhile();
+            IsRepeat = false;
         }
         catch
         {
@@ -383,9 +397,9 @@ internal sealed class OpcUaLoadContext : IDisposable
 
     private void Restore(RegisteredSubjectProperty property, object? value)
     {
-        // The lifecycle has to see this write for a subject outside of the model as well, such as a new one whose parent
-        // was released first. What the subject held would stay registered otherwise. The link is removed when the last
-        // property releases the subject, or by Dispose.
+        // The lifecycle has to see this write for an attached subject outside of the model as well, such as a new one
+        // whose parent was released first. What the subject held would stay registered otherwise. The link is removed
+        // when the last property releases the subject, or by Dispose.
         if (property.Subject.TryGetRegisteredSubject() is null)
         {
             _lifecycle.TryRunWhileAttached(property.Subject, () => property.Subject.Context.AddFallbackContext(_graphContext));
@@ -436,33 +450,40 @@ internal sealed class OpcUaLoadContext : IDisposable
         });
     }
 
-    /// <summary>
-    /// Throws if a subject lost its registration with the parent that found it while another parent is to hold it too.
-    /// </summary>
-    private void ThrowIfASharedSubjectWasDetached()
-    {
-        // Bound anyway it would stay unregistered below the other parent, and every later load would skip it.
-        foreach (var (subject, property) in _sharedSubjects)
-        {
-            if (subject.TryGetRegisteredSubject() is null && property.Subject.TryGetRegisteredSubject() is not null)
-            {
-                throw new InvalidOperationException(
-                    $"The subject for '{property.Subject.GetType().Name}.{property.Name}' was detached with another parent during the load, which has to be repeated.");
-            }
-        }
-    }
+    // A subject that lost its registration with the parent that found it while another parent is to hold it too. Bound
+    // anyway it would stay unregistered below the other parent, and every later load would skip it.
+    private void RepeatIfASharedSubjectWasDetached() => RepeatOnceIfAny(
+        _sharedSubjects
+            .Where(entry => entry.Subject.TryGetRegisteredSubject() is null && entry.Property.Subject.TryGetRegisteredSubject() is not null)
+            .Select(entry => entry.Subject),
+        "detached with another parent");
 
-    /// <summary>
-    /// Throws if a subject had no services during the commit and has them again.
-    /// </summary>
-    private void ThrowIfASubjectWasRemovedForAWhile()
+    // The lifecycle did not see what the commit wrote to such a subject meanwhile, and no later load would write it again.
+    private void RepeatIfASubjectWasRemovedForAWhile() => RepeatOnceIfAny(
+        _subjectsWithoutServices.Where(subject => subject.TryGetRegisteredSubject() is not null),
+        "removed from the model and added again");
+
+    private void RepeatOnceIfAny(IEnumerable<IInterceptorSubject> subjects, string reason)
     {
-        // The lifecycle did not see what the commit wrote to it meanwhile, and no later load would write it again.
-        if (_subjectsWithoutServices.FirstOrDefault(subject => subject.TryGetRegisteredSubject() is not null) is { } subject)
+        var nodeIds = string.Join(", ", subjects
+            .Distinct<IInterceptorSubject>(ReferenceEqualityComparer.Instance)
+            .Select(subject => _nodeIdsBySubject.GetValueOrDefault(subject)));
+        if (nodeIds.Length == 0)
         {
-            throw new InvalidOperationException(
-                $"A subject of type '{subject.GetType().Name}' was removed from the model and added again while the load was committed, which has to be repeated.");
+            return;
         }
+
+        if (!IsRepeat)
+        {
+            IsRepeat = true;
+            throw new InvalidOperationException(
+                $"The application changed the model during the load, which has to be repeated. The subjects of these nodes were {reason}: {nodeIds}");
+        }
+
+        // Once only: a handler that reacts to each load in the same way would keep the client from ever connecting.
+        _logger.LogWarning(
+            "The application changed the model during the load again, which is not repeated any more. The subjects of these nodes were {Reason} and may not be monitored, nor may subjects below them: {NodeIds}",
+            reason, nodeIds);
     }
 
     public void Dispose()
@@ -484,6 +505,7 @@ internal sealed class OpcUaLoadContext : IDisposable
             if (!isAttached)
             {
                 subject.Context.RemoveFallbackContext(parentContext);
+                subject.Context.RemoveFallbackContext(_graphContext);
             }
         }
 

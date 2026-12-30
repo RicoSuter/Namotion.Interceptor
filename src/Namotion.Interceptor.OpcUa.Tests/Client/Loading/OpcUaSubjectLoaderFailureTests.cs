@@ -993,7 +993,7 @@ public class OpcUaSubjectLoaderFailureTests : OpcUaSubjectLoaderTestsBase
     }
 
     private OpcUaLoadContext CreateLoadContext(OpcUaSubjectClientSource source) =>
-        new(CreateMockSession().Object, source, BaseConfiguration, NullLogger.Instance, CancellationToken.None);
+        new(CreateMockSession().Object, source, BaseConfiguration, NullLogger.Instance, isRepeat: false, CancellationToken.None);
 
     /// <summary>
     /// A dynamic root with dynamic properties enabled on a context that publishes property changes,
