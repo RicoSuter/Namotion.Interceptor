@@ -23,6 +23,7 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
     // The last image that this viewer asked for, of a source without ICameraState or of a camera that reported none after it.
     private Image? _ownImage;
     private long? _lastRequest;
+    private bool _hadImageAfterLastRequest;
     private bool _isRequesting;
 
     /// <summary>
@@ -37,7 +38,8 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
     /// <summary>
     /// Gets how long <see cref="GetAsync"/> asks for no new image: while the current one is younger than the interval, for
     /// the interval after a request of this viewer, and after a failed request of any viewer for 60 seconds or the interval,
-    /// whichever is longer. A newer image or another status of the source ends the wait after a failure.
+    /// whichever is longer. A newer image or another status of the source ends the wait after a failure. A camera that
+    /// dropped its image since the last request is asked at once.
     /// </summary>
     public TimeSpan GetTimeUntilDue(IImageProvider source, TimeSpan interval)
     {
@@ -47,7 +49,8 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
         }
 
         var remaining = GetRemainingFreshness(source, interval);
-        if (_lastRequest is { } timestamp)
+        var hasDroppedImage = _hadImageAfterLastRequest && GetCurrent(source) is null;
+        if (_lastRequest is { } timestamp && !hasDroppedImage)
         {
             remaining = Longer(remaining, interval - timeProvider.GetElapsedTime(timestamp));
         }
@@ -114,6 +117,7 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
 
             // Not kept beside a latest image, so that nothing is shown after the camera dropped that one.
             _ownImage = source is ICameraState { LatestImage: not null } ? null : image ?? _ownImage;
+            _hadImageAfterLastRequest = GetCurrent(source) is not null;
         }
         catch (Exception exception)
         {

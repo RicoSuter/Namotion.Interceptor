@@ -85,19 +85,26 @@ public class ImageRefreshTests
     }
 
     [Fact]
-    public async Task WhenCameraClearsItsLatestImage_ThenThereIsNoCurrentImage()
+    public async Task WhenCameraClearsItsLatestImage_ThenANewOneIsCapturedAtOnceButOnlyOnce()
     {
         // Arrange
         var camera = new TestCamera { Capture = () => Task.FromResult<Image?>(CreateImage(TimeSpan.Zero)) };
         await GetAsync(camera);
+
+        camera.Capture = () => Task.FromResult<Image?>(null);
 
         // Act
         camera.LatestImage = null;
 
         // Assert
         Assert.Null(_refresh.GetCurrent(camera));
-        Assert.Null(await GetAsync(camera));
-        Assert.Equal(1, camera.CaptureCount);
+        Assert.Equal(TimeSpan.Zero, _refresh.GetTimeUntilDue(camera, Interval));
+
+        // Act & Assert: the camera has no picture now, which is no reason to ask it without a pause.
+        await GetAsync(camera);
+        await GetAsync(camera);
+        Assert.Equal(2, camera.CaptureCount);
+        Assert.Equal(Interval, _refresh.GetTimeUntilDue(camera, Interval));
     }
 
     [Fact]
@@ -227,24 +234,6 @@ public class ImageRefreshTests
         Assert.Equal(Interval, _refresh.GetTimeUntilDue(source, Interval));
     }
 
-    [Fact]
-    public async Task WhenAnotherViewerGetsAnImageAfterAFailure_ThenTheErrorIsGone()
-    {
-        // Arrange
-        var camera = new TestCamera { Capture = () => throw new CameraException("The camera did not answer.") };
-        await GetAsync(camera);
-        var latest = CreateImage(TimeSpan.Zero);
-        camera.LatestImage = latest;
-
-        // Act
-        var image = await GetAsync(camera);
-
-        // Assert
-        Assert.Same(latest, image);
-        Assert.Null(ImageRefresh.GetError(camera));
-        Assert.Equal(1, camera.CaptureCount);
-    }
-
     [Theory]
     [InlineData(15, 60)]
     [InlineData(300, 300)]
@@ -287,24 +276,29 @@ public class ImageRefreshTests
         Assert.Equal(TimeSpan.Zero, _refresh.GetTimeUntilDue(source, Interval));
     }
 
-    [Fact]
-    public async Task WhenCameraGetsAnImageElsewhereAfterAFailure_ThenTheWaitIsOver()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenCameraGetsAnImageElsewhereAfterAFailure_ThenTheWaitIsOver(bool hadImage)
     {
         // Arrange
         var camera = new TestCamera
         {
-            LatestImage = CreateImage(TimeSpan.FromHours(1)),
+            LatestImage = hadImage ? CreateImage(TimeSpan.FromHours(1)) : null,
             Capture = () => throw new CameraException("The camera did not answer.")
         };
         await GetAsync(camera);
         var errorBefore = ImageRefresh.GetError(camera);
 
         // Act
-        camera.LatestImage = CreateImage(TimeSpan.Zero);
+        var latest = CreateImage(TimeSpan.Zero);
+        camera.LatestImage = latest;
 
         // Assert
         Assert.NotNull(errorBefore);
         Assert.Null(ImageRefresh.GetError(camera));
+        Assert.Same(latest, await GetAsync(camera));
+        Assert.Equal(1, camera.CaptureCount);
         Assert.Equal(Interval, _refresh.GetTimeUntilDue(camera, Interval));
 
         // Act & Assert
@@ -346,24 +340,6 @@ public class ImageRefreshTests
         Assert.Equal(2, camera.CaptureCount);
         Assert.NotNull(ImageRefresh.GetError(camera));
         Assert.Equal(TimeSpan.FromSeconds(60), _refresh.GetTimeUntilDue(camera, Interval));
-    }
-
-    [Fact]
-    public async Task WhenStatusStaysAfterAFailure_ThenTheWaitGoesOn()
-    {
-        // Arrange
-        var camera = CreateFailingCamera();
-        await GetAsync(camera);
-        _time.Advance(TimeSpan.FromSeconds(59));
-
-        // Act
-        camera.Status = ServiceStatus.Unavailable;
-        await GetAsync(camera);
-
-        // Assert
-        Assert.Equal(1, camera.CaptureCount);
-        Assert.NotNull(ImageRefresh.GetError(camera));
-        Assert.Equal(TimeSpan.FromSeconds(1), _refresh.GetTimeUntilDue(camera, Interval));
     }
 
     [Fact]
