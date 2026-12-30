@@ -62,14 +62,14 @@ internal sealed class OnvifMovement
         var command = Interlocked.Increment(ref _latestCommand);
         try
         {
-            await Start(target => SendMoveAsync(target, command, pan, tilt, zoom, cancellationToken)).WaitAsync(cancellationToken).ConfigureAwait(false);
+            await Start(command, (target, token) => CreateMove(target, token, pan, tilt, zoom), cancellationToken).WaitAsync(cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested(); // The move can end without being sent before the wait is canceled
         }
         catch (OperationCanceledException)
         {
             // Aborting the request would not help, because the camera may already have received it. The stop has the number of
             // the move, so that it does not end a later one.
-            _ = Start(target => SendStopAsync(target, command));
+            _ = Start(command, CreateStop, CancellationToken.None);
             throw;
         }
     }
@@ -77,25 +77,37 @@ internal sealed class OnvifMovement
     public Task StopAsync(CancellationToken cancellationToken)
     {
         var command = Interlocked.Increment(ref _latestCommand);
-        return Start(target => SendStopAsync(target, command)).WaitAsync(cancellationToken);
+        return Start(command, CreateStop, CancellationToken.None).WaitAsync(cancellationToken);
     }
 
     /// <summary>Sends when it is its turn, also when the caller does not wait for it anymore.</summary>
-    private Task Start(Func<Target, Task> sendAsync)
+    /// <param name="command">The number of the command. A later one replaces every command that is not sent yet.</param>
+    /// <param name="createRequest">
+    /// Creates the request from the target and the token of its profile. Throws when the camera cannot do it.
+    /// </param>
+    /// <param name="cancellationToken">Only keeps the command from being sent, and does not abort it.</param>
+    private Task Start(int command, Func<Target, string, XElement> createRequest, CancellationToken cancellationToken)
     {
-        var running = RunAsync(GetTargetAsync(), sendAsync);
+        var running = RunAsync(GetTargetAsync(), command, createRequest, cancellationToken);
         running.ObserveFailure();
         return running;
     }
 
-    private async Task RunAsync(Task<Target> target, Func<Target, Task> sendAsync)
+    private async Task RunAsync(Task<Target> reading, int command, Func<Target, string, XElement> createRequest, CancellationToken cancellationToken)
     {
         try
         {
             await _turn.WaitAsync(_stopping).ConfigureAwait(false);
             try
             {
-                await sendAsync(await target.ConfigureAwait(false)).ConfigureAwait(false);
+                var target = await reading.ConfigureAwait(false);
+                var (client, address, token) = target.Profile ?? throw new InvalidOperationException(
+                    _client is null ? "The camera has no valid ONVIF port." : "The camera offers no pan, tilt or zoom over ONVIF.");
+                var request = createRequest(target, token);
+                if (!cancellationToken.IsCancellationRequested && command == Volatile.Read(ref _latestCommand))
+                {
+                    await AskAsync(() => client.SendAsync(address, request, _stopping)).ConfigureAwait(false);
+                }
             }
             finally
             {
@@ -111,28 +123,17 @@ internal sealed class OnvifMovement
     private static InvalidOperationException CreateStoppedException(OperationCanceledException exception) =>
         new("The camera was stopped or its settings were changed.", exception);
 
-    /// <summary>Whether to send the command now that it is its turn. A later one replaces every command that is not sent yet.</summary>
-    private bool IsLatest(int command) => command == Volatile.Read(ref _latestCommand);
-
-    private async Task SendMoveAsync(
-        Target target, int command, decimal pan, decimal tilt, decimal zoom, CancellationToken cancellationToken)
+    private static XElement CreateMove(Target target, string token, decimal pan, decimal tilt, decimal zoom)
     {
-        var (client, address, token) = GetProfile(target);
         var capabilities = target.Capabilities;
         ThrowIfNotSupported(capabilities.CanPan, pan, "pan");
         ThrowIfNotSupported(capabilities.CanTilt, tilt, "tilt");
         ThrowIfNotSupported(capabilities.CanZoom, zoom, "zoom");
 
-        // The token only keeps the move from being sent and does not abort it.
-        if (cancellationToken.IsCancellationRequested || !IsLatest(command))
-        {
-            return;
-        }
-
         // A speed that is left out would go on, so everything that can move is named.
         var panAndTilt = string.Create(CultureInfo.InvariantCulture, $"""<PanTilt x="{pan}" y="{tilt}" xmlns="http://www.onvif.org/ver10/schema"/>""");
         var zooming = string.Create(CultureInfo.InvariantCulture, $"""<Zoom x="{zoom}" xmlns="http://www.onvif.org/ver10/schema"/>""");
-        var request = XElement.Parse(
+        return XElement.Parse(
             $"""
              <ContinuousMove xmlns="http://www.onvif.org/ver20/ptz/wsdl">
              <ProfileToken>{new XText(token)}</ProfileToken>
@@ -140,18 +141,10 @@ internal sealed class OnvifMovement
              <Timeout>PT2S</Timeout>
              </ContinuousMove>
              """);
-        await AskAsync(() => client.SendAsync(address, request, _stopping)).ConfigureAwait(false);
     }
 
-    private async Task SendStopAsync(Target target, int command)
-    {
-        var (client, address, token) = GetProfile(target);
-        if (!IsLatest(command))
-        {
-            return;
-        }
-
-        var request = XElement.Parse(
+    private static XElement CreateStop(Target target, string token) =>
+        XElement.Parse(
             $"""
              <Stop xmlns="http://www.onvif.org/ver20/ptz/wsdl">
              <ProfileToken>{new XText(token)}</ProfileToken>
@@ -159,8 +152,6 @@ internal sealed class OnvifMovement
              <Zoom>{(target.Capabilities.CanZoom ? "true" : "false")}</Zoom>
              </Stop>
              """);
-        await AskAsync(() => client.SendAsync(address, request, _stopping)).ConfigureAwait(false);
-    }
 
     private static void ThrowIfNotSupported(bool isSupported, decimal speed, string movement)
     {
@@ -172,9 +163,6 @@ internal sealed class OnvifMovement
 
     /// <summary>ONVIF moves both with one element.</summary>
     private static bool CanPanOrTilt(CameraMovementCapabilities capabilities) => capabilities.CanPan || capabilities.CanTilt;
-
-    private (OnvifClient Client, Uri Address, string Token) GetProfile(Target target) => target.Profile ?? throw new InvalidOperationException(
-        _client is null ? "The camera has no valid ONVIF port." : "The camera offers no pan, tilt or zoom over ONVIF.");
 
     /// <summary>Asks the camera, or repeats the failure without asking when it refused the login less than a minute ago.</summary>
     private async Task<T> AskAsync<T>(Func<Task<T>> askAsync)
