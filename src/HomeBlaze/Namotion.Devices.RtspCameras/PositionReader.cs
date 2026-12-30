@@ -13,7 +13,8 @@ internal sealed class PositionReader(
     Func<CancellationToken, Task<OnvifPosition>> readAsync, TimeProvider timeProvider, ILogger logger,
     Action<OnvifPosition> onChanged, CancellationToken stopping)
 {
-    // A held button moves the camera again after a second, so nothing is read until it is released.
+    // A held button moves the camera again at most a second after the answer to the last move, so nothing is read until it is
+    // released.
     private static readonly TimeSpan FirstDelay = TimeSpan.FromSeconds(1.5);
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan MaximumTime = TimeSpan.FromSeconds(30);
@@ -35,16 +36,17 @@ internal sealed class PositionReader(
     }
 
     /// <summary>
-    /// Has to be called before the camera is told to move or stop. Ends a reading that is running, so that the command does not
-    /// wait for it, and reads the position after a moment until it stays the same.
+    /// Has to be called for every command that tells the camera to move or stop. Ends a reading that is running, so that the
+    /// command does not wait for it. A moment after the command has ended, also with a failure, it reads the position until it
+    /// stays the same.
     /// </summary>
-    public void ReadUntilUnchanged()
+    public void ReadUntilUnchanged(Task command)
     {
         CancellationTokenSource? replaced;
         lock (_lock)
         {
             replaced = _reading;
-            Start(ReadUntilUnchangedAsync);
+            Start(cancellationToken => ReadUntilUnchangedAsync(command, cancellationToken));
         }
 
         replaced?.Cancel();
@@ -80,8 +82,9 @@ internal sealed class PositionReader(
         }
     }
 
-    private async Task ReadUntilUnchangedAsync(CancellationToken cancellationToken)
+    private async Task ReadUntilUnchangedAsync(Task command, CancellationToken cancellationToken)
     {
+        await command.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         var startedAt = timeProvider.GetTimestamp();
         await Task.Delay(FirstDelay, timeProvider, cancellationToken).ConfigureAwait(false);
         var position = await ReadAsync(cancellationToken).ConfigureAwait(false);

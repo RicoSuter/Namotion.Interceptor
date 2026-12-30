@@ -143,9 +143,9 @@ internal sealed class OnvifMovement
     /// <param name="cancellationToken">Only keeps the command from being sent, and does not abort it.</param>
     private Task Start(int command, Func<OnvifMovementTarget, string, XElement> createRequest, CancellationToken cancellationToken)
     {
-        _positionReader?.ReadUntilUnchanged();
         var running = RunAsync(GetTargetAsync(), command, createRequest, cancellationToken);
         running.ObserveFailure();
+        _positionReader?.ReadUntilUnchanged(running);
         return running;
     }
 

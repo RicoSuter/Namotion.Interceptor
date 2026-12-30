@@ -229,7 +229,37 @@ public class RtspCameraPositionTests
     }
 
     [Fact]
-    public async Task WhenAReadingWaitsWithACommand_ThenTheCommandIsStillSentAndTheReadingFollows()
+    public async Task WhenAnswersToAHeldButtonTakeLong_ThenNoReadingIsAddedUntilItIsReleased()
+    {
+        // Arrange
+        var answers = new TaskCompletionSource();
+        await using var server = new TestOnvifServer
+        {
+            Profiles = [Profile(Everything)],
+            AnswersAfter = action => action == Move ? Volatile.Read(ref answers).Task.WaitAsync(TestTimeouts.Default) : Task.CompletedTask
+        };
+        var camera = await StartAsync(server);
+
+        // Act: the button moves the camera again as soon as the answer is there.
+        for (var count = 1; count <= 5; count++)
+        {
+            var move = MoveAsync(camera);
+            await WaitForRequestsAsync(server, Move, count);
+            _timeProvider.Advance(TimeSpan.FromSeconds(1.9));
+            Interlocked.Exchange(ref answers, new TaskCompletionSource()).SetResult();
+            await move;
+            await WaitForDelaysAsync(FirstDelay, count); // Has just started
+        }
+
+        await camera.StopMovementAsync(CancellationToken.None);
+
+        // Assert
+        Assert.Equal([Move, Move, Move, Move, Move, "Stop"], GetActions(server).Skip(3));
+        await AdvanceToReadingAsync(server, FirstDelay, 6, 2);
+    }
+
+    [Fact]
+    public async Task WhenThePositionIsAskedForWhileACommandWaits_ThenTheCommandIsStillSent()
     {
         // Arrange
         var answers = new TaskCompletionSource();
@@ -237,19 +267,15 @@ public class RtspCameraPositionTests
         var camera = await StartAsync(server);
         var sent = MoveAsync(camera);
         await WaitForRequestsAsync(server, Move, 1);
-        await WaitForDelaysAsync(FirstDelay, 1);
         var waiting = MoveToPositionAsync(camera, 0.5m, 0.5m, null);
-        await WaitForDelaysAsync(FirstDelay, 2);
 
         // Act
-        _timeProvider.Advance(FirstDelay);
         await camera.GetMovementCapabilitiesAsync(CancellationToken.None);
         answers.SetResult();
         await Task.WhenAll(sent, waiting);
 
         // Assert
-        await WaitForReadingsAsync(server, 2);
-        Assert.Equal([Move, MoveToPosition, GetStatus], GetActions(server).Skip(3));
+        Assert.Equal([Move, MoveToPosition], GetActions(server).Skip(3));
     }
 
     [Theory]
