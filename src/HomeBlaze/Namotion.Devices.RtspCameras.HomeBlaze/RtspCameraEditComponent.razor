@@ -90,7 +90,7 @@
             <MudNumericField @bind-Value="_streamIdleTimeoutSeconds"
                              @bind-Value:after="OnFieldChanged"
                              Label="Keep live video open (seconds)"
-                             HelperText="After the last viewer left, so that coming back shows the video at once"
+                             HelperText="After the last viewer left, so that coming back needs no new connection"
                              Error="@(StreamIdleTimeoutError is not null)"
                              ErrorText="@StreamIdleTimeoutError"
                              Min="0"
