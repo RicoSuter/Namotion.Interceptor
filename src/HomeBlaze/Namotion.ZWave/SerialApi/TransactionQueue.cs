@@ -4,11 +4,10 @@ using System.Threading.Channels;
 namespace Namotion.ZWave.SerialApi;
 
 /// <summary>
-/// The queued transactions of the driver in three lanes: the send loop takes every immediate transaction
-/// (<see cref="SerialApiTransaction.IsImmediate"/>) before the normal ones, and those before the diagnostic ones
-/// (<see cref="SerialApiTransaction.IsDiagnostic"/>), in their order within each lane, as zwave-js does for its immediate
-/// priority. Any thread writes; only the send loop takes, and Fail and disposal drain what the send
-/// loop has not taken yet.
+/// The queued transactions of the driver in the three lanes of <see cref="TransactionLane"/>: the send loop takes every
+/// immediate transaction before the normal ones, and those before the diagnostic ones, in their order within each lane, as
+/// zwave-js does for its immediate priority. Any thread writes; only the send loop takes, and Fail and disposal drain what
+/// the send loop has not taken yet.
 /// </summary>
 internal sealed class TransactionQueue
 {
@@ -38,8 +37,13 @@ internal sealed class TransactionQueue
         {
             while (_queued.Reader.TryRead(out var queued))
             {
-                var lane = queued.IsImmediate ? _immediate : _normal;
-                (queued.IsDiagnostic ? _diagnostic : lane).Enqueue(queued);
+                var lane = queued.Lane switch
+                {
+                    TransactionLane.Immediate => _immediate,
+                    TransactionLane.Diagnostic => _diagnostic,
+                    _ => _normal
+                };
+                lane.Enqueue(queued);
             }
 
             if (TryTakeFromLanes(out var next))

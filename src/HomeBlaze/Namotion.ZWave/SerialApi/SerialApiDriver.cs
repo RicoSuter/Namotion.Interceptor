@@ -85,7 +85,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     /// </summary>
     /// <exception cref="ZWaveTimeoutException">The ACK or the response did not arrive in time; the connection stays up.</exception>
     public Task<DataFrame> SendDiagnosticRequestAsync(byte function, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken) =>
-        Enqueue(new SerialApiTransaction(function, payload, callback: null, cancellationToken) { IsDiagnostic = true });
+        Enqueue(new SerialApiTransaction(function, payload, callback: null, cancellationToken) { Lane = TransactionLane.Diagnostic });
 
     /// <summary>
     /// Sends a request that is answered with a response and then a callback, and returns the callback, or <c>null</c> when
@@ -96,7 +96,10 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     /// <exception cref="ZWaveTimeoutException">The ACK, the response or the callback did not arrive in time; the connection stays up.</exception>
     public async Task<DataFrame?> SendCallbackRequestAsync(byte function, ReadOnlyMemory<byte> payload, SerialApiCallback callback, bool immediate, CancellationToken cancellationToken)
     {
-        var transaction = new SerialApiTransaction(function, payload, callback, cancellationToken) { IsImmediate = immediate };
+        var transaction = new SerialApiTransaction(function, payload, callback, cancellationToken)
+        {
+            Lane = immediate ? TransactionLane.Immediate : TransactionLane.Normal
+        };
         var frame = await Enqueue(transaction).ConfigureAwait(false);
         return frame.Type == FrameType.Response ? null : frame;
     }
@@ -116,7 +119,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     public Task SendWithoutResponseAsync(byte function, ReadOnlyMemory<byte> payload, RequestClaim? claim, CancellationToken cancellationToken) =>
         Enqueue(new SerialApiTransaction(function, payload, callback: null, cancellationToken)
         {
-            IsImmediate = true,
+            Lane = TransactionLane.Immediate,
             IsCompletedByAcknowledgement = true,
             Claim = claim
         });
@@ -130,7 +133,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     /// <exception cref="ZWaveTimeoutException">The ACK, the response or the callback did not arrive in time; the connection stays up.</exception>
     /// <exception cref="ZWaveControllerException">The controller answered every attempt with a NAK or CAN.</exception>
     public Task<DataFrame> SendClaimedRequestAsync(byte function, ReadOnlyMemory<byte> payload, SerialApiCallback callback, RequestClaim claim) =>
-        Enqueue(new SerialApiTransaction(function, payload, callback, CancellationToken.None) { IsImmediate = true, Claim = claim });
+        Enqueue(new SerialApiTransaction(function, payload, callback, CancellationToken.None) { Lane = TransactionLane.Immediate, Claim = claim });
 
     private Task<DataFrame> Enqueue(SerialApiTransaction transaction)
     {
@@ -278,7 +281,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
             return null;
         }
 
-        var response = await WaitOrDefaultAsync(transaction.Response, transaction.IsDiagnostic ? DiagnosticResponseTimeout : _options.ResponseTimeout, stopping).ConfigureAwait(false);
+        var response = await WaitOrDefaultAsync(transaction.Response, transaction.Lane == TransactionLane.Diagnostic ? DiagnosticResponseTimeout : _options.ResponseTimeout, stopping).ConfigureAwait(false);
         return response is { } refusal && transaction.MayRefuseOnlyRepetition(refusal) ? null : response;
     }
 
