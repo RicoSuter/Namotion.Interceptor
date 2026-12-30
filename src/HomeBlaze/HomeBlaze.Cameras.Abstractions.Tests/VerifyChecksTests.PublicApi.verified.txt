@@ -24,7 +24,7 @@ namespace HomeBlaze.Cameras.Abstractions
     public interface ICameraMovementController
     {
         System.Threading.Tasks.Task<HomeBlaze.Cameras.Abstractions.CameraMovementCapabilities> GetMovementCapabilitiesAsync(System.Threading.CancellationToken cancellationToken);
-        [HomeBlaze.Abstractions.Attributes.Operation]
+        [HomeBlaze.Abstractions.Attributes.Operation(RequiresConfirmation=true)]
         System.Threading.Tasks.Task MoveAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal pan, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal tilt, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal zoom, System.Threading.CancellationToken cancellationToken);
         [HomeBlaze.Abstractions.Attributes.Operation]
         System.Threading.Tasks.Task StopMovementAsync(System.Threading.CancellationToken cancellationToken);

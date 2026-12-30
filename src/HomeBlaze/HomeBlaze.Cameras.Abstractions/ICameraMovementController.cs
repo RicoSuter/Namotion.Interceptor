@@ -24,6 +24,7 @@ public interface ICameraMovementController
     /// Moves the camera at the given speeds, which replace the ones of an earlier call. The movement ends by itself after
     /// 2 seconds, so repeat the call about every second for as long as the camera should move. A call that waits for the
     /// camera is dropped by any later call to move or stop it, also by one that is refused because the camera cannot do it.
+    /// As an operation, only people can call it, because a camera that turns away no longer watches its place.
     /// </summary>
     /// <param name="pan">The speed to the right, from -1 to 1. Negative is to the left.</param>
     /// <param name="tilt">The speed upwards, from -1 to 1. Negative is downwards.</param>
@@ -32,7 +33,7 @@ public interface ICameraMovementController
     /// Stops the camera when it is canceled before the call has completed, unless a later call has replaced this one.
     /// </param>
     /// <exception cref="ArgumentOutOfRangeException">A speed is not between -1 and 1.</exception>
-    [Operation]
+    [Operation(RequiresConfirmation = true)]
     Task MoveAsync(
         [OperationParameter(Unit = StateUnit.Percent)] decimal pan,
         [OperationParameter(Unit = StateUnit.Percent)] decimal tilt,
