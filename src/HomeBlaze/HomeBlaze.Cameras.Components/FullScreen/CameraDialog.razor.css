@@ -6,7 +6,9 @@
 /* The header stands above the picture and the video instead of over them, so that it covers neither them nor the time that
    many cameras write into a corner. It is the last child, so that it is painted over the placeholder, which would otherwise
    take the clicks on the close button. */
+/* Without a height, Safari gives the picture and the video the height of the whole view and cuts them off below. */
 .camera-dialog ::deep .camera-image {
+    height: 100%;
     display: grid;
     grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
 }
