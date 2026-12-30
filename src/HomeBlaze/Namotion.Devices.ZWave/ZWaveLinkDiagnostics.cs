@@ -134,7 +134,7 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
     /// null when unknown.
     /// </summary>
     [Derived]
-    [State(Position = 115)]
+    [State(Position = 90)]
     public string? Route => RepeaterNodeIds switch
     {
         null => null,
@@ -144,7 +144,7 @@ public partial class ZWaveLinkDiagnostics : ITitleProvider, IIconProvider
 
     /// <summary>Gets the neighbors of the node by name, such as "Controller, Hallway Plug (3)", or "None"; null when unknown.</summary>
     [Derived]
-    [State(Position = 116, IsHistorized = false)]
+    [State(Position = 91, IsHistorized = false)]
     public string? Neighbors => NeighborNodeIds switch
     {
         null => null,

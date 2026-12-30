@@ -490,7 +490,7 @@ namespace Namotion.Devices.ZWave
         public string? LastTransmitStatusText { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=111)]
         public int[]? NeighborNodeIds { get; }
-        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=116)]
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=91)]
         [Namotion.Interceptor.Attributes.Derived]
         public string? Neighbors { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=105)]
@@ -501,7 +501,7 @@ namespace Namotion.Devices.ZWave
         public int[]? RepeaterNodeIds { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsCumulative=true, Position=103)]
         public long? ResponseTimeoutCount { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=115)]
+        [HomeBlaze.Abstractions.Attributes.State(Position=90)]
         [Namotion.Interceptor.Attributes.Derived]
         public string? Route { get; }
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=112)]
