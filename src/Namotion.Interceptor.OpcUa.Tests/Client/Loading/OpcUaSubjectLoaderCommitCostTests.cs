@@ -10,13 +10,15 @@ public class OpcUaSubjectLoaderCommitCostTests : OpcUaSubjectLoaderTestsBase
     {
         Area,
         AreaWithNewSubjects,
-        EverySecondMachine
+        EverySecondMachine,
+        EverySecondMachineWithNewSubjects
     }
 
     [Theory]
     [InlineData(Removal.Area)]
     [InlineData(Removal.AreaWithNewSubjects)]
     [InlineData(Removal.EverySecondMachine)]
+    [InlineData(Removal.EverySecondMachineWithNewSubjects)]
     public async Task WhenTheApplicationRemovesManySubjectsDuringAReload_ThenTheReloadDoesNotCostMore(Removal removal)
     {
         // Act: measured by allocations, because every subject that the commit checks in vain allocates.
@@ -41,7 +43,7 @@ public class OpcUaSubjectLoaderCommitCostTests : OpcUaSubjectLoaderTestsBase
         var (loader, _, _) = CreateLoaderFor(subject);
         await LoadAsync(null);
 
-        if (removal == Removal.AreaWithNewSubjects)
+        if (removal is Removal.AreaWithNewSubjects or Removal.EverySecondMachineWithNewSubjects)
         {
             foreach (var machine in machines)
             {
@@ -72,7 +74,7 @@ public class OpcUaSubjectLoaderCommitCostTests : OpcUaSubjectLoaderTestsBase
 
         void Remove()
         {
-            if (removal == Removal.EverySecondMachine)
+            if (removal is Removal.EverySecondMachine or Removal.EverySecondMachineWithNewSubjects)
             {
                 subject.First!.Items = [.. subject.First.Items!.Where((_, i) => i % 2 == 0)];
             }

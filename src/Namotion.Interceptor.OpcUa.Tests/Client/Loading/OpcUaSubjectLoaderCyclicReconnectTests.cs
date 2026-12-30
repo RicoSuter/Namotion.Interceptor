@@ -59,6 +59,7 @@ public class OpcUaSubjectLoaderCyclicReconnectTests : OpcUaSubjectLoaderTestsBas
         nodes[0].Items = [nodes[6]];
         var item = AddItemThatLosesItsContext(subject, nodes[..6]);
         var childItem = AddItemThatLosesItsContext(child, nodes[6..]);
+        var removedItems = new[] { item.Items![0], childItem.Items![0] };
         var (loader, _, _) = CreateLoaderFor(subject);
         var writtenProperties = new HashSet<PropertyReference>(PropertyReference.Comparer);
         writeHook.AfterWrite = property => writtenProperties.Add(property);
@@ -71,12 +72,13 @@ public class OpcUaSubjectLoaderCyclicReconnectTests : OpcUaSubjectLoaderTestsBas
         Assert.Same(childItem, child.First);
         Assert.Contains(new PropertyReference(item, nameof(CyclicSubject.First)), writtenProperties);
         Assert.Contains(new PropertyReference(childItem, nameof(CyclicSubject.First)), writtenProperties);
+        Assert.All(removedItems, removedItem => Assert.Null(removedItem.TryGetRegisteredSubject()));
 
         static CyclicSubject AddItemThatLosesItsContext(CyclicSubject owner, CyclicNode[] nodes)
         {
             // The item inherits its context from the parent, and from the outside subject once the load gives the
             // parent another child. The load then releases the holder, so that only the outside subject holds itself.
-            var item = new CyclicSubject();
+            var item = new CyclicSubject { Items = [new CyclicSubject()] };
             var outside = new CyclicSubject { Second = item };
             outside.First = outside;
             owner.Second = new CyclicSubject
@@ -160,6 +162,142 @@ public class OpcUaSubjectLoaderCyclicReconnectTests : OpcUaSubjectLoaderTestsBas
         // Assert
         Assert.Null(item.TryGetRegisteredSubject());
         AssertMonitoredAndClaimed(source, monitoredItems, nodes[0].NameNodeId, nodes[1].NameNodeId);
+    }
+
+    [Fact]
+    public async Task WhenTheApplicationReleasesTheContextOfASubjectWhileTheCommitWritesToARemovedArea_ThenTheLoadStillLinksIt()
+    {
+        // Arrange: the item inherits its context from the outside subject, which holds itself, once the application
+        // removes the holder. It does so while the commit writes to an area that it removed before.
+        var removedItem = new CyclicSubject();
+        var item = new CyclicSubject { Items = [removedItem] };
+        var outside = new CyclicSubject { Second = item };
+        outside.First = outside;
+        var areaChild = new CyclicSubject();
+        var (subject, writeHook) = CreateModel();
+        subject.Items = [new CyclicSubject { First = outside }];
+        subject.First = item;
+        subject.Second = new CyclicSubject { First = areaChild };
+
+        var nodes = CreateNodes(6);
+        (nodes[0].First, nodes[0].Second) = (nodes[1], nodes[2]);
+        nodes[1].Second = nodes[3];
+        nodes[2].First = nodes[4];
+        nodes[4].First = nodes[5]; // Without services below the removed area.
+        var (loader, _, _) = CreateLoaderFor(subject);
+        var writtenProperties = new HashSet<PropertyReference>(PropertyReference.Comparer);
+        writeHook.AfterWrite = property => writtenProperties.Add(property);
+        areaChild.RunAfterNextWriteToItems(() => subject.Items = []);
+
+        // Act
+        await LoadAsync(loader, subject, nodes, () => subject.Second = null);
+
+        // Assert
+        Assert.NotNull(item.Second!.TryGetRegisteredSubject());
+        Assert.Null(removedItem.TryGetRegisteredSubject());
+        Assert.Contains(new PropertyReference(item, nameof(CyclicSubject.Second)), writtenProperties);
+    }
+
+    [Fact]
+    public async Task WhenABindingAttachesASubjectAgainThatTheApplicationRemovedDuringTheCommit_ThenTheRepeatedLoadLoadsEveryNode()
+    {
+        // Arrange: the area has two parents. The application removes it from the first one, so the commit writes to
+        // the new subject below it without the lifecycle, and then attaches the area again through the second one.
+        var nodes = CreateNodes(5);
+        var (root, area, parent, child, grandchild) = (nodes[0], nodes[1], nodes[2], nodes[3], nodes[4]);
+        (root.First, root.Second) = (area, parent);
+        parent.First = area;
+        area.First = child;
+        child.First = grandchild;
+        var (subject, writeHook) = CreateModel();
+        subject.First = new CyclicSubject();
+        var parentSubject = subject.Second = new CyclicSubject();
+        var (loader, _, source) = CreateLoaderFor(subject);
+        writeHook.AfterWrite = _ =>
+        {
+            writeHook.AfterWrite = null;
+            subject.First = null;
+        };
+
+        // Act
+        await Assert.ThrowsAsync<InvalidOperationException>(() => LoadAsync(loader, subject, nodes));
+
+        // Assert: nothing of the load is left, and the next one is complete.
+        Assert.Null(subject.First);
+        Assert.Null(parentSubject.First);
+        Assert.Empty(source.Ownership.Properties);
+        Assert.Equal(
+            new HashSet<IInterceptorSubject> { subject, parentSubject },
+            ((IInterceptorSubject)subject).Context.GetService<ISubjectRegistry>().KnownSubjects.Keys.ToHashSet());
+        await LoadAndAssertAsync(loader, subject, nodes);
+    }
+
+    [Fact]
+    public async Task WhenTheApplicationRemovesAnAreaForAWhileDuringAWriteToItsLastSubject_ThenTheRepeatedLoadLoadsEveryNode()
+    {
+        // Arrange: the item holds itself, so it stays attached and its children are not read when the area is added
+        // again. The application does that at the next write, before the commit writes to the area.
+        var nodes = CreateNodes(7);
+        var (root, other, area, otherChild, itemNode) = (nodes[0], nodes[1], nodes[2], nodes[3], nodes[4]);
+        (root.First, root.Second) = (other, area);
+        (other.First, area.First) = (otherChild, itemNode);
+        (itemNode.First, itemNode.Second) = (nodes[5], itemNode);
+        otherChild.First = nodes[6];
+        var (subject, writeHook) = CreateModel();
+        var item = new CyclicSubject();
+        item.Second = item;
+        var areaSubject = subject.Second = new CyclicSubject { First = item };
+        var (loader, _, _) = CreateLoaderFor(subject);
+        writeHook.BeforeWrite = property =>
+        {
+            if (property == new PropertyReference(item, nameof(CyclicSubject.First)))
+            {
+                writeHook.BeforeWrite = null;
+                subject.Second = null;
+                writeHook.BeforeWrite = _ =>
+                {
+                    writeHook.BeforeWrite = null;
+                    subject.Second = areaSubject;
+                };
+            }
+        };
+
+        // Act
+        await Assert.ThrowsAsync<InvalidOperationException>(() => LoadAsync(loader, subject, nodes));
+
+        // Assert
+        Assert.Null(item.First);
+        await LoadAndAssertAsync(loader, subject, nodes);
+        Assert.Same(item, areaSubject.First);
+    }
+
+    [Fact]
+    public async Task WhenTheApplicationRemovesAnAreaDuringACommitThatThenFails_ThenNothingOfTheNewSubjectsStaysRegistered()
+    {
+        // Arrange: the commit fails after it bound the grandchild and after the application removed the area.
+        var nodes = CreateNodes(4);
+        (nodes[0].First, nodes[1].First, nodes[2].First) = (nodes[1], nodes[2], nodes[3]);
+        var (subject, writeHook) = CreateModel();
+        var area = subject.First = new CyclicSubject();
+        var (loader, _, source) = CreateLoaderFor(subject);
+        writeHook.AfterWrite = property =>
+        {
+            if (property.Name == nameof(CyclicSubject.First))
+            {
+                writeHook.AfterWrite = null;
+                subject.First = null;
+                throw new InvalidOperationException("The write fails.");
+            }
+        };
+
+        // Act
+        await Assert.ThrowsAsync<InvalidOperationException>(() => LoadAsync(loader, subject, nodes));
+
+        // Assert
+        Assert.Null(area.First);
+        Assert.Empty(source.Ownership.Properties);
+        Assert.Equal([subject], ((IInterceptorSubject)subject).Context.GetService<ISubjectRegistry>().KnownSubjects.Keys);
+        await LoadAndAssertAsync(loader, subject, nodes);
     }
 
     [Fact]
@@ -253,10 +391,19 @@ public class OpcUaSubjectLoaderCyclicReconnectTests : OpcUaSubjectLoaderTestsBas
     }
 
     private static async Task<Dictionary<PropertyReference, Opc.Ua.NodeId>> LoadAsync(
-        OpcUaSubjectLoader loader, CyclicSubject subject, CyclicNode[] nodes)
+        OpcUaSubjectLoader loader, CyclicSubject subject, CyclicNode[] nodes, Action? whenEverySubjectIsFound = null)
     {
+        var browseTree = CyclicNode.CreateBrowseTree(nodes);
         var mockSession = CreateMockSession();
-        SetupBrowseAsync(mockSession, CyclicNode.CreateBrowseTree(nodes));
+        SetupBrowseAsync(mockSession, nodeId =>
+        {
+            // The variables are browsed for attributes after the last level.
+            if (nodeId == nodes[0].NameNodeId)
+            {
+                whenEverySubjectIsFound?.Invoke();
+            }
+            return CreateBrowseResult(browseTree, nodeId);
+        });
         var monitoredItems = await loader.LoadSubjectAsync(
             subject, nodes[0].CreateReference("Machine"), mockSession.Object, CancellationToken.None);
         return monitoredItems.ToDictionary(
@@ -304,10 +451,13 @@ public class OpcUaSubjectLoaderCyclicReconnectTests : OpcUaSubjectLoaderTestsBas
     [RunsBefore(typeof(LifecycleInterceptor))]
     private sealed class WriteHook : IWriteInterceptor
     {
+        public Action<PropertyReference>? BeforeWrite { get; set; }
+
         public Action<PropertyReference>? AfterWrite { get; set; }
 
         public void WriteProperty<TProperty>(ref PropertyWriteContext<TProperty> context, WriteInterceptionDelegate<TProperty> next)
         {
+            BeforeWrite?.Invoke(context.Property);
             next(ref context);
             AfterWrite?.Invoke(context.Property);
         }

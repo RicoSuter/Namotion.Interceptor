@@ -29,7 +29,7 @@ internal sealed class OpcUaLoadContext : IDisposable
     private readonly Dictionary<IInterceptorSubject, NodeId> _nodeIdsBySubject = new(ReferenceEqualityComparer.Instance);
     private readonly List<(IInterceptorSubject Subject, PropertyReference Property)> _reusedSubjects = new();
     private readonly List<(IInterceptorSubject Subject, PropertyReference Property)> _sharedSubjects = new();
-    private bool _areReusedSubjectsLinked;
+    private readonly HashSet<IInterceptorSubject> _subjectsWithoutServices = new(ReferenceEqualityComparer.Instance);
 
     public OpcUaLoadContext(
         ISession session,
@@ -264,7 +264,8 @@ internal sealed class OpcUaLoadContext : IDisposable
     /// exception is rethrown.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
-    /// The application detached a parent of a subject that another parent shares, so the load has to be repeated.
+    /// The application detached a parent of a subject that another parent shares, or a subject that was removed for a
+    /// while during the commit, so the load has to be repeated.
     /// </exception>
     public void Commit()
     {
@@ -331,6 +332,7 @@ internal sealed class OpcUaLoadContext : IDisposable
 
             // Again, for a detach during the commit.
             ThrowIfASharedSubjectWasDetached();
+            ThrowIfASubjectWasRemovedForAWhile();
         }
         catch
         {
@@ -355,7 +357,7 @@ internal sealed class OpcUaLoadContext : IDisposable
                     continue;
                 }
 
-                try { Bind(property, previousValue); }
+                try { Restore(property, previousValue); }
                 catch (Exception restoreException)
                 {
                     _logger.LogWarning(restoreException,
@@ -371,18 +373,38 @@ internal sealed class OpcUaLoadContext : IDisposable
 
     private void Bind(RegisteredSubjectProperty property, object? value)
     {
-        // The lifecycle would not see a write to a subject that lost its services. One that the application detached
-        // needs none, and neither it nor a staged subject below it may cost a pass over all reused subjects each time.
-        if (!_areReusedSubjectsLinked &&
-            property.Subject.TryGetRegisteredSubject() is null &&
-            _lifecycle.TryRunWhileAttached(property.Subject, static () => { }))
+        // The lifecycle would not see the write otherwise.
+        LinkIfWithoutServices(property.Subject);
+        property.SetValueFromSource(_source, null, null, value);
+
+        // Again, because the write itself or the application can have taken the services away since.
+        LinkIfWithoutServices(property.Subject);
+    }
+
+    private void Restore(RegisteredSubjectProperty property, object? value)
+    {
+        // The lifecycle has to see this write for a subject outside of the model as well, such as a new one whose parent
+        // was released first. What the subject held would stay registered otherwise. The link is removed when the last
+        // property releases the subject, or by Dispose.
+        if (property.Subject.TryGetRegisteredSubject() is null)
         {
-            LinkReusedSubjects();
+            _lifecycle.TryRunWhileAttached(property.Subject, () => property.Subject.Context.AddFallbackContext(_graphContext));
         }
 
-        // Only a write that the lifecycle sees can take the services of a subject away.
-        _areReusedSubjectsLinked = _areReusedSubjectsLinked && property.Subject.TryGetRegisteredSubject() is null;
         property.SetValueFromSource(_source, null, null, value);
+    }
+
+    private void LinkIfWithoutServices(IInterceptorSubject subject)
+    {
+        // What stays without services after the links is not in the model any more, and is recorded at once, so that a
+        // removed subtree costs one pass only.
+        if (subject.TryGetRegisteredSubject() is null && !_subjectsWithoutServices.Contains(subject))
+        {
+            LinkReusedSubjects();
+            _subjectsWithoutServices.UnionWith(_reusedSubjects.Select(entry => entry.Subject)
+                .Concat(_stagedSubjects.Select(entry => entry.Subject))
+                .Where(candidate => candidate.TryGetRegisteredSubject() is null));
+        }
     }
 
     private void LinkReusedSubjects()
@@ -395,8 +417,6 @@ internal sealed class OpcUaLoadContext : IDisposable
                 LinkToRoot(subject, property);
             }
         }
-
-        _areReusedSubjectsLinked = true;
     }
 
     /// <summary>
@@ -429,6 +449,19 @@ internal sealed class OpcUaLoadContext : IDisposable
                 throw new InvalidOperationException(
                     $"The subject for '{property.Subject.GetType().Name}.{property.Name}' was detached with another parent during the load, which has to be repeated.");
             }
+        }
+    }
+
+    /// <summary>
+    /// Throws if a subject had no services during the commit and has them again.
+    /// </summary>
+    private void ThrowIfASubjectWasRemovedForAWhile()
+    {
+        // The lifecycle did not see what the commit wrote to it meanwhile, and no later load would write it again.
+        if (_subjectsWithoutServices.FirstOrDefault(subject => subject.TryGetRegisteredSubject() is not null) is { } subject)
+        {
+            throw new InvalidOperationException(
+                $"A subject of type '{subject.GetType().Name}' was removed from the model and added again while the load was committed, which has to be repeated.");
         }
     }
 
@@ -466,10 +499,12 @@ internal sealed class OpcUaLoadContext : IDisposable
             if (subject.TryGetRegisteredSubject() is null)
             {
                 subject.Context.AddFallbackContext(_graphContext);
-                subject.Context.RemoveFallbackContext(_graphContext);
             }
 
+            // The parent first: in a cyclic graph its context can lead back to the subject, and without the other link no
+            // service could be resolved through that cycle.
             subject.Context.RemoveFallbackContext(parentContext);
+            subject.Context.RemoveFallbackContext(_graphContext);
         }
         catch (Exception exception)
         {
