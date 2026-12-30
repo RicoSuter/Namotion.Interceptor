@@ -128,6 +128,22 @@ public class ConfigurationAttributeInitializerTests
         Assert.Contains("LeakySecret", warning);
         Assert.Contains("[State]", warning);
     }
+
+    [Fact]
+    public void WhenTwoSubjectsHaveTheConflict_ThenEachWarns()
+    {
+        // Arrange
+        var context = CreateContext();
+        var logger = new RecordingLogger();
+        context.AddService<ILoggerFactory>(new RecordingLoggerFactory(logger));
+
+        // Act
+        _ = new InvalidSecretStateSubject(context);
+        _ = new InvalidSecretStateSubject(context);
+
+        // Assert
+        Assert.Equal(2, logger.Warnings.Count);
+    }
 }
 
 [InterceptorSubject]

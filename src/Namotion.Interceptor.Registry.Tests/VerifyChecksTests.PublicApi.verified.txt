@@ -74,9 +74,8 @@ namespace Namotion.Interceptor.Registry.Abstractions
     }
     public sealed class SubjectPropertyDefinition
     {
-        public SubjectPropertyDefinition(string name, System.Type type, System.Func<Namotion.Interceptor.IInterceptorSubject, object?>? getValue, System.Action<Namotion.Interceptor.IInterceptorSubject, object?>? setValue, params System.Attribute[] attributes) { }
-        public string Name { get; }
-        public static Namotion.Interceptor.Registry.Abstractions.SubjectPropertyDefinition CreateAttribute(string propertyName, string attributeName, System.Type type, System.Func<Namotion.Interceptor.IInterceptorSubject, object?>? getValue, System.Action<Namotion.Interceptor.IInterceptorSubject, object?>? setValue, params System.Attribute[] attributes) { }
+        public SubjectPropertyDefinition(string name, System.Type type, System.Func<Namotion.Interceptor.IInterceptorSubject, object?>? getValue, System.Action<Namotion.Interceptor.IInterceptorSubject, object?>? setValue = null, params System.Attribute[] attributes) { }
+        public static Namotion.Interceptor.Registry.Abstractions.SubjectPropertyDefinition CreateAttribute(string propertyName, string attributeName, System.Type type, System.Func<Namotion.Interceptor.IInterceptorSubject, object?>? getValue, System.Action<Namotion.Interceptor.IInterceptorSubject, object?>? setValue = null, params System.Attribute[] attributes) { }
     }
     public readonly struct SubjectPropertyParent : System.IEquatable<Namotion.Interceptor.Registry.Abstractions.SubjectPropertyParent>
     {

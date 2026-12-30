@@ -138,13 +138,15 @@ registered.AddDerivedProperty("Status", typeof(string),
 
 Derived properties automatically participate in change tracking and will update when their dependencies change.
 
-Each addition copies the properties of the subject. Use `AddProperties` to add several properties and attributes with one copy. A definition keeps nothing of a subject, so it can be created once and added to every subject of a type, which then share it. It cannot define a derived property.
+Each addition copies the properties of the subject. Use `AddProperties` to add several properties and attributes with one copy. A definition cannot define a derived property. The property that an attribute belongs to must exist on the subject or be added in the same call.
 
 ```csharp
 registered.AddProperties(
-    new SubjectPropertyDefinition("SerialNumber", typeof(string), s => ReadSerialNumber(s), null),
-    SubjectPropertyDefinition.CreateAttribute("Pressure", "Unit", typeof(string), s => "bar", null));
+    new SubjectPropertyDefinition("SerialNumber", typeof(string), s => ReadSerialNumber(s)),
+    SubjectPropertyDefinition.CreateAttribute("Pressure", "Unit", typeof(string), s => "bar"));
 ```
+
+A definition can be created once and added to many subjects, such as all of a type, which then share it. Its delegates must then use only the subject they are called with: a delegate that captures a subject returns the value of that subject for all of them and keeps it alive.
 
 #### Locking
 
