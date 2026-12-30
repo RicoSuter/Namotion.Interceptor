@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Net;
 using System.Xml.Linq;
 using HomeBlaze.Cameras.Abstractions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.RtspCameras.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -33,8 +35,8 @@ public class RtspCameraMovementTests
         // Act
         try
         {
-            await MoveAsync(camera, 0.5, -1, 0);
-            await MoveAsync(camera, 0, 0, 0.25);
+            await MoveAsync(camera, 0.5m, -1, 0);
+            await MoveAsync(camera, 0, 0, 0.25m);
             await StopAsync(camera);
         }
         finally
@@ -82,8 +84,8 @@ public class RtspCameraMovementTests
         // Act
         await MoveAsync(camera, 0, 0, -1);
         await StopAsync(camera);
-        var pan = await Assert.ThrowsAsync<InvalidOperationException>(() => MoveAsync(camera, 0.1, 0, 0));
-        var tilt = await Assert.ThrowsAsync<InvalidOperationException>(() => MoveAsync(camera, 0, 0.1, 0));
+        var pan = await Assert.ThrowsAsync<InvalidOperationException>(() => MoveAsync(camera, 0.1m, 0, 0));
+        var tilt = await Assert.ThrowsAsync<InvalidOperationException>(() => MoveAsync(camera, 0, 0.1m, 0));
 
         // Assert
         Assert.Equal(Zoom, await GetCapabilitiesAsync(camera));
@@ -122,8 +124,7 @@ public class RtspCameraMovementTests
     [Theory]
     [InlineData(1.01, 0, 0, "pan")]
     [InlineData(0, -1.01, 0, "tilt")]
-    [InlineData(0, 0, double.PositiveInfinity, "zoom")]
-    [InlineData(double.NaN, 0, 0, "pan")]
+    [InlineData(0, 0, 1.01, "zoom")]
     public async Task WhenSpeedIsOutOfRange_ThenMoveThrowsWithoutARequest(double pan, double tilt, double zoom, string parameter)
     {
         // Arrange
@@ -131,7 +132,7 @@ public class RtspCameraMovementTests
         var camera = await StartAsync(server);
 
         // Act
-        var failure = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => MoveAsync(camera, pan, tilt, zoom));
+        var failure = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => MoveAsync(camera, (decimal)pan, (decimal)tilt, (decimal)zoom));
 
         // Assert
         Assert.Equal(parameter, failure.ParamName);
@@ -283,12 +284,12 @@ public class RtspCameraMovementTests
         var answers = new TaskCompletionSource();
         await using var server = CreateHeldServer("ContinuousMove", answers);
         var camera = await StartAsync(server);
-        var first = MoveAsync(camera, 0.1, 0, 0);
+        var first = MoveAsync(camera, 0.1m, 0, 0);
         await WaitForRequestAsync(server, "ContinuousMove");
 
         // Act
-        var second = MoveAsync(camera, 0.2, 0, 0);
-        var third = MoveAsync(camera, 0.3, 0, 0);
+        var second = MoveAsync(camera, 0.2m, 0, 0);
+        var third = MoveAsync(camera, 0.3m, 0, 0);
         answers.SetResult();
         await Task.WhenAll(first, second, third);
 
@@ -357,7 +358,7 @@ public class RtspCameraMovementTests
         await newer;
 
         // Assert
-        await MoveAsync(camera, 0.5, 0, 0); // Takes its turn after a stop that was started before
+        await MoveAsync(camera, 0.5m, 0, 0); // Takes its turn after a stop that was started before
         Assert.Equal(["ContinuousMove", "ContinuousMove", "ContinuousMove"], server.ReceivedRequests.Skip(3).Select(request => request.Action));
         Assert.Contains("x=\"-1\"", server.ReceivedRequests[4].Text, StringComparison.Ordinal);
     }
@@ -433,7 +434,7 @@ public class RtspCameraMovementTests
         await newMove;
 
         // Assert
-        await MoveAsync(camera, 0.5, 0, 0); // Takes its turn after a stop that was started before
+        await MoveAsync(camera, 0.5m, 0, 0); // Takes its turn after a stop that was started before
         Assert.Equal(["ContinuousMove", "ContinuousMove", "ContinuousMove"], server.ReceivedRequests.Skip(3).Select(request => request.Action));
     }
 
@@ -579,21 +580,78 @@ public class RtspCameraMovementTests
     }
 
     [Fact]
-    public async Task WhenUserMayNotMoveTheCamera_ThenEachMoveTriesTheLoginOnce()
+    public async Task WhenLoginIsRefused_ThenItIsTriedAgainOnlyAfterOneMinute()
+    {
+        // Arrange
+        await using var server = CreateServer(Profile("main", Everything));
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var camera = CreateCamera(server.Port, clock);
+        camera.Password = "wrong-password";
+        await camera.StartAsync(CancellationToken.None);
+
+        // Act
+        var failures = new List<CameraException>
+        {
+            await Assert.ThrowsAsync<CameraException>(() => MoveAsync(camera, 1, 0, 0)),
+            await Assert.ThrowsAsync<CameraException>(() => MoveAsync(camera, 1, 0, 0)),
+            await Assert.ThrowsAsync<CameraException>(() => StopAsync(camera))
+        };
+        Advance(server, clock, TimeSpan.FromSeconds(59.9));
+        failures.Add(await Assert.ThrowsAsync<CameraException>(() => GetCapabilitiesAsync(camera)));
+        var countBefore = CountRequests(server, "GetCapabilities");
+        Advance(server, clock, TimeSpan.FromSeconds(0.1));
+        failures.Add(await Assert.ThrowsAsync<CameraException>(() => MoveAsync(camera, 1, 0, 0)));
+        failures.Add(await Assert.ThrowsAsync<CameraException>(() => MoveAsync(camera, 1, 0, 0)));
+
+        // Assert
+        Assert.All(failures, failure => Assert.Equal(GetMessage(server, "refused the login."), failure.Message));
+        Assert.Equal((1, 2), (countBefore, CountRequests(server, "GetCapabilities")));
+    }
+
+    [Fact]
+    public async Task WhenPasswordIsCorrectedAfterARefusedLogin_ThenCameraMovesAtOnce()
+    {
+        // Arrange
+        await using var server = CreateServer(Profile("main", Everything));
+        var camera = CreateCamera(server.Port);
+        camera.Password = "wrong-password";
+        await camera.StartAsync(CancellationToken.None);
+        await Assert.ThrowsAsync<CameraException>(() => MoveAsync(camera, 1, 0, 0));
+
+        // Act
+        camera.Password = Password;
+        await camera.ApplyConfigurationAsync(CancellationToken.None);
+        await MoveAsync(camera, 1, 0, 0);
+
+        // Assert
+        Assert.Equal(1, CountRequests(server, "ContinuousMove"));
+    }
+
+    [Fact]
+    public async Task WhenUserMayNotMoveTheCamera_ThenNoCommandIsSentForOneMinute()
     {
         // Arrange
         await using var server = CreateServer(
             action => action == "ContinuousMove" ? TestOnvifServer.CreateFault("NotAuthorized") : null, Profile("main", Everything));
-        var camera = await StartAsync(server);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var camera = CreateCamera(server.Port, clock);
+        await camera.StartAsync(CancellationToken.None);
 
         // Act
         var first = await Assert.ThrowsAsync<CameraException>(() => MoveAsync(camera, 1, 0, 0));
         var second = await Assert.ThrowsAsync<CameraException>(() => MoveAsync(camera, 1, 0, 0));
+        var stop = await Assert.ThrowsAsync<CameraException>(() => StopAsync(camera));
+        var capabilities = await GetCapabilitiesAsync(camera);
+        var moveCount = CountRequests(server, "ContinuousMove");
+        var stopCount = CountRequests(server, "Stop");
+        Advance(server, clock, TimeSpan.FromMinutes(1));
+        await StopAsync(camera);
 
         // Assert
         Assert.Equal(GetMessage(server, "refused the login."), first.Message);
-        Assert.Equal(first.Message, second.Message);
-        Assert.Equal(2, server.ReceivedRequests.Count(request => request.Action == "ContinuousMove"));
+        Assert.Equal((first.Message, first.Message), (second.Message, stop.Message));
+        Assert.Equal(Everything, capabilities);
+        Assert.Equal((1, 0, 1), (moveCount, stopCount, CountRequests(server, "Stop")));
     }
 
     [Theory]
@@ -626,18 +684,142 @@ public class RtspCameraMovementTests
     }
 
     [Fact]
-    public async Task WhenCameraHasSeveralLensesAndNoneIsKnownForTheStream_ThenTheMessageSaysSo()
+    public async Task WhenCameraHasSeveralLensesAndNoneIsKnownForTheStream_ThenItRefusesWithAMessageAndIsAskedOnce()
     {
         // Arrange
         await using var server = CreateServer(Profile("main", Everything, "stream2", "lens1"), Profile("other", Everything, "stream3", "lens2"));
         var camera = await StartAsync(server);
 
         // Act
+        var move = await Assert.ThrowsAsync<InvalidOperationException>(() => MoveAsync(camera, 1, 0, 0));
+        var requestCount = server.ReceivedRequests.Count;
+        var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => StopAsync(camera));
+        var reading = await Assert.ThrowsAsync<InvalidOperationException>(() => GetCapabilitiesAsync(camera));
+
+        // Assert
+        Assert.Equal(GetMessage(server, "has several video sources and does not name the configured stream address, so it is not known what to move."), move.Message);
+        Assert.Equal((move.Message, move.Message), (stop.Message, reading.Message));
+        Assert.Equal(requestCount, server.ReceivedRequests.Count);
+        Assert.Equal(0, CountRequests(server, "ContinuousMove"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task WhenTheStreamAndAMovableProfileNameNoVideoSource_ThenTheyAreNotTakenAsTheSame(string? videoSource)
+    {
+        // Arrange
+        await using var server = CreateServer(
+            Profile("lens1", null, "stream2", "lens1"),
+            Profile("lens2", null, "stream3", "lens2"),
+            Profile("shown", null, "stream1", videoSource),
+            Profile("unknown", Everything, "stream4", videoSource));
+        var camera = await StartAsync(server);
+
+        // Act
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => MoveAsync(camera, 1, 0, 0));
+
+        // Assert
+        Assert.Equal(NotOffered, failure.Message);
+    }
+
+    [Theory]
+    [InlineData(2, 1)] // After the one of the stream, which ends the search
+    [InlineData(1, 2)] // Before it
+    public async Task WhenAnotherChannelOfARecorderIsOffline_ThenTheOneOfTheStreamIsMoved(int offline, int requestCount)
+    {
+        // Arrange
+        var count = 0;
+        await using var server = CreateServer(
+            action => action == "GetStreamUri" && Interlocked.Increment(ref count) == offline ? TestOnvifServer.CreateFault("Offline") : null,
+            Profile(offline == 1 ? "other" : "main", Everything, offline == 1 ? "stream2" : "stream1", "lens1"),
+            Profile(offline == 1 ? "main" : "other", Everything, offline == 1 ? "stream1" : "stream2", "lens2"),
+            Profile("last", Everything, "stream3", "lens3"));
+        var camera = await StartAsync(server);
+
+        // Act
+        await StopAsync(camera);
+
+        // Assert
+        AssertBody(CreateStop("main", "true", "true"), server.ReceivedRequests[^1]);
+        Assert.Equal(requestCount, CountRequests(server, "GetStreamUri"));
+    }
+
+    [Fact]
+    public async Task WhenTheStreamIsNotFoundAndChannelsAreOffline_ThenTheFirstFailureIsReportedAndTheNextCallReadsAgain()
+    {
+        // Arrange
+        var count = 0;
+        await using var server = CreateServer(
+            action => action != "GetStreamUri" ? null : Interlocked.Increment(ref count) switch
+            {
+                1 => TestOnvifServer.CreateFault("Offline"),
+                2 => TestOnvifServer.CreateFault("Offline", HttpStatusCode.InternalServerError),
+                _ => null
+            },
+            Profile("main", Everything, "stream1", "lens1"), Profile("other", Everything, "stream2", "lens2"), Profile("last", Everything, "stream3", "lens3"));
+        var camera = await StartAsync(server);
+
+        // Act
+        var failure = await Assert.ThrowsAsync<CameraException>(() => StopAsync(camera));
+        await StopAsync(camera);
+
+        // Assert
+        Assert.Equal(GetMessage(server, "answered with error 400."), failure.Message);
+        AssertBody(CreateStop("main", "true", "true"), server.ReceivedRequests[^1]);
+    }
+
+    [Fact]
+    public async Task WhenTheLoginIsRefusedForAStreamAddress_ThenNoOtherOneIsAskedFor()
+    {
+        // Arrange
+        await using var server = CreateServer(
+            action => action == "GetStreamUri" ? TestOnvifServer.CreateFault("NotAuthorized") : null,
+            Profile("other", Everything, "stream2", "lens1"), Profile("main", Everything, "stream1", "lens2"));
+        var camera = await StartAsync(server);
+
+        // Act
         var failure = await Assert.ThrowsAsync<CameraException>(() => MoveAsync(camera, 1, 0, 0));
 
         // Assert
-        Assert.Equal(GetMessage(server, "has several video sources and does not name the configured stream address, so it is not known what to move."), failure.Message);
-        Assert.DoesNotContain(server.ReceivedRequests, request => request.Action == "ContinuousMove");
+        Assert.Equal(GetMessage(server, "refused the login."), failure.Message);
+        Assert.Equal(1, CountRequests(server, "GetStreamUri"));
+    }
+
+    [Fact]
+    public async Task WhenReadingHowTheCameraIsMovedTakesTooLong_ThenItEndsAfter30Seconds()
+    {
+        // Arrange
+        var answers = new TaskCompletionSource();
+        await using var server = new TestOnvifServer
+        {
+            Profiles = [.. Enumerable.Range(1, 8).Select(number => Profile($"profile{number}", Everything, $"stream{number}", $"lens{number}"))],
+            AnswersAfter = action => action == "GetCapabilities" ? answers.Task.WaitAsync(TestTimeouts.Default) : Task.CompletedTask,
+            Ignores = "GetStreamUri"
+        };
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var camera = CreateCamera(server.Port, clock);
+        await camera.StartAsync(CancellationToken.None);
+        var move = MoveAsync(camera, 1, 0, 0);
+
+        // Act: 5 seconds until the services are known, 10 for each of the first two addresses, and 5 are left for the third.
+        await WaitForRequestAsync(server, "GetCapabilities");
+        clock.Advance(TimeSpan.FromSeconds(5));
+        answers.SetResult();
+        await AsyncTestHelpers.WaitUntilAsync(() => CountRequests(server, "GetStreamUri") == 1);
+        clock.Advance(TimeSpan.FromSeconds(10));
+        await AsyncTestHelpers.WaitUntilAsync(() => CountRequests(server, "GetStreamUri") == 2);
+        clock.Advance(TimeSpan.FromSeconds(10));
+        await AsyncTestHelpers.WaitUntilAsync(() => CountRequests(server, "GetStreamUri") == 3);
+        clock.Advance(TimeSpan.FromSeconds(4.9));
+        var isWaiting = !move.IsCompleted;
+        clock.Advance(TimeSpan.FromSeconds(0.1));
+
+        // Assert
+        Assert.True(isWaiting);
+        var failure = await Assert.ThrowsAsync<CameraException>(() => move);
+        Assert.Equal(GetMessage(server, "did not answer."), failure.Message);
+        Assert.Equal(3, CountRequests(server, "GetStreamUri"));
     }
 
     [Fact]
@@ -669,11 +851,12 @@ public class RtspCameraMovementTests
     };
 
     private static TestOnvifServer.Profile Profile(
-        string token, CameraMovementCapabilities? movement, string stream = "stream1", string videoSource = "lens1") =>
+        string token, CameraMovementCapabilities? movement, string stream = "stream1", string? videoSource = "lens1") =>
         new(token, "H264", 1280, 720, $"rtsp://{TestOnvifServer.AnnouncedHost}/{stream}", movement, videoSource);
 
-    private static RtspCamera CreateCamera(int? onvifPort) => new(NullLogger<RtspCamera>.Instance)
+    private static RtspCamera CreateCamera(int? onvifPort, TimeProvider? timeProvider = null) => new(NullLogger<RtspCamera>.Instance)
     {
+        TimeProvider = timeProvider ?? TimeProvider.System,
         StreamUrl = "rtsp://127.0.0.1:554/stream1",
         Username = Username,
         Password = Password,
@@ -690,7 +873,7 @@ public class RtspCameraMovementTests
     private static Task<CameraMovementCapabilities> GetCapabilitiesAsync(ICameraMovementController camera, CancellationToken cancellationToken = default) =>
         camera.GetMovementCapabilitiesAsync(cancellationToken).WaitAsync(TestTimeouts.Default, CancellationToken.None);
 
-    private static Task MoveAsync(ICameraMovementController camera, double pan, double tilt, double zoom, CancellationToken cancellationToken = default) =>
+    private static Task MoveAsync(ICameraMovementController camera, decimal pan, decimal tilt, decimal zoom, CancellationToken cancellationToken = default) =>
         camera.MoveAsync(pan, tilt, zoom, cancellationToken).WaitAsync(TestTimeouts.Default, CancellationToken.None);
 
     private static Task StopAsync(ICameraMovementController camera, CancellationToken cancellationToken = default) =>
@@ -698,6 +881,16 @@ public class RtspCameraMovementTests
 
     private static Task WaitForRequestAsync(TestOnvifServer server, string action, TimeSpan? timeout = null) =>
         AsyncTestHelpers.WaitUntilAsync(() => server.ReceivedRequests.Any(request => request.Action == action), timeout);
+
+    private static int CountRequests(TestOnvifServer server, string action) =>
+        server.ReceivedRequests.Count(request => request.Action == action);
+
+    /// <summary>Advances the clock of the camera as well, so that it accepts the time of a login.</summary>
+    private static void Advance(TestOnvifServer server, FakeTimeProvider clock, TimeSpan time)
+    {
+        clock.Advance(time);
+        server.ClockOffset += time;
+    }
 
     private static string CreateMove(string token, string velocity) =>
         $"""<ContinuousMove xmlns="http://www.onvif.org/ver20/ptz/wsdl"><ProfileToken>{token}</ProfileToken><Velocity>{velocity}</Velocity><Timeout>PT2S</Timeout></ContinuousMove>""";

@@ -199,9 +199,10 @@ public sealed class TestOnvifServer : IAsyncDisposable
         var video = profile.Codec is null
             ? ""
             : $"<t:VideoEncoderConfiguration><t:Encoding>{profile.Codec}</t:Encoding><t:Resolution><t:Width>{profile.Width}</t:Width><t:Height>{profile.Height}</t:Height></t:Resolution></t:VideoEncoderConfiguration>";
+        var source = profile.VideoSource is null ? "" : $"<t:SourceToken>{profile.VideoSource}</t:SourceToken>";
         return $"""
                 <Profiles {new XAttribute("token", profile.Token)} xmlns:t="{Schema}"><t:Name>Profile</t:Name>
-                <t:VideoSourceConfiguration token="configuration"><t:SourceToken>{profile.VideoSource}</t:SourceToken></t:VideoSourceConfiguration>{video}{CreateMovement(profile.Movement)}</Profiles>
+                <t:VideoSourceConfiguration token="configuration">{source}</t:VideoSourceConfiguration>{video}{CreateMovement(profile.Movement)}</Profiles>
                 """;
     }
 

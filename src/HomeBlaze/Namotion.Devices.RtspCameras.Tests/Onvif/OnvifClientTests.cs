@@ -219,6 +219,7 @@ public class OnvifClientTests
 
         // Assert
         Assert.Equal(GetMessage(server, problem), failure.Message);
+        Assert.Equal(problem == "refused the login.", failure.IsLoginRefused);
         Assert.Empty(other.ReceivedRequests);
 
         static TestOnvifServer.Answer CreateAnswer(string text) => new(HttpStatusCode.OK, Encoding.UTF8.GetBytes(text));

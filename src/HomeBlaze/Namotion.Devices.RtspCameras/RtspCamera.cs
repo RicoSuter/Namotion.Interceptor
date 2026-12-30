@@ -186,8 +186,9 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
 
     /// <summary>
     /// Gets what the camera can move, which is nothing without an <see cref="OnvifPort"/>. The camera is asked once for a
-    /// configuration, but again after an attempt that failed. Throws <see cref="CameraException"/> when it does not say it, and
-    /// <see cref="InvalidOperationException"/> when the camera is not started or has no valid address.
+    /// configuration, but again after an attempt that failed, and one minute after a refused login. Throws
+    /// <see cref="CameraException"/> when it does not say it, and <see cref="InvalidOperationException"/> when the camera is
+    /// not started, has no valid address or has several video sources and does not name the one of <see cref="StreamUrl"/>.
     /// </summary>
     public Task<CameraMovementCapabilities> GetMovementCapabilitiesAsync(CancellationToken cancellationToken) =>
         GetStream(VideoResolution.Full).Movement.GetCapabilitiesAsync(cancellationToken);
@@ -196,9 +197,9 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
     [Category("Movement")]
     [Operation(Title = "Move", Description = "Pans, tilts and zooms the camera at speeds from -100 to 100 %, passed as -1 to 1. Positive is right, up and in, negative is left, down and out. Ends after 2 seconds unless it is repeated.", Icon = "ControlCamera", Position = 2)]
     public Task MoveAsync(
-        [OperationParameter(Unit = StateUnit.Percent)] double pan,
-        [OperationParameter(Unit = StateUnit.Percent)] double tilt,
-        [OperationParameter(Unit = StateUnit.Percent)] double zoom,
+        [OperationParameter(Unit = StateUnit.Percent)] decimal pan,
+        [OperationParameter(Unit = StateUnit.Percent)] decimal tilt,
+        [OperationParameter(Unit = StateUnit.Percent)] decimal zoom,
         CancellationToken cancellationToken) =>
         GetStream(VideoResolution.Full).Movement.MoveAsync(pan, tilt, zoom, cancellationToken);
 

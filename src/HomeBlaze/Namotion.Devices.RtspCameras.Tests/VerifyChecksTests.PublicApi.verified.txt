@@ -74,7 +74,7 @@ namespace Namotion.Devices.RtspCameras
             " Positive is right, up and in, negative is left, down and out. Ends after 2 seco" +
             "nds unless it is repeated.", Icon="ControlCamera", Position=2, Title="Move")]
         [System.ComponentModel.Category("Movement")]
-        public System.Threading.Tasks.Task MoveAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] double pan, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] double tilt, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] double zoom, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task MoveAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal pan, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal tilt, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal zoom, System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task<HomeBlaze.Cameras.Abstractions.Video.IVideoStream> OpenVideoStreamAsync(HomeBlaze.Cameras.Abstractions.Video.VideoStreamRequest request, System.Threading.CancellationToken cancellationToken) { }
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }

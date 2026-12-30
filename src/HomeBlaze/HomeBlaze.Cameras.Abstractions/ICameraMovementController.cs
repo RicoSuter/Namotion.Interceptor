@@ -23,7 +23,7 @@ public interface ICameraMovementController
     /// <summary>
     /// Moves the camera at the given speeds, which replace the ones of an earlier call. The movement ends by itself after
     /// 2 seconds, so repeat the call about every second for as long as the camera should move. A call that waits for the
-    /// camera is dropped when a later one moves or stops it.
+    /// camera is dropped by any later call to move or stop it, also by one that is refused because the camera cannot do it.
     /// </summary>
     /// <param name="pan">The speed to the right, from -1 to 1. Negative is to the left.</param>
     /// <param name="tilt">The speed upwards, from -1 to 1. Negative is downwards.</param>
@@ -34,14 +34,14 @@ public interface ICameraMovementController
     /// <exception cref="ArgumentOutOfRangeException">A speed is not between -1 and 1.</exception>
     [Operation]
     Task MoveAsync(
-        [OperationParameter(Unit = StateUnit.Percent)] double pan,
-        [OperationParameter(Unit = StateUnit.Percent)] double tilt,
-        [OperationParameter(Unit = StateUnit.Percent)] double zoom,
+        [OperationParameter(Unit = StateUnit.Percent)] decimal pan,
+        [OperationParameter(Unit = StateUnit.Percent)] decimal tilt,
+        [OperationParameter(Unit = StateUnit.Percent)] decimal zoom,
         CancellationToken cancellationToken);
 
     /// <summary>
     /// Stops the movement. No earlier call of <see cref="MoveAsync"/> moves the camera afterwards. A call that waits for the
-    /// camera is dropped when a later one moves or stops it.
+    /// camera is dropped by any later call to move or stop it, also by one that is refused because the camera cannot do it.
     /// </summary>
     /// <param name="cancellationToken">Ends only the waiting and does not keep the stop from being sent.</param>
     /// <exception cref="InvalidOperationException">

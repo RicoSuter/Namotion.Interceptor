@@ -31,6 +31,7 @@ internal sealed class CameraStream
 
     public SharedStream Video { get; }
 
+    /// <summary>Moves what the stream shows. Only the one of the stream in full resolution is used.</summary>
     public OnvifMovement Movement { get; }
 
     public bool IsStreaming { get; set; }

@@ -51,7 +51,16 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
         var capabilities = await GetCapabilitiesAsync("Media", cancellationToken).ConfigureAwait(false);
         var mediaAddress = ReadMediaAddress(capabilities);
         var profiles = await GetProfilesAsync(mediaAddress, cancellationToken).ConfigureAwait(false);
-        return await AddStreamUrlsAsync(mediaAddress, profiles, cancellationToken).ConfigureAwait(false);
+        for (var index = 0; index < profiles.Length; index++)
+        {
+            if (profiles[index].IsH264)
+            {
+                var streamUrl = await GetStreamUrlAsync(mediaAddress, profiles[index].Token, cancellationToken).ConfigureAwait(false);
+                profiles[index] = profiles[index] with { StreamUrl = streamUrl };
+            }
+        }
+
+        return profiles;
     }
 
     /// <summary>Reads the addresses of the services for video and for movement, which is null when the camera has none.</summary>
@@ -70,19 +79,24 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
         return [.. answer.Elements().Where(element => element.Name.LocalName == "Profiles").Select(ReadProfile)];
     }
 
-    /// <summary>Asks for the address of each stream in H.264, one request for each, and returns the profiles with them.</summary>
-    public async Task<OnvifMediaProfile[]> AddStreamUrlsAsync(
-        Uri mediaAddress, OnvifMediaProfile[] profiles, CancellationToken cancellationToken)
+    /// <summary>Reads the address of the stream of a profile, on the host of the device service.</summary>
+    public async Task<Uri> GetStreamUrlAsync(Uri mediaAddress, string token, CancellationToken cancellationToken)
     {
-        var result = new OnvifMediaProfile[profiles.Length];
-        for (var index = 0; index < profiles.Length; index++)
-        {
-            result[index] = profiles[index].IsH264
-                ? profiles[index] with { StreamUrl = await GetStreamUrlAsync(mediaAddress, profiles[index].Token, cancellationToken).ConfigureAwait(false) }
-                : profiles[index];
-        }
-
-        return result;
+        var request = XElement.Parse(
+            $"""
+             <GetStreamUri xmlns="http://www.onvif.org/ver10/media/wsdl">
+             <StreamSetup>
+             <Stream xmlns="http://www.onvif.org/ver10/schema">RTP-Unicast</Stream>
+             <Transport xmlns="http://www.onvif.org/ver10/schema"><Protocol>RTSP</Protocol></Transport>
+             </StreamSetup>
+             <ProfileToken>{new XText(token)}</ProfileToken>
+             </GetStreamUri>
+             """);
+        var answer = await SendAsync(mediaAddress, request, cancellationToken).ConfigureAwait(false);
+        var streamUrl = MoveToHost(OnvifMessage.Find(answer, "MediaUri", "Uri")?.Value, "rtsp");
+        return streamUrl.AbsoluteUri.Length <= RtspConnectionOptions.MaximumEchoedLength && StreamAddress.TryParse(streamUrl.AbsoluteUri, out _, out _)
+            ? streamUrl
+            : throw CreateUnusableAddressException();
     }
 
     /// <summary>Sends a request with the login, if there is one, and returns the element in the body of the answer.</summary>
@@ -121,7 +135,10 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
 
     /// <summary>A failure with a message for the user: the camera, followed by the problem as the rest of the sentence.</summary>
     public CameraException CreateException(string problem, Exception? innerException = null) =>
-        new($"The camera at {deviceAddress.Host}:{deviceAddress.Port} {problem}", innerException);
+        new(GetMessage(problem), innerException);
+
+    /// <summary>The message of <see cref="CreateException"/>.</summary>
+    public string GetMessage(string problem) => $"The camera at {deviceAddress.Host}:{deviceAddress.Port} {problem}";
 
     private Task<XElement> GetCapabilitiesAsync(string category, CancellationToken cancellationToken) => SendAsync(
         deviceAddress,
@@ -130,25 +147,6 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
 
     private Uri ReadMediaAddress(XElement capabilities) =>
         MoveToHost(OnvifMessage.Find(capabilities, "Capabilities", "Media", "XAddr")?.Value, "http");
-
-    private async Task<Uri> GetStreamUrlAsync(Uri mediaAddress, string token, CancellationToken cancellationToken)
-    {
-        var request = XElement.Parse(
-            $"""
-             <GetStreamUri xmlns="http://www.onvif.org/ver10/media/wsdl">
-             <StreamSetup>
-             <Stream xmlns="http://www.onvif.org/ver10/schema">RTP-Unicast</Stream>
-             <Transport xmlns="http://www.onvif.org/ver10/schema"><Protocol>RTSP</Protocol></Transport>
-             </StreamSetup>
-             <ProfileToken>{new XText(token)}</ProfileToken>
-             </GetStreamUri>
-             """);
-        var answer = await SendAsync(mediaAddress, request, cancellationToken).ConfigureAwait(false);
-        var streamUrl = MoveToHost(OnvifMessage.Find(answer, "MediaUri", "Uri")?.Value, "rtsp");
-        return streamUrl.AbsoluteUri.Length <= RtspConnectionOptions.MaximumEchoedLength && StreamAddress.TryParse(streamUrl.AbsoluteUri, out _, out _)
-            ? streamUrl
-            : throw CreateUnusableAddressException();
-    }
 
     /// <summary>
     /// Returns how far the clock of the camera is ahead, or zero when the camera answers anything but a usable time, such
@@ -205,7 +203,7 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
     {
         if (IsLoginRefused(answer))
         {
-            throw CreateException("refused the login.");
+            throw new CameraException(GetMessage("refused the login.")) { IsLoginRefused = true };
         }
 
         if (answer.Status != HttpStatusCode.OK)

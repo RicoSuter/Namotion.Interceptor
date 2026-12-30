@@ -76,7 +76,7 @@ A browser can start a video only with a key frame (also called I-frame). This is
 
 ### Pan, Tilt and Zoom
 
-HomeBlaze can move a camera that supports it over ONVIF. It needs `OnvifPort` and the username and password of the camera, and only the host of `StreamUrl` is contacted. The camera says what it can do: some only pan and tilt, others only zoom. HomeBlaze asks it once, and again after its configuration was changed or HomeBlaze was restarted.
+HomeBlaze can move a camera that supports it over ONVIF. It needs `OnvifPort` and the username and password of the camera, and only the host of `StreamUrl` is contacted. The camera says what it can do: some only pan and tilt, others only zoom. HomeBlaze asks it once, and again after a failure, after its configuration was changed or HomeBlaze was restarted. After a refused login, HomeBlaze waits one minute before it sends the login again, because some cameras lock an account after several wrong ones. Correcting the login ends this wait.
 
 The camera moves for 2 seconds at a time, so it also stops when HomeBlaze or the network fails. Moving does not change the `Status` of the camera.
 

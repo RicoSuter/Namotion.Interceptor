@@ -7,18 +7,24 @@ namespace Namotion.Devices.RtspCameras.Onvif;
 
 /// <summary>
 /// Pans, tilts and zooms what a stream of a camera shows, for one configuration. The camera is asked how to move it by the
-/// first call, and again after an attempt that failed. Fails as <see cref="ICameraMovementController"/> describes.
+/// first call, and again after an attempt that failed. A refused login is repeated as a failure for one minute, without a
+/// request. Fails as <see cref="ICameraMovementController"/> describes.
 /// </summary>
 internal sealed class OnvifMovement
 {
+    private static readonly TimeSpan RefusedLoginDelay = TimeSpan.FromMinutes(1); // Some cameras lock a login that fails too often
+    private static readonly TimeSpan ReadingTimeout = TimeSpan.FromSeconds(30);
+
     // Held from before a request until its answer, because the camera could handle a request on another connection first. It
-    // also guards the client, which is not thread-safe. Only the reading of the target uses the client without a turn, which
-    // is safe because nothing is sent before a reading succeeded, and none follows then.
+    // also guards the client, which is not thread-safe, and the refused login. Only the reading of the target uses them without
+    // a turn, which is safe because nothing is sent before a reading succeeded, and none follows then.
     private readonly SemaphoreSlim _turn = new(1);
     private readonly Lock _targetLock = new();
     private readonly RtspConnectionOptions _options;
     private readonly OnvifClient? _client; // Null without a valid port
+    private readonly TimeProvider _timeProvider;
     private readonly CancellationToken _stopping;
+    private (CameraException Failure, long At)? _refusedLogin;
     private Task<Target>? _target;
     private int _latestCommand;
 
@@ -29,6 +35,7 @@ internal sealed class OnvifMovement
     public OnvifMovement(RtspConnectionOptions options, int? port, TimeProvider timeProvider, CancellationToken stopping)
     {
         _options = options;
+        _timeProvider = timeProvider;
         _stopping = stopping;
         if (port is >= 1 and <= 65535)
         {
@@ -43,7 +50,7 @@ internal sealed class OnvifMovement
         return target.Capabilities;
     }
 
-    public async Task MoveAsync(double pan, double tilt, double zoom, CancellationToken cancellationToken)
+    public async Task MoveAsync(decimal pan, decimal tilt, decimal zoom, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(pan, -1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(pan, 1);
@@ -109,7 +116,7 @@ internal sealed class OnvifMovement
     private bool IsLatest(int command) => command == Volatile.Read(ref _latestCommand);
 
     private async Task SendMoveAsync(
-        Target target, int command, double pan, double tilt, double zoom, CancellationToken cancellationToken)
+        Target target, int command, decimal pan, decimal tilt, decimal zoom, CancellationToken cancellationToken)
     {
         var (client, address, token) = GetProfile(target);
         var capabilities = target.Capabilities;
@@ -134,7 +141,7 @@ internal sealed class OnvifMovement
              <Timeout>PT2S</Timeout>
              </ContinuousMove>
              """);
-        await client.SendAsync(address, request, _stopping).ConfigureAwait(false);
+        await AskAsync(() => client.SendAsync(address, request, _stopping)).ConfigureAwait(false);
     }
 
     private async Task SendStopAsync(Target target, int command)
@@ -153,10 +160,10 @@ internal sealed class OnvifMovement
              <Zoom>{(target.Capabilities.CanZoom ? "true" : "false")}</Zoom>
              </Stop>
              """);
-        await client.SendAsync(address, request, _stopping).ConfigureAwait(false);
+        await AskAsync(() => client.SendAsync(address, request, _stopping)).ConfigureAwait(false);
     }
 
-    private static void ThrowIfNotSupported(bool isSupported, double speed, string movement)
+    private static void ThrowIfNotSupported(bool isSupported, decimal speed, string movement)
     {
         if (!isSupported && speed != 0)
         {
@@ -170,15 +177,34 @@ internal sealed class OnvifMovement
     private (OnvifClient Client, Uri Address, string Token) GetProfile(Target target) => target.Profile ?? throw new InvalidOperationException(
         _client is null ? "The camera has no valid ONVIF port." : "The camera offers no pan, tilt or zoom over ONVIF.");
 
+    /// <summary>Asks the camera, or repeats the failure without asking when it refused the login less than a minute ago.</summary>
+    private async Task<T> AskAsync<T>(Func<Task<T>> askAsync)
+    {
+        if (_refusedLogin is var (failure, refusedAt) && _timeProvider.GetElapsedTime(refusedAt) < RefusedLoginDelay)
+        {
+            throw new CameraException(failure.Message, failure);
+        }
+
+        try
+        {
+            return await askAsync().ConfigureAwait(false);
+        }
+        catch (CameraException exception) when (exception.IsLoginRefused)
+        {
+            _refusedLogin = (exception, _timeProvider.GetTimestamp());
+            throw;
+        }
+    }
+
     /// <summary>
-    /// Returns how the camera is moved. Calls that overlap share one reading and its failure, so that they do not send one
-    /// wrong login each. A later call reads again.
+    /// Returns how the camera is moved. Calls that overlap share one reading and its failure. A later call reads again, except
+    /// when another attempt is of no use.
     /// </summary>
     private Task<Target> GetTargetAsync()
     {
         lock (_targetLock)
         {
-            if (_target is null or { IsFaulted: true })
+            if (_target is null or { IsFaulted: true, Exception.InnerException: not InvalidOperationException })
             {
                 _target = StartReadingAsync();
                 _target.ObserveFailure();
@@ -190,46 +216,72 @@ internal sealed class OnvifMovement
 
     private async Task<Target> StartReadingAsync()
     {
+        if (_client is null)
+        {
+            return Target.Nothing;
+        }
+
+        using var timeout = new CancellationTokenSource(ReadingTimeout, _timeProvider);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_stopping, timeout.Token);
         try
         {
-            return await ReadTargetAsync().ConfigureAwait(false);
+            return await AskAsync(() => ReadTargetAsync(_client, cancellation.Token)).ConfigureAwait(false);
         }
         catch (OperationCanceledException exception)
         {
-            throw CreateStoppedException(exception);
+            throw _stopping.IsCancellationRequested ? CreateStoppedException(exception) : _client.CreateException("did not answer.", exception);
         }
     }
 
-    private async Task<Target> ReadTargetAsync()
+    private async Task<Target> ReadTargetAsync(OnvifClient client, CancellationToken cancellationToken)
     {
-        if (_client is not null)
-        {
-            var (mediaAddress, movementAddress) = await _client.GetServiceAddressesAsync(_stopping).ConfigureAwait(false);
-            if (movementAddress is not null &&
-                await FindProfileAsync(_client, mediaAddress).ConfigureAwait(false) is { Movement: { } capabilities } profile)
-            {
-                return new Target((_client, movementAddress, profile.Token), capabilities);
-            }
-        }
-
-        return new Target(null, new CameraMovementCapabilities());
+        var (mediaAddress, movementAddress) = await client.GetServiceAddressesAsync(cancellationToken).ConfigureAwait(false);
+        return movementAddress is not null &&
+            await FindProfileAsync(client, mediaAddress, cancellationToken).ConfigureAwait(false) is { Movement: { } capabilities } profile
+            ? new Target((client, movementAddress, profile.Token), capabilities)
+            : Target.Nothing;
     }
 
     /// <summary>Returns the first profile that moves what the stream shows, or null when none does.</summary>
-    private async Task<OnvifMediaProfile?> FindProfileAsync(OnvifClient client, Uri mediaAddress)
+    private async Task<OnvifMediaProfile?> FindProfileAsync(OnvifClient client, Uri mediaAddress, CancellationToken cancellationToken)
     {
-        var profiles = await client.GetProfilesAsync(mediaAddress, _stopping).ConfigureAwait(false);
+        var profiles = await client.GetProfilesAsync(mediaAddress, cancellationToken).ConfigureAwait(false);
         var movable = profiles.Where(profile => profile.Movement is not null).ToArray();
         if (movable.Length == 0 || profiles.Select(profile => profile.VideoSource).OfType<string>().Distinct().Count() < 2)
         {
             return movable.FirstOrDefault();
         }
 
-        // A camera with several lenses, or a recorder, where another profile could move something else.
-        profiles = await client.AddStreamUrlsAsync(mediaAddress, profiles, _stopping).ConfigureAwait(false);
-        var shown = profiles.FirstOrDefault(profile => profile.StreamUrl is { } url && IsShown(url)) ?? throw client.CreateException(
-            "has several video sources and does not name the configured stream address, so it is not known what to move.");
-        return shown.Movement is not null ? shown : movable.FirstOrDefault(profile => profile.VideoSource == shown.VideoSource);
+        // A camera with several lenses, or a recorder, where another profile could move something else. Without a video source,
+        // it is not known which other profile shows the same.
+        var shown = await FindShownProfileAsync(client, mediaAddress, profiles, cancellationToken).ConfigureAwait(false);
+        return shown.Movement is not null || string.IsNullOrEmpty(shown.VideoSource)
+            ? shown
+            : movable.FirstOrDefault(profile => profile.VideoSource == shown.VideoSource);
+    }
+
+    private async Task<OnvifMediaProfile> FindShownProfileAsync(
+        OnvifClient client, Uri mediaAddress, OnvifMediaProfile[] profiles, CancellationToken cancellationToken)
+    {
+        CameraException? firstFailure = null;
+        foreach (var profile in profiles.Where(profile => profile.IsH264))
+        {
+            try
+            {
+                if (IsShown(await client.GetStreamUrlAsync(mediaAddress, profile.Token, cancellationToken).ConfigureAwait(false)))
+                {
+                    return profile;
+                }
+            }
+            catch (CameraException exception) when (!exception.IsLoginRefused)
+            {
+                // For example an offline channel of a recorder, which does not matter when another one is shown.
+                firstFailure ??= exception;
+            }
+        }
+
+        throw firstFailure as Exception ?? new InvalidOperationException(client.GetMessage(
+            "has several video sources and does not name the configured stream address, so it is not known what to move."));
     }
 
     private bool IsShown(Uri streamUrl) =>
@@ -237,5 +289,8 @@ internal sealed class OnvifMovement
 
     /// <param name="Profile">What is sent to move the camera, or null when nothing can move.</param>
     /// <param name="Capabilities">What can move.</param>
-    private sealed record Target((OnvifClient Client, Uri Address, string Token)? Profile, CameraMovementCapabilities Capabilities);
+    private sealed record Target((OnvifClient Client, Uri Address, string Token)? Profile, CameraMovementCapabilities Capabilities)
+    {
+        public static readonly Target Nothing = new(null, new CameraMovementCapabilities());
+    }
 }
