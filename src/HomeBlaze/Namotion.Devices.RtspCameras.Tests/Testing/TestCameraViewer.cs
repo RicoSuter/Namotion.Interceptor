@@ -17,4 +17,6 @@ public sealed class TestCameraViewer : ICameraViewer
     }
 
     public void Close() => _closed.SetResult();
+
+    public void Fail(Exception exception) => _closed.SetException(exception);
 }

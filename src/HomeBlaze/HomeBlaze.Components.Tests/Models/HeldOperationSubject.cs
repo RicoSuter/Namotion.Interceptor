@@ -1,0 +1,18 @@
+using HomeBlaze.Abstractions.Attributes;
+using Namotion.Interceptor.Attributes;
+
+namespace HomeBlaze.Components.Tests.Models;
+
+/// <summary>A subject whose operations run until the test completes them.</summary>
+[InterceptorSubject]
+public partial class HeldOperationSubject
+{
+    public TaskCompletionSource Completion { get; } = new();
+
+    [Operation]
+    public Task RunAsync() => Completion.Task;
+
+    /// <summary>Stands for an operation that shows a dialog until the person closes it.</summary>
+    [Operation(RequiresUserInterface = true)]
+    public Task ShowAsync() => Completion.Task;
+}

@@ -19,9 +19,12 @@ public partial class CameraTile : IConfigurable, ITitleProvider
     /// <summary>The shortest <see cref="Interval"/>.</summary>
     public static readonly TimeSpan MinimumInterval = TimeSpan.FromSeconds(1);
 
+    /// <summary>The <see cref="Interval"/> of a new tile, and of a view without an interval of its own.</summary>
+    public static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(15);
+
     public CameraTile()
     {
-        Interval = TimeSpan.FromSeconds(15);
+        Interval = DefaultInterval;
         Fit = ImageFit.Crop;
     }
 

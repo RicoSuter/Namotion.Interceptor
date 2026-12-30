@@ -202,6 +202,24 @@ public class CameraTileWidgetTests : BunitContext
     }
 
     [Fact]
+    public async Task WhenFullScreenFails_ThenTheTileIsNotPausedAnymore()
+    {
+        // Arrange
+        var widget = RenderTile(new CameraTile { Path = "/Doorbell" });
+        var click = widget.Find("[data-testid=camera-tile-button]").ClickAsync(new MouseEventArgs());
+        var wasPaused = widget.FindComponent<CameraImageView>().Instance.IsPaused;
+
+        // Act: the circuit survives only this exception, any other one ends it.
+        _viewer.Fail(new OperationCanceledException());
+        await click;
+        widget.Render();
+
+        // Assert
+        Assert.True(wasPaused);
+        Assert.False(widget.FindComponent<CameraImageView>().Instance.IsPaused);
+    }
+
+    [Fact]
     public async Task WhenRequestFails_ThenTheButtonNamesTheSourceAndItsTooltipTheError()
     {
         // Arrange
@@ -227,6 +245,7 @@ public class CameraTileWidgetTests : BunitContext
 
         // Assert
         Assert.Empty(widget.FindAll("button"));
+        Assert.Single(widget.FindAll("[data-testid=camera-tile-label]"));
     }
 
     [Fact]

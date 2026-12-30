@@ -48,7 +48,7 @@
 
     /// <inheritdoc cref="CameraImageView.Interval"/>
     [Parameter]
-    public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(15);
+    public TimeSpan Interval { get; set; } = CameraTile.DefaultInterval;
 
     [Parameter]
     public ImageFit Fit { get; set; }
