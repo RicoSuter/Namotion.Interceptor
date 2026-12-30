@@ -154,7 +154,11 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
                 var buffer = recorder is null ? null : RouteBuffer.Take(isDerived ? _derivedRouteRecorder : null);
                 var resolved = ResolveInternal(registry, root, path[1..], style, buffer);
                 cached = (version, resolved, buffer?.Release(cached.Route));
-                AddToCache(_resolveCache, key, cached, version, registry);
+
+                // As for the paths below: no clear follows for a subject that the registry does not know, such as one that a
+                // property without interception still returns.
+                if (resolved is null || registry?.TryGetRegisteredSubject(resolved) is not null)
+                    AddToCache(_resolveCache, key, cached, version, registry);
             }
 
             if (recorder is not null && !isDerived)

@@ -91,6 +91,23 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
         GC.KeepAlive(root);
     }
 
+    // Nothing intercepts the property, so neither of its changes is a structure change that clears the cache.
+    [Fact]
+    public async Task WhenAPathResolvesToASubjectOutsideTheGraph_ThenItIsNotKept()
+    {
+        // Arrange
+        var root = new TestContainerWithPlainProperties(Context);
+        RootManager.Root = root;
+
+        // Act
+        var reference = ResolvePlainSubject(root);
+
+        // Assert
+        Assert.Null(Resolver.ResolveSubject("/Plain", PathStyle.Canonical));
+        await AssertCollectedAsync([reference]);
+        GC.KeepAlive(root);
+    }
+
     // Every round ends with the removal, so that no later structure change hides what the lookups left behind.
     [Fact]
     public async Task WhenPathsAreReadWhileSubjectsAreRemoved_ThenTheRemovedSubjectsAreCollectedAndThePathsAreCurrent()
@@ -123,6 +140,17 @@ public class SubjectPathResolverRemovedSubjectTests : SubjectPathResolverTestBas
         root.Child = null;
         Assert.Null(Resolver.GetPath(child, PathStyle.Canonical, recorder));
         return new WeakReference(child);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private WeakReference ResolvePlainSubject(TestContainerWithPlainProperties root)
+    {
+        var subject = new TestContainer { Name = "Plain" };
+        root.Plain = subject;
+        Assert.Same(subject, Resolver.ResolveSubject("/Plain", PathStyle.Canonical));
+
+        root.Plain = null;
+        return new WeakReference(subject);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
