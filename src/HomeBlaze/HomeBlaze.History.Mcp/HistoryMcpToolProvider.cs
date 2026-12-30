@@ -310,9 +310,8 @@ public class HistoryMcpToolProvider : IMcpToolProvider
         var rootRegistered = rootSubject.TryGetRegisteredSubject();
         var stores = registry.GetHistoryStores().ToArray();
 
-        // One query per path with its own error boundary. The fan-out overload fails the whole call if
-        // any single path throws, so asking for one property no store can aggregate threw away the
-        // results for every other path in the same request.
+        // One query per path with its own error boundary: one property that no store can aggregate
+        // must not throw away the results for every other path in the same request.
         var results = await Task.WhenAll(paths.Select(path => QueryOnePathAsync(
                 stores, rootRegistered, path, from, to, bucket, aggregation, maxPoints, cancellationToken)))
             .ConfigureAwait(false);

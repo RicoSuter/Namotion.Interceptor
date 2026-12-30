@@ -158,7 +158,8 @@ internal static class HistoryChartQuery
 
     /// <summary>
     /// Queries every requested series over [<paramref name="from"/>, <paramref name="to"/>) and builds lines
-    /// and bands from the results. Lines are queried in <paramref name="bucket"/>; bands are always queried as raw samples with the value held entering the window. The lines are bars when
+    /// and bands from the results. Lines are queried in <paramref name="bucket"/>; bands are always
+    /// queried as raw samples with the value held entering the window. The lines are bars when
     /// <paramref name="isBars"/> and a <paramref name="bucket"/> is given, see <see cref="HistoryChartData.IsBars"/>.
     /// A bar chart in a calendar bucket keeps the bars of <paramref name="previous"/> that ended before every store had
     /// committed what it then covered, less <see cref="SettleTime"/>, and queries its lines only from the bucket holding
