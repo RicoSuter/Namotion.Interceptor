@@ -9,7 +9,6 @@ public class SubjectPathResolverPropertyExtensionsTests : SubjectPathResolverTes
     [InlineData("/Name", "Root")]
     [InlineData("/Child/Name", "Child")]
     [InlineData("Name", "Child")]
-    [InlineData("./Name", "Child")]
     [InlineData("../Name", "Root")]
     public void WhenAPathLeadsToAProperty_ThenItIsResolved(string path, string expectedValue)
     {
@@ -27,6 +26,7 @@ public class SubjectPathResolverPropertyExtensionsTests : SubjectPathResolverTes
     [Theory]
     [InlineData("Name", "Root")]
     [InlineData("Child/Name", "Child")]
+    [InlineData("./Child/Name", "Child")]
     public void WhenARelativePathHasNoBase_ThenItStartsAtTheRoot(string path, string expectedValue)
     {
         // Arrange
@@ -46,6 +46,7 @@ public class SubjectPathResolverPropertyExtensionsTests : SubjectPathResolverTes
     [InlineData("/Child/")]
     [InlineData("/Missing/Name")]
     [InlineData("/Child/Missing")]
+    [InlineData("./Name")]
     public void WhenAPathLeadsToNoProperty_ThenNullIsResolved(string path)
     {
         // Arrange

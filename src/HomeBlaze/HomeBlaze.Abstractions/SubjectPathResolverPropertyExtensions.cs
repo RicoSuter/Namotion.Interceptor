@@ -15,7 +15,8 @@ public static class SubjectPathResolverPropertyExtensions
     /// <see cref="ISubjectPathResolver.ResolveSubject"/> does, the rest names the property.
     /// </summary>
     /// <param name="resolver">The path resolver.</param>
-    /// <param name="path">The path, such as <c>/Demo/Conveyor/Temperature</c> or <c>Motor/Speed</c>.</param>
+    /// <param name="path">The path, such as <c>/Demo/Conveyor/Temperature</c> or <c>Motor/Speed</c>. A property of
+    /// <paramref name="relativeTo"/> itself is written without a prefix, as <c>Speed</c>; <c>./Speed</c> leads to none.</param>
     /// <param name="style">The style of the path.</param>
     /// <param name="relativeTo">The subject a relative path starts at, or null for the root.</param>
     /// <returns>The property, or null when the path leads to none.</returns>
@@ -44,8 +45,6 @@ public static class SubjectPathResolverPropertyExtensions
         {
             < 0 => relativeTo ?? resolver.ResolveSubject("/", style),
             0 => resolver.ResolveSubject("/", style),
-            // The slash of "./" stays, because "." is no path to a subject.
-            1 when path[0] == '.' => resolver.ResolveSubject("./", style, relativeTo),
             _ => resolver.ResolveSubject(path[..lastSlash], style, relativeTo)
         };
         return subject?.TryGetRegisteredProperty(path[(lastSlash + 1)..]);
