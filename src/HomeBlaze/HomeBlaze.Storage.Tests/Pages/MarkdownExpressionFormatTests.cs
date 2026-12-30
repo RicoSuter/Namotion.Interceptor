@@ -25,7 +25,7 @@ public class MarkdownExpressionFormatTests
     }
 
     private static RenderExpression GetExpression(MarkdownFile page) =>
-        page.Children.Values.OfType<RenderExpression>().Single();
+        page.Children.Items.OfType<RenderExpression>().Single();
 
     [Fact]
     public async Task WhenExpressionHasNoFormat_ThenTextIsTheDisplayValue()
