@@ -127,7 +127,7 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
                 context.IsDerivedRecalculation,
                 depth,
                 hasFailed,
-                mayHaveMissedInterceptors: !ReferenceEquals(state, CurrentState)));
+                mayHaveMissedInterceptors: CanHoldSubject<TProperty>() && !ReferenceEquals(state, CurrentState)));
         }
     }
 
@@ -144,7 +144,8 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
 
     /// <summary>
     /// Writes a property of a subject that has no context, so that derived properties that read it are recalculated
-    /// before the subject is attached. Generated code calls it; a hand-written subject calls it instead of writing
+    /// before the subject is attached, and a child written while another thread attaches the subject is attached as
+    /// well. Generated code calls it; a hand-written subject calls it instead of writing
     /// its field while its context is null (see "Hand-written base classes and subclasses" in docs/generator.md).
     /// </summary>
     public static bool SetPropertyValueWithoutContext<TProperty>(IInterceptorSubject subject, string propertyName, TProperty newValue, Action<IInterceptorSubject, TProperty> setValue)

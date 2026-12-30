@@ -827,7 +827,7 @@ public partial class Machine : TrackedEntityBase
 }
 ```
 
-While there is no context, the base class calls `GetPropertyValueWithoutContext` and `SetPropertyValueWithoutContext` instead of reading and writing the field directly, because derived properties follow the subject before it is attached to a context.
+While there is no context, the base class calls `GetPropertyValueWithoutContext` and `SetPropertyValueWithoutContext` instead of reading and writing the field directly, because derived properties follow the subject before it is attached to a context, and a child written while another thread attaches the subject has to be attached as well.
 
 ### Three things the compiler cannot check for you
 

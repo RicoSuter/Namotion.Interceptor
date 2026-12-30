@@ -286,9 +286,11 @@ public sealed class PropertyAccessObservationTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void WhenContextOfTheSubjectChangesDuringTheWrite_ThenWriteMayHaveMissedInterceptors(bool isContextChanged)
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public void WhenContextOfTheSubjectChangesDuringTheWrite_ThenWriteMayHaveMissedInterceptorsIfItsTypeCanHoldASubject(
+        bool isContextChanged, bool canHoldSubject, bool expected)
     {
         // Arrange
         ObservedSubject? subject = null;
@@ -302,10 +304,17 @@ public sealed class PropertyAccessObservationTests : IDisposable
         subject = new ObservedSubject(context);
 
         // Act
-        subject.Value = 5;
+        if (canHoldSubject)
+        {
+            subject.Child = new ObservedSubject();
+        }
+        else
+        {
+            subject.Value = 5;
+        }
 
         // Assert
-        Assert.Equal(isContextChanged, Assert.Single(_observer.Writes).MayHaveMissedInterceptors);
+        Assert.Equal(expected, Assert.Single(_observer.Writes).MayHaveMissedInterceptors);
     }
 
     private sealed class RecordingObserver : IPropertyReadObserver, IPropertyWriteObserver

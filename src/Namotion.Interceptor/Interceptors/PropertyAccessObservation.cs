@@ -86,8 +86,8 @@ public readonly struct PropertyWriteObservation
 
     /// <summary>
     /// Whether the subject may have interceptors now that the write did not pass: its context changed while the write
-    /// ran, or the write found none. False for a write that found none and whose type cannot hold a subject (a string
-    /// or a value type without references).
+    /// ran, or the write found none. False for a type that cannot hold a subject: a string or a value type
+    /// without references.
     /// </summary>
     public bool MayHaveMissedInterceptors { get; }
 }

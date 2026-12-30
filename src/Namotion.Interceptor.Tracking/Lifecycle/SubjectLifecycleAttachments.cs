@@ -194,8 +194,6 @@ internal static class SubjectLifecycleAttachments
     /// </summary>
     internal static void ReconcileMissedWrite(PropertyReference property)
     {
-        // An attach adds itself (interlocked) before it reads the properties: either it reads the written value, or
-        // this finds the attachment.
         if (TryGetState(property.Subject) is not { } state || Volatile.Read(ref state.Interceptors) is not { } interceptors)
         {
             return;
