@@ -117,14 +117,14 @@ internal static class LinkDiagnosticsFrames
             return false;
         }
 
-        // Sized exactly, so that draining hands over the array without a copy.
         var count = 0;
         foreach (var value in payload)
         {
             count += BitOperations.PopCount(value);
         }
 
-        var builder = ImmutableArray.CreateBuilder<byte>(count);
+        var nodeIds = new byte[count];
+        var next = 0;
         for (var index = 0; index < payload.Length; index++)
         {
             for (var bit = 0; bit < 8; bit++)
@@ -132,12 +132,12 @@ internal static class LinkDiagnosticsFrames
                 var nodeId = index * 8 + bit + 1;
                 if ((payload[index] & (1 << bit)) != 0)
                 {
-                    builder.Add((byte)nodeId);
+                    nodeIds[next++] = (byte)nodeId;
                 }
             }
         }
 
-        neighbors = builder.DrainToImmutable();
+        neighbors = ImmutableCollectionsMarshal.AsImmutableArray(nodeIds);
         return true;
     }
 

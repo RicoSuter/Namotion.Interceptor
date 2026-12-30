@@ -218,14 +218,14 @@ public sealed class ZWaveNode
     /// <exception cref="OperationCanceledException">The task faults with it when the <paramref name="cancellationToken"/> was canceled.</exception>
     public Task<bool> ReadLinkDiagnosticsAsync(CancellationToken cancellationToken = default)
     {
-        var reader = Network.Controller.LinkDiagnostics
-            ?? throw new InvalidOperationException("Link diagnostics are not read; set ZWaveControllerOptions.ReadLinkDiagnostics.");
-        if (Id == Network.OwnNodeId)
+        if (Link is null)
         {
-            throw new InvalidOperationException($"Node {Id} is the controller's own node, which has no route or neighbors.");
+            throw new InvalidOperationException(
+                $"Node {Id} has no link diagnostics: {nameof(ZWaveControllerOptions)}.{nameof(ZWaveControllerOptions.ReadLinkDiagnostics)} " +
+                "is not set, or the node is the controller's own node, which has no route or neighbors.");
         }
 
-        return reader.ReadAsync(this, cancellationToken);
+        return Network.Controller.LinkDiagnostics!.ReadAsync(this, cancellationToken);
     }
 
     internal ZWaveNetwork Network { get; }
