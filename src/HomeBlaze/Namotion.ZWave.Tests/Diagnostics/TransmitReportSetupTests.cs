@@ -18,26 +18,12 @@ public class TransmitReportSetupTests
         var stick = CreateStick(listsSerialApiSetup: false, getAnswer: [0x01, 0x02], setAnswer: [0x02, 0x01]);
 
         // Act
-        await using var controller = await ConnectAsync(stick, readLinkDiagnostics: true, logger);
+        await using var controller = await ConnectAsync(stick, logger);
 
         // Assert
         Assert.Empty(SetupFrames(stick));
         Assert.False(controller.Network.Info.HasTransmitReports);
         Assert.Contains("does not list SerialApiSetup", Assert.Single(SetupLogs(logger)).Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task WhenTheOptionIsOff_ThenNothingIsSent()
-    {
-        // Arrange
-        var stick = CreateStick(listsSerialApiSetup: true, getAnswer: [0x01, 0x02], setAnswer: [0x02, 0x01]);
-
-        // Act
-        await using var controller = await ConnectAsync(stick, readLinkDiagnostics: false);
-
-        // Assert
-        Assert.Empty(SetupFrames(stick));
-        Assert.False(controller.Network.Info.HasTransmitReports);
     }
 
     [Fact]
@@ -47,73 +33,38 @@ public class TransmitReportSetupTests
         var stick = CreateStick(listsSerialApiSetup: true, getAnswer: [0x01, 0x02], setAnswer: [0x02, 0x01]);
 
         // Act
-        await using var controller = await ConnectAsync(stick, readLinkDiagnostics: true);
+        await using var controller = await ConnectAsync(stick);
 
         // Assert
         Assert.Equal([[0x01], [0x02, 0xFF]], SetupFrames(stick));
         Assert.True(controller.Network.Info.HasTransmitReports);
     }
 
-    [Fact]
-    public async Task WhenTheStickDoesNotListTheTransmitReport_ThenItIsNotEnabled()
+    public static TheoryData<byte[], byte[], byte[][]> SetupAnswersWithoutTransmitReport => new()
+    {
+        // The stick does not list the transmit report.
+        { [0x01, 0x01], [0x02, 0x01], [[0x01]] },
+        // The setup is unsupported.
+        { [0x00, 0x01], [0x02, 0x01], [[0x01]] },
+        // The stick refuses to enable the transmit report.
+        { [0x01, 0x02], [0x02, 0x00], [[0x01], [0x02, 0xFF]] },
+        // Garbage.
+        { [0x55], [0x02, 0x01], [[0x01]] }
+    };
+
+    [Theory]
+    [MemberData(nameof(SetupAnswersWithoutTransmitReport))]
+    public async Task WhenTheSetupAnswersDoNotEnableTheTransmitReport_ThenItIsNotEnabledAndLoggedOnce(byte[] getAnswer, byte[] setAnswer, byte[][] expectedFrames)
     {
         // Arrange
         var logger = new RecordingLogger();
-        var stick = CreateStick(listsSerialApiSetup: true, getAnswer: [0x01, 0x01], setAnswer: [0x02, 0x01]);
+        var stick = CreateStick(listsSerialApiSetup: true, getAnswer, setAnswer);
 
         // Act
-        await using var controller = await ConnectAsync(stick, readLinkDiagnostics: true, logger);
+        await using var controller = await ConnectAsync(stick, logger);
 
         // Assert
-        Assert.Equal([[0x01]], SetupFrames(stick));
-        Assert.False(controller.Network.Info.HasTransmitReports);
-        Assert.Single(SetupLogs(logger));
-    }
-
-    [Fact]
-    public async Task WhenTheStickSaysTheSetupIsUnsupported_ThenItIsNotEnabled()
-    {
-        // Arrange
-        var logger = new RecordingLogger();
-        var stick = CreateStick(listsSerialApiSetup: true, getAnswer: [0x00, 0x01], setAnswer: [0x02, 0x01]);
-
-        // Act
-        await using var controller = await ConnectAsync(stick, readLinkDiagnostics: true, logger);
-
-        // Assert
-        Assert.Equal([[0x01]], SetupFrames(stick));
-        Assert.False(controller.Network.Info.HasTransmitReports);
-        Assert.Single(SetupLogs(logger));
-    }
-
-    [Fact]
-    public async Task WhenTheStickRefusesToEnableTheTransmitReport_ThenItIsNotEnabled()
-    {
-        // Arrange
-        var logger = new RecordingLogger();
-        var stick = CreateStick(listsSerialApiSetup: true, getAnswer: [0x01, 0x02], setAnswer: [0x02, 0x00]);
-
-        // Act
-        await using var controller = await ConnectAsync(stick, readLinkDiagnostics: true, logger);
-
-        // Assert
-        Assert.Equal([[0x01], [0x02, 0xFF]], SetupFrames(stick));
-        Assert.False(controller.Network.Info.HasTransmitReports);
-        Assert.Single(SetupLogs(logger));
-    }
-
-    [Fact]
-    public async Task WhenTheStickAnswersGarbage_ThenItIsNotEnabled()
-    {
-        // Arrange
-        var logger = new RecordingLogger();
-        var stick = CreateStick(listsSerialApiSetup: true, getAnswer: [0x55], setAnswer: [0x02, 0x01]);
-
-        // Act
-        await using var controller = await ConnectAsync(stick, readLinkDiagnostics: true, logger);
-
-        // Assert
-        Assert.Equal([[0x01]], SetupFrames(stick));
+        Assert.Equal(expectedFrames, SetupFrames(stick));
         Assert.False(controller.Network.Info.HasTransmitReports);
         Assert.Single(SetupLogs(logger));
     }
@@ -127,7 +78,7 @@ public class TransmitReportSetupTests
         var stick = CreateStick(listsSerialApiSetup: true, getAnswer: null, setAnswer: null);
 
         // Act
-        var connect = ConnectAsync(stick, readLinkDiagnostics: true, logger, time);
+        var connect = ConnectAsync(stick, logger, time);
         await time.WaitForTimerAsync(SerialApiDriver.DiagnosticResponseTimeout);
         time.Advance(SerialApiDriver.DiagnosticResponseTimeout);
         await using var controller = await connect.WaitAsync(TestTimeouts.Default);
@@ -180,9 +131,9 @@ public class TransmitReportSetupTests
         return stick;
     }
 
-    private static Task<ZWaveController> ConnectAsync(FakeZWaveStick stick, bool readLinkDiagnostics, RecordingLogger? logger = null, TimeProvider? time = null)
+    private static Task<ZWaveController> ConnectAsync(FakeZWaveStick stick, RecordingLogger? logger = null, TimeProvider? time = null)
     {
-        var options = new ZWaveControllerOptions { ReadLinkDiagnostics = readLinkDiagnostics, StopNetworkManagementOnConnect = true, TimeProvider = time ?? new FakeTimeProvider() };
+        var options = new ZWaveControllerOptions { ReadLinkDiagnostics = true, StopNetworkManagementOnConnect = true, TimeProvider = time ?? new FakeTimeProvider() };
         return ZWaveController.ConnectAsync(stick, options, new RecordingLoggerFactory(logger ?? new RecordingLogger()));
     }
 

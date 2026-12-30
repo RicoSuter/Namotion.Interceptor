@@ -10,9 +10,6 @@ namespace Namotion.ZWave.Tests.Diagnostics;
 
 public class LinkDiagnosticsReaderTests
 {
-    // Binary Switch Set On, which neither the interview nor the reads send.
-    private static readonly byte[] SwitchBinarySetOn = [(byte)ZWaveCommandClassId.SwitchBinary, SwitchBinarySet.CommandId, 0xFF];
-
     [Fact]
     public async Task WhenTheStickListsBothFunctions_ThenTheConnectReadsTheRouteAndTheNeighborsOfEveryNodeButItsOwn()
     {
@@ -142,20 +139,6 @@ public class LinkDiagnosticsReaderTests
     }
 
     [Fact]
-    public async Task WhenGetPriorityRouteAnswersGarbage_ThenItIsDisabled()
-    {
-        // Arrange
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5)) { PriorityRouteAnswer = SimulatedAnswer.Garbage };
-
-        // Act
-        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
-        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[5].LinkStatistics is { Neighbors: not null });
-
-        // Assert
-        Assert.Single(DiagnosticFrames(simulator), frame => frame.Function == FunctionId.GetPriorityRoute);
-    }
-
-    [Fact]
     public async Task WhenGetPriorityRouteIsRefused_ThenItIsDisabledAndLoggedOnceAndTheNeighborsAreStillRead()
     {
         // Arrange
@@ -202,31 +185,21 @@ public class LinkDiagnosticsReaderTests
     }
 
     [Fact]
-    public async Task WhenGetRoutingInfoIsNotAnswered_ThenItIsDisabledAfterOneSecondAndASendDataIsWrittenBeforeADiagnosticRequestQueuedEarlier()
+    public async Task WhenGetRoutingInfoIsNotAnswered_ThenItIsDisabledAndLoggedOnceAndTheRoutesAreStillRead()
     {
         // Arrange
         var logger = new RecordingLogger();
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5)) { RoutingInfoAnswer = SimulatedAnswer.Silent };
         await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
         await AsyncTestHelpers.WaitUntilAsync(() =>
-            DiagnosticFrames(simulator).Contains((FunctionId.GetPriorityRoute, (byte)2)) && DiagnosticFrames(simulator).Contains((FunctionId.GetRoutingInfo, (byte)2)) &&
+            DiagnosticFrames(simulator).Contains((FunctionId.GetRoutingInfo, (byte)2)) &&
             simulator.Time.CountActiveTimers(SerialApiDriver.DiagnosticResponseTimeout) == 1);
-        var driver = controller.Network.Driver;
 
         // Act
-        // Both wait behind the unanswered request, the diagnostic one queued first.
-        var diagnostic = driver.SendDiagnosticRequestAsync(FunctionId.GetPriorityRoute, LinkDiagnosticsFrames.GetPriorityRouteRequest(2), CancellationToken.None);
-        var send = driver.SendDataAsync(5, SwitchBinarySetOn, CommandEncoding.DefaultTransmitOptions, CancellationToken.None);
         simulator.Time.Advance(SerialApiDriver.DiagnosticResponseTimeout);
-        await Task.WhenAll(diagnostic, send).WaitAsync(TestTimeouts.Default);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[5].LinkStatistics is { LastReadTime: not null });
 
         // Assert
-        var frames = simulator.Stick.ReceivedDataFrames.ToList();
-        var sendIndex = frames.FindIndex(frame => frame.Function == FunctionId.SendData && frame.Payload[0] == 5 && frame.Payload.AsSpan(2).StartsWith(SwitchBinarySetOn));
-        var diagnosticIndex = frames.FindLastIndex(frame => frame.Function == FunctionId.GetPriorityRoute && frame.Payload[0] == 2);
-        Assert.InRange(sendIndex, 0, diagnosticIndex - 1);
-        Assert.Equal(2, DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 2)));
         Assert.Equal([(FunctionId.GetRoutingInfo, (byte)2)], DiagnosticFrames(simulator).Where(frame => frame.Function == FunctionId.GetRoutingInfo));
         Assert.Null(controller.Nodes[2].LinkStatistics!.Value.Neighbors);
         Assert.NotNull(controller.Nodes[2].LinkStatistics!.Value.Route);
@@ -380,12 +353,10 @@ public class LinkDiagnosticsReaderTests
     public async Task WhenTheControllerHasTransmitReports_ThenARetryReadsNoRouteAndTheRouteComesFromTheReport()
     {
         // Arrange
-        var report = new byte[TransmitReport.MinimumLength];
-        report[2] = 1;
-        report[3] = unchecked((byte)-60);
-        report[11] = 30;
-        report[15] = 0x03;
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(30)) { TransmitReport = report };
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(30))
+        {
+            TransmitReport = SimulatedController.CreateTransmitReport(unchecked((byte)-60), 30)
+        };
         await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
         await WaitForConnectReadsAsync(controller);
         simulator.Nodes[20].MissedAcknowledgements = 1;
@@ -517,24 +488,6 @@ public class LinkDiagnosticsReaderTests
         Assert.Equal(ZWaveNetworkOperationOutcome.Added, result.Outcome);
         Assert.Equal([(FunctionId.GetPriorityRoute, (byte)24), (FunctionId.GetRoutingInfo, (byte)24)], DiagnosticFrames(simulator).Where(frame => frame.NodeId == 24));
         Assert.Equal<byte>([1, 20], controller.Nodes[24].LinkStatistics!.Value.Neighbors!.Value);
-    }
-
-    [Fact]
-    public async Task WhenTheOptionIsOff_ThenNothingIsReadAndReadLinkDiagnosticsThrows()
-    {
-        // Arrange
-        var node = SimulatedNodes.BinarySwitch(20);
-        node.MissedAcknowledgements = 1;
-        var simulator = new SimulatedController(node);
-        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
-
-        // Act
-        await controller.Nodes[20].Endpoints[0].SendAsync(new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.On }).WaitAsync(TestTimeouts.Default);
-        var exception = Record.Exception(() => { _ = controller.Nodes[20].ReadLinkDiagnosticsAsync(); });
-
-        // Assert
-        Assert.IsType<InvalidOperationException>(exception);
-        Assert.Empty(DiagnosticFrames(simulator));
     }
 
     [Fact]

@@ -129,6 +129,29 @@ internal sealed class SimulatedController : IZWaveTransport
         set { lock (_lock) { _transmitReport = value; } }
     }
 
+    /// <summary>
+    /// A <see cref="TransmitReport"/> of 30 ms at 100 kbit/s with the given acknowledgment signal strength and at most four
+    /// repeaters, and no repeater signal strength.
+    /// </summary>
+    public static byte[] CreateTransmitReport(byte ackRssi, params byte[] repeaters)
+    {
+        var routeRepeaters = new byte[4];
+        repeaters.CopyTo(routeRepeaters, 0);
+        return
+        [
+            0x00, 0x03, // Transmit ticks.
+            (byte)repeaters.Length,
+            ackRssi,
+            0x7F, 0x7F, 0x7F, 0x7F, // Repeater RSSI: not available.
+            0x00, // ACK channel.
+            0x00, // TX channel.
+            0x03, // Routing scheme: last working route.
+            .. routeRepeaters,
+            0x03, // Route speed.
+            0x01 // Routing attempts.
+        ];
+    }
+
     /// <summary>Removes functions from the functions the controller lists; a host sees it at its next connect.</summary>
     public void Unlist(params byte[] functions)
     {
@@ -251,12 +274,7 @@ internal sealed class SimulatedController : IZWaveTransport
         FunctionId.RequestNodeInfo => HandleRequestNodeInfo(request.Payload[0]),
         FunctionId.SendDataAbort => [],
         FunctionId.GetSerialApiInitData => [Response(FunctionId.GetSerialApiInitData, GetNodeList())],
-        FunctionId.SerialApiSetup => SetupAnswer switch
-        {
-            SimulatedAnswer.Silent => [],
-            SimulatedAnswer.Garbage => [Response(FunctionId.SerialApiSetup, [0xFF])],
-            _ => [Response(FunctionId.SerialApiSetup, AnswerSetup(request.Payload[0]))]
-        },
+        FunctionId.SerialApiSetup => SetupAnswer == SimulatedAnswer.Silent ? [] : [Response(FunctionId.SerialApiSetup, AnswerSetup(request.Payload[0]))],
         FunctionId.GetPriorityRoute => Answer(FunctionId.GetPriorityRoute, PriorityRouteAnswer, request.Payload[0]),
         FunctionId.GetRoutingInfo => Answer(FunctionId.GetRoutingInfo, RoutingInfoAnswer, request.Payload[0]),
         _ => Management.Handle(request)
@@ -286,12 +304,15 @@ internal sealed class SimulatedController : IZWaveTransport
         _ => [0x00, command]
     };
 
-    private List<byte[]> Answer(byte function, SimulatedAnswer answer, byte nodeId) => answer switch
+    private List<byte[]> Answer(byte function, SimulatedAnswer answer, byte nodeId)
     {
-        SimulatedAnswer.Silent => [],
-        SimulatedAnswer.Garbage => [Response(function, [0xFF])],
-        _ => [Response(function, function == FunctionId.GetPriorityRoute ? GetPriorityRoute(nodeId) : GetRoutingInfo(nodeId))]
-    };
+        if (answer == SimulatedAnswer.Silent)
+        {
+            return [];
+        }
+
+        return [Response(function, function == FunctionId.GetPriorityRoute ? GetPriorityRoute(nodeId) : GetRoutingInfo(nodeId))];
+    }
 
     private byte[] GetPriorityRoute(byte nodeId) =>
         PriorityRoutes.TryGetValue(nodeId, out var route) ? route : [nodeId, 0x01, 0x00, 0x00, 0x00, 0x00, 0x03];

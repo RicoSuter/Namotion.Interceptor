@@ -102,23 +102,7 @@ public class ZWaveHubSettingsTests
         // Assert
         Assert.False(options.ConfigureLifeline);
         Assert.False(options.SetWakeUpDestination);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void WhenTheOptionsAreCreated_ThenReadLinkDiagnosticsIsTakenOver(bool readLinkDiagnostics)
-    {
-        // Arrange
-        var hub = TestDevices.CreateHub();
-        hub.PortName = "/dev/ttyACM0";
-        hub.ReadLinkDiagnostics = readLinkDiagnostics;
-
-        // Act
-        var options = ZWaveHubSettings.From(hub).CreateOptions(appliesConfigurations: true, nodeCache: null, TimeProvider.System);
-
-        // Assert
-        Assert.Equal(readLinkDiagnostics, options.ReadLinkDiagnostics);
+        Assert.True(options.ReadLinkDiagnostics);
     }
 
     [Fact]

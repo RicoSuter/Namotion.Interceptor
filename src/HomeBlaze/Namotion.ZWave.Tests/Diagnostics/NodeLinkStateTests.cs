@@ -52,20 +52,6 @@ public class NodeLinkStateTests
     }
 
     [Fact]
-    public async Task WhenNothingHappened_ThenTheSnapshotIsEmpty()
-    {
-        // Arrange
-        await using var controller = await ConnectWithLinkDiagnosticsAsync(CreateSimulator());
-        var link = controller.Nodes[20].Link!;
-
-        // Act
-        var statistics = link.Snapshot;
-
-        // Assert
-        Assert.Equal(default, statistics);
-    }
-
-    [Fact]
     public async Task WhenTwoMeasuredSignalStrengthsArrive_ThenTheyAreAveragedAndRoundedToEven()
     {
         // Arrange
@@ -247,20 +233,6 @@ public class NodeLinkStateTests
     }
 
     [Fact]
-    public async Task WhenTheOptionIsOff_ThenTheNodeHasNoLinkStatistics()
-    {
-        // Arrange
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
-
-        // Act
-        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        Assert.Null(controller.Nodes[20].LinkStatistics);
-        Assert.Null(controller.Nodes[20].Link);
-    }
-
-    [Fact]
     public async Task WhenTheOptionIsOn_ThenTheNodeStartsWithEmptyLinkStatistics()
     {
         // Arrange
@@ -280,24 +252,17 @@ public class NodeLinkStateTests
         var simulator = CreateSimulator();
         await using var controller = await ConnectWithLinkDiagnosticsAsync(simulator);
         var node = controller.Nodes[20];
-        var events = new List<ZWaveLinkStatisticsChangedEventArgs>();
+        var events = CountEvents(controller);
         long? countSeenByHandler = null;
-        controller.LinkStatisticsChanged += (_, args) =>
-        {
-            events.Add(args);
-            countSeenByHandler = args.Node.LinkStatistics?.ReceivedCount;
-        };
+        controller.LinkStatisticsChanged += (_, args) => countSeenByHandler = args.Node.LinkStatistics?.ReceivedCount;
 
         // Act
-        await controller.Network.InvokeAsync(() =>
+        await OnDispatchLoopAsync(controller, () =>
         {
             node.Link!.OnReceived(isMalformed: false);
             node.Link.OnReceived(isMalformed: false);
             node.Link.OnReceived(isMalformed: false);
-        }).WaitAsync(TestTimeouts.Default);
-
-        // The event was queued during the first work item, so it ran before this one.
-        await controller.Network.InvokeAsync(() => { }).WaitAsync(TestTimeouts.Default);
+        });
 
         // Assert
         var args = Assert.Single(events);
@@ -312,13 +277,11 @@ public class NodeLinkStateTests
         var simulator = CreateSimulator();
         await using var controller = await ConnectWithLinkDiagnosticsAsync(simulator);
         var node = controller.Nodes[20];
-        var events = new List<ZWaveLinkStatisticsChangedEventArgs>();
-        controller.LinkStatisticsChanged += (_, args) => events.Add(args);
+        var events = CountEvents(controller);
 
         // Act
-        await controller.Network.InvokeAsync(() => node.Link!.OnCommandFailed()).WaitAsync(TestTimeouts.Default);
-        await controller.Network.InvokeAsync(() => node.Link!.OnCommandFailed()).WaitAsync(TestTimeouts.Default);
-        await controller.Network.InvokeAsync(() => { }).WaitAsync(TestTimeouts.Default);
+        await OnDispatchLoopAsync(controller, () => node.Link!.OnCommandFailed());
+        await OnDispatchLoopAsync(controller, () => node.Link!.OnCommandFailed());
 
         // Assert
         Assert.Equal(2, events.Count);

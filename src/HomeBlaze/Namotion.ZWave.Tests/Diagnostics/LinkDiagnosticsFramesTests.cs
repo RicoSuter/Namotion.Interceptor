@@ -28,49 +28,23 @@ public class LinkDiagnosticsFramesTests
         Assert.Null(report.FailedHop);
     }
 
-    [Fact]
-    public void WhenReportHasOneRepeater_ThenRepeatersAreTrimmedToTheCount()
+    [Theory]
+    [InlineData(1, 0x02, ZWaveRouteSpeed.Speed40K)]
+    [InlineData(3, 0x03, ZWaveRouteSpeed.Speed100K)]
+    [InlineData(4, 0x01, ZWaveRouteSpeed.Speed9600)]
+    public void WhenReportHasRepeaters_ThenTheyAreTrimmedToTheCount(byte repeaterCount, byte speed, ZWaveRouteSpeed expectedSpeed)
     {
         // Arrange
-        var payload = Callback(ZWaveTransmitStatus.Ok, 1, 0xB9, [0xA6, 0xA7, 0xA8, 0xA9], [7, 8, 9, 10], 0x02);
+        byte[] repeaters = [7, 8, 9, 10];
+        var payload = Callback(ZWaveTransmitStatus.Ok, repeaterCount, 0xB9, [0xA6, 127, 126, 125], repeaters, speed);
 
         // Act
         LinkDiagnosticsFrames.TryParseTransmitReport(payload, out var report);
         var route = report.ToRoute(null);
 
         // Assert
-        Assert.Equal(new byte[] { 7 }, route.Repeaters.ToArray());
-        Assert.Equal(ZWaveRouteSpeed.Speed40K, route.Speed);
-    }
-
-    [Fact]
-    public void WhenReportHasThreeRepeaters_ThenRepeatersAreTrimmedToTheCount()
-    {
-        // Arrange
-        var payload = Callback(ZWaveTransmitStatus.Ok, 3, 0xB9, [0xA6, 0xA7, 0xA8, 127], [7, 8, 9, 10], 0x03);
-
-        // Act
-        LinkDiagnosticsFrames.TryParseTransmitReport(payload, out var report);
-        var route = report.ToRoute(null);
-
-        // Assert
-        Assert.Equal(new byte[] { 7, 8, 9 }, route.Repeaters.ToArray());
-        Assert.Equal(ZWaveRouteSpeed.Speed100K, route.Speed);
-    }
-
-    [Fact]
-    public void WhenReportHasFourRepeaters_ThenAllAreRead()
-    {
-        // Arrange
-        var payload = Callback(ZWaveTransmitStatus.Ok, 4, 0xB9, [0xA6, 127, 126, 125], [7, 8, 9, 10], 0x01);
-
-        // Act
-        LinkDiagnosticsFrames.TryParseTransmitReport(payload, out var report);
-        var route = report.ToRoute(null);
-
-        // Assert
-        Assert.Equal(new byte[] { 7, 8, 9, 10 }, route.Repeaters.ToArray());
-        Assert.Equal(ZWaveRouteSpeed.Speed9600, route.Speed);
+        Assert.Equal(repeaters[..repeaterCount], route.Repeaters.ToArray());
+        Assert.Equal(expectedSpeed, route.Speed);
     }
 
     [Fact]
@@ -96,21 +70,6 @@ public class LinkDiagnosticsFramesTests
 
         // Act & Assert
         Assert.False(LinkDiagnosticsFrames.TryParseTransmitReport(payload, out _));
-    }
-
-    [Fact]
-    public void WhenReportHasExactly17Bytes_ThenItIsRead()
-    {
-        // Arrange
-        var payload = Callback(ZWaveTransmitStatus.Ok, 0, 0xB9, [127, 127, 127, 127], [0, 0, 0, 0], 0x03);
-
-        // Act
-        var parsed = LinkDiagnosticsFrames.TryParseTransmitReport(payload, out var report);
-
-        // Assert
-        Assert.Equal(19, payload.Length);
-        Assert.True(parsed);
-        Assert.Null(report.FailedHop);
     }
 
     [Theory]
@@ -144,34 +103,25 @@ public class LinkDiagnosticsFramesTests
     }
 
     [Theory]
-    [InlineData(0xB9, -71, false, false)]
-    [InlineData(10, 10, false, false)]
-    [InlineData(126, null, true, false)]
-    [InlineData(125, null, false, true)]
-    public void WhenRssiIsParsed_ThenSpecialValuesAreRecognized(byte value, int? dbm, bool saturated, bool noSignal)
+    [InlineData(0xB9)]
+    [InlineData(10)]
+    [InlineData(126)]
+    [InlineData(125)]
+    public void WhenRssiIsParsed_ThenItHasTheSignedValue(byte value)
     {
         // Act
         var rssi = LinkDiagnosticsFrames.ParseRssi(value);
 
         // Assert
-        Assert.NotNull(rssi);
-        Assert.Equal(dbm, rssi.Value.Dbm);
-        Assert.Equal(saturated, rssi.Value.IsReceiverSaturated);
-        Assert.Equal(noSignal, rssi.Value.IsNoSignalDetected);
-    }
-
-    [Fact]
-    public void WhenRssiIs127_ThenItIsNotAvailable()
-    {
-        // Act & Assert
-        Assert.Null(LinkDiagnosticsFrames.ParseRssi(127));
+        Assert.Equal(new ZWaveRssi((sbyte)value), rssi);
     }
 
     [Theory]
     [InlineData(11)]
     [InlineData(80)]
     [InlineData(124)]
-    public void WhenRssiIsAboveTenDbmAndNoSpecialValue_ThenItIsNotAvailable(byte value)
+    [InlineData(127)]
+    public void WhenRssiIs127OrAboveTenDbmAndNoSpecialValue_ThenItIsNotAvailable(byte value)
     {
         // Act & Assert
         Assert.Null(LinkDiagnosticsFrames.ParseRssi(value));
@@ -343,17 +293,17 @@ public class LinkDiagnosticsFramesTests
     }
 
     [Theory]
-    [InlineData(new byte[] { 0x01, 0x02 }, true, true)]
-    [InlineData(new byte[] { 0x01, 0x01 }, true, false)]
-    [InlineData(new byte[] { 0x01, 0x00, 0x02 }, true, true)]
-    [InlineData(new byte[] { 0x00, 0x01 }, true, false)]
-    public void WhenSupportedSetupCommandsAreRead_ThenTransmitReportSupportIsDetected(byte[] payload, bool parsed, bool supported)
+    [InlineData(new byte[] { 0x01, 0x02 }, true)]
+    [InlineData(new byte[] { 0x01, 0x01 }, false)]
+    [InlineData(new byte[] { 0x01, 0x00, 0x02 }, true)]
+    [InlineData(new byte[] { 0x00, 0x01 }, false)]
+    public void WhenSupportedSetupCommandsAreRead_ThenTransmitReportSupportIsDetected(byte[] payload, bool supported)
     {
         // Act
         var result = LinkDiagnosticsFrames.TryParseSupportsTransmitReport(payload, out var isSupported);
 
         // Assert
-        Assert.Equal(parsed, result);
+        Assert.True(result);
         Assert.Equal(supported, isSupported);
     }
 

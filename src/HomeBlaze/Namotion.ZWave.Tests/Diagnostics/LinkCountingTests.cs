@@ -390,20 +390,26 @@ public class LinkCountingTests
     }
 
     [Fact]
-    public async Task WhenTheOptionIsOff_ThenNothingIsCountedAndNoFrameIsAdded()
+    public async Task WhenTheOptionIsOff_ThenNothingIsCountedOrReadAndOnlyTheCommandIsSent()
     {
         // Arrange
         var node = SimulatedNodes.BinarySwitch(20);
         node.MissedAcknowledgements = 1;
-        var simulator = new SimulatedController(node);
-        await using var controller = await simulator.ConnectAsync().WaitAsync(TestTimeouts.Default);
+        var simulator = new SimulatedController(node) { TransmitReport = SimulatedController.CreateTransmitReport(0xB9) };
+        // With network management stopped, a connect with the option on would enable the transmit report.
+        await using var controller = await simulator.ConnectAsync(new ZWaveControllerOptions { StopNetworkManagementOnConnect = true }).WaitAsync(TestTimeouts.Default);
 
         // Act
         await controller.Nodes[20].Endpoints[0].GetAsync<SwitchBinaryReport>(new SwitchBinaryGet()).WaitAsync(TestTimeouts.Default);
+        var exception = Record.Exception(() => { _ = controller.Nodes[20].ReadLinkDiagnosticsAsync(); });
 
         // Assert
+        Assert.IsType<InvalidOperationException>(exception);
         Assert.Null(controller.Nodes[20].LinkStatistics);
-        Assert.DoesNotContain(simulator.Stick.ReceivedDataFrames, frame => frame.Function == FunctionId.SerialApiSetup);
+        Assert.Null(controller.Nodes[20].Link);
+        Assert.False(controller.Network.Info.HasTransmitReports);
+        Assert.DoesNotContain(simulator.Stick.ReceivedDataFrames,
+            frame => frame.Function is FunctionId.SerialApiSetup or FunctionId.GetRoutingInfo or FunctionId.GetPriorityRoute);
         Assert.Equal(2, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.SendData));
     }
 
