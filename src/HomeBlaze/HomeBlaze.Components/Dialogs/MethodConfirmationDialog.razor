@@ -8,12 +8,12 @@
         }
         else
         {
-            <MudText Typo="Typo.body1">Are you sure you want to execute this operation?</MudText>
+            <MudText Typo="Typo.body1">Do you want to continue?</MudText>
         }
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Execute">Execute</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Execute">@Method?.Title</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -26,7 +26,11 @@
 
     private void Execute() => MudDialog?.Close(DialogResult.Ok(true));
 
-    public static Task<IDialogReference> ShowAsync(IDialogService dialogService, MethodMetadata method)
+    /// <summary>
+    /// Asks to confirm <paramref name="method"/>, naming it and <paramref name="subjectTitle"/> in the title, such as
+    /// "Unlock Front door?", or the method alone without a title of its subject.
+    /// </summary>
+    public static Task<IDialogReference> ShowAsync(IDialogService dialogService, MethodMetadata method, string? subjectTitle = null)
     {
         var parameters = new DialogParameters<MethodConfirmationDialog>
         {
@@ -39,6 +43,6 @@
             FullWidth = true
         };
 
-        return dialogService.ShowAsync<MethodConfirmationDialog>($"Confirm: {method.Title}", parameters, options);
+        return dialogService.ShowAsync<MethodConfirmationDialog>(subjectTitle is null ? $"{method.Title}?" : $"{method.Title} {subjectTitle}?", parameters, options);
     }
 }

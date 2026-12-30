@@ -29,7 +29,7 @@ public class MethodConfirmationTests
         await page.GetByRole(AriaRole.Button, new() { Name = "New Conversation" }).ClickAsync();
 
         // Assert
-        var dialog = page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Are you sure you want to execute this operation?" });
+        var dialog = page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "New Conversation Test Agent?" });
         await Assertions.Expect(dialog).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
         await dialog.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
         await Assertions.Expect(dialog).ToBeHiddenAsync(new() { Timeout = ElementVisibilityTimeout });
