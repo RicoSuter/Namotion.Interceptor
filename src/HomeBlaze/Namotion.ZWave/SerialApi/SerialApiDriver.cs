@@ -81,9 +81,11 @@ internal sealed class SerialApiDriver : IAsyncDisposable
 
     /// <summary>
     /// Sends a request like <see cref="SendRequestAsync"/> in the lowest lane: it is written only when no other request is
-    /// queued, never preempts the transaction in flight, and times out after <see cref="DiagnosticResponseTimeout"/>.
+    /// queued and never preempts the transaction in flight. It takes the usual acknowledgment attempts, and once the
+    /// controller acknowledged it, waits <see cref="DiagnosticResponseTimeout"/> for its response.
     /// </summary>
     /// <exception cref="ZWaveTimeoutException">The ACK or the response did not arrive in time; the connection stays up.</exception>
+    /// <exception cref="ZWaveControllerException">The controller answered every attempt with a NAK or CAN.</exception>
     public Task<DataFrame> SendDiagnosticRequestAsync(byte function, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken) =>
         Enqueue(new SerialApiTransaction(function, payload, callback: null, cancellationToken) { Lane = TransactionLane.Diagnostic });
 
