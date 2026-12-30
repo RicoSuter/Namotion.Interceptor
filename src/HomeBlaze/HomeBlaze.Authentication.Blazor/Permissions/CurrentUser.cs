@@ -20,6 +20,7 @@ internal sealed class CurrentUser : IDisposable
     private readonly UserStore _userStore;
     private readonly ILogger<CurrentUser> _logger;
     private readonly Lock _lock = new();
+    private readonly ChangedHandlers _changedHandlers = new();
 
     // Replaced as a whole under _lock, so that it is read without the lock.
     private volatile UserIdentity _identity = UserIdentity.Unknown;
@@ -61,7 +62,11 @@ internal sealed class CurrentUser : IDisposable
     /// Raised when the person signs in or out, or when the store changes the person, or the visitor's built-in user. A
     /// handler that throws is logged and skips no other handler.
     /// </summary>
-    public event Action? Changed;
+    public event Action? Changed
+    {
+        add => _changedHandlers.Add(value);
+        remove => _changedHandlers.Remove(value);
+    }
 
     /// <summary>The id of the signed-in person; null when nobody is signed in or the state is not known yet.</summary>
     public string? UserId => _identity.UserId;
@@ -138,7 +143,7 @@ internal sealed class CurrentUser : IDisposable
                 : UserIdentity.Unknown;
         }
 
-        ChangedHandlers.Raise(Changed, _logger, nameof(CurrentUser));
+        _changedHandlers.Raise(_logger, nameof(CurrentUser));
     }
 
     private void OnUserChanged(string userId)
@@ -149,7 +154,7 @@ internal sealed class CurrentUser : IDisposable
             : string.Equals(_userStore.GetUserId(BuiltInUsers.AnonymousName), userId, StringComparison.Ordinal);
         if (isAffected)
         {
-            ChangedHandlers.Raise(Changed, _logger, nameof(CurrentUser));
+            _changedHandlers.Raise(_logger, nameof(CurrentUser));
         }
     }
 }

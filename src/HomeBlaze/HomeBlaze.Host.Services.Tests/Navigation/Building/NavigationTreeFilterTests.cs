@@ -42,8 +42,10 @@ public class NavigationTreeFilterTests
         => new NavigationTreeBuilder(_componentRegistry, new SubjectPathResolver(_context, () => root), NullLogger.Instance)
             .Build(root, previous ?? NavigationTree.Empty, pathsVersion: 0, _context.GetService<ISubjectRegistry>().StructureVersion);
 
+    // Without the shared tree of the previous one, so that the tree is always built again.
     private NavigationTree Filter(NavigationTree tree, NavigationTree? previous = null)
-        => NavigationTreeFilter.Filter(tree, previous ?? NavigationTree.Empty, _viewer, FailOnFailedCheck);
+        => NavigationTreeFilter.Filter(
+            tree, FilteredNavigationTree.Empty with { Tree = previous ?? NavigationTree.Empty }, _viewer, FailOnFailedCheck).Tree;
 
     private static void FailOnFailedCheck(IInterceptorSubject subject, Exception exception)
         => Assert.Fail($"The check of a subject threw: {exception}");
@@ -392,7 +394,7 @@ public class NavigationTreeFilterTests
         var root = CreateFolder(new() { ["Docs"] = CreateFolder(new() { ["Page.md"] = CreatePage() }), ["TopBar"] = CreateTopBarPage() });
 
         // Act
-        var filtered = NavigationTreeFilter.Filter(BuildShared(root), NavigationTree.Empty, FixedPermissions.DenyAll, FailOnFailedCheck);
+        var filtered = NavigationTreeFilter.Filter(BuildShared(root), FilteredNavigationTree.Empty, FixedPermissions.DenyAll, FailOnFailedCheck).Tree;
 
         // Assert
         Assert.Empty(filtered.Items);
@@ -412,7 +414,7 @@ public class NavigationTreeFilterTests
         var failedChecks = new List<IInterceptorSubject>();
 
         // Act
-        var filtered = NavigationTreeFilter.Filter(BuildShared(root), NavigationTree.Empty, permissions.Object, (subject, _) => failedChecks.Add(subject));
+        var filtered = NavigationTreeFilter.Filter(BuildShared(root), FilteredNavigationTree.Empty, permissions.Object, (subject, _) => failedChecks.Add(subject)).Tree;
 
         // Assert
         Assert.Equal(["/Page.md"], Describe(filtered.Items));
@@ -435,6 +437,73 @@ public class NavigationTreeFilterTests
         // Assert
         Assert.NotSame(tree, first);
         Assert.Same(first, second);
+    }
+
+    [Fact]
+    public void WhenTheSharedTreeAndTheAnswersAreTheSame_ThenEveryEntryIsAskedAboutAgainAndNothingIsBuilt()
+    {
+        // Arrange
+        var secret = CreatePage();
+        var failing = CreatePage();
+        var root = CreateFolder(new() { ["Docs"] = CreateFolder(new() { ["Failing.md"] = failing, ["Open.md"] = CreatePage(), ["Secret.md"] = secret }) });
+        var tree = BuildShared(root);
+        var asked = new List<IInterceptorSubject>();
+        var permissions = new Mock<IUserPermissions>();
+        permissions
+            .Setup(viewer => viewer.CanRead(It.IsAny<RegisteredSubject>()))
+            .Returns((RegisteredSubject subject) =>
+            {
+                asked.Add(subject.Subject);
+                return ReferenceEquals(subject.Subject, failing) ? throw new InvalidOperationException() : !ReferenceEquals(subject.Subject, secret);
+            });
+        var first = NavigationTreeFilter.Filter(tree, FilteredNavigationTree.Empty, permissions.Object, (_, _) => { });
+        var askedFirst = asked.ToArray();
+        asked.Clear();
+
+        // Act
+        var second = NavigationTreeFilter.Filter(tree, first, permissions.Object, (_, _) => { });
+
+        // Assert
+        Assert.Equal(5, askedFirst.Length);
+        Assert.Equal(askedFirst, asked);
+        Assert.Same(first, second);
+        Assert.Equal(["/Docs", "  /Docs/Open.md"], Describe(second.Tree.Items));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenOneAnswerChangesForTheSameSharedTree_ThenTheTreeFollowsIt(bool isReadableAfterwards)
+    {
+        // Arrange
+        var page = CreatePage();
+        var tree = BuildShared(CreateFolder(new() { ["Open.md"] = CreatePage(), ["Page.md"] = page }));
+        SetReadable(!isReadableAfterwards);
+        var first = NavigationTreeFilter.Filter(tree, FilteredNavigationTree.Empty, _viewer, FailOnFailedCheck);
+
+        // Act
+        SetReadable(isReadableAfterwards);
+        var second = NavigationTreeFilter.Filter(tree, first, _viewer, FailOnFailedCheck);
+        var third = NavigationTreeFilter.Filter(tree, second, _viewer, FailOnFailedCheck);
+
+        // Assert
+        string[] all = ["/Open.md", "/Page.md"];
+        string[] withoutPage = ["/Open.md"];
+        Assert.Equal(isReadableAfterwards ? withoutPage : all, Describe(first.Tree.Items));
+        Assert.Equal(isReadableAfterwards ? all : withoutPage, Describe(second.Tree.Items));
+        Assert.Same(second, third);
+
+        void SetReadable(bool isReadable)
+        {
+            if (isReadable)
+            {
+                _viewer.NotReadable.Remove(page);
+            }
+            else
+            {
+                _viewer.NotReadable.Add(page);
+            }
+        }
     }
 
     [Fact]
