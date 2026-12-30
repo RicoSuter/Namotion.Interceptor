@@ -235,6 +235,34 @@ public class RtspCameraLiveTests
     }
 
     [Fact]
+    public async Task WhenPasswordIsWrong_ThenItIsSentOnlyOnceAMinuteAndACorrectedOneAtOnce()
+    {
+        // Arrange
+        var clock = new TimerRecordingTimeProvider();
+        await using var server = new TestRtspServer { Username = "viewer", Password = "secret" };
+        var camera = await StartAsync(server, timeProvider: clock);
+        camera.Password = "wrong";
+        await camera.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Act
+        await Assert.ThrowsAsync<CameraException>(() => OpenAsync(camera));
+        await AsyncTestHelpers.WaitUntilAsync(
+            () => clock.DueTimes[^1] == TimeSpan.FromSeconds(60), () => $"Timers: {string.Join(", ", clock.DueTimes)}");
+        clock.Advance(TimeSpan.FromSeconds(59));
+        await Assert.ThrowsAsync<CameraException>(() => OpenAsync(camera));
+
+        // Assert
+        Assert.Equal(1, server.ConnectionCount);
+        Assert.Single(server.ReceivedAuthorizations);
+
+        camera.Password = server.Password;
+        await camera.ApplyConfigurationAsync(CancellationToken.None);
+        var viewer = await OpenAsync(camera);
+        Assert.True((await viewer.ReadAsync()).IsKeyFrame);
+        Assert.Equal(2, server.ConnectionCount);
+    }
+
+    [Fact]
     public async Task WhenKeyFramesAreRareDuringVideo_ThenCaptureConnectsItselfAfterFiveSeconds()
     {
         // Arrange, with a camera that sends one key frame per connection

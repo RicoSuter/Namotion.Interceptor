@@ -279,19 +279,63 @@ public sealed class SharedStreamTests : IDisposable
         var openings = Enumerable.Range(0, 3).Select(_ => _camera.OpenViewerAsync()).ToArray();
 
         // Act
-        answer.SetException(new CameraException("The camera refused the login."));
+        answer.SetException(new CameraException("The camera did not answer."));
         var failures = await Task.WhenAll(openings.Select(opening => Assert.ThrowsAsync<CameraException>(() => opening)));
         var early = await Assert.ThrowsAsync<CameraException>(() => _camera.OpenViewerAsync());
 
         // Assert
-        Assert.All(failures.Append(early), failure => Assert.Equal("The camera refused the login.", failure.Message));
+        Assert.All(failures.Append(early), failure => Assert.Equal("The camera did not answer.", failure.Message));
         Assert.Equal(1, _camera.OpenCount);
-        Assert.Equal([(false, "The camera refused the login.")], _camera.Changes);
+        Assert.Equal([(false, "The camera did not answer.")], _camera.Changes);
 
         _camera.Clock.Advance(TimeSpan.FromSeconds(1));
         await Assert.ThrowsAsync<CameraException>(() => _camera.OpenViewerAsync());
         Assert.Equal(2, _camera.OpenCount);
         _camera.Clock.Advance(TimeSpan.FromSeconds(1));
+        await Assert.ThrowsAsync<CameraException>(() => _camera.OpenViewerAsync());
+        Assert.Equal(2, _camera.OpenCount);
+    }
+
+    [Fact]
+    public async Task WhenLoginIsRefusedWhileViewerWatches_ThenItIsRepeatedOnlyEveryMinute()
+    {
+        // Arrange
+        var (_, connection) = await _camera.StartAsync();
+        _camera.Opening = _ => throw new CameraException("The camera refused the login.") { IsLoginRefused = true };
+
+        // Act
+        connection.Lose();
+
+        // Assert
+        await AdvanceByRetryDelayAsync(1);
+        await AdvanceByRetryDelayAsync(60);
+        await AdvanceByRetryDelayAsync(60);
+        await WaitForRetryDelayAsync(60);
+
+        _camera.Opening = _ => throw new CameraException("The camera did not answer.");
+        await AdvanceByRetryDelayAsync(60);
+        await AdvanceByRetryDelayAsync(15);
+    }
+
+    [Fact]
+    public async Task WhenViewersComeBackAfterARefusedLogin_ThenTheyGetItsMessageWithoutAnotherLoginForAMinute()
+    {
+        // Arrange
+        _camera.Opening = _ => throw new CameraException("The camera refused the login.") { IsLoginRefused = true };
+        await Assert.ThrowsAsync<CameraException>(() => _camera.OpenViewerAsync());
+        await WaitForRetryDelayAsync(60);
+
+        // Act, like a browser that connects again every 2 seconds
+        for (var second = 2; second < 60; second += 2)
+        {
+            _camera.Clock.Advance(TimeSpan.FromSeconds(2));
+            var failure = await Assert.ThrowsAsync<CameraException>(() => _camera.OpenViewerAsync());
+            Assert.Equal("The camera refused the login.", failure.Message);
+        }
+
+        // Assert
+        Assert.Equal(1, _camera.OpenCount);
+        _camera.Clock.Advance(TimeSpan.FromSeconds(2));
         await Assert.ThrowsAsync<CameraException>(() => _camera.OpenViewerAsync());
         Assert.Equal(2, _camera.OpenCount);
     }
