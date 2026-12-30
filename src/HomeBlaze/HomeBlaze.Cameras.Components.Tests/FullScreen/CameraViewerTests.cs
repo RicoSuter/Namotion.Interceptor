@@ -169,6 +169,27 @@ public class CameraViewerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenCameraIsRemoved_ThenItsMovementButtonsAreRemovedAsWell()
+    {
+        // Arrange
+        var camera = new TestMovableLiveCamera();
+        camera.Capabilities.SetResult(new() { CanZoom = true });
+        _home.Video = camera;
+        var (provider, _) = await ShowAsync(camera, "Garden");
+        await provider.WaitForAssertionAsync(() => provider.Find("[data-testid=camera-movement-toggle]"), TestTimeouts.Default);
+        var view = provider.FindComponent<CameraVideoView>();
+
+        // Act
+        _home.Video = null;
+        await view.InvokeAsync(() => view.Instance.Report(CameraVideoState.Connecting, null));
+
+        // Assert
+        Assert.Equal("The camera does not exist anymore.", provider.Find("[data-testid=camera-dialog-warning]").TextContent.Trim());
+        Assert.Empty(provider.FindAll("[data-testid=camera-movement-toggle]"));
+        Assert.Empty(provider.FindAll("[data-testid=camera-movement]"));
+    }
+
+    [Fact]
     public async Task WhenDialogIsClosed_ThenTheViewerCompletes()
     {
         // Arrange

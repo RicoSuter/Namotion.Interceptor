@@ -34,7 +34,7 @@
                     {
                         <span class="camera-dialog-note" data-testid="camera-dialog-note">@caption.Note</span>
                     }
-                    @if (Source is ICameraMovementController controller)
+                    @if (Source is ICameraMovementController controller && status.Video?.State != CameraVideoState.Gone)
                     {
                         <CameraMovementControls Controller="@controller" />
                     }
