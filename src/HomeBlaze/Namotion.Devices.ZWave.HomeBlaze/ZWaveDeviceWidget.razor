@@ -77,7 +77,7 @@
                     }
                     @if (link.TransmitFailureCount is > 0 and var failures)
                     {
-                        <ZWaveFigure Label="Failed" Text="@($"{failures} of {failures + (link.TransmitCount ?? 0)}")" />
+                        <ZWaveFigure Label="Failed transmissions" Text="@($"{failures} of {failures + (link.TransmitCount ?? 0)}")" />
                     }
                     @if (link.SignalStrengthText is { } signalStrength)
                     {

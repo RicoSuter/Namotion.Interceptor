@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@inject ITimeZoneDisplay TimeZone
 @using Namotion.ZWave.DeviceDatabase
 
 <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4">
@@ -91,13 +92,13 @@
                     <MudText Typo="Typo.body2" Class="mt-1">Speed: @(link.RouteSpeed ?? "-"), failed hop: @(link.FailedHop ?? "-")</MudText>
                     <MudText Typo="Typo.body2" Class="mt-1">Neighbors: @(link.Neighbors ?? "-")</MudText>
                     <MudText Typo="Typo.body2" Class="mt-1">Signal strength: @(link.SignalStrengthText ?? "-")</MudText>
-                    <MudText Typo="Typo.body2" Class="mt-1">Last read: @(link.LastReadTime?.LocalDateTime.ToString("G", CultureInfo.CurrentCulture) ?? "-")</MudText>
+                    <MudText Typo="Typo.body2" Class="mt-1">Last read: @(link.LastReadTime is { } lastReadTime ? TimeZone.Format(lastReadTime) : "-")</MudText>
 
-                    <MudText Typo="Typo.subtitle2" Class="mt-3">Counts since HomeBlaze started</MudText>
+                    <MudText Typo="Typo.subtitle2" Class="mt-3">Counts (not saved)</MudText>
                     <MudText Typo="Typo.body2">Acknowledged: @FormatCount(link.TransmitCount), failed attempts: @FormatCount(link.TransmitFailureCount)</MudText>
                     <MudText Typo="Typo.body2">Commands failed: @FormatCount(link.CommandFailureCount), response timeouts: @FormatCount(link.ResponseTimeoutCount)</MudText>
                     <MudText Typo="Typo.body2">Received: @FormatCount(link.ReceivedCount), receive errors: @FormatCount(link.ReceiveErrorCount)</MudText>
-                    <MudText Typo="Typo.body2">Last transmit status: @FormatTransmitStatus(link.LastTransmitStatus)</MudText>
+                    <MudText Typo="Typo.body2">Last transmit status: @(link.LastTransmitStatusText ?? "-")</MudText>
 
                     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-3">
                         <MudButton Variant="Variant.Outlined" Disabled="@(_isReadingLink || !Device.ReadLinkDiagnostics_IsEnabled)" OnClick="ReadLinkDiagnosticsAsync">Read Link Diagnostics</MudButton>
@@ -113,7 +114,7 @@
                 }
                 else
                 {
-                    <MudText Typo="Typo.body2">Link diagnostics are off, or the stick has not connected yet.</MudText>
+                    <MudText Typo="Typo.body2">Link diagnostics are off, or the stick has not connected yet. Turn them on with "Read link diagnostics" in the hub's settings.</MudText>
                 }
             </div>
         </MudTabPanel>
@@ -265,17 +266,6 @@
 
     private static string FormatCount(long? count) => count is { } value ? value.ToString(CultureInfo.CurrentCulture) : "-";
 
-    private static string FormatTransmitStatus(ZWaveTransmitStatus? status) => status switch
-    {
-        null => "-",
-        ZWaveTransmitStatus.Ok => "Acknowledged",
-        ZWaveTransmitStatus.NoAck => "No acknowledgment",
-        ZWaveTransmitStatus.Fail => "Transmission failed",
-        ZWaveTransmitStatus.NotIdle => "Stick busy",
-        ZWaveTransmitStatus.NoRoute => "No route",
-        _ => status.Value.ToString()
-    };
-
     private async Task ReadLinkDiagnosticsAsync()
     {
         if (_isReadingLink || Device is not { } device)
@@ -287,8 +277,16 @@
         _linkError = null;
         try
         {
+            var lastReadTime = device.Link?.LastReadTime;
             await device.ReadLinkDiagnosticsAsync(_disposeCancellation.Token);
-            Snackbar.Add("Link diagnostics read.", Severity.Info);
+            if (device.Link?.LastReadTime == lastReadTime)
+            {
+                Snackbar.Add("Nothing was read: the stick does not provide routes or neighbors, see the log.", Severity.Warning);
+            }
+            else
+            {
+                Snackbar.Add("Link diagnostics read.", Severity.Info);
+            }
         }
         catch (OperationCanceledException) when (_disposeCancellation.IsCancellationRequested)
         {
