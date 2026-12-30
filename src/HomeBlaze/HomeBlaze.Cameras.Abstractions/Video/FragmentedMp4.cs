@@ -13,6 +13,8 @@ public static class FragmentedMp4
     public const int TimeScale = 90000;
 
     private const int TrackId = 1;
+
+    // CameraVideoView.razor.js reads the time and the flags of a fragment at their fixed places.
     private const int MovieFragmentSize = 100;
 
     /// <summary>

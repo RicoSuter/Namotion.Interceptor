@@ -102,6 +102,11 @@
         catch (Exception exception) when (!_isDisposed && exception is JSException or OperationCanceledException)
         {
             Logger.LogWarning(exception, "The script of a live video failed, so the video does not play.");
+            if (_script is null)
+            {
+                _status = new CameraVideoStatus(CameraVideoState.Unsupported);
+                StateHasChanged();
+            }
         }
         catch (Exception exception) when (IsInteropFailure(exception))
         {

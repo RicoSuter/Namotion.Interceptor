@@ -1,5 +1,8 @@
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Text.RegularExpressions;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Cameras.Abstractions.Video;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using Microsoft.Playwright;
 using Namotion.Devices.RtspCameras;
@@ -270,27 +273,10 @@ public class CameraVideoTests : IAsyncLifetime
         var webSocketCount = 0;
         var isSilent = false;
         var page = await _fixture.CreatePageAsync();
-        await page.RouteWebSocketAsync("**/camera-streams/**", route =>
+        await RouteVideoAsync(page, (connection, fragment) =>
         {
-            var isFirst = Interlocked.Increment(ref webSocketCount) == 1;
-            var server = route.ConnectToServer();
-            server.OnMessage(frame =>
-            {
-                if (isFirst && Volatile.Read(ref isSilent))
-                {
-                    return;
-                }
-
-                // Playwright gives both the text and the bytes of every message.
-                if (frame.Text is { } text && text.StartsWith("video/", StringComparison.Ordinal))
-                {
-                    route.Send(text);
-                }
-                else
-                {
-                    route.Send(frame.Binary!);
-                }
-            });
+            Volatile.Write(ref webSocketCount, connection);
+            return connection == 1 && Volatile.Read(ref isSilent) ? null : fragment;
         });
         await ShowPageAsync(page, $":: {CreateTile("Mode=Live")}\n::");
         var tile = page.GetByTestId("camera-tile");
@@ -439,6 +425,141 @@ public class CameraVideoTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenBrowserCannotDecodeTheVideo_ThenTileAndDialogShowImagesAndANote()
+    {
+        // Arrange: the browser says that it can play the format and then fails, as on a device with a weak decoder.
+        var webSocketCount = 0;
+        var page = await _fixture.CreatePageAsync();
+        await RouteVideoAsync(page, (connection, fragment) =>
+        {
+            Volatile.Write(ref webSocketCount, connection);
+            return Damage(fragment);
+        });
+
+        // Act
+        await ShowPageAsync(page, $":: {CreateTile("Mode=Live Interval=00:00:01")}\n::");
+
+        // Assert
+        var tile = page.GetByTestId("camera-tile");
+        await Assertions.Expect(Badge(tile)).ToHaveTextAsync("No live video");
+        await RtspCameraSetupTests.ExpectPictureAsync(Picture(tile));
+        var webSocketCountAfterMessage = Volatile.Read(ref webSocketCount);
+
+        // More pictures than the time takes in which the player would connect again.
+        for (var index = 0; index < 4; index++)
+        {
+            var source = await Picture(tile).GetAttributeAsync("src");
+            await Assertions.Expect(Picture(tile)).Not.ToHaveAttributeAsync("src", source!);
+        }
+
+        await Assertions.Expect(Badge(tile)).ToHaveTextAsync("No live video");
+        Assert.Equal(webSocketCountAfterMessage, Volatile.Read(ref webSocketCount));
+
+        // Act
+        await TileButton(tile).ClickAsync();
+
+        // Assert
+        var dialog = page.GetByTestId("camera-dialog");
+        await RtspCameraSetupTests.ExpectPictureAsync(Picture(dialog));
+        await Assertions.Expect(dialog.GetByTestId("camera-dialog-note")).ToHaveTextAsync("This browser cannot play the live video, so it shows pictures.");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenOneConnectionDeliversDamagedPictures_ThenTheErrorSaysSoAndTheVideoComesBack(bool hasPlayedBefore)
+    {
+        // Arrange
+        var isDamaged = !hasPlayedBefore;
+        var page = await _fixture.CreatePageAsync();
+        await RouteVideoAsync(page, (connection, fragment) => connection == 1 && Volatile.Read(ref isDamaged) ? Damage(fragment) : fragment);
+        await ShowPageAsync(page, $":: {CreateTile("Mode=Live")}\n::");
+        var tile = page.GetByTestId("camera-tile");
+        if (hasPlayedBefore)
+        {
+            await ExpectLiveAsync(tile);
+        }
+
+        // Act
+        Volatile.Write(ref isDamaged, true);
+
+        // Assert
+        await Assertions.Expect(tile.GetByTestId("camera-tile-warning"))
+            .ToHaveAttributeAsync("aria-label", new Regex("^The browser could not decode the video\\. Retrying\\."));
+        await ExpectLiveAsync(tile);
+        await ExpectMovingPictureAsync(tile);
+    }
+
+    [Fact]
+    public async Task WhenKeyFramesAreRare_ThenOldPicturesAreRemovedAndTheVideoGoesOn()
+    {
+        // Arrange: each picture shows for 3 seconds, so there are 45 seconds between two key frames. The pictures arrive
+        // much faster, so the player jumps after them and the test does not take as long as the video.
+        const int pictureSeconds = 3;
+        const int keyFrameSeconds = 15 * pictureSeconds;
+        var webSocketCount = 0;
+        using var stopping = new CancellationTokenSource();
+        var page = await _fixture.CreatePageAsync();
+        await page.RouteWebSocketAsync("**/camera-streams/**", route =>
+        {
+            Interlocked.Increment(ref webSocketCount);
+            _ = SendPicturesAsync(route);
+        });
+        await page.AddInitScriptAsync(
+            """
+            window.emptied = 0;
+            window.position = 0;
+            setInterval(() => {
+                const video = document.querySelector('[data-testid=camera-video]');
+                if (video?.dataset.playing === undefined) {
+                    return;
+                }
+
+                const { buffered, currentTime } = video;
+                let isBuffered = false;
+                for (let index = 0; index < buffered.length; index++) {
+                    isBuffered ||= buffered.start(index) <= currentTime && currentTime <= buffered.end(index);
+                }
+
+                window.emptied += isBuffered ? 0 : 1;
+                window.position = Math.max(window.position, currentTime);
+            }, 20);
+            """);
+
+        // Act
+        await ShowPageAsync(page, $":: {CreateTile("Mode=Live")}\n::");
+        await page.WaitForFunctionAsync($"() => position > {3.5 * keyFrameSeconds}");
+
+        // Assert
+        var tile = page.GetByTestId("camera-tile");
+        var start = await Video(tile).EvaluateAsync<double>("video => video.buffered.start(0)");
+        Assert.InRange(start, keyFrameSeconds, 3 * keyFrameSeconds);
+        Assert.Equal(0, start % keyFrameSeconds, tolerance: 0.01);
+        Assert.Equal(0, await page.EvaluateAsync<int>("() => emptied"));
+        Assert.Equal(1, Volatile.Read(ref webSocketCount));
+        await Assertions.Expect(Badge(tile)).ToHaveTextAsync("Live");
+        await stopping.CancelAsync();
+
+        async Task SendPicturesAsync(IWebSocketRoute route)
+        {
+            var pictures = H264Fixture.LoadPictures("ball-high.h264");
+            var parameterSets = pictures[0].Where(unit => (unit[0] & 0x1F) is 7 or 8).Select(unit => (ReadOnlyMemory<byte>)unit).ToList();
+            route.Send("video/mp4; codecs=\"avc1.640016\"");
+            route.Send(FragmentedMp4.CreateHeader(parameterSets, 640, 360));
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
+            const int duration = pictureSeconds * FragmentedMp4.TimeScale;
+            for (var index = 0; !stopping.IsCancellationRequested; index++)
+            {
+                var slices = pictures[index % pictures.Count].Where(unit => (unit[0] & 0x1F) is 1 or 5).Select(unit => (ReadOnlyMemory<byte>)unit).ToList();
+                var fragment = new ArrayBufferWriter<byte>();
+                FragmentedMp4.WriteFragment(fragment, index + 1, (long)index * duration, duration, slices, isKeyFrame: index % 15 == 0);
+                route.Send(fragment.WrittenSpan.ToArray());
+                await timer.WaitForNextTickAsync(CancellationToken.None);
+            }
+        }
+    }
+
+    [Fact]
     public async Task WhenCameraIsDeletedWhileItIsWatched_ThenAMessageShowsAndNoFurtherConnectionIsOpened()
     {
         // Arrange
@@ -515,6 +636,52 @@ public class CameraVideoTests : IAsyncLifetime
 
         // Assert
         await page.WaitForFunctionAsync("() => held.size === 0 && sockets.length === 2 && sockets.every(socket => socket.readyState === WebSocket.CLOSED)");
+    }
+
+    /// <summary>
+    /// Passes the video of the server on after <paramref name="change"/>, which gets the number of the connection, from 1 on,
+    /// and each message after the format, and returns null for one that is lost.
+    /// </summary>
+    private static async Task RouteVideoAsync(IPage page, Func<int, byte[], byte[]?> change)
+    {
+        var connectionCount = 0;
+        await page.RouteWebSocketAsync("**/camera-streams/**", route =>
+        {
+            var connection = Interlocked.Increment(ref connectionCount);
+            route.ConnectToServer().OnMessage(frame =>
+            {
+                // Playwright gives both the text and the bytes of every message.
+                if (frame.Text is { } text && text.StartsWith("video/", StringComparison.Ordinal))
+                {
+                    route.Send(text);
+                }
+                else if (change(connection, frame.Binary!) is { } message)
+                {
+                    route.Send(message);
+                }
+            });
+        });
+    }
+
+    /// <summary>Overwrites the content of all slices of a fragment, and leaves the header of the video as it is.</summary>
+    private static byte[] Damage(byte[] message)
+    {
+        const int firstUnit = 108; // After the boxes before the pictures
+        if (!message.AsSpan(4).StartsWith("moof"u8))
+        {
+            return message;
+        }
+
+        var damaged = message.ToArray();
+        var rest = damaged.AsSpan(firstUnit);
+        while (!rest.IsEmpty)
+        {
+            var length = BinaryPrimitives.ReadInt32BigEndian(rest);
+            rest.Slice(5, length - 1).Fill(0xFF);
+            rest = rest[(4 + length)..];
+        }
+
+        return damaged;
     }
 
     private async Task CaptureImageAsync()

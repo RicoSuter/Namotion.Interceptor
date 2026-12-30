@@ -202,6 +202,20 @@ public class CameraVideoViewTests : BunitContext
         Assert.False(view.FindComponent<CameraImageView>().Instance.ShowsOnlyLatest);
     }
 
+    [Fact]
+    public async Task WhenScriptDoesNotStart_ThenImagesShowInPlaceOfTheVideo()
+    {
+        // Arrange
+        _module.Failure = new JSException("The script is broken");
+
+        // Act
+        var view = RenderView();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => _video?.State == CameraVideoState.Unsupported);
+        Assert.False(view.FindComponent<CameraImageView>().Instance.ShowsOnlyLatest);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
