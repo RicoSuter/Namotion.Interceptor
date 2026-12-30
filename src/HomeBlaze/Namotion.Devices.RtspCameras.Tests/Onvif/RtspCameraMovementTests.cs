@@ -122,10 +122,10 @@ public class RtspCameraMovementTests
     }
 
     [Theory]
-    [InlineData(1.01, 0, 0, "pan")]
-    [InlineData(0, -1.01, 0, "tilt")]
-    [InlineData(0, 0, 1.01, "zoom")]
-    public async Task WhenSpeedIsOutOfRange_ThenMoveThrowsWithoutARequest(double pan, double tilt, double zoom, string parameter)
+    [InlineData(1.01, 0, 0, "Pan", "pan")]
+    [InlineData(0, -1.01, 0, "Tilt", "tilt")]
+    [InlineData(0, 0, 1.01, "Zoom", "zoom")]
+    public async Task WhenSpeedIsOutOfRange_ThenMoveThrowsWithoutARequest(double pan, double tilt, double zoom, string name, string parameter)
     {
         // Arrange
         await using var server = CreateServer(Profile("main", Everything));
@@ -135,7 +135,7 @@ public class RtspCameraMovementTests
         var failure = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => MoveAsync(camera, (decimal)pan, (decimal)tilt, (decimal)zoom));
 
         // Assert
-        Assert.Equal(parameter, failure.ParamName);
+        Assert.Equal($"{name} must be from -100 % to 100 %. (Parameter '{parameter}')", failure.Message);
         Assert.Empty(server.ReceivedRequests);
     }
 

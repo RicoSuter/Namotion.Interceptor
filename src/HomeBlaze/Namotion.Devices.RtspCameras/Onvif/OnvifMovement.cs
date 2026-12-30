@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Xml.Linq;
 using HomeBlaze.Cameras.Abstractions;
 using Namotion.Devices.RtspCameras.Rtsp;
@@ -51,12 +52,9 @@ internal sealed class OnvifMovement
 
     public async Task MoveAsync(decimal pan, decimal tilt, decimal zoom, CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(pan, -1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(pan, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(tilt, -1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(tilt, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(zoom, -1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(zoom, 1);
+        ThrowIfOutOfRange(pan, "Pan");
+        ThrowIfOutOfRange(tilt, "Tilt");
+        ThrowIfOutOfRange(zoom, "Zoom");
         cancellationToken.ThrowIfCancellationRequested();
 
         var command = Interlocked.Increment(ref _latestCommand);
@@ -78,6 +76,15 @@ internal sealed class OnvifMovement
     {
         var command = Interlocked.Increment(ref _latestCommand);
         return Start(command, CreateStop, CancellationToken.None).WaitAsync(cancellationToken);
+    }
+
+    // A user enters percent, so the value itself, which is from -1 to 1, is not named.
+    private static void ThrowIfOutOfRange(decimal value, string name, [CallerArgumentExpression(nameof(value))] string? parameterName = null)
+    {
+        if (value is < -1 or > 1)
+        {
+            throw new ArgumentOutOfRangeException(parameterName, $"{name} must be from -100 % to 100 %.");
+        }
     }
 
     /// <summary>Sends when it is its turn, also when the caller does not wait for it anymore.</summary>
