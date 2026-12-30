@@ -4,14 +4,12 @@
 }
 
 /* The header stands above the picture instead of over it, so that it covers neither the picture nor the time that many
-   cameras write into its corner. The padding keeps both off the notch and the rounded corners of a phone. The header is
-   the last child and comes to the top by the reversed column. With "order" Firefox would paint it first, below the
-   placeholder, which then takes the clicks on the close button. */
+   cameras write into its corner. The header is the last child and comes to the top by the reversed column. With
+   "order" Firefox would paint it first, below the placeholder, which then takes the clicks on the close button. */
 .camera-dialog ::deep .camera-image {
     display: flex;
     flex-direction: column-reverse;
     justify-content: flex-end;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 .camera-dialog ::deep .camera-image > img {

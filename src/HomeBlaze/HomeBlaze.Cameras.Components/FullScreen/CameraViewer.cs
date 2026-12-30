@@ -9,9 +9,9 @@ namespace HomeBlaze.Cameras.Components.FullScreen;
 /// </summary>
 internal sealed class CameraViewer(IDialogService dialogService) : ICameraViewer
 {
-    public async Task ShowAsync(IImageProvider source, CancellationToken cancellationToken)
+    public async Task ShowAsync(IImageProvider source, string? title, CancellationToken cancellationToken)
     {
-        var dialog = await CameraDialog.ShowAsync(dialogService, source);
+        var dialog = await CameraDialog.ShowAsync(dialogService, source, title);
         try
         {
             await dialog.Result.WaitAsync(cancellationToken);

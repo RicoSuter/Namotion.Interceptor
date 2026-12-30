@@ -129,9 +129,9 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
     public Task<Image?> CaptureImageAsync(CancellationToken cancellationToken) => CaptureAsync(FullSize, cancellationToken);
 
     /// <summary>Shows the camera in full screen to the person who runs the operation, until the view is closed.</summary>
-    [Operation(Title = "View", Icon = "Fullscreen", RequiresUserInterface = true)]
+    [Operation(Title = "View", Description = "Shows the camera in full screen.", Icon = "Fullscreen", RequiresUserInterface = true)]
     public Task ViewAsync([FromServices] ICameraViewer viewer, CancellationToken cancellationToken) =>
-        viewer.ShowAsync(this, cancellationToken);
+        viewer.ShowAsync(this, null, cancellationToken);
 
     Task<Image?> IImageProvider.GetImageAsync(ImageRequest request, CancellationToken cancellationToken) => CaptureAsync(request, cancellationToken);
 

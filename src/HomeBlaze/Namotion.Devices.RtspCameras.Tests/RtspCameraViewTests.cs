@@ -37,5 +37,6 @@ public class RtspCameraViewTests
         Assert.Equal(MethodKind.Operation, view.Kind);
         Assert.True(view.RequiresUserInterface);
         Assert.Equal("Fullscreen", view.Icon);
+        Assert.Equal("Shows the camera in full screen.", view.Description);
     }
 }

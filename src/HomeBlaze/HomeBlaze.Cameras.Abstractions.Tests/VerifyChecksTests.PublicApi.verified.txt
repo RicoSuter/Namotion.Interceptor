@@ -21,7 +21,7 @@ namespace HomeBlaze.Cameras.Abstractions
     }
     public interface ICameraViewer
     {
-        System.Threading.Tasks.Task ShowAsync(HomeBlaze.Abstractions.Common.IImageProvider source, System.Threading.CancellationToken cancellationToken);
+        System.Threading.Tasks.Task ShowAsync(HomeBlaze.Abstractions.Common.IImageProvider source, string? title, System.Threading.CancellationToken cancellationToken);
     }
 }
 namespace HomeBlaze.Cameras.Abstractions.Video

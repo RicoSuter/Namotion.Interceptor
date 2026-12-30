@@ -84,9 +84,20 @@ public class CameraTileWidgetTests : BunitContext
         var widget = RenderTile(new CameraTile { Path = path });
 
         // Assert
-        Assert.Equal(expected, widget.Find("[data-testid=camera-tile-warning]").GetAttribute("title"));
-        Assert.Equal(path ?? string.Empty, GetLabel(widget));
+        Assert.Equal(expected, widget.Find("[data-testid=camera-tile-message]").TextContent);
+        Assert.Empty(widget.FindAll("[data-testid=camera-tile-label]"));
         Assert.Empty(widget.FindComponents<CameraImageView>());
+    }
+
+    [Fact]
+    public void WhenTileWithALabelHasNoCamera_ThenBothTheLabelAndTheReasonShow()
+    {
+        // Act
+        var widget = RenderTile(new CameraTile { Label = "Front yard" });
+
+        // Assert
+        Assert.Equal("Front yard", GetLabel(widget));
+        Assert.Equal("No camera is selected.", widget.Find("[data-testid=camera-tile-message]").TextContent);
     }
 
     [Theory]
@@ -203,6 +214,21 @@ public class CameraTileWidgetTests : BunitContext
     }
 
     [Fact]
+    public async Task WhenTileHasALabel_ThenFullScreenGetsItAsTheTitle()
+    {
+        // Arrange
+        var widget = RenderTile(new CameraTile { Path = "/Camera", Label = "Front yard" });
+
+        // Act
+        var click = widget.Find("[data-testid=camera-tile-button]").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        Assert.Equal("Front yard", Assert.Single(_viewer.Titles));
+        _viewer.Close();
+        await click;
+    }
+
+    [Fact]
     public async Task WhenFullScreenFails_ThenTheTileIsNotPausedAnymore()
     {
         // Arrange
@@ -246,7 +272,7 @@ public class CameraTileWidgetTests : BunitContext
 
         // Assert
         Assert.Empty(widget.FindAll("button"));
-        Assert.Single(widget.FindAll("[data-testid=camera-tile-label]"));
+        Assert.Single(widget.FindAll("[data-testid=camera-tile]"));
     }
 
     [Fact]

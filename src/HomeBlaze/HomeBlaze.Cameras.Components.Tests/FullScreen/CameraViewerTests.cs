@@ -69,6 +69,16 @@ public class CameraViewerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenCallerGivesATitle_ThenItReplacesTheOneOfTheSource()
+    {
+        // Act
+        var (provider, _) = await ShowAsync(new TestImageProvider(), "Front yard");
+
+        // Assert
+        Assert.Equal("Front yard", provider.Find("[data-testid=camera-dialog-title]").TextContent);
+    }
+
+    [Fact]
     public async Task WhenRequestFails_ThenTheErrorAndTheTimeOfThePictureShowAsText()
     {
         // Arrange
@@ -110,7 +120,7 @@ public class CameraViewerTests : IAsyncLifetime
     {
         // Arrange
         using var cancellation = new CancellationTokenSource();
-        var (provider, shown) = await ShowAsync(new TestImageProvider(), cancellation.Token);
+        var (provider, shown) = await ShowAsync(new TestImageProvider(), cancellationToken: cancellation.Token);
 
         // Act
         await cancellation.CancelAsync();
@@ -122,12 +132,12 @@ public class CameraViewerTests : IAsyncLifetime
 
     // Returns once the dialog shows.
     private async Task<(IRenderedComponent<MudDialogProvider> Provider, Task Shown)> ShowAsync(
-        IImageProvider source, CancellationToken cancellationToken = default)
+        IImageProvider source, string? title = null, CancellationToken cancellationToken = default)
     {
         var provider = _context.Render<MudDialogProvider>();
         var viewer = _context.Services.GetRequiredService<ICameraViewer>();
         Task? shown = null;
-        await provider.InvokeAsync(() => { shown = viewer.ShowAsync(source, cancellationToken); });
+        await provider.InvokeAsync(() => { shown = viewer.ShowAsync(source, title, cancellationToken); });
         await provider.WaitForAssertionAsync(() => provider.FindComponent<CameraDialog>(), TestTimeouts.Default);
         return (provider, shown!);
     }

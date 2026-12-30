@@ -10,9 +10,12 @@ public sealed class TestCameraViewer : ICameraViewer
 
     public List<IImageProvider> Sources { get; } = [];
 
-    public Task ShowAsync(IImageProvider source, CancellationToken cancellationToken)
+    public List<string?> Titles { get; } = [];
+
+    public Task ShowAsync(IImageProvider source, string? title, CancellationToken cancellationToken)
     {
         Sources.Add(source);
+        Titles.Add(title);
         return _closed.Task;
     }
 

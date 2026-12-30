@@ -12,7 +12,7 @@
                     var caption = CameraImageCaption.Create(status, TimeZone, TimeProvider);
                 }
                 <div class="camera-dialog-header">
-                    <span class="camera-dialog-title" data-testid="camera-dialog-title">@GetTitle(Source)</span>
+                    <span class="camera-dialog-title" data-testid="camera-dialog-title">@(Title ?? GetTitle(Source))</span>
                     @if (caption.Warning is not null)
                     {
                         <span class="camera-dialog-warning" role="alert" data-testid="camera-dialog-warning">
@@ -43,13 +43,17 @@
     [Parameter, EditorRequired]
     public IImageProvider Source { get; set; } = null!;
 
+    /// <summary>What the dialog calls the source, or null for the title of the source.</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
     /// <summary>
     /// Shows the source and returns once the dialog shows.
     /// </summary>
-    public static Task<IDialogReference> ShowAsync(IDialogService dialogService, IImageProvider source) =>
+    public static Task<IDialogReference> ShowAsync(IDialogService dialogService, IImageProvider source, string? title) =>
         dialogService.ShowAsync<CameraDialog>(
-            GetTitle(source),
-            new DialogParameters<CameraDialog> { { dialog => dialog.Source, source } },
+            title ?? GetTitle(source),
+            new DialogParameters<CameraDialog> { { dialog => dialog.Source, source }, { dialog => dialog.Title, title } },
             new DialogOptions { FullScreen = true, NoHeader = true, CloseOnEscapeKey = true });
 
     private static string GetTitle(IImageProvider source) => (source as IInterceptorSubject)?.GetTitle() ?? "Camera";

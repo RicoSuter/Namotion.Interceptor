@@ -14,7 +14,9 @@
     {
         var path = tile.Path;
         var source = string.IsNullOrEmpty(path) ? null : ValueReader.ResolveSubject(PathResolver, tile, path) as IImageProvider;
-        var label = !string.IsNullOrEmpty(tile.Label) ? tile.Label : GetTitle(source) ?? path;
+
+        // Without a source, the message names the path.
+        var label = !string.IsNullOrEmpty(tile.Label) || source is null ? tile.Label : GetTitle(source) ?? path;
         <CameraTileView Source="@source"
                         MissingMessage="@(string.IsNullOrEmpty(path) ? "No camera is selected." : $"No camera at the path: {path}")"
                         Label="@label"
@@ -27,6 +29,6 @@
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
-    private static string? GetTitle(IImageProvider? source) =>
+    private static string? GetTitle(IImageProvider source) =>
         source is ITitleProvider { Title: { Length: > 0 } title } ? title : null;
 }

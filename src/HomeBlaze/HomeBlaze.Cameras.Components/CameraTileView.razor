@@ -7,8 +7,15 @@
 <div class="camera-tile place-filler" data-testid="camera-tile">
     @if (Source is null)
     {
-        <MudIcon Icon="@Icons.Material.Filled.VideocamOff" Class="camera-tile-missing" />
-        @RenderCaption(new CameraImageCaption(null, false, MissingMessage))
+        @* As text, because a tooltip needs a mouse, and the content of a tile gets no pointer while the page is edited. *@
+        <div class="camera-tile-missing" title="@MissingMessage">
+            <MudIcon Icon="@Icons.Material.Filled.VideocamOff" />
+            @if (!string.IsNullOrEmpty(Label))
+            {
+                <strong data-testid="camera-tile-label">@Label</strong>
+            }
+            <span data-testid="camera-tile-message">@MissingMessage</span>
+        </div>
     }
     else
     {
@@ -16,7 +23,19 @@
             @{
                 var caption = CameraImageCaption.Create(status, TimeZone, TimeProvider);
             }
-            @RenderCaption(caption)
+            <div class="camera-tile-caption">
+                <span class="camera-tile-label" title="@Label" data-testid="camera-tile-label">@Label</span>
+                @if (caption.Warning is not null)
+                {
+                    <span class="camera-tile-warning" role="img" aria-label="@caption.Warning" title="@caption.Warning" data-testid="camera-tile-warning">
+                        <MudIcon Icon="@Icons.Material.Filled.Warning" />
+                    </span>
+                }
+                @if (caption.Time is not null)
+                {
+                    <span class="@(caption.IsToday ? "camera-tile-time" : "camera-tile-time camera-tile-date")" data-testid="camera-tile-time">@caption.Time</span>
+                }
+            </div>
             @if (!IsEditing)
             {
                 @* Covers the caption, so its tooltip stands in for those of the caption. *@
@@ -56,21 +75,6 @@
     [CascadingParameter(Name = "IsEditing")]
     public bool IsEditing { get; set; }
 
-    private RenderFragment RenderCaption(CameraImageCaption caption) =>
-        @<div class="camera-tile-caption">
-            <span class="camera-tile-label" title="@Label" data-testid="camera-tile-label">@Label</span>
-            @if (caption.Warning is not null)
-            {
-                <span class="camera-tile-warning" role="img" aria-label="@caption.Warning" title="@caption.Warning" data-testid="camera-tile-warning">
-                    <MudIcon Icon="@Icons.Material.Filled.Warning" />
-                </span>
-            }
-            @if (caption.Time is not null)
-            {
-                <span class="@(caption.IsToday ? "camera-tile-time" : "camera-tile-time camera-tile-date")" data-testid="camera-tile-time">@caption.Time</span>
-            }
-        </div>;
-
     private async Task ShowInFullScreenAsync()
     {
         // A second click can arrive before the dialog covers the tile.
@@ -82,7 +86,7 @@
         _isShownInFullScreen = true;
         try
         {
-            await Viewer.ShowAsync(Source, CancellationToken.None);
+            await Viewer.ShowAsync(Source, Label, CancellationToken.None);
         }
         finally
         {

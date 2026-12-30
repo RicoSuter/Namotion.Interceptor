@@ -11,7 +11,7 @@ namespace HomeBlaze.Cameras.Components;
 /// </summary>
 [Category("Dashboard")]
 [Description("A tile that shows the last picture of a camera and refreshes it while it is visible")]
-[DisplayName("Camera")]
+[DisplayName("Camera tile")]
 [SubjectIcon("Videocam")]
 [InterceptorSubject]
 public partial class CameraTile : IConfigurable, ITitleProvider
