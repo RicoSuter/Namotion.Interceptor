@@ -157,7 +157,7 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         return Task.CompletedTask;
     }
 
-    /// <summary>Cancels a running capture, without waiting for it. The next one uses the new configuration.</summary>
+    /// <summary>A running capture starts again with the new configuration, without waiting for the old one.</summary>
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
         lock (_lock)
@@ -254,8 +254,18 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         catch (OperationCanceledException exception)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            throw new CameraException("The capture was canceled, because the camera was changed, stopped or removed.", exception);
+            lock (_lock)
+            {
+                if (_options is null)
+                {
+                    throw new CameraException("The capture was canceled, because the camera was changed, stopped or removed.", exception);
+                }
+            }
         }
+
+        // The settings were changed, so nobody wants the old picture or its failure. This cannot loop, because each
+        // repetition needs another change.
+        return await CaptureAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<Image> CreateImageAsync(ImageCapture capture, ImageRequest request)

@@ -415,13 +415,14 @@ public class RtspCameraTests
     }
 
     [Fact]
-    public async Task WhenConfigurationChangesDuringCapture_ThenCaptureIsCanceledAndImageIsNotSet()
+    public async Task WhenConfigurationChangesDuringCapture_ThenItStartsAgainOnceForAllCallersWithTheNewOne()
     {
         // Arrange
         await using var silentServer = new TestRtspServer { PlayInstead = [] };
         await using var server = new TestRtspServer { Username = "viewer", Password = "secret" };
         var camera = await StartAsync(silentServer);
-        var capture = CaptureAsync(camera);
+        var first = CaptureAsync(camera);
+        var second = CaptureAsync(camera);
         await WaitForPlayingAsync(silentServer);
 
         // Act
@@ -430,22 +431,50 @@ public class RtspCameraTests
 
         // Assert
         Assert.True(applying.IsCompletedSuccessfully);
-        var exception = await Assert.ThrowsAsync<CameraException>(() => capture);
-        Assert.Equal(CanceledMessage, exception.Message);
-        await WaitForClosedConnectionAsync(silentServer);
-        Assert.Null(camera.LatestImage);
+        var image = await first;
+        Assert.NotNull(image);
+        Assert.Same(image, await second);
+        Assert.Same(image, camera.LatestImage);
         Assert.Equal((ServiceStatus.Running, null), (camera.Status, camera.StatusMessage));
-
-        // The next capture uses the new address and login.
-        await CaptureAsync(camera);
+        await WaitForClosedConnectionAsync(silentServer);
         Assert.Equal((1, 1), (silentServer.ConnectionCount, server.ConnectionCount));
         Assert.Empty(silentServer.ReceivedAuthorizations);
+    }
+
+    [Fact]
+    public async Task WhenConfigurationChangesWhilePictureIsDecoded_ThenAnotherPictureIsTaken()
+    {
+        // Arrange
+        await using var server = new TestRtspServer();
+        var camera = await StartAsync(server);
+        Task<Image?> capture;
+        await KeyFrameDecoder.Gate.WaitAsync();
+        try
+        {
+            capture = CaptureAsync(camera);
+            await WaitForClosedConnectionAsync(server);
+
+            // Act
+            await camera.ApplyConfigurationAsync(CancellationToken.None);
+
+            // Assert, while the decoder is still held
+            await AsyncTestHelpers.WaitUntilAsync(() => server.ConnectionCount == 2);
+            Assert.Null(camera.LatestImage);
+        }
+        finally
+        {
+            KeyFrameDecoder.Gate.Release();
+        }
+
+        var image = await capture;
+        Assert.NotNull(image);
+        Assert.Same(image, camera.LatestImage);
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task WhenCameraIsChangedOrStoppedWhilePictureIsDecoded_ThenImageIsNotSet(bool isChanged)
+    public async Task WhenCameraLosesItsAddressOrIsStoppedWhilePictureIsDecoded_ThenImageIsNotSet(bool losesAddress)
     {
         // Arrange
         await using var server = new TestRtspServer();
@@ -457,7 +486,8 @@ public class RtspCameraTests
             await WaitForClosedConnectionAsync(server);
 
             // Act
-            var change = isChanged ? camera.ApplyConfigurationAsync(CancellationToken.None) : camera.StopAsync(CancellationToken.None);
+            camera.StreamUrl = losesAddress ? null : camera.StreamUrl;
+            var change = losesAddress ? camera.ApplyConfigurationAsync(CancellationToken.None) : camera.StopAsync(CancellationToken.None);
 
             // Assert, while the decoder is still held
             Assert.True(change.IsCompletedSuccessfully);
@@ -470,7 +500,8 @@ public class RtspCameraTests
         }
 
         Assert.Null(camera.LatestImage);
-        Assert.Equal(isChanged ? ServiceStatus.Running : ServiceStatus.Stopped, camera.Status);
+        Assert.Equal(ServiceStatus.Stopped, camera.Status);
+        Assert.Equal(1, server.ConnectionCount);
     }
 
     [Fact]
