@@ -204,19 +204,20 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
     {
         // Marks the token as canceled at once, but runs what is registered on it in the background.
         _ = _stopping?.CancelAsync();
-        _stopping = isStarted ? new CancellationTokenSource() : null;
+        var stopping = isStarted ? new CancellationTokenSource() : null;
+        _stopping = stopping;
         _capture = null;
         _fullStream = _lowStream = _imageStream = null;
 
-        // The state is written after the fields, and the one that says most first, because a subscriber can throw.
-        if (_stopping is null)
+        // The state is written after the fields, so that the camera stays usable when a subscriber throws.
+        if (stopping is null)
         {
             SetStatus(ServiceStatus.Stopped, null);
             IsStreaming = false;
             return;
         }
 
-        var (status, message) = CreateStreams(_stopping.Token);
+        var (status, message) = CreateStreams(stopping.Token);
         _imageStream = ImageResolution == VideoResolution.Low ? _lowStream : _fullStream;
 
         // Otherwise the image of another camera would stay. Stopping keeps it, because the address can be the same afterwards.
@@ -224,6 +225,12 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
         {
             _latestImageUrl = _imageStream?.Options.Url;
             LatestImage = null;
+
+            // The write above can have stopped the camera or replaced its settings again.
+            if (_stopping != stopping)
+            {
+                return;
+            }
         }
 
         SetStatus(status, message);

@@ -288,6 +288,56 @@ public class RtspCameraLiveTests
     }
 
     [Fact]
+    public async Task WhenSubscriberThrowsOnTheMessageWhileCameraStops_ThenStatusIsStopped()
+    {
+        // Arrange
+        await using var server = new TestRtspServer();
+        var camera = await StartAsync(server);
+        camera.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(RtspCamera.StatusMessage))
+            {
+                throw new InvalidOperationException("The subscriber failed.");
+            }
+        };
+
+        // Act
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await camera.StopAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal(ServiceStatus.Stopped, camera.Status);
+    }
+
+    [Theory]
+    [InlineData(nameof(RtspCamera.LatestImage))]
+    [InlineData(nameof(RtspCamera.StatusMessage))]
+    public async Task WhenSubscriberStopsCameraWhileSettingsAreReplaced_ThenCameraIsStopped(string propertyName)
+    {
+        // Arrange
+        await using var server = new TestRtspServer();
+        await using var otherServer = new TestRtspServer();
+        var camera = await StartAsync(server);
+        Assert.NotNull(await CaptureAsync(camera));
+        var isStopping = true;
+        camera.PropertyChanged += (sender, args) =>
+        {
+            if (isStopping && args.PropertyName == propertyName)
+            {
+                isStopping = false;
+                _ = camera.StopAsync(CancellationToken.None);
+            }
+        };
+
+        // Act
+        camera.StreamUrl = otherServer.Url.AbsoluteUri;
+        await camera.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        Assert.False(isStopping);
+        Assert.Equal((ServiceStatus.Stopped, null), (camera.Status, camera.StatusMessage));
+    }
+
+    [Fact]
     public async Task WhenOnlyOneOfTwoAddressesWorks_ThenStatusStaysUnavailableUntilItIsRecovered()
     {
         // Arrange
