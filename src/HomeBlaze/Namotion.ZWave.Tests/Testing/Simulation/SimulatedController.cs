@@ -97,6 +97,9 @@ internal sealed class SimulatedController : IZWaveTransport
     /// <summary>The neighbors by node ID that replace the default for GetRoutingInfo: every node of the node list but the asked one.</summary>
     public ConcurrentDictionary<byte, byte[]> Neighbors { get; } = new();
 
+    /// <summary>GetRoutingInfo responses by node ID that replace the node bitmask built from <see cref="Neighbors"/>.</summary>
+    public ConcurrentDictionary<byte, byte[]> RoutingInfoResponses { get; } = new();
+
     /// <summary>How the controller answers GetPriorityRoute.</summary>
     public SimulatedAnswer PriorityRouteAnswer
     {
@@ -319,6 +322,11 @@ internal sealed class SimulatedController : IZWaveTransport
 
     private byte[] GetRoutingInfo(byte nodeId)
     {
+        if (RoutingInfoResponses.TryGetValue(nodeId, out var response))
+        {
+            return response;
+        }
+
         byte[] neighbors;
         if (!Neighbors.TryGetValue(nodeId, out var configured))
         {

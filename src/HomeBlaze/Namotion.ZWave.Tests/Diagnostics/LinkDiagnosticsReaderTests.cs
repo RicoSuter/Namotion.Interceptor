@@ -192,6 +192,30 @@ public class LinkDiagnosticsReaderTests
     }
 
     [Fact]
+    public async Task WhenGetRoutingInfoAnswersSomethingInvalid_ThenItIsNotSentAgainAndLoggedOnceAndTheRoutesAreStillRead()
+    {
+        // Arrange
+        var logger = new RecordingLogger();
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5));
+        // A node bitmask is 29 bytes long.
+        simulator.RoutingInfoResponses[2] = new byte[28];
+        simulator.PriorityRoutes[5] = [5, 0x01, 2, 0x00, 0x00, 0x00, 0x03];
+
+        // Act
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[5].LinkStatistics is { Route: not null });
+        await controller.Nodes[5].ReadLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal([(FunctionId.GetRoutingInfo, (byte)2)], DiagnosticFrames(simulator).Where(frame => frame.Function == FunctionId.GetRoutingInfo));
+        Assert.Equal(3, DiagnosticFrames(simulator).Count(frame => frame.Function == FunctionId.GetPriorityRoute));
+        Assert.Equal<byte>([2], controller.Nodes[5].LinkStatistics!.Value.Route!.Repeaters);
+        Assert.Null(controller.Nodes[2].LinkStatistics!.Value.Neighbors);
+        Assert.Null(controller.Nodes[5].LinkStatistics!.Value.Neighbors);
+        Assert.Single(DiagnosticLogs(logger, FunctionId.GetRoutingInfo));
+    }
+
+    [Fact]
     public async Task WhenGetRoutingInfoIsNotAnswered_ThenItIsDisabledAndLoggedOnceAndTheRoutesAreStillRead()
     {
         // Arrange
@@ -495,6 +519,38 @@ public class LinkDiagnosticsReaderTests
         Assert.Equal(ZWaveNetworkOperationOutcome.Added, result.Outcome);
         Assert.Equal([(FunctionId.GetPriorityRoute, (byte)24), (FunctionId.GetRoutingInfo, (byte)24)], DiagnosticFrames(simulator).Where(frame => frame.NodeId == 24));
         Assert.Equal<byte>([1, 20], controller.Nodes[24].LinkStatistics!.Value.Neighbors!.Value);
+    }
+
+    [Fact]
+    public async Task WhenALinkStatisticsChangedHandlerOfAReadIsBlocked_ThenTheReadCompletesOnlyAfterTheHandler()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2));
+        simulator.Unlist(FunctionId.GetRoutingInfo);
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[2].LinkStatistics is { LastReadTime: not null });
+        simulator.PriorityRoutes[2] = [2, 0x01, 3, 0x00, 0x00, 0x00, 0x03];
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        controller.LinkStatisticsChanged += (_, args) =>
+        {
+            // Only the event of the new route, not one that the connect read left pending.
+            if (args.Node.LinkStatistics is { Route.Repeaters: [3] })
+            {
+                entered.TrySetResult();
+                gate.Task.Wait();
+            }
+        };
+
+        // Act
+        var read = controller.Nodes[2].ReadLinkDiagnosticsAsync();
+        await entered.Task.WaitAsync(TestTimeouts.Default);
+        var isCompletedWhileTheHandlerRuns = read.IsCompleted;
+        gate.TrySetResult();
+        await read.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.False(isCompletedWhileTheHandlerRuns);
     }
 
     [Fact]
