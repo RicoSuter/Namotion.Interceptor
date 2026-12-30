@@ -49,7 +49,7 @@ public sealed class AgentPageTests : WidgetAccessTestBase
     private RegisteredSubjectProperty ChatMember => Agent.TryGetMethodMember(nameof(LlmAgent.ChatAsync))!;
 
     [Fact]
-    public void WhenAnOperatorWithoutAgentChatOpensAnAgent_ThenChatAndHistoryAreHidden()
+    public async Task WhenAnOperatorWithoutAgentChatOpensAnAgent_ThenChatAndHistoryAreHidden()
     {
         // Arrange
         UsePerson(BuiltInRoles.OperatorName);
@@ -57,9 +57,9 @@ public sealed class AgentPageTests : WidgetAccessTestBase
         // Act
         var page = RenderPage();
         var chat = page.Markup;
-        SelectTab(page, "Activity");
+        await SelectTabAsync(page, "Activity");
         var activity = page.Markup;
-        SelectTab(page, "Memory");
+        await SelectTabAsync(page, "Memory");
         var memory = page.Markup;
 
         // Assert
@@ -76,7 +76,7 @@ public sealed class AgentPageTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public void WhenAReaderWithAgentChatOpensAnAgent_ThenTheTimelineActivityAndMemoryShow()
+    public async Task WhenAReaderWithAgentChatOpensAnAgent_ThenTheTimelineActivityAndMemoryShow()
     {
         // Arrange
         UsePerson(BuiltInRoles.ReaderName, AgentChatPermissionTests.AgentChatRole.Name);
@@ -84,9 +84,9 @@ public sealed class AgentPageTests : WidgetAccessTestBase
         // Act
         var page = RenderPage();
         var chat = page.Markup;
-        SelectTab(page, "Activity");
+        await SelectTabAsync(page, "Activity");
         var activity = page.Markup;
-        SelectTab(page, "Memory");
+        await SelectTabAsync(page, "Memory");
         var memory = page.Markup;
 
         // Assert
@@ -170,7 +170,7 @@ public sealed class AgentPageTests : WidgetAccessTestBase
     {
         // Arrange
         var page = RenderPage();
-        SelectTab(page, "Memory");
+        await SelectTabAsync(page, "Memory");
         await page.Find("[data-testid='agent-memory-add']").ClickAsync(new());
         await page.Find("[data-testid='agent-memory-key'] input").InputAsync(new() { Value = "preferences/quiet-hours" });
         await page.Find("[data-testid='agent-memory-value'] textarea").InputAsync(new() { Value = "22:00 to 07:00" });
@@ -283,6 +283,7 @@ public sealed class AgentPageTests : WidgetAccessTestBase
     private IRenderedComponent<AgentPage> RenderPage() =>
         Render<AgentPage>(parameters => parameters.Add(component => component.Subject, Agent));
 
-    private static void SelectTab(IRenderedComponent<AgentPage> page, string text) =>
-        page.FindAll(".mud-tab").First(tab => tab.TextContent.Contains(text, StringComparison.Ordinal)).Click();
+    // Awaited, because the page can be rendering on another thread, and the click then only runs after that.
+    private static Task SelectTabAsync(IRenderedComponent<AgentPage> page, string text) =>
+        page.FindAll(".mud-tab").First(tab => tab.TextContent.Contains(text, StringComparison.Ordinal)).ClickAsync(new());
 }

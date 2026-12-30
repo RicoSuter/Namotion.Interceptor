@@ -15,8 +15,9 @@ namespace HomeBlaze.Host.Services.Navigation;
 /// permissions that allow everything.
 /// </summary>
 /// <remarks>
-/// Each call filters the whole tree, so a tab whose menu and top bar both call it filters twice for each build, and while
-/// builds fail also twice for each change of the structure, which the tab then follows itself.
+/// Each call asks the permissions about every entry, so a tab whose menu and top bar both call it asks twice for each build,
+/// and while builds fail also twice for each change of the structure, which the tab then follows itself. The tree is built
+/// again only when the shared tree or an answer differs from the last call.
 /// A component that shows the tree reads it in its render and renders again on <see cref="IUserPermissions.Changed"/>, as
 /// <c>PermissionsComponentBase</c> does. Changes of the graph render it again through component tracking.
 /// </remarks>
@@ -26,8 +27,9 @@ public sealed class ViewerNavigation
     private readonly IUserPermissions _permissions;
     private readonly ILogger<ViewerNavigation> _logger;
 
-    // Only the source of instances that show the same, never an answer: every call decides about every entry again.
-    private volatile NavigationTree _previous = NavigationTree.Empty;
+    // What the last call returned, kept while it shows the same. Its answers never decide: every call asks about every entry
+    // again and only compares them.
+    private volatile FilteredNavigationTree _previous = FilteredNavigationTree.Empty;
 
     // The subjects whose check threw and was logged, without keeping them alive. Every render asks again.
     private readonly ConditionalWeakTable<IInterceptorSubject, object> _failedSubjects = [];
@@ -62,9 +64,9 @@ public sealed class ViewerNavigation
         // the filter, see TrackBuilds.
         var sharedTree = _treeService.GetTree(root);
         _treeService.TrackBuilds();
-        var tree = NavigationTreeFilter.Filter(sharedTree, _previous, _permissions, OnCheckFailed);
-        _previous = tree;
-        return tree;
+        var filtered = NavigationTreeFilter.Filter(sharedTree, _previous, _permissions, OnCheckFailed);
+        _previous = filtered;
+        return filtered.Tree;
     }
 
     private void OnCheckFailed(IInterceptorSubject subject, Exception exception)
