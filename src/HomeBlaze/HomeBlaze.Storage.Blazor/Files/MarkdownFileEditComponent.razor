@@ -12,6 +12,7 @@
 @using Microsoft.AspNetCore.Components.Sections
 @using MudBlazor
 @using Namotion.Interceptor
+@using Namotion.Interceptor.Registry
 
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -222,9 +223,9 @@ else
 
         // Saving in the dialog wrote the configuration into the saved page, so its head line and json
         // fence no longer equal the editor text and only the text before the block is compared.
-        if (MarkdownBlockMatcher.FindSavedBlockAfterWriteBack(_currentContent, File.Content, blockIndex) is not { } block)
+        if (IsFileGone || MarkdownBlockMatcher.FindSavedBlockAfterWriteBack(_currentContent, File.Content, blockIndex) is not { } block)
         {
-            Snackbar.Add($"The page changed while {region.Name} was edited, so the editor text was not updated. Reload the page before saving it.", Severity.Warning);
+            AddPageChangedWarning(region);
             return;
         }
 
@@ -279,6 +280,12 @@ else
         if (result?.Canceled != false || result.Data is not string newPath)
             return;
 
+        if (IsFileGone)
+        {
+            AddPageChangedWarning(region);
+            return;
+        }
+
         // Replace the expression in the content
         // Find the exact expression using the decoration region position
         var lines = _currentContent.Split('\n');
@@ -316,12 +323,26 @@ else
         if (File == null || _sourceEditor == null)
             return;
 
-        if (await _sourceEditor.CreateAsync() is not { } content)
+        var content = await _sourceEditor.CreateAsync();
+        if (IsFileGone)
+        {
+            Snackbar.Add("The page changed while the dialog was open, so the page was not saved.", Severity.Warning);
+            return;
+        }
+
+        if (content is null)
             return;
 
         SetCurrentContent(content);
         await WriteShownTextAsync(content);
     }
+
+    // The file can be removed or replaced while a dialog is open. The result of the dialog is not written then, because it
+    // would bring the old page back in place of the new one.
+    private bool IsFileGone => File?.TryGetRegisteredSubject() is null;
+
+    private void AddPageChangedWarning(DecorationRegion region) =>
+        Snackbar.Add($"The page changed while {region.Name} was edited, so the editor text was not updated. Reload the page before saving it.", Severity.Warning);
 
     // Writes the text that the editor shows. The storage reloads the file inside the write, so the decorations are refreshed
     // after it, so that the regions carry the subjects of the reloaded page.
@@ -433,6 +454,10 @@ else
         if (File != null)
         {
             await using var stream = await File.ReadAsync(CancellationToken.None);
+            // Null for a file that is gone, although the signature does not say so. The page follows once the storage notices.
+            if (stream is null)
+                return;
+
             using var reader = new StreamReader(stream);
             _originalContent = await reader.ReadToEndAsync();
             SetCurrentContent(_originalContent);

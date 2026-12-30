@@ -2,6 +2,8 @@ using Bunit;
 using HomeBlaze.Components;
 using HomeBlaze.Components.Editors;
 using HomeBlaze.E2E.Tests.Models;
+using HomeBlaze.Storage.Blazor.Files;
+using HomeBlaze.Storage.Blazor.Models;
 using Microsoft.AspNetCore.Components.Web;
 using Namotion.Interceptor.Testing;
 
@@ -113,6 +115,26 @@ public class PageOfRemovedSubjectTests
 
         // Assert
         Assert.Equal(renderCount, title.RenderCount);
+    }
+
+    [Fact]
+    public async Task WhenTheFileIsGoneBeforeItsEditorReadsIt_ThenThePageIsNotFoundOnceTheStorageNotices()
+    {
+        // Arrange
+        await using var context = await PageTestContext.StartAsync();
+        await context.WriteFileAsync("Shown.md", "# Shown title\n");
+        var page = context.OpenPage("Shown.md");
+
+        // Act
+        File.Delete(context.GetFilePath("Shown.md"));
+        await context.SelectEditModeAsync(page, "Source");
+        var showsEditorBar = page.FindAll("[data-testid=editor-bar]").Count == 1;
+        await context.Storage.ReconcileAsync();
+
+        // Assert
+        Assert.True(showsEditorBar);
+        await WaitUntilRenderedAsync(page, NotFound);
+        Assert.False(context.UnhandledException.IsCompleted);
     }
 
     [Fact]
@@ -229,6 +251,48 @@ public class PageOfRemovedSubjectTests
         // Assert
         Assert.Same(editor, editorAfterReplacement);
         Assert.Contains("New title", page.Markup);
+    }
+
+    [Theory]
+    [InlineData("Edit plain", "Save", false)]
+    [InlineData("Edit Expression", "OK", false)]
+    [InlineData("Create", "Create", false)]
+    [InlineData("Create", "Create", true)]
+    public async Task WhenThePageIsReplacedWhileADialogOfItsEditorIsOpen_ThenTheNewFileStaysAsItIs(string action, string confirm, bool hasUnsavedText)
+    {
+        // Arrange
+        const string content = ":: HomeBlaze.E2E.Tests.Models.PlainConfigurableSubject#plain Label=Old\n::\n\n{{ plain/Label }}\n";
+        await using var context = await PageTestContext.StartAsync();
+        await context.WriteFileAsync("Shown.md", content);
+        var page = context.OpenPage("Shown.md");
+        await context.OpenEditorAsync(page, content);
+        if (hasUnsavedText)
+        {
+            await context.TypeTextAsync(page, content + UnsavedText);
+        }
+
+        // A text area has no cursor that enters a region, as the code editor has.
+        var editor = page.FindComponent<MarkdownSourceEditor>().Instance;
+        var regionType = action == "Edit Expression" ? DecorationRegionType.Expression : DecorationRegionType.SubjectBlock;
+        var region = editor.Regions.Single(region => region.Type == regionType);
+        await page.InvokeAsync(() => editor.ActiveRegionChanged.InvokeAsync(region));
+
+        // Act
+        var editing = page.Find($"button[title='{action}']").ClickAsync();
+        if (action == "Create")
+        {
+            await context.ClickDialogButtonAsync("Plain configurable");
+        }
+
+        await context.DeleteFileAsync("Shown.md");
+        await context.WriteFileAsync("Shown.md", "# New title\n");
+        await context.WaitUntilPathsAreRenderedAsync();
+        await context.ClickDialogButtonAsync(confirm);
+        await editing;
+
+        // Assert
+        Assert.Equal("# New title\n", await File.ReadAllTextAsync(context.GetFilePath("Shown.md")));
+        Assert.Contains(context.GetMessages(), message => message.StartsWith("The page changed while", StringComparison.Ordinal));
     }
 
     [Fact]
