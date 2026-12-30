@@ -83,6 +83,7 @@ public class CameraMovementTests : IAsyncLifetime
         var page = dialog.Page;
         var buttons = Buttons(dialog);
         await Assertions.Expect(Toggle(dialog)).ToHaveAttributeAsync("aria-pressed", "false");
+        var hiddenColor = await GetToggleColorAsync();
         await Assertions.Expect(buttons).ToHaveCountAsync(0);
         await Assertions.Expect(dialog.GetByTestId("camera-video-badge")).ToHaveTextAsync("Live");
         await RtspCameraSetupTests.SaveScreenshotAsync(page, $"{width}x{height}-movement-hidden");
@@ -92,6 +93,7 @@ public class CameraMovementTests : IAsyncLifetime
 
         // Assert
         await Assertions.Expect(Toggle(dialog)).ToHaveAttributeAsync("aria-pressed", "true");
+        Assert.NotEqual(hiddenColor, await GetToggleColorAsync());
         await Assertions.Expect(buttons).ToHaveCountAsync(6);
         await page.Locator(".mud-dialog").EvaluateAsync("async dialog => { await Promise.all(dialog.getAnimations().map(animation => animation.finished)); }");
         var boxes = await PageGeometry.GetBoxesAsync(
@@ -117,16 +119,26 @@ public class CameraMovementTests : IAsyncLifetime
         // Assert
         await WaitForStopAsync();
         Assert.Equal([Move, Stop], GetMovements());
+
+        // The mouse is moved away, because the color also differs below it.
+        async Task<string> GetToggleColorAsync()
+        {
+            await page.Mouse.MoveAsync(0, 0);
+            return await Toggle(dialog).EvaluateAsync<string>(
+                "async toggle => { await Promise.all(toggle.getAnimations().map(animation => animation.finished)); return getComputedStyle(toggle).backgroundColor; }");
+        }
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WhenPhoneIsUpright_ThenTheToggleFitsBesideEverythingElseInTheHeader(bool hasWarning)
+    [InlineData(390, false)]
+    [InlineData(390, true)]
+    [InlineData(320, false)]
+    [InlineData(320, true)]
+    public async Task WhenPhoneIsUpright_ThenTheToggleFitsBesideEverythingElseInTheHeader(int width, bool hasWarning)
     {
         // Arrange: without live video, the time shows as well, or the warning in a line of its own.
         var dialog = await OpenDialogAsync(
-            contextOptions: new() { ViewportSize = new() { Width = 390, Height = 844 }, HasTouch = true, IsMobile = true },
+            contextOptions: new() { ViewportSize = new() { Width = width, Height = 844 }, HasTouch = true, IsMobile = true },
             answerVideo: route =>
             {
                 if (hasWarning)
@@ -149,9 +161,9 @@ public class CameraMovementTests : IAsyncLifetime
         Assert.True(boxes[0] is { Width: >= 44, Height: >= 44 }, $"The toggle is only {boxes[0].Width}x{boxes[0].Height} pixels large.");
         Assert.InRange(boxes[1].Left - boxes[0].Right, 0, 8);
         Assert.Equal(boxes[1].Top, boxes[0].Top);
-        Assert.InRange(boxes[2].Width, 40, 390);
+        Assert.InRange(boxes[2].Width, 100, width);
         Assert.All(boxes[1..], other => Assert.False(Overlaps(boxes[0], other), $"The toggle covers {other}."));
-        await RtspCameraSetupTests.SaveScreenshotAsync(dialog.Page, hasWarning ? "header-warning" : "header-time");
+        await RtspCameraSetupTests.SaveScreenshotAsync(dialog.Page, $"{(hasWarning ? "header-warning" : "header-time")}{(width == 390 ? "" : $"-{width}")}");
     }
 
     [Theory]
@@ -212,7 +224,14 @@ public class CameraMovementTests : IAsyncLifetime
         // Arrange
         var dialog = await OpenDialogAsync();
         var page = dialog.Page;
-        await HoldWithMouseAsync(Button(dialog, "Pan right"));
+        var button = Button(dialog, "Pan right");
+        if (reason == "the buttons are hidden")
+        {
+            // Safari gives a clicked button no focus, so it cannot lose it when it is hidden.
+            await button.EvaluateAsync("button => button.addEventListener('mousedown', event => event.preventDefault())");
+        }
+
+        await HoldWithMouseAsync(button);
         await WaitForMovesAsync(1);
 
         // Act

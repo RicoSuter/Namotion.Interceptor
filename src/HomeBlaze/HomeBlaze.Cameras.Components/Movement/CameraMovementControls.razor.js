@@ -25,7 +25,8 @@ export function watchButtons(container, server) {
         const startedAt = performance.now();
         let isMoving = false;
         try {
-            isMoving = await server.invokeMethodAsync('MoveAsync', current.button.dataset.direction);
+            // Safari gives a clicked button no focus, so no blur ends the press when the buttons are hidden.
+            isMoving = current.button.isConnected && await server.invokeMethodAsync('MoveAsync', current.button.dataset.direction);
         } catch {
             // The server could not handle the call.
         }

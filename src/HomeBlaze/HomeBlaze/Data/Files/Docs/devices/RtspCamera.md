@@ -83,7 +83,7 @@ The full screen view of such a camera has a **Move the camera** button to the le
 - **Hold and release**: The camera moves while a button is held and stops when it is released. It also stops when the finger or the mouse leaves the button, a second finger touches the screen, the buttons are hidden, or the page is left.
 - **Keyboard**: Move the focus to a button with the Tab key and hold the Space or Enter key.
 - **A move fails**: The cause shows above the buttons until they are hidden or one is pressed again, and the camera is asked again only when a button is pressed again.
-- **No button to the left of the close button**: The camera cannot be moved, or it did not say what it can do, for example because it is off. The log then names the cause. Open the view again to repeat it.
+- **No "Move the camera" button**: The camera cannot be moved, or it did not say what it can do, for example because it is off. The log then names the cause. Open the view again to repeat it.
 
 The camera moves for 2 seconds at a time, which a held button repeats every second, so it also stops when HomeBlaze, the browser or the network fails. Moving does not change the `Status` of the camera.
 

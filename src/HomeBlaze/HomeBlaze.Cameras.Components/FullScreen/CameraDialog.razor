@@ -28,7 +28,7 @@
                     }
                     else if (caption.Time is not null)
                     {
-                        <span data-testid="camera-dialog-time">@caption.Time</span>
+                        <span class="@(caption.IsToday ? null : "camera-dialog-date")" data-testid="camera-dialog-time">@caption.Time</span>
                     }
                     @if (caption.Note is not null)
                     {
