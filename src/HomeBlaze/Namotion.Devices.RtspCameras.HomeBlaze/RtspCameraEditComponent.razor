@@ -1,0 +1,328 @@
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(RtspCamera))]
+@implements ISubjectEditComponent
+@implements IDisposable
+@inject IScrollManager ScrollManager
+@inject ILogger<RtspCameraEditComponent> Logger
+
+<MudForm>
+    @if (IsCreating)
+    {
+        <MudText Typo="Typo.body2" Class="mb-4">
+            Turn on RTSP in the app of the camera first. The <MudLink Typo="Typo.body2" Href="/pages/Docs/devices/RtspCamera.md" Target="_blank">camera guide</MudLink> shows how to find the address and the login.
+        </MudText>
+    }
+
+    <MudGrid Spacing="4">
+        <MudItem xs="12">
+            <MudTextField @bind-Value="_name"
+                          @bind-Value:after="OnFieldChanged"
+                          Label="Name"
+                          HelperText="How the camera is called in HomeBlaze, for example Driveway"
+                          Immediate="true" />
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudTextField @bind-Value="_streamUrl"
+                          @bind-Value:after="OnFieldChanged"
+                          Label="Stream address"
+                          Required="true"
+                          RequiredError="The stream address is required."
+                          HelperText="Where HomeBlaze gets the video. Tapo: rtsp://192.168.1.123:554/stream1"
+                          Error="@(GetAddressError(_streamUrl) is not null)"
+                          ErrorText="@GetAddressError(_streamUrl)"
+                          InputType="InputType.Url"
+                          Immediate="true" />
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudTextField @bind-Value="_lowResolutionStreamUrl"
+                          @bind-Value:after="OnFieldChanged"
+                          Label="Low resolution stream address (optional)"
+                          HelperText="A smaller video of the same camera. Tapo: rtsp://192.168.1.123:554/stream2"
+                          Error="@(GetAddressError(_lowResolutionStreamUrl) is not null)"
+                          ErrorText="@GetAddressError(_lowResolutionStreamUrl)"
+                          InputType="InputType.Url"
+                          Immediate="true" />
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="_username"
+                          @bind-Value:after="OnFieldChanged"
+                          Label="Username"
+                          HelperText="The camera account, often not the login of the app"
+                          UserAttributes="_usernameAttributes"
+                          Immediate="true" />
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="_password"
+                          @bind-Value:after="OnFieldChanged"
+                          Label="Password"
+                          HelperText="@(IsCreating ? "The password of the camera account" : "Leave empty to keep the current password")"
+                          InputType="InputType.Password"
+                          UserAttributes="_passwordAttributes"
+                          Immediate="true" />
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudSelect @bind-Value="_authentication"
+                       @bind-Value:after="OnFieldChanged"
+                       Label="Authentication"
+                       HelperText="Keep Digest unless the test tells you to choose Basic">
+                <MudSelectItem Value="RtspAuthentication.Digest" />
+                <MudSelectItem Value="RtspAuthentication.Basic" />
+            </MudSelect>
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudSelect @bind-Value="_imageResolution"
+                       @bind-Value:after="OnFieldChanged"
+                       Label="Image resolution"
+                       HelperText="Low is faster on a small device, but needs the low resolution address">
+                <MudSelectItem Value="ImageResolution.Full" />
+                <MudSelectItem Value="ImageResolution.Low" />
+            </MudSelect>
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.PhotoCamera"
+                       OnClick="TestAsync"
+                       Disabled="@(!IsValid)">
+                Test
+            </MudButton>
+
+            @* Present before a test, so that a screen reader announces its result. *@
+            <div aria-live="polite">
+                @if (_test is not null || _picture is not null || _error is not null)
+                {
+                    <div id="@_resultId" class="mt-4" data-testid="camera-test-result">
+                        @if (_error is not null)
+                        {
+                            <MudAlert Severity="Severity.Error" data-testid="camera-test-error">@_error</MudAlert>
+                        }
+                        else
+                        {
+                            @* The place of the picture has its size from the start, so that it is in view before the picture is there. *@
+                            <div class="d-flex align-center justify-center rounded"
+                                 style="aspect-ratio: 16 / 9; width: 100%; max-height: 45vh; background-color: var(--mud-palette-background-gray);">
+                                @if (_picture is null)
+                                {
+                                    <MudProgressCircular Indeterminate="true" aria-label="Waiting for the picture of the camera" />
+                                }
+                                else
+                                {
+                                    <img src="@_picture" alt="Picture of the camera" data-testid="camera-test-picture"
+                                         style="max-width: 100%; max-height: 100%;" />
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </MudItem>
+    </MudGrid>
+</MudForm>
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    private readonly string _resultId = $"camera-test-result-{Guid.NewGuid():N}";
+
+    // Keeps a phone from changing the first letter, and the browser from filling in a stored login.
+    private readonly Dictionary<string, object?> _usernameAttributes = new() { ["autocapitalize"] = "none", ["autocomplete"] = "off" };
+    private readonly Dictionary<string, object?> _passwordAttributes = new() { ["autocomplete"] = "new-password" };
+
+    private string _name = string.Empty;
+    private string? _streamUrl;
+    private string? _lowResolutionStreamUrl;
+    private string? _username;
+    private string? _password;
+    private RtspAuthentication _authentication;
+    private ImageResolution _imageResolution;
+    private Settings? _original;
+
+    // The running test. The result of a test that is not this one anymore is discarded.
+    private CancellationTokenSource? _test;
+    private string? _picture;
+    private string? _error;
+
+    private RtspCamera? Camera => Subject as RtspCamera;
+
+    // The password is not part of it, because the stored one is never loaded here.
+    private Settings Current => new(
+        Normalize(_name) ?? string.Empty, Normalize(_streamUrl), Normalize(_lowResolutionStreamUrl), Normalize(_username), _authentication, _imageResolution);
+
+    private string? EnteredPassword => string.IsNullOrEmpty(_password) ? null : _password;
+
+    public bool IsValid => StreamAddress.TryParse(_streamUrl, out _, out _) && GetAddressError(_lowResolutionStreamUrl) is null;
+
+    public bool IsDirty => Current != _original || EnteredPassword is not null;
+
+    public event Action<bool>? IsValidChanged;
+    public event Action<bool>? IsDirtyChanged;
+
+    protected override void OnInitialized()
+    {
+        if (Camera is { } camera)
+        {
+            _name = camera.Name;
+            _streamUrl = camera.StreamUrl;
+            _lowResolutionStreamUrl = camera.LowResolutionStreamUrl;
+            _username = camera.Username;
+            _authentication = camera.Authentication;
+            _imageResolution = camera.ImageResolution;
+        }
+
+        _original = Current;
+    }
+
+    // An empty field has no error: one address is optional, and the other one is checked by Required.
+    private static string? GetAddressError(string? address) =>
+        string.IsNullOrWhiteSpace(address) || StreamAddress.TryParse(address, out _, out var error) ? null : error;
+
+    private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private void OnFieldChanged()
+    {
+        ResetTest();
+        IsValidChanged?.Invoke(IsValid);
+        IsDirtyChanged?.Invoke(IsDirty);
+    }
+
+    private void ResetTest()
+    {
+        _test?.Cancel();
+        _test = null;
+        _picture = null;
+        _error = null;
+    }
+
+    private async Task TestAsync()
+    {
+        // The button stays enabled during a test, because a disabled one loses the focus of the keyboard.
+        if (_test is not null)
+        {
+            return;
+        }
+
+        ResetTest();
+        using var test = new CancellationTokenSource();
+        _test = test;
+
+        string? picture = null;
+        string? error = null;
+        try
+        {
+            await ScrollToResultAsync();
+
+            // The same stream that the camera takes its images from.
+            var settings = Current;
+            var lowResolutionStreamUrl = settings.ImageResolution == ImageResolution.Low ? settings.LowResolutionStreamUrl : null;
+            var image = await RtspCamera.CaptureOnceAsync(
+                lowResolutionStreamUrl ?? settings.StreamUrl ?? string.Empty,
+                settings.Username,
+                EnteredPassword ?? Camera?.Password,
+                settings.Authentication,
+                test.Token);
+            picture = $"data:{image.ContentType};base64,{Convert.ToBase64String(image.Data.Span)}";
+        }
+        catch (OperationCanceledException) when (test.IsCancellationRequested)
+        {
+            // An edit or the end of the dialog canceled the test.
+        }
+        catch (CameraException exception)
+        {
+            error = exception.Message;
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "The test of a camera failed.");
+            error = "The test failed unexpectedly. The log of HomeBlaze says why.";
+        }
+
+        if (_test == test)
+        {
+            _test = null;
+            _picture = picture;
+            _error = error;
+        }
+    }
+
+    private async Task ScrollToResultAsync()
+    {
+        // The place of the picture is on the page only after the click has returned to the renderer once.
+        await Task.Yield();
+        try
+        {
+            await ScrollManager.ScrollIntoViewAsync($"#{_resultId}", ScrollBehavior.Smooth);
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or TaskCanceledException)
+        {
+            // Without the scrolling, the test works the same.
+        }
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Camera is { } camera && _original is { } original && IsValid)
+        {
+            var current = Current;
+            if (current.Name != original.Name)
+            {
+                camera.Name = current.Name;
+            }
+
+            if (current.StreamUrl != original.StreamUrl)
+            {
+                camera.StreamUrl = current.StreamUrl;
+            }
+
+            if (current.LowResolutionStreamUrl != original.LowResolutionStreamUrl)
+            {
+                camera.LowResolutionStreamUrl = current.LowResolutionStreamUrl;
+            }
+
+            if (current.Username != original.Username)
+            {
+                camera.Username = current.Username;
+            }
+
+            if (EnteredPassword is { } password)
+            {
+                camera.Password = password;
+            }
+
+            if (current.Authentication != original.Authentication)
+            {
+                camera.Authentication = current.Authentication;
+            }
+
+            if (current.ImageResolution != original.ImageResolution)
+            {
+                camera.ImageResolution = current.ImageResolution;
+            }
+
+            _password = null;
+            _original = current;
+            IsDirtyChanged?.Invoke(false);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public void Dispose() => ResetTest();
+
+    private sealed record Settings(
+        string Name,
+        string? StreamUrl,
+        string? LowResolutionStreamUrl,
+        string? Username,
+        RtspAuthentication Authentication,
+        ImageResolution ImageResolution);
+}

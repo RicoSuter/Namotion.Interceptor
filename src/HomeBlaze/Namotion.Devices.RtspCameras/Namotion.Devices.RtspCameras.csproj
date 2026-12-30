@@ -7,12 +7,19 @@
   <ItemGroup>
     <!-- Parses data of a camera, which can be hostile, in the process of HomeBlaze. Every update of the version needs a new security review of the library first. -->
     <PackageReference Include="ManagedCodecs.Thumbnails" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <!-- Parses data of a camera, which can be hostile, in the process of HomeBlaze. Every update of the version needs a new security review of the library first. -->
     <PackageReference Include="SharpRTSP" />
     <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\Namotion.Interceptor.Registry\Namotion.Interceptor.Registry.csproj" />
+    <ProjectReference Include="..\..\Namotion.Interceptor\Namotion.Interceptor.csproj" />
+    <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\Namotion.Interceptor.Hosting\Namotion.Interceptor.Hosting.csproj" />
     <ProjectReference Include="..\HomeBlaze.Abstractions\HomeBlaze.Abstractions.csproj" />
     <ProjectReference Include="..\HomeBlaze.Cameras.Abstractions\HomeBlaze.Cameras.Abstractions.csproj" />
   </ItemGroup>

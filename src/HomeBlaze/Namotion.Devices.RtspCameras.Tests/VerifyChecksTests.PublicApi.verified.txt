@@ -7,9 +7,70 @@ namespace Namotion.Devices.RtspCameras
     {
         public CameraException(string message, System.Exception? innerException = null) { }
     }
+    public enum ImageResolution
+    {
+        Full = 0,
+        Low = 1,
+    }
     public enum RtspAuthentication
     {
         Digest = 0,
         Basic = 1,
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectIcon("Videocam")]
+    [Namotion.Interceptor.Attributes.InterceptorSubject]
+    [System.ComponentModel.Category("Cameras")]
+    [System.ComponentModel.Description("Camera with an RTSP stream: images on demand")]
+    [System.ComponentModel.DisplayName("RTSP camera")]
+    public class RtspCamera : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IImageProvider, HomeBlaze.Cameras.Abstractions.ICamera, HomeBlaze.Cameras.Abstractions.ICameraController, HomeBlaze.Cameras.Abstractions.ICameraState, Microsoft.Extensions.Hosting.IHostedService, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    {
+        public RtspCamera(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.RtspCameras.RtspCamera> logger) { }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public Namotion.Devices.RtspCameras.RtspAuthentication Authentication { get; set; }
+        [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("CaptureImage", "IsEnabled")]
+        public bool CaptureImage_IsEnabled { get; }
+        public string IconName { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public Namotion.Devices.RtspCameras.ImageResolution ImageResolution { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public HomeBlaze.Abstractions.Common.Image? LatestImage { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? LowResolutionStreamUrl { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string Name { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
+        public string? Password { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
+        public HomeBlaze.Abstractions.ServiceStatus Status { get; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        public string? StatusMessage { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? StreamUrl { get; set; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string Title { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? Username { get; set; }
+        public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Takes a new image from the camera.", Icon="PhotoCamera", Position=1, Title="Capture image")]
+        public System.Threading.Tasks.Task<HomeBlaze.Abstractions.Common.Image?> CaptureImageAsync(System.Threading.CancellationToken cancellationToken) { }
+        protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
+        protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
+        protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        protected void RaisePropertyChanged(string propertyName) { }
+        protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
+        public System.Threading.Tasks.Task StartAsync(System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.Task StopAsync(System.Threading.CancellationToken cancellationToken) { }
+        public static System.Threading.Tasks.Task<HomeBlaze.Abstractions.Common.Image> CaptureOnceAsync(string streamUrl, string? username, string? password, Namotion.Devices.RtspCameras.RtspAuthentication authentication, System.Threading.CancellationToken cancellationToken) { }
+    }
+    public static class RtspCameraServiceCollectionExtensions
+    {
+        public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddRtspCamera(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Namotion.Devices.RtspCameras.RtspCamera>? configure = null, System.Func<System.IServiceProvider, Namotion.Interceptor.IInterceptorSubjectContext?>? contextResolver = null) { }
+    }
+    public static class StreamAddress
+    {
+        public static bool TryParse(string? input, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out System.Uri? url, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? error) { }
     }
 }
