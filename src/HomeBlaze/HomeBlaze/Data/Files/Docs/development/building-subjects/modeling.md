@@ -155,7 +155,7 @@ var series = await registry.GetHistoryStores().QueryHistoryAsync(query, cancella
 
 ### HomeBlaze.Cameras.Abstractions
 
-Cameras: `ICamera` composes `ICameraState`, the last picture, and `ICameraController`, which takes a new one. It is an `IImageProvider` as well, so everything that shows a picture can show a camera. HomeBlaze has a widget for every `ICamera`, so a library needs none for its camera. To show its own one instead, it registers that for the class of the camera, not for an interface. A camera with live video also implements `IVideoStreamProvider`, and one that pans, tilts or zooms `ICameraMovementController`. `ICameraViewer` shows a camera or any other image source in full screen to the person who asks for it. `FragmentedMp4` packs H.264 video for a browser.
+Cameras: `ICamera` composes `ICameraState`, the last picture, and `ICameraController`, which takes a new one. It is an `IImageProvider` as well, so everything that shows a picture can show a camera. HomeBlaze has a widget for every `ICamera`, so a library needs none for its camera. To show its own one instead, it registers that for the class of the camera, not for an interface. A camera with live video also implements `IVideoStreamProvider`, one that pans, tilts or zooms `ICameraMovementController`, and one that reports its position or moves to one `ICameraPositionState` and `ICameraPositionController`. `ICameraViewer` shows a camera or any other image source in full screen to the person who asks for it. `FragmentedMp4` packs H.264 video for a browser.
 
 ### HomeBlaze.Components.Abstractions
 

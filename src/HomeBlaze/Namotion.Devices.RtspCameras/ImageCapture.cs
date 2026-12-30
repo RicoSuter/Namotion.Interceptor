@@ -23,6 +23,23 @@ internal sealed class ImageCapture(
     public CancellationToken CancellationToken => cancellationToken;
 
     /// <summary>
+    /// Captures an image in full size with the given settings. Throws <see cref="CameraException"/> when the address is not
+    /// valid or the camera provides no image.
+    /// </summary>
+    public static Task<Image> CaptureOnceAsync(
+        string streamUrl, string? username, string? password, RtspAuthentication authentication, CancellationToken cancellationToken)
+    {
+        if (!RtspConnectionOptions.TryCreate(streamUrl, username, password, authentication, out var options, out var error))
+        {
+            throw new CameraException(error);
+        }
+
+        var image = new ImageCapture(options, null, TimeProvider.System, cancellationToken).CreateImageAsync(new ImageRequest());
+        image.ObserveFailure();
+        return image.WaitAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Returns the picture for the request, which <paramref name="createImageAsync"/> creates in the background for the first
     /// caller. Not thread-safe.
     /// </summary>

@@ -16,7 +16,7 @@ internal sealed class CameraStream
     /// <param name="idleTimeout">How long the connection for video stays open after the last viewer left.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="onVideoChanged">Called as described for <see cref="SharedStream"/>, with this stream.</param>
-    /// <param name="stopping">Ends the video, the movement and the reading of motion.</param>
+    /// <param name="stopping">Ends the video, the movement and the reading of the position and of motion.</param>
     public CameraStream(
         RtspConnectionOptions options, int? onvifPort, TimeSpan idleTimeout, TimeProvider timeProvider,
         Action<CameraStream, bool, CameraException?> onVideoChanged, CancellationToken stopping)
@@ -46,6 +46,12 @@ internal sealed class CameraStream
 
     /// <summary>Why the last attempt to get a picture or video failed, or null.</summary>
     public string? Problem { get; set; }
+
+    /// <summary>Starts to read where the camera looks. Has to be called before the camera is moved.</summary>
+    /// <param name="logger">Gets the problems.</param>
+    /// <param name="onChanged">Called as described for <see cref="PositionReader"/>, with this stream and pan, tilt and zoom.</param>
+    public void StartPositionReader(ILogger logger, Action<CameraStream, decimal?, decimal?, decimal?> onChanged) =>
+        Movement.StartPositionReader(logger, position => onChanged(this, position.Pan, position.Tilt, position.Zoom));
 
     /// <summary>Starts to ask the camera for motion until it is stopped.</summary>
     /// <param name="logger">Gets the problems.</param>

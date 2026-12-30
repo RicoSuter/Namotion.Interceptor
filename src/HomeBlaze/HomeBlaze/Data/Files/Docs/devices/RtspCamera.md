@@ -89,6 +89,28 @@ The camera moves for 2 seconds at a time, which a held button repeats every seco
 
 A recorder or a camera with several lenses offers several videos. HomeBlaze moves the one that `StreamUrl` shows, and refuses to move anything when the camera does not name that address over ONVIF.
 
+### Position
+
+`Pan`, `Tilt` and `Zoom` show where the camera looks, and `MoveToPosition` sends it there, for example back to where it looked before somebody moved it. The camera has to support it over ONVIF, and it needs the same settings as moving it with the buttons.
+
+| Value | Range |
+|---|---|
+| `Pan` | From -100 % at the left end to 100 % at the right end |
+| `Tilt` | From -100 % at the lower end to 100 % at the upper end |
+| `Zoom` | From 0 % all the way out to 100 % all the way in |
+
+Agents and automations use -1 to 1 for pan and tilt, and 0 to 1 for zoom. `MoveToPosition` keeps what is left empty, but the camera moves pan and tilt only together, so enter both or none. `Move`, `StopMovement` and `MoveToPosition` replace each other.
+
+HomeBlaze does not ask for the position all the time. It reads it:
+
+- once when HomeBlaze starts or the configuration of the camera changes,
+- once when the full screen view of the camera opens,
+- after `Move`, `StopMovement` and `MoveToPosition`, about every second until the position stays the same, for at most 30 seconds. While a button is held, the position does not change in HomeBlaze.
+
+A movement by the app of the camera or by another program is therefore seen only at the next reading.
+
+A value is empty while it is not known: the camera does not report it, as many do for the zoom, or the last reading failed. The log then names the cause once. Neither `Status` nor moving the camera depends on it.
+
 ### Motion
 
 HomeBlaze can show whether the camera sees motion, for example to turn on a light. This is off by default. To turn it on:
@@ -130,7 +152,7 @@ When the camera cannot be asked, `MotionStatusMessage` says why, and `Status` do
 | `Authentication` | enum | `Digest` | **Authentication**: `Digest` or `Basic`, see [Authentication](#authentication) |
 | `ImageResolution` | enum | `Full` | **Image resolution**: `Full` or `Low`, the stream that pictures are taken from |
 | `StreamIdleTimeout` | TimeSpan | `00:00:10` | **Keep live video open (seconds)**: How long the connection for live video stays open after the last viewer left, so that coming back needs no new connection |
-| `OnvifPort` | integer | | **ONVIF port**: Port of ONVIF on the host of `StreamUrl`, filled in by [Discovery](#discovery). Empty when it is not known. [Pan, tilt and zoom](#pan-tilt-and-zoom) and [motion](#motion) need it, video and pictures do not. |
+| `OnvifPort` | integer | | **ONVIF port**: Port of ONVIF on the host of `StreamUrl`, filled in by [Discovery](#discovery). Empty when it is not known. [Pan, tilt and zoom](#pan-tilt-and-zoom), the [position](#position) and [motion](#motion) need it, video and pictures do not. |
 | `DetectMotion` | boolean | `false` | **Report motion**: Whether the camera is asked all the time for [motion](#motion). Needs `OnvifPort`. |
 
 ```json
@@ -154,6 +176,7 @@ When the camera cannot be asked, `MotionStatusMessage` says why, and `Status` do
 | Property | Description |
 |---|---|
 | `LatestImage` | The last picture that was taken. Empty after a restart and after a change of the address that pictures are taken from. |
+| `Pan`, `Tilt`, `Zoom` | Where the camera looks when its [position](#position) was read the last time. Empty while it is not known. |
 | `IsStreaming` | Whether a connection for live video is open. It stays open for the `StreamIdleTimeout` after the last viewer left. |
 | `IsPresent` | Whether the camera reports [motion](#motion), shown as **Motion**. Empty while it is not known. |
 | `MotionStatusMessage` | Why the camera cannot report motion. Empty while it can, or while `DetectMotion` is off. |
@@ -172,6 +195,7 @@ The icon of the camera is red when the status is `Unavailable` or `Error`, gray 
 | `CaptureImage` | **Capture image**: Takes a new picture and shows it. It waits up to 15 seconds for the camera. Decoding the picture comes on top. HomeBlaze decodes one picture at a time, and a small device needs longer for it. |
 | `Move` | **Move**: Pans, tilts and zooms at the given speeds for 2 seconds, or until it is called again or stopped. The dialog takes each speed as -100 to 100 %. Positive is right, up and in. Disabled without `OnvifPort`. Only for people: agents and automations cannot use it. |
 | `StopMovement` | **Stop**: Stops the movement. Disabled without `OnvifPort`. |
+| `MoveToPosition` | Moves the camera to a [position](#position) and returns before it gets there. Disabled without `OnvifPort`. |
 
 ## Widgets
 
@@ -179,7 +203,7 @@ A [CameraTile](../administration/widgets/camera-tile.md) on a page shows the las
 
 ## Interfaces
 
-`ICamera`, `ICameraMovementController`, `IPresenceSensor`, `IVideoStreamProvider`, `IConfigurable`, `IMonitoredService`, `ITitleProvider`, `IIconProvider`
+`ICamera`, `ICameraMovementController`, `ICameraPositionState`, `ICameraPositionController`, `IPresenceSensor`, `IVideoStreamProvider`, `IConfigurable`, `IMonitoredService`, `ITitleProvider`, `IIconProvider`
 
 ## Troubleshooting
 
@@ -199,6 +223,8 @@ Messages name only the IP address and port of the camera, never the rest of the 
 | "... offers its video only in H.265. ...", "... names no stream in H.264." | **Read addresses** found no stream that HomeBlaze can use. See [Video Format](#video-format). |
 | "... sent an address that cannot be used." | The camera named an address over https, which is not supported: allow http for ONVIF on the camera. This also concerns `Move` and motion. For **Read addresses**, it can also be one that is not an RTSP address: enter the addresses by hand then. |
 | "The camera offers no pan, tilt or zoom over ONVIF.", "The camera cannot pan.", "The camera cannot tilt.", "The camera cannot zoom." | The camera does not support this movement, or does not offer it over ONVIF. |
+| "The camera cannot move to a position over ONVIF.", "The camera cannot zoom to a position over ONVIF." | The camera can only be moved with `Move` and the buttons. For the second message, leave the zoom empty. |
+| "The position of the camera is not known. ...", in the log | The rest of the message is the cause, which is the same as for `Move`. |
 | "... offers no events over ONVIF, so it cannot report motion." | The camera cannot report motion this way. Turn off **Report motion**. |
 | "The camera has no valid ONVIF port." | Enter the **ONVIF port** of the camera, see [Discovery](#discovery). |
 | "... has several video sources and does not name the configured stream address, ..." | HomeBlaze does not know which lens or camera to move, see [Pan, Tilt and Zoom](#pan-tilt-and-zoom). Use **Read addresses** to get an address that it names, which is the one of the largest picture. For another lens or camera, enter its address exactly as the camera names it over ONVIF, including everything after the `?`. |

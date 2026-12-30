@@ -49,11 +49,11 @@ public class RtspCameraMovementTests
         // Assert
         Assert.Equal(
             ["GetSystemDateAndTime", "GetCapabilities", "GetProfiles", "ContinuousMove", "ContinuousMove", "Stop"],
-            server.ReceivedRequests.Select(request => request.Action));
-        AssertBody(CreateMove("main&amp;&lt;1&gt;", """<PanTilt x="0.5" y="-1" xmlns="http://www.onvif.org/ver10/schema"/><Zoom x="0" xmlns="http://www.onvif.org/ver10/schema"/>"""), server.ReceivedRequests[3]);
-        AssertBody(CreateMove("main&amp;&lt;1&gt;", """<PanTilt x="0" y="0" xmlns="http://www.onvif.org/ver10/schema"/><Zoom x="0.25" xmlns="http://www.onvif.org/ver10/schema"/>"""), server.ReceivedRequests[4]);
-        AssertBody(CreateStop("main&amp;&lt;1&gt;", "true", "true"), server.ReceivedRequests[5]);
-        Assert.All(server.ReceivedRequests, request => Assert.DoesNotContain(Password, request.Text, StringComparison.Ordinal));
+            GetRequests(server).Select(request => request.Action));
+        AssertBody(CreateMove("main&amp;&lt;1&gt;", """<PanTilt x="0.5" y="-1" xmlns="http://www.onvif.org/ver10/schema"/><Zoom x="0" xmlns="http://www.onvif.org/ver10/schema"/>"""), GetRequests(server)[3]);
+        AssertBody(CreateMove("main&amp;&lt;1&gt;", """<PanTilt x="0" y="0" xmlns="http://www.onvif.org/ver10/schema"/><Zoom x="0.25" xmlns="http://www.onvif.org/ver10/schema"/>"""), GetRequests(server)[4]);
+        AssertBody(CreateStop("main&amp;&lt;1&gt;", "true", "true"), GetRequests(server)[5]);
+        Assert.All(GetRequests(server), request => Assert.DoesNotContain(Password, request.Text, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -71,9 +71,9 @@ public class RtspCameraMovementTests
         // Assert
         Assert.Equal(PanAndTilt, await GetCapabilitiesAsync(camera));
         Assert.Equal("The camera cannot zoom.", failure.Message);
-        AssertBody(CreateMove("main", """<PanTilt x="1" y="0" xmlns="http://www.onvif.org/ver10/schema"/>"""), server.ReceivedRequests[3]);
-        AssertBody(CreateStop("main", "true", "false"), server.ReceivedRequests[4]);
-        Assert.Equal(5, server.ReceivedRequests.Count);
+        AssertBody(CreateMove("main", """<PanTilt x="1" y="0" xmlns="http://www.onvif.org/ver10/schema"/>"""), GetRequests(server)[3]);
+        AssertBody(CreateStop("main", "true", "false"), GetRequests(server)[4]);
+        Assert.Equal(5, GetRequests(server).Length);
     }
 
     [Fact]
@@ -92,9 +92,9 @@ public class RtspCameraMovementTests
         // Assert
         Assert.Equal(Zoom, await GetCapabilitiesAsync(camera));
         Assert.Equal(("The camera cannot pan.", "The camera cannot tilt."), (pan.Message, tilt.Message));
-        AssertBody(CreateMove("main", """<Zoom x="-1" xmlns="http://www.onvif.org/ver10/schema"/>"""), server.ReceivedRequests[3]);
-        AssertBody(CreateStop("main", "false", "true"), server.ReceivedRequests[4]);
-        Assert.Equal(5, server.ReceivedRequests.Count);
+        AssertBody(CreateMove("main", """<Zoom x="-1" xmlns="http://www.onvif.org/ver10/schema"/>"""), GetRequests(server)[3]);
+        AssertBody(CreateStop("main", "false", "true"), GetRequests(server)[4]);
+        Assert.Equal(5, GetRequests(server).Length);
     }
 
     [Theory]
@@ -113,14 +113,14 @@ public class RtspCameraMovementTests
 
         // Act
         var capabilities = await GetCapabilitiesAsync(camera);
-        var requestCount = server.ReceivedRequests.Count;
+        var requestCount = GetRequests(server).Length;
         var move = await Assert.ThrowsAsync<InvalidOperationException>(() => MoveAsync(camera, 0, 0, 0));
         var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => StopAsync(camera));
 
         // Assert
         Assert.Equal(Nothing, capabilities);
         Assert.Equal((NotOffered, NotOffered), (move.Message, stop.Message));
-        Assert.Equal(requestCount, server.ReceivedRequests.Count);
+        Assert.Equal(requestCount, GetRequests(server).Length);
     }
 
     [Theory]
@@ -138,7 +138,7 @@ public class RtspCameraMovementTests
 
         // Assert
         Assert.Equal($"{name} must be from -100 % to 100 %.", failure.Message);
-        Assert.Empty(server.ReceivedRequests);
+        Assert.Equal(0, CountRequests(server, "ContinuousMove"));
     }
 
     [Theory]
@@ -175,13 +175,13 @@ public class RtspCameraMovementTests
         camera.OnvifPort = 2020;
 
         // Assert
-        Assert.Equal([false, false], before);
-        Assert.Equal([true, true], GetIsEnabled());
+        Assert.Equal([false, false, false], before);
+        Assert.Equal([true, true, true], GetIsEnabled());
 
         object?[] GetIsEnabled() =>
         [
             .. camera.TryGetRegisteredSubject()!.Properties
-                .Where(property => property.Name is nameof(RtspCamera.Move_IsEnabled) or nameof(RtspCamera.StopMovement_IsEnabled))
+                .Where(property => property.Name is nameof(RtspCamera.Move_IsEnabled) or nameof(RtspCamera.StopMovement_IsEnabled) or nameof(RtspCamera.MoveToPosition_IsEnabled))
                 .Select(property => property.GetValue())
         ];
     }
@@ -210,7 +210,7 @@ public class RtspCameraMovementTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => GetCapabilitiesAsync(camera));
         await Assert.ThrowsAsync<InvalidOperationException>(() => MoveAsync(camera, 1, 0, 0));
         await Assert.ThrowsAsync<InvalidOperationException>(() => StopAsync(camera));
-        Assert.Empty(server.ReceivedRequests);
+        Assert.Empty(GetRequests(server));
     }
 
     [Fact]
@@ -222,13 +222,13 @@ public class RtspCameraMovementTests
 
         // Act
         var capabilities = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => GetCapabilitiesAsync(camera)));
-        var requestCount = server.ReceivedRequests.Count;
+        var requestCount = GetRequests(server).Length;
         await camera.ApplyConfigurationAsync(CancellationToken.None);
         await GetCapabilitiesAsync(camera);
 
         // Assert
         Assert.All(capabilities, result => Assert.Equal(Everything, result));
-        Assert.Equal((3, 6), (requestCount, server.ReceivedRequests.Count));
+        Assert.Equal((3, 6), (requestCount, GetRequests(server).Length));
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public class RtspCameraMovementTests
 
         // Assert
         Assert.Equal(Everything, await other);
-        Assert.Equal(3, server.ReceivedRequests.Count);
+        Assert.Equal(3, GetRequests(server).Length);
     }
 
     [Fact]
@@ -289,7 +289,7 @@ public class RtspCameraMovementTests
         await Assert.ThrowsAsync<TimeoutException>(() => WaitForRequestAsync(server, "Stop", TimeSpan.FromMilliseconds(300)));
         answers.SetResult();
         await Task.WhenAll(sent, waiting, stopping);
-        Assert.Equal(["ContinuousMove", "Stop"], server.ReceivedRequests.Skip(3).Select(request => request.Action));
+        Assert.Equal(["ContinuousMove", "Stop"], GetRequests(server).Skip(3).Select(request => request.Action));
     }
 
     [Fact]
@@ -309,7 +309,7 @@ public class RtspCameraMovementTests
         await Task.WhenAll(first, second, third);
 
         // Assert
-        var moves = server.ReceivedRequests.Skip(3).ToArray();
+        var moves = GetRequests(server).Skip(3).ToArray();
         Assert.Equal(2, moves.Length);
         Assert.Contains("x=\"0.3\"", moves[1].Text, StringComparison.Ordinal);
     }
@@ -330,7 +330,7 @@ public class RtspCameraMovementTests
         await Task.WhenAll([first, .. waiting]);
 
         // Assert
-        Assert.Equal(["Stop", "ContinuousMove"], server.ReceivedRequests.Skip(3).Select(request => request.Action));
+        Assert.Equal(["Stop", "ContinuousMove"], GetRequests(server).Skip(3).Select(request => request.Action));
     }
 
     [Fact]
@@ -351,7 +351,7 @@ public class RtspCameraMovementTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => move);
         answers.SetResult();
         await WaitForRequestAsync(server, "Stop");
-        Assert.Equal(["ContinuousMove", "Stop"], server.ReceivedRequests.Skip(3).Select(request => request.Action));
+        Assert.Equal(["ContinuousMove", "Stop"], GetRequests(server).Skip(3).Select(request => request.Action));
     }
 
     [Fact]
@@ -374,8 +374,8 @@ public class RtspCameraMovementTests
 
         // Assert
         await MoveAsync(camera, 0.5m, 0, 0); // Takes its turn after a stop that was started before
-        Assert.Equal(["ContinuousMove", "ContinuousMove", "ContinuousMove"], server.ReceivedRequests.Skip(3).Select(request => request.Action));
-        Assert.Contains("x=\"-1\"", server.ReceivedRequests[4].Text, StringComparison.Ordinal);
+        Assert.Equal(["ContinuousMove", "ContinuousMove", "ContinuousMove"], GetRequests(server).Skip(3).Select(request => request.Action));
+        Assert.Contains("x=\"-1\"", GetRequests(server)[4].Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -398,7 +398,7 @@ public class RtspCameraMovementTests
 
         // Assert
         await WaitForRequestAsync(server, "Stop");
-        Assert.Equal(["ContinuousMove", "Stop"], server.ReceivedRequests.Skip(3).Select(request => request.Action));
+        Assert.Equal(["ContinuousMove", "Stop"], GetRequests(server).Skip(3).Select(request => request.Action));
     }
 
     [Fact]
@@ -427,7 +427,7 @@ public class RtspCameraMovementTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
         await sent;
         await WaitForRequestAsync(server, "Stop");
-        Assert.Equal(["ContinuousMove", "Stop"], server.ReceivedRequests.Skip(3).Select(request => request.Action));
+        Assert.Equal(["ContinuousMove", "Stop"], GetRequests(server).Skip(3).Select(request => request.Action));
     }
 
     [Fact]
@@ -450,7 +450,7 @@ public class RtspCameraMovementTests
 
         // Assert
         await MoveAsync(camera, 0.5m, 0, 0); // Takes its turn after a stop that was started before
-        Assert.Equal(["ContinuousMove", "ContinuousMove", "ContinuousMove"], server.ReceivedRequests.Skip(3).Select(request => request.Action));
+        Assert.Equal(["ContinuousMove", "ContinuousMove", "ContinuousMove"], GetRequests(server).Skip(3).Select(request => request.Action));
     }
 
     [Fact]
@@ -471,7 +471,7 @@ public class RtspCameraMovementTests
         await newMove;
 
         // Assert
-        Assert.Contains("x=\"-1\"", server.ReceivedRequests[^1].Text, StringComparison.Ordinal);
+        Assert.Contains("x=\"-1\"", GetRequests(server)[^1].Text, StringComparison.Ordinal);
 
         // In a context like the one of Blazor, where the canceled move continues only after the new one was called.
         Task CancelAndMove()
@@ -507,7 +507,7 @@ public class RtspCameraMovementTests
 
         // Assert
         Assert.Equal(GetMessage(server, "refused the login."), failures[^1]?.Message);
-        Assert.Equal(["GetSystemDateAndTime", "GetCapabilities"], server.ReceivedRequests.Select(request => request.Action));
+        Assert.Equal(["GetSystemDateAndTime", "GetCapabilities"], GetRequests(server).Select(request => request.Action));
     }
 
     [Fact]
@@ -522,7 +522,7 @@ public class RtspCameraMovementTests
 
         // Assert
         await StopAsync(camera); // Takes its turn after anything that was started before
-        Assert.Equal(["GetSystemDateAndTime", "GetCapabilities", "GetProfiles", "Stop"], server.ReceivedRequests.Select(request => request.Action));
+        Assert.Equal(["GetSystemDateAndTime", "GetCapabilities", "GetProfiles", "Stop"], GetRequests(server).Select(request => request.Action));
     }
 
     [Fact]
@@ -573,7 +573,7 @@ public class RtspCameraMovementTests
         // Assert
         Assert.Equal(
             ["ContinuousMove", "ContinuousMove", "GetSystemDateAndTime", "ContinuousMove"],
-            server.ReceivedRequests.Skip(3).Select(request => request.Action));
+            GetRequests(server).Skip(3).Select(request => request.Action));
     }
 
     [Fact]
@@ -677,7 +677,7 @@ public class RtspCameraMovementTests
         if (token is not null)
         {
             await StopAsync(camera);
-            AssertBody(CreateStop(token, "true", "true"), server.ReceivedRequests[^1]);
+            AssertBody(CreateStop(token, "true", "true"), GetRequests(server)[^1]);
         }
     }
 
@@ -690,14 +690,14 @@ public class RtspCameraMovementTests
 
         // Act
         var move = await Assert.ThrowsAsync<InvalidOperationException>(() => MoveAsync(camera, 1, 0, 0));
-        var requestCount = server.ReceivedRequests.Count;
+        var requestCount = GetRequests(server).Length;
         var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => StopAsync(camera));
         var reading = await Assert.ThrowsAsync<InvalidOperationException>(() => GetCapabilitiesAsync(camera));
 
         // Assert
         Assert.Equal(GetMessage(server, "has several video sources and does not name the configured stream address, so it is not known what to move."), move.Message);
         Assert.Equal((move.Message, move.Message), (stop.Message, reading.Message));
-        Assert.Equal(requestCount, server.ReceivedRequests.Count);
+        Assert.Equal(requestCount, GetRequests(server).Length);
         Assert.Equal(0, CountRequests(server, "ContinuousMove"));
     }
 
@@ -739,7 +739,7 @@ public class RtspCameraMovementTests
         await StopAsync(camera);
 
         // Assert
-        AssertBody(CreateStop("main", "true", "true"), server.ReceivedRequests[^1]);
+        AssertBody(CreateStop("main", "true", "true"), GetRequests(server)[^1]);
         Assert.Equal(requestCount, CountRequests(server, "GetStreamUri"));
     }
 
@@ -748,23 +748,29 @@ public class RtspCameraMovementTests
     {
         // Arrange
         var count = 0;
-        await using var server = CreateServer(
-            action => action != "GetStreamUri" ? null : Interlocked.Increment(ref count) switch
+        var answers = new TaskCompletionSource(); // The start reads as well, which must not end before the first call
+        await using var server = new TestOnvifServer
+        {
+            Profiles = [Profile("main", Everything, "stream1", "lens1"), Profile("other", Everything, "stream2", "lens2"), Profile("last", Everything, "stream3", "lens3")],
+            AnswerInstead = action => action != "GetStreamUri" ? null : Interlocked.Increment(ref count) switch
             {
                 1 => TestOnvifServer.CreateFault("Offline"),
                 2 => TestOnvifServer.CreateFault("Offline", HttpStatusCode.InternalServerError),
                 _ => null
             },
-            Profile("main", Everything, "stream1", "lens1"), Profile("other", Everything, "stream2", "lens2"), Profile("last", Everything, "stream3", "lens3"));
+            AnswersAfter = action => action == "GetProfiles" ? answers.Task.WaitAsync(TestTimeouts.Default) : Task.CompletedTask
+        };
         var camera = await StartAsync(server);
 
         // Act
-        var failure = await Assert.ThrowsAsync<CameraException>(() => StopAsync(camera));
+        var stopping = StopAsync(camera);
+        answers.SetResult();
+        var failure = await Assert.ThrowsAsync<CameraException>(() => stopping);
         await StopAsync(camera);
 
         // Assert
         Assert.Equal(GetMessage(server, "answered with error 400."), failure.Message);
-        AssertBody(CreateStop("main", "true", "true"), server.ReceivedRequests[^1]);
+        AssertBody(CreateStop("main", "true", "true"), GetRequests(server)[^1]);
     }
 
     [Fact]
@@ -878,7 +884,11 @@ public class RtspCameraMovementTests
         camera.StopMovementAsync(cancellationToken).WaitAsync(TestTimeouts.Default, CancellationToken.None);
 
     private static Task WaitForRequestAsync(TestOnvifServer server, string action, TimeSpan? timeout = null) =>
-        AsyncTestHelpers.WaitUntilAsync(() => server.ReceivedRequests.Any(request => request.Action == action), timeout);
+        AsyncTestHelpers.WaitUntilAsync(() => GetRequests(server).Any(request => request.Action == action), timeout);
+
+    /// <summary>All requests but the ones for the position, which is read in the meantime.</summary>
+    private static TestOnvifServer.Request[] GetRequests(TestOnvifServer server) =>
+        [.. server.ReceivedRequests.Where(request => request.Action != "GetStatus")];
 
     private static int CountRequests(TestOnvifServer server, string action) =>
         server.ReceivedRequests.Count(request => request.Action == action);

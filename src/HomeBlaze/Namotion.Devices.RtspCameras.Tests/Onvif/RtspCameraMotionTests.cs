@@ -79,13 +79,13 @@ public class RtspCameraMotionTests
         const string events = "http://www.onvif.org/ver10/events/wsdl";
         const string notifications = "http://docs.oasis-open.org/wsn/b-2";
         const string manager = "http://docs.oasis-open.org/wsn/bw-2/SubscriptionManager";
-        var requests = server.ReceivedRequests;
-        Assert.Equal(["GetCapabilities", Subscribe, Pull, Pull, Pull, "Renew", Pull, "Unsubscribe"], requests.Select(request => request.Action));
-        AssertRequest(requests[1], $"""<{Subscribe} xmlns="{events}"><InitialTerminationTime>PT60S</InitialTerminationTime></{Subscribe}>""", $"{events}/EventPortType/{Subscribe}Request", $"http://127.0.0.1:{server.Port}/onvif/event_service");
-        AssertSubscriptionRequest(requests[2], $"""<{Pull} xmlns="{events}"><Timeout>PT1S</Timeout><MessageLimit>20</MessageLimit></{Pull}>""", $"{events}/PullPointSubscription/{Pull}Request");
-        AssertSubscriptionRequest(requests[3], $"""<{Pull} xmlns="{events}"><Timeout>PT30S</Timeout><MessageLimit>20</MessageLimit></{Pull}>""", $"{events}/PullPointSubscription/{Pull}Request");
-        AssertSubscriptionRequest(requests[5], $"""<Renew xmlns="{notifications}"><TerminationTime>PT60S</TerminationTime></Renew>""", $"{manager}/RenewRequest");
-        AssertSubscriptionRequest(requests[7], $"""<Unsubscribe xmlns="{notifications}"/>""", $"{manager}/UnsubscribeRequest");
+        var requests = GetRequests(server);
+        Assert.Equal([Subscribe, Pull, Pull, Pull, "Renew", Pull, "Unsubscribe"], requests.Select(request => request.Action));
+        AssertRequest(requests[0], $"""<{Subscribe} xmlns="{events}"><InitialTerminationTime>PT60S</InitialTerminationTime></{Subscribe}>""", $"{events}/EventPortType/{Subscribe}Request", $"http://127.0.0.1:{server.Port}/onvif/event_service");
+        AssertSubscriptionRequest(requests[1], $"""<{Pull} xmlns="{events}"><Timeout>PT1S</Timeout><MessageLimit>20</MessageLimit></{Pull}>""", $"{events}/PullPointSubscription/{Pull}Request");
+        AssertSubscriptionRequest(requests[2], $"""<{Pull} xmlns="{events}"><Timeout>PT30S</Timeout><MessageLimit>20</MessageLimit></{Pull}>""", $"{events}/PullPointSubscription/{Pull}Request");
+        AssertSubscriptionRequest(requests[4], $"""<Renew xmlns="{notifications}"><TerminationTime>PT60S</TerminationTime></Renew>""", $"{manager}/RenewRequest");
+        AssertSubscriptionRequest(requests[6], $"""<Unsubscribe xmlns="{notifications}"/>""", $"{manager}/UnsubscribeRequest");
 
         void AssertSubscriptionRequest(TestOnvifServer.Request request, string body, string action) =>
             AssertRequest(request, body, action, $"http://127.0.0.1:{server.SubscriptionPort}/event-1?id=1");
@@ -107,10 +107,11 @@ public class RtspCameraMotionTests
         await WaitForRequestsAsync(server, "Unsubscribe", 1);
 
         // Assert
-        Assert.Equal(["GetCapabilities", Subscribe, Pull, Pull, "Renew", Pull, "Unsubscribe"], server.ReceivedRequests.Select(request => request.Action));
+        var requests = GetRequests(server);
+        Assert.Equal([Subscribe, Pull, Pull, "Renew", Pull, "Unsubscribe"], requests.Select(request => request.Action));
         Assert.Empty(_logger.Entries);
-        Assert.Equal(["Action", "To"], GetHeaderNames(server.ReceivedRequests[1]));
-        Assert.All(server.ReceivedRequests.Skip(2), request =>
+        Assert.Equal(["Action", "To"], GetHeaderNames(requests[0]));
+        Assert.All(requests.Skip(1), request =>
         {
             Assert.Equal(["Action", "To", "SubscriptionId"], GetHeaderNames(request));
             Assert.Contains(">subscription7</", request.Text, StringComparison.Ordinal);
@@ -276,7 +277,7 @@ public class RtspCameraMotionTests
         // Assert
         Assert.Null(camera.IsPresent);
         await WaitForRequestsAsync(server, "Unsubscribe", 1); // Sent only after the running request has ended
-        Assert.Equal(["GetCapabilities", Subscribe, Pull, Pull, "Unsubscribe"], server.ReceivedRequests.Select(request => request.Action));
+        Assert.Equal([Subscribe, Pull, Pull, "Unsubscribe"], GetRequests(server).Select(request => request.Action));
         Assert.Null(camera.IsPresent);
         Assert.Null(camera.MotionStatusMessage);
         Assert.Empty(_logger.Entries);
@@ -478,15 +479,16 @@ public class RtspCameraMotionTests
 
         // Assert
         Assert.Equal(GetMessage(server, refused == "Unsubscribe" ? "answered with error 400." : "refused the login."), camera.MotionStatusMessage);
-        Assert.Equal(refused, server.ReceivedRequests[^1].Action);
+        Assert.Equal(refused == "GetCapabilities" ? null : refused, GetRequests(server).LastOrDefault()?.Action);
         Assert.Null(camera.IsPresent);
-        Assert.Equal(1, CountRequests(server, "GetCapabilities"));
+        await WaitForRequestsAsync(server, "GetCapabilities", 2); // The other one is for the position
+        Assert.Equal(2, CountRequests(server, "GetCapabilities"));
 
         // Act
         _timeProvider.Advance(TimeSpan.FromMinutes(1));
 
         // Assert
-        await WaitForRequestsAsync(server, "GetCapabilities", 2);
+        await WaitForRequestsAsync(server, "GetCapabilities", 3);
     }
 
     [Fact]
@@ -501,12 +503,14 @@ public class RtspCameraMotionTests
         // Act
         await camera.StartAsync(CancellationToken.None);
         await WaitForDelaysAsync(TimeSpan.FromMinutes(1), 1);
+        await AsyncTestHelpers.WaitUntilAsync(() => _logger.Entries.Count == 2); // The other one is about the position
 
         // Assert
-        Assert.Equal(["GetSystemDateAndTime", "GetCapabilities"], server.ReceivedRequests.Select(request => request.Action));
+        Assert.Equal(2, CountRequests(server, "GetCapabilities"));
+        Assert.Empty(GetRequests(server));
         Assert.Equal(GetMessage(server, "refused the login."), camera.MotionStatusMessage);
-        var logged = Assert.Single(_logger.Entries);
-        Assert.All(["viewer", "wrong-password", "stream1"], secret => Assert.DoesNotContain(secret, $"{logged.Message} {logged.Exception}", StringComparison.Ordinal));
+        var logged = string.Join(' ', _logger.Entries.Select(entry => $"{entry.Message} {entry.Exception}"));
+        Assert.All(["viewer", "wrong-password", "stream1"], secret => Assert.DoesNotContain(secret, logged, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -552,8 +556,8 @@ public class RtspCameraMotionTests
 
         // Assert
         Assert.Equal(
-            ["GetSystemDateAndTime", "GetCapabilities", Subscribe, Pull, Pull, "Unsubscribe"],
-            server.ReceivedRequests.Select(request => request.Action));
+            [Subscribe, Pull, Pull, "Unsubscribe"],
+            GetRequests(server).Select(request => request.Action));
         Assert.All(server.ReceivedRequests, request => Assert.DoesNotContain(server.Password, request.Text, StringComparison.Ordinal));
     }
 
@@ -617,7 +621,7 @@ public class RtspCameraMotionTests
         Assert.False(camera.DetectMotion);
         Assert.Null(camera.IsPresent);
         Assert.Null(camera.MotionStatusMessage);
-        Assert.Equal(["GetCapabilities", "GetProfiles", "ContinuousMove"], server.ReceivedRequests.Select(request => request.Action));
+        Assert.Equal(["ContinuousMove"], GetRequests(server).Select(request => request.Action));
     }
 
     [Theory]
@@ -740,6 +744,10 @@ public class RtspCameraMotionTests
 
     private Task WaitForDelaysAsync(TimeSpan delay, int count) => AsyncTestHelpers.WaitUntilAsync(
         () => CountDelays(delay) >= count, () => $"{count} delays of {delay} in {string.Join(", ", _timeProvider.DueTimes)}");
+
+    /// <summary>All requests but the ones that start the reading of motion and of the position in any order, and the position.</summary>
+    private static TestOnvifServer.Request[] GetRequests(TestOnvifServer server) =>
+        [.. server.ReceivedRequests.Where(request => request.Action is not ("GetSystemDateAndTime" or "GetCapabilities" or "GetProfiles" or "GetStatus"))];
 
     private static int CountRequests(TestOnvifServer server, string action) => server.ReceivedRequests.Count(request => request.Action == action);
 

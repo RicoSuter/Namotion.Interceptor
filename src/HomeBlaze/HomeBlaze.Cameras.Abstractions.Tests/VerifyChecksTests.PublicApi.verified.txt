@@ -31,6 +31,24 @@ namespace HomeBlaze.Cameras.Abstractions
         System.Threading.Tasks.Task StopMovementAsync(System.Threading.CancellationToken cancellationToken);
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Moves a camera to a pan, tilt and zoom position.")]
+    public interface ICameraPositionController
+    {
+        [HomeBlaze.Abstractions.Attributes.Operation(Title="Move to position")]
+        System.Threading.Tasks.Task MoveToPositionAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal? pan, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal? tilt, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal? zoom, System.Threading.CancellationToken cancellationToken);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Reports the pan, tilt and zoom position of a camera.")]
+    public interface ICameraPositionState
+    {
+        [HomeBlaze.Abstractions.Attributes.State(Position=271, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
+        decimal? Pan { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=272, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
+        decimal? Tilt { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=273, Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)]
+        decimal? Zoom { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Reports the latest captured image from a camera.")]
     public interface ICameraState
     {
