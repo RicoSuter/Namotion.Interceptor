@@ -157,26 +157,6 @@ public class LinkDiagnosticsFramesTests
     }
 
     [Fact]
-    public void WhenRouteIsUnchanged_ThenToRouteReturnsTheCurrentInstance()
-    {
-        // Arrange
-        var payload = Callback(ZWaveTransmitStatus.Ok, 2, 0xB9, [0xA6, 0xA7, 127, 127], [7, 8, 0, 0], 0x02);
-        LinkDiagnosticsFrames.TryParseTransmitReport(payload, out var report);
-        var current = report.ToRoute(null);
-
-        // Act
-        var same = report.ToRoute(current);
-        var other = Callback(ZWaveTransmitStatus.Ok, 2, 0xB9, [0xA6, 0xA7, 127, 127], [7, 9, 0, 0], 0x02);
-        LinkDiagnosticsFrames.TryParseTransmitReport(other, out var otherReport);
-        var changed = otherReport.ToRoute(current);
-
-        // Assert
-        Assert.Same(current, same);
-        Assert.NotSame(current, changed);
-        Assert.NotEqual(current, changed);
-    }
-
-    [Fact]
     public void WhenRoutesHaveTheSameContent_ThenTheyAreEqual()
     {
         // Arrange

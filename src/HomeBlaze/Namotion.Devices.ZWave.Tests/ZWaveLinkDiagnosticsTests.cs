@@ -146,7 +146,7 @@ public class ZWaveLinkDiagnosticsTests
     }
 
     [Fact]
-    public void WhenANewConnectionDoesNotKnowTheRouteYet_ThenThePreviousValuesAreKeptUntilItKnowsThem()
+    public void WhenANewConnectionDoesNotKnowTheValuesYet_ThenThePreviousValuesAreKeptUntilItKnowsThem()
     {
         // Arrange
         var link = new ZWaveLinkDiagnostics(CreateHubWithNodes([3, 7]));
@@ -157,16 +157,17 @@ public class ZWaveLinkDiagnosticsTests
             route: new ZWaveRoute([3], ZWaveRouteSpeed.Speed40K),
             lastFailedHop: (3, 7),
             neighbors: [3],
-            lastReadTime: firstReadTime));
+            lastReadTime: firstReadTime) with { LastTransmitStatus = ZWaveTransmitStatus.NoAck });
 
         // Act
         link.Bind(CreateStatistics());
         var whileUnknown = (link.RepeaterNodeIds, link.NeighborNodeIds, link.RouteSpeed, link.FailedHop, link.SignalStrength, link.LastReadTime);
+        var statusWhileUnknown = (link.LastTransmitStatus, link.LastTransmitStatusText);
         link.Apply(CreateStatistics(
             signalStrength: new ZWaveRssi(-60),
             route: new ZWaveRoute([], ZWaveRouteSpeed.Speed100K),
             neighbors: [1],
-            lastReadTime: secondReadTime));
+            lastReadTime: secondReadTime) with { LastTransmitStatus = ZWaveTransmitStatus.Ok });
 
         // Assert
         Assert.Equal([3], Assert.IsType<int[]>(whileUnknown.RepeaterNodeIds));
@@ -181,22 +182,7 @@ public class ZWaveLinkDiagnosticsTests
         Assert.Null(link.FailedHop);
         Assert.Equal(-60, link.SignalStrength);
         Assert.Equal(secondReadTime, link.LastReadTime);
-    }
-
-    [Fact]
-    public void WhenANewConnectionHasNoTransmitStatusYet_ThenThePreviousOneIsKeptUntilItHasOne()
-    {
-        // Arrange
-        var link = CreateLink();
-        link.Bind(CreateStatistics(failureCount: 1) with { LastTransmitStatus = ZWaveTransmitStatus.NoAck });
-
-        // Act
-        link.Bind(CreateStatistics());
-        var whileUnknown = (link.LastTransmitStatus, link.LastTransmitStatusText);
-        link.Apply(CreateStatistics(transmitCount: 1) with { LastTransmitStatus = ZWaveTransmitStatus.Ok });
-
-        // Assert
-        Assert.Equal((ZWaveTransmitStatus.NoAck, "No acknowledgment"), whileUnknown);
+        Assert.Equal((ZWaveTransmitStatus.NoAck, "No acknowledgment"), statusWhileUnknown);
         Assert.Equal(ZWaveTransmitStatus.Ok, link.LastTransmitStatus);
         Assert.Equal("Acknowledged", link.LastTransmitStatusText);
     }

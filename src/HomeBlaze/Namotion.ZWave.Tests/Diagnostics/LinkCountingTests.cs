@@ -290,83 +290,54 @@ public class LinkCountingTests
         Assert.Equal(0, statistics.CommandFailureCount);
     }
 
-    [Fact]
-    public async Task WhenASupervisionAnswerFailsAllAttempts_ThenEachAttemptIsATransmitFailureAndNoCommandFailureIsCounted()
+    [Theory]
+    // An always listening switch.
+    [InlineData(false, false, 3, null)]
+    // A sleeping sensor that is marked asleep.
+    [InlineData(true, false, 0, ZWaveNodeStatus.Asleep)]
+    // A sleeping sensor that woke up.
+    [InlineData(true, true, 3, ZWaveNodeStatus.Awake)]
+    public async Task WhenASupervisionAnswerFailsAllAttempts_ThenOnlyANodeNotMarkedAsleepGetsTransmitFailures(
+        bool canSleep, bool isWokenUp, long expectedFailures, ZWaveNodeStatus? expectedStatus)
     {
         // Arrange
+        byte nodeId = canSleep ? (byte)21 : (byte)20;
         var logger = new RecordingLogger();
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var simulator = new SimulatedController(canSleep ? SimulatedNodes.SleepingSensor(nodeId) : SimulatedNodes.BinarySwitch(nodeId));
         await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
-        simulator.Nodes[20].MissedAcknowledgements = 3;
-        var node = controller.Nodes[20];
+        var network = controller.Network;
+        var node = controller.Nodes[nodeId];
+        if (isWokenUp)
+        {
+            await network.InvokeAsync(() => network.OnFrameReceived(node, isWakeUpSignal: true)).WaitAsync(TestTimeouts.Default);
+        }
+
+        simulator.Nodes[nodeId].MissedAcknowledgements = 3;
+        IZWaveCommand command = canSleep
+            ? new BatteryReport { BatteryLevel = 80 }
+            : new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On };
 
         // Act
-        simulator.SendCommand(20, new SwitchBinaryReport { CurrentValue = SwitchBinaryCurrentValue.On }, supervisionSessionId: 5);
-
-        // Assert
-        // The failure is logged after the last count was posted to the dispatch loop, so every count is applied once a work
-        // item queued afterwards ran.
-        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message.Contains("Supervision Report of session 5", StringComparison.Ordinal)));
-        await controller.Network.InvokeAsync(static () => { }).WaitAsync(TestTimeouts.Default);
-        Assert.Equal(3, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.SendData));
-        var statistics = node.LinkStatistics!.Value;
-        Assert.Equal(3, statistics.TransmitFailureCount);
-        Assert.Equal(0, statistics.TransmitCount);
-        Assert.Equal(0, statistics.CommandFailureCount);
-        Assert.Equal(ZWaveTransmitStatus.NoAck, statistics.LastTransmitStatus);
-    }
-
-    [Fact]
-    public async Task WhenAnAsleepNodeMissesItsSupervisionAnswer_ThenNoTransmitFailureIsCounted()
-    {
-        // Arrange
-        var logger = new RecordingLogger();
-        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
-        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
-        var node = controller.Nodes[21];
-        simulator.Nodes[21].MissedAcknowledgements = 3;
-
-        // Act
-        simulator.SendCommand(21, new BatteryReport { BatteryLevel = 80 }, supervisionSessionId: 5);
+        simulator.SendCommand(nodeId, command, supervisionSessionId: 5);
 
         // Assert
         // The failure is logged after the last attempt was posted to the dispatch loop, so every attempt is applied once a
         // work item queued afterwards ran.
         await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message.Contains("Supervision Report of session 5", StringComparison.Ordinal)));
-        await controller.Network.InvokeAsync(static () => { }).WaitAsync(TestTimeouts.Default);
-        Assert.Equal(ZWaveNodeStatus.Asleep, node.Status);
+        await network.InvokeAsync(static () => { }).WaitAsync(TestTimeouts.Default);
+        // Unlike a command, a Supervision answer has no wake-up sequence to judge by, so only a node marked asleep is skipped.
+        if (expectedStatus is { } status)
+        {
+            Assert.Equal(status, node.Status);
+        }
+
         Assert.Equal(3, simulator.Stick.ReceivedDataFrames.Count(frame => frame.Function == FunctionId.SendData));
         var statistics = node.LinkStatistics!.Value;
         Assert.Equal(1, statistics.ReceivedCount);
-        Assert.Equal(0, statistics.TransmitFailureCount);
+        Assert.Equal(expectedFailures, statistics.TransmitFailureCount);
         Assert.Equal(0, statistics.TransmitCount);
-        Assert.Null(statistics.LastTransmitStatus);
-    }
-
-    [Fact]
-    public async Task WhenAnAwakeNodeThatCanSleepMissesItsSupervisionAnswer_ThenEachAttemptIsATransmitFailure()
-    {
-        // Arrange
-        var logger = new RecordingLogger();
-        var simulator = new SimulatedController(SimulatedNodes.SleepingSensor(21));
-        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
-        var network = controller.Network;
-        var node = controller.Nodes[21];
-        await network.InvokeAsync(() => network.OnFrameReceived(node, isWakeUpSignal: true)).WaitAsync(TestTimeouts.Default);
-        simulator.Nodes[21].MissedAcknowledgements = 3;
-
-        // Act
-        simulator.SendCommand(21, new BatteryReport { BatteryLevel = 80 }, supervisionSessionId: 5);
-
-        // Assert
-        // Unlike a command, a Supervision answer has no wake-up sequence to judge by, so only a node marked asleep is skipped.
-        await AsyncTestHelpers.WaitUntilAsync(() => logger.Entries.Any(entry => entry.Message.Contains("Supervision Report of session 5", StringComparison.Ordinal)));
-        await network.InvokeAsync(static () => { }).WaitAsync(TestTimeouts.Default);
-        Assert.Equal(ZWaveNodeStatus.Awake, node.Status);
-        var statistics = node.LinkStatistics!.Value;
-        Assert.Equal(3, statistics.TransmitFailureCount);
         Assert.Equal(0, statistics.CommandFailureCount);
-        Assert.Equal(ZWaveTransmitStatus.NoAck, statistics.LastTransmitStatus);
+        Assert.Equal(expectedFailures == 0 ? null : ZWaveTransmitStatus.NoAck, statistics.LastTransmitStatus);
     }
 
     [Fact]

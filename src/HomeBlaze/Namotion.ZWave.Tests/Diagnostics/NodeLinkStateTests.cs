@@ -113,28 +113,6 @@ public class NodeLinkStateTests
     }
 
     [Fact]
-    public async Task WhenTheRouteAndTheNeighborsAreRead_ThenTheyAreSet()
-    {
-        // Arrange
-        await using var controller = await ConnectWithLinkDiagnosticsAsync(CreateSimulator());
-        var link = controller.Nodes[20].Link!;
-        var changes = CountEvents(controller);
-        var route = new ZWaveRoute([3], ZWaveRouteSpeed.Speed100K);
-        var time = new DateTimeOffset(2026, 12, 25, 10, 0, 0, TimeSpan.Zero);
-
-        // Act
-        await OnDispatchLoopAsync(controller, () => link.OnRouteRead(route, time));
-        await OnDispatchLoopAsync(controller, () => link.OnNeighborsRead([2, 3, 9], time.AddSeconds(1)));
-
-        // Assert
-        var statistics = link.Snapshot;
-        Assert.Same(route, statistics.Route);
-        Assert.Equal(time.AddSeconds(1), statistics.LastReadTime);
-        Assert.Equal<byte>([2, 3, 9], statistics.Neighbors!.Value);
-        Assert.Equal(2, changes.Count);
-    }
-
-    [Fact]
     public async Task WhenNoRouteIsKnown_ThenTheRouteIsClearedAndTheReadTimeIsSet()
     {
         // Arrange

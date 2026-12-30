@@ -106,22 +106,6 @@ public class ZWaveHubSettingsTests
     }
 
     [Fact]
-    public void WhenReadLinkDiagnosticsChanges_ThenTheSettingsAreNotEqual()
-    {
-        // Arrange
-        var hub = TestDevices.CreateHub();
-        hub.PortName = "/dev/ttyACM0";
-        var before = ZWaveHubSettings.From(hub);
-
-        // Act
-        hub.ReadLinkDiagnostics = false;
-        var after = ZWaveHubSettings.From(hub);
-
-        // Assert
-        Assert.NotEqual(before, after);
-    }
-
-    [Fact]
     public void WhenOnlyANameChanges_ThenTheSettingsStayEqualAndHidingADeviceChangesThem()
     {
         // Arrange

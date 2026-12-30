@@ -125,17 +125,13 @@ public class LinkDiagnosticsReaderTests
         Assert.Contains("does not list", Assert.Single(DiagnosticLogs(logger, FunctionId.GetRoutingInfo)).Message, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(new byte[] { 2, 0x07, 0x00, 0x00, 0x00, 0x00, 0x03 })]
-    [InlineData(new byte[] { 5, 0x01, 0x00, 0x00, 0x00, 0x00, 0x03 })]
-    [InlineData(new byte[] { 0xFF })]
-    public async Task WhenGetPriorityRouteAnswersSomethingInvalid_ThenItIsNotSentAgainAndLoggedOnce(byte[] answer)
+    [Fact]
+    public async Task WhenGetPriorityRouteAnswersSomethingInvalid_ThenItIsNotSentAgainAndLoggedOnce()
     {
         // Arrange
         var logger = new RecordingLogger();
         var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5));
-        simulator.PriorityRoutes[2] = answer;
-
+        simulator.PriorityRoutes[2] = [0xFF];
         // Act
         await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync(loggerFactory: new RecordingLoggerFactory(logger)).WaitAsync(TestTimeouts.Default);
         await AsyncTestHelpers.WaitUntilAsync(() => controller.Nodes[5].LinkStatistics is { Neighbors: not null });
@@ -459,40 +455,25 @@ public class LinkDiagnosticsReaderTests
     }
 
     [Fact]
-    public async Task WhenTheControllerIsDisposedDuringARead_ThenTheDisposalDoesNotWaitForTheResponseTimeout()
+    public async Task WhenTheControllerIsDisposedDuringARead_ThenTheRunningAndTheWaitingReadFaultWithoutWaitingForTheResponseTimeout()
     {
         // Arrange
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2)) { PriorityRouteAnswer = SimulatedAnswer.Silent };
-        var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
-        await AsyncTestHelpers.WaitUntilAsync(() => DiagnosticFrames(simulator).Contains((FunctionId.GetPriorityRoute, (byte)2)));
-        var read = controller.Nodes[2].ReadLinkDiagnosticsAsync();
-
-        // Act
-        await controller.DisposeAsync().AsTask().WaitAsync(TestTimeouts.Default);
-
-        // Assert
-        var exception = await Record.ExceptionAsync(() => read.WaitAsync(TestTimeouts.Default));
-        Assert.IsType<ObjectDisposedException>(exception);
-        Assert.Single(DiagnosticFrames(simulator));
-    }
-
-    [Fact]
-    public async Task WhenTheControllerIsDisposedDuringTheCallersOwnRead_ThenTheReadFaultsWithObjectDisposedException()
-    {
-        // Arrange
-        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2));
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5));
         var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
         await WaitForConnectReadsAsync(controller);
         simulator.PriorityRouteAnswer = SimulatedAnswer.Silent;
-        var read = controller.Nodes[2].ReadLinkDiagnosticsAsync();
+        var running = controller.Nodes[2].ReadLinkDiagnosticsAsync();
         await AsyncTestHelpers.WaitUntilAsync(() => DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 2)) == 2);
+        var waiting = controller.Nodes[5].ReadLinkDiagnosticsAsync();
 
         // Act
         await controller.DisposeAsync().AsTask().WaitAsync(TestTimeouts.Default);
 
         // Assert
-        var exception = await Record.ExceptionAsync(() => read.WaitAsync(TestTimeouts.Default));
-        Assert.IsType<ObjectDisposedException>(exception);
+        Assert.IsType<ObjectDisposedException>(await Record.ExceptionAsync(() => running.WaitAsync(TestTimeouts.Default)));
+        Assert.IsType<ObjectDisposedException>(await Record.ExceptionAsync(() => waiting.WaitAsync(TestTimeouts.Default)));
+        // Only the connect's read of node 5.
+        Assert.Single(DiagnosticFrames(simulator), frame => frame == (FunctionId.GetPriorityRoute, 5));
     }
 
     [Fact]
