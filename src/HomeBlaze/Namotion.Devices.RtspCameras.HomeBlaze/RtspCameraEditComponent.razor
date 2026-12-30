@@ -272,41 +272,15 @@
     {
         if (Camera is { } camera && _original is { } original && IsValid)
         {
+            // Writes only what changed here, because others can change the rest while the dialog is open.
             var current = Current;
-            if (current.Name != original.Name)
-            {
-                camera.Name = current.Name;
-            }
-
-            if (current.StreamUrl != original.StreamUrl)
-            {
-                camera.StreamUrl = current.StreamUrl;
-            }
-
-            if (current.LowResolutionStreamUrl != original.LowResolutionStreamUrl)
-            {
-                camera.LowResolutionStreamUrl = current.LowResolutionStreamUrl;
-            }
-
-            if (current.Username != original.Username)
-            {
-                camera.Username = current.Username;
-            }
-
-            if (EnteredPassword is { } password)
-            {
-                camera.Password = password;
-            }
-
-            if (current.Authentication != original.Authentication)
-            {
-                camera.Authentication = current.Authentication;
-            }
-
-            if (current.ImageResolution != original.ImageResolution)
-            {
-                camera.ImageResolution = current.ImageResolution;
-            }
+            Write(current.Name, original.Name, value => camera.Name = value);
+            Write(current.StreamUrl, original.StreamUrl, value => camera.StreamUrl = value);
+            Write(current.LowResolutionStreamUrl, original.LowResolutionStreamUrl, value => camera.LowResolutionStreamUrl = value);
+            Write(current.Username, original.Username, value => camera.Username = value);
+            Write(EnteredPassword, null, value => camera.Password = value);
+            Write(current.Authentication, original.Authentication, value => camera.Authentication = value);
+            Write(current.ImageResolution, original.ImageResolution, value => camera.ImageResolution = value);
 
             _password = null;
             _original = current;
@@ -314,6 +288,14 @@
         }
 
         return Task.CompletedTask;
+
+        static void Write<T>(T value, T original, Action<T> write)
+        {
+            if (!EqualityComparer<T>.Default.Equals(value, original))
+            {
+                write(value);
+            }
+        }
     }
 
     public void Dispose() => ResetTest();
