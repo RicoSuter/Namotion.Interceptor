@@ -211,18 +211,7 @@ internal static class SubjectLifecycleAttachments
 
     internal static bool Contains(IInterceptorSubject subject, LifecycleInterceptor interceptor)
     {
-        if (TryGetState(subject) is { } state && Volatile.Read(ref state.Interceptors) is { } interceptors)
-        {
-            foreach (var attached in interceptors)
-            {
-                if (ReferenceEquals(attached, interceptor))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return TryGetState(subject) is { } state && IndexOf(Volatile.Read(ref state.Interceptors), interceptor) >= 0;
     }
 
     internal static bool IsAttached(IInterceptorSubject subject)
