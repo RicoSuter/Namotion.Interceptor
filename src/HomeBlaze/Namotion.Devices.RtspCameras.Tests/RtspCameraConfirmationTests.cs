@@ -12,6 +12,7 @@ public class RtspCameraConfirmationTests
 {
     [Theory]
     [InlineData("Move", true)]
+    [InlineData("Move to position", true)]
     [InlineData("Stop", false)]
     public void WhenOperationTurnsTheCamera_ThenItRequiresConfirmation(string title, bool expected)
     {

@@ -18,7 +18,8 @@ public interface ICameraPositionController
     /// Moves the camera to a position and returns when the camera has accepted it, which is before it gets there. The call and
     /// the ones of <see cref="ICameraMovementController"/> replace each other: the latest one counts, and any of them that
     /// still waits for the camera is dropped, also when the latest one is refused because the camera cannot do it. The movement
-    /// does not end by itself before the camera gets there, so repeat a stop that failed or was dropped.
+    /// does not end by itself before the camera gets there, so repeat a stop that failed or was dropped. As an operation, only
+    /// people can call it, like <see cref="ICameraMovementController.MoveAsync"/>.
     /// </summary>
     /// <param name="pan">The horizontal position from -1 (left end) to 1 (right end), or null to keep it.</param>
     /// <param name="tilt">The vertical position from -1 (lower end) to 1 (upper end), or null to keep it.</param>
@@ -35,7 +36,7 @@ public interface ICameraPositionController
     /// Another attempt is of no use before something changes, for example because the camera is not running or cannot move to a
     /// position. Any other exception is a failed attempt with a message for the user.
     /// </exception>
-    [Operation]
+    [Operation(RequiresConfirmation = true)]
     Task MoveToPositionAsync(
         [OperationParameter(Unit = StateUnit.Percent)] decimal? pan,
         [OperationParameter(Unit = StateUnit.Percent)] decimal? tilt,

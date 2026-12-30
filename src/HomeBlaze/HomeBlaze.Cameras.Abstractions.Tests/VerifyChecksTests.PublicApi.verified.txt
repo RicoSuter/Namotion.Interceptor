@@ -34,7 +34,7 @@ namespace HomeBlaze.Cameras.Abstractions
     [System.ComponentModel.Description("Moves a camera to a pan, tilt and zoom position.")]
     public interface ICameraPositionController
     {
-        [HomeBlaze.Abstractions.Attributes.Operation]
+        [HomeBlaze.Abstractions.Attributes.Operation(RequiresConfirmation=true)]
         System.Threading.Tasks.Task MoveToPositionAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal? pan, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal? tilt, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal? zoom, System.Threading.CancellationToken cancellationToken);
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]

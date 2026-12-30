@@ -93,9 +93,9 @@ namespace Namotion.Devices.RtspCameras
             "peated.", Icon="ControlCamera", Position=2, Title="Move")]
         [System.ComponentModel.Category("Movement")]
         public System.Threading.Tasks.Task MoveAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal pan, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal tilt, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal zoom, System.Threading.CancellationToken cancellationToken) { }
-        [HomeBlaze.Abstractions.Attributes.Operation(Description="Moves the camera to a position. Pan and tilt are from -100 to 100 %, passed as -1" +
-            " to 1, and right and up are positive. Zoom is from 0 to 100 %, passed as 0 to 1." +
-            " What is left out stays as it is, but pan and tilt are only moved together.", Icon="MyLocation", Position=4, Title="Move to position")]
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Moves the camera to a position. Pan and tilt are from -100 to 100 %, and right an" +
+            "d up are positive. Zoom is from 0 to 100 %. What is left out stays as it is, but" +
+            " pan and tilt are only moved together.", Icon="MyLocation", Position=4, Title="Move to position")]
         [System.ComponentModel.Category("Movement")]
         public System.Threading.Tasks.Task MoveToPositionAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal? pan, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal? tilt, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal? zoom, System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task<HomeBlaze.Cameras.Abstractions.Video.IVideoStream> OpenVideoStreamAsync(HomeBlaze.Cameras.Abstractions.Video.VideoStreamRequest request, System.Threading.CancellationToken cancellationToken) { }

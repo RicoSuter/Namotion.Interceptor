@@ -251,7 +251,7 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
 
     /// <inheritdoc />
     [Category("Movement")]
-    [Operation(Title = "Move to position", Description = "Moves the camera to a position. Pan and tilt are from -100 to 100 %, passed as -1 to 1, and right and up are positive. Zoom is from 0 to 100 %, passed as 0 to 1. What is left out stays as it is, but pan and tilt are only moved together.", Icon = "MyLocation", Position = 4)]
+    [Operation(Title = "Move to position", Description = "Moves the camera to a position. Pan and tilt are from -100 to 100 %, and right and up are positive. Zoom is from 0 to 100 %. What is left out stays as it is, but pan and tilt are only moved together.", Icon = "MyLocation", Position = 4)]
     public Task MoveToPositionAsync(
         [OperationParameter(Unit = StateUnit.Percent)] decimal? pan,
         [OperationParameter(Unit = StateUnit.Percent)] decimal? tilt,

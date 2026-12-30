@@ -99,7 +99,7 @@ A recorder or a camera with several lenses offers several videos. HomeBlaze move
 | `Tilt` | From -100 % at the lower end to 100 % at the upper end |
 | `Zoom` | From 0 % all the way out to 100 % all the way in |
 
-Agents and automations use -1 to 1 for pan and tilt, and 0 to 1 for zoom. `MoveToPosition` keeps what is left empty, but the camera moves pan and tilt only together, so enter both or none. `Move`, `StopMovement` and `MoveToPosition` replace each other.
+Agents and automations read these values as -1 to 1 for pan and tilt, and 0 to 1 for zoom. `MoveToPosition` keeps what is left empty, but the camera moves pan and tilt only together, so enter both or none. `Move`, `StopMovement` and `MoveToPosition` replace each other.
 
 HomeBlaze does not ask for the position all the time. It reads it:
 
@@ -195,7 +195,7 @@ The icon of the camera is red when the status is `Unavailable` or `Error`, gray 
 | `CaptureImage` | **Capture image**: Takes a new picture and shows it. It waits up to 15 seconds for the camera. Decoding the picture comes on top. HomeBlaze decodes one picture at a time, and a small device needs longer for it. |
 | `Move` | **Move**: Pans, tilts and zooms at the given speeds for 2 seconds, or until it is called again or stopped. The dialog takes each speed as -100 to 100 %. Positive is right, up and in. Disabled without `OnvifPort`. Only for people: agents and automations cannot use it. |
 | `StopMovement` | **Stop**: Stops the movement. Disabled without `OnvifPort`. |
-| `MoveToPosition` | **Move to position**: Moves the camera to a [position](#position) and returns before it gets there. Disabled without `OnvifPort`. |
+| `MoveToPosition` | **Move to position**: Moves the camera to a [position](#position) and returns before it gets there. Disabled without `OnvifPort`. Only for people: agents and automations cannot use it. |
 
 ## Widgets
 
