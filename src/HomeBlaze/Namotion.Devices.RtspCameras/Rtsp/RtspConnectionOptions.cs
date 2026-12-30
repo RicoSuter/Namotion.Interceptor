@@ -1,0 +1,15 @@
+namespace Namotion.Devices.RtspCameras.Rtsp;
+
+/// <summary>Where a stream is and how to log in. The text form contains only the host and the port.</summary>
+internal sealed record RtspConnectionOptions(Uri Url, string? Username, string? Password, RtspAuthentication Authentication)
+{
+    private const int DefaultPort = 554;
+
+    public int Port => Url.Port > 0 ? Url.Port : DefaultPort;
+
+    public override string ToString() => $"{Url.Host}:{Port}";
+
+    /// <summary>A failure with a message for the user: the camera, followed by the problem as the rest of the sentence.</summary>
+    public CameraException CreateException(string problem, Exception? innerException = null) =>
+        new($"The camera at {this} {problem}", innerException);
+}
