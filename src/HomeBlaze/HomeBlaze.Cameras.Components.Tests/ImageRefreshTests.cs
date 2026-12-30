@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Common;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.RtspCameras;
@@ -298,7 +299,7 @@ public class ImageRefreshTests
         var errorBefore = ImageRefresh.GetError(camera);
 
         // Act
-        camera.LatestImage = TestImageProvider.CreateImage();
+        camera.LatestImage = CreateImage(TimeSpan.Zero);
 
         // Assert
         Assert.NotNull(errorBefore);
@@ -308,6 +309,60 @@ public class ImageRefreshTests
         // Act & Assert
         camera.LatestImage = null;
         Assert.Null(ImageRefresh.GetError(camera));
+    }
+
+    [Fact]
+    public async Task WhenStatusChangesAfterAFailure_ThenTheWaitIsOverForAllViewers()
+    {
+        // Arrange
+        var camera = CreateFailingCamera();
+        await GetAsync(camera);
+        var errorBefore = ImageRefresh.GetError(camera);
+
+        // Act
+        camera.Status = ServiceStatus.Running;
+
+        // Assert
+        Assert.NotNull(errorBefore);
+        Assert.Null(ImageRefresh.GetError(camera));
+        Assert.Equal(TimeSpan.Zero, _refresh.GetTimeUntilDue(camera, Interval));
+        Assert.Equal(TimeSpan.Zero, new ImageRefresh(_time).GetTimeUntilDue(camera, Interval));
+    }
+
+    [Fact]
+    public async Task WhenRequestFailsAgainAfterAStatusChange_ThenTheNextRequestWaitsAgain()
+    {
+        // Arrange
+        var camera = CreateFailingCamera();
+        await GetAsync(camera);
+        camera.Status = ServiceStatus.Running;
+
+        // Act
+        await GetAsync(camera);
+        await GetAsync(camera);
+
+        // Assert
+        Assert.Equal(2, camera.CaptureCount);
+        Assert.NotNull(ImageRefresh.GetError(camera));
+        Assert.Equal(TimeSpan.FromSeconds(60), _refresh.GetTimeUntilDue(camera, Interval));
+    }
+
+    [Fact]
+    public async Task WhenStatusStaysAfterAFailure_ThenTheWaitGoesOn()
+    {
+        // Arrange
+        var camera = CreateFailingCamera();
+        await GetAsync(camera);
+        _time.Advance(TimeSpan.FromSeconds(59));
+
+        // Act
+        camera.Status = ServiceStatus.Unavailable;
+        await GetAsync(camera);
+
+        // Assert
+        Assert.Equal(1, camera.CaptureCount);
+        Assert.NotNull(ImageRefresh.GetError(camera));
+        Assert.Equal(TimeSpan.FromSeconds(1), _refresh.GetTimeUntilDue(camera, Interval));
     }
 
     [Fact]
@@ -375,6 +430,18 @@ public class ImageRefreshTests
 
     private Task<Image?> GetAsync(IImageProvider source) =>
         _refresh.GetAsync(source, Interval, CancellationToken.None);
+
+    // Fails as a camera does: its status changes before the request ends.
+    private static TestCamera CreateFailingCamera()
+    {
+        var camera = new TestCamera { Status = ServiceStatus.Running };
+        camera.Capture = () =>
+        {
+            camera.Status = ServiceStatus.Unavailable;
+            throw new CameraException("The camera refused the login.");
+        };
+        return camera;
+    }
 
     private Image CreateImage(TimeSpan age) => TestImageProvider.CreateImage(_time.GetUtcNow() - age);
 }

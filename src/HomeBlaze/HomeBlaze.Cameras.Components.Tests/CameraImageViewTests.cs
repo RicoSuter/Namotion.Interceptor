@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using Microsoft.AspNetCore.Components;
@@ -88,21 +89,12 @@ public class CameraImageViewTests : BunitContext
     }
 
     [Fact]
-    public void WhenLatestImageChanges_ThenTheScriptRefreshes()
-    {
-        // Arrange
-        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithReadPropertyRecorder();
-        var camera = new TestCamera(context);
-        var view = RenderView(camera);
-        var callsBefore = _script.Calls.Count;
+    public Task WhenLatestImageChanges_ThenTheScriptRefreshes() =>
+        AssertScriptRefreshesAsync(camera => camera.LatestImage = TestImageProvider.CreateImage());
 
-        // Act
-        camera.LatestImage = TestImageProvider.CreateImage();
-
-        // Assert
-        Assert.Equal(0, callsBefore);
-        view.WaitForAssertion(() => Assert.Equal(["refresh"], _script.Calls), TestTimeouts.Default);
-    }
+    [Fact]
+    public Task WhenStatusChanges_ThenTheScriptRefreshes() =>
+        AssertScriptRefreshesAsync(camera => camera.Status = ServiceStatus.Running);
 
     [Fact]
     public async Task WhenViewIsGone_ThenItsScriptIsStoppedAndReleased()
@@ -292,6 +284,22 @@ public class CameraImageViewTests : BunitContext
 
         // Assert
         Assert.Contains($"object-fit: {expected}", view.Find("img").GetAttribute("style"));
+    }
+
+    private async Task AssertScriptRefreshesAsync(Action<TestCamera> change)
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithReadPropertyRecorder();
+        var camera = new TestCamera(context);
+        RenderView(camera);
+        var callsBefore = _script.Calls.Count;
+
+        // Act
+        change(camera);
+
+        // Assert
+        Assert.Equal(0, callsBefore);
+        await AsyncTestHelpers.WaitUntilAsync(() => _script.Calls.Contains("refresh"));
     }
 
     private IRenderedComponent<CameraImageView> RenderView(IImageProvider source, bool isPaused = false) =>

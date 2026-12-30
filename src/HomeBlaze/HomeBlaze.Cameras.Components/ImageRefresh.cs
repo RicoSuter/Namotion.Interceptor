@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Cameras.Abstractions;
 
@@ -25,8 +26,8 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
     private bool _isRequesting;
 
     /// <summary>
-    /// Gets why the last request of any viewer of the source failed, or null when it did not fail or the camera has got a
-    /// newer image since.
+    /// Gets why the last request of any viewer of the source failed, or null when it did not fail or the source has got a
+    /// newer image or another status since.
     /// </summary>
     public static string? GetError(IImageProvider source) => GetFailure(source)?.Error;
 
@@ -36,7 +37,7 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
     /// <summary>
     /// Gets how long <see cref="GetAsync"/> asks for no new image: while the current one is younger than the interval, for
     /// the interval after a request of this viewer, and after a failed request of any viewer for 60 seconds or the interval,
-    /// whichever is longer.
+    /// whichever is longer. A newer image or another status of the source ends the wait after a failure.
     /// </summary>
     public TimeSpan GetTimeUntilDue(IImageProvider source, TimeSpan interval)
     {
@@ -82,7 +83,9 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
             return null;
         }
 
-        if (source is ICameraState { LatestImage: { } latest } && !failure.IsImageBefore(latest))
+        // Another status means that somebody corrected or restarted the source.
+        if (failure.Status != GetStatus(source) ||
+            (source is ICameraState { LatestImage: { } latest } && !failure.IsImageBefore(latest)))
         {
             Failures.Remove(source);
             return null;
@@ -90,6 +93,8 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
 
         return failure;
     }
+
+    private static ServiceStatus? GetStatus(IImageProvider source) => (source as IMonitoredService)?.Status;
 
     // A time in the future comes from a wrong clock and says nothing about the age, so such an image is not fresh.
     private TimeSpan GetRemainingFreshness(IImageProvider source, TimeSpan interval)
@@ -105,6 +110,7 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
         {
             var image = await source.GetImageAsync(FullSize, cancellationToken);
             Failures.Remove(source);
+            _lastRequest = timeProvider.GetTimestamp();
 
             // Not kept beside a latest image, so that nothing is shown after the camera dropped that one.
             _ownImage = source is ICameraState { LatestImage: not null } ? null : image ?? _ownImage;
@@ -112,16 +118,21 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
         catch (Exception exception)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            Failures.AddOrUpdate(source, new Failure(exception.Message, timeProvider.GetTimestamp(), (source as ICameraState)?.LatestImage));
+
+            // The status after the failure, because the failure itself can change it.
+            Failures.AddOrUpdate(source, new Failure(
+                exception.Message, timeProvider.GetTimestamp(), GetStatus(source), (source as ICameraState)?.LatestImage));
+
+            // Only the failure decides about the next request, so that one can start at once when the wait ends early.
+            _lastRequest = null;
         }
         finally
         {
             _isRequesting = false;
-            _lastRequest = timeProvider.GetTimestamp();
         }
     }
 
-    private sealed class Failure(string error, long timestamp, Image? imageBefore)
+    private sealed class Failure(string error, long timestamp, ServiceStatus? status, Image? imageBefore)
     {
         // Weak, so that the failure does not keep the bytes of an image that the camera replaced.
         private readonly WeakReference<Image?> _imageBefore = new(imageBefore);
@@ -129,6 +140,9 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
         public string Error { get; } = error;
 
         public long Timestamp { get; } = timestamp;
+
+        /// <summary>The status of the source right after the failure, or null when it has none.</summary>
+        public ServiceStatus? Status { get; } = status;
 
         /// <summary>Whether the image was already the latest one of the camera when the request failed.</summary>
         public bool IsImageBefore(Image image) => _imageBefore.TryGetTarget(out var before) && ReferenceEquals(before, image);

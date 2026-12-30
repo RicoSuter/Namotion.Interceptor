@@ -11,8 +11,10 @@
 
 @{
     // Read here so that the view renders when the image of the camera changes, for example because another viewer got a
-    // new one or the camera got another address. The script asks for it after each render.
+    // new one or the camera got another address, and when its status changes, which ends the wait after a failure. The
+    // script asks for the image after each render.
     _ = (Source as ICameraState)?.LatestImage;
+    _ = (Source as IMonitoredService)?.Status;
     var title = (Source as IInterceptorSubject)?.GetTitle() ?? "the camera";
 }
 

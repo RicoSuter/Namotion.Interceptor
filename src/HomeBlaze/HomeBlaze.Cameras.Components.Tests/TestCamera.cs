@@ -7,9 +7,13 @@ namespace HomeBlaze.Cameras.Components.Tests;
 
 /// <summary>A camera whose captures the test gives.</summary>
 [InterceptorSubject]
-public partial class TestCamera : ICamera, ITitleProvider
+public partial class TestCamera : ICamera, IMonitoredService, ITitleProvider
 {
     public partial Image? LatestImage { get; set; }
+
+    public partial ServiceStatus Status { get; set; }
+
+    public partial string? StatusMessage { get; set; }
 
     public string? Title { get; init; } = "Driveway";
 
