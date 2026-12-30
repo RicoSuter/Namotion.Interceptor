@@ -341,6 +341,7 @@ namespace HomeBlaze.Abstractions.Common
         public System.DateTimeOffset? CapturedAt { get; init; }
         public required string ContentType { get; init; }
         public required System.ReadOnlyMemory<byte> Data { get; init; }
+        public override string ToString() { }
     }
     public sealed class ImageRequest : System.IEquatable<HomeBlaze.Abstractions.Common.ImageRequest>
     {

@@ -10,7 +10,7 @@ public class ImageTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public void WhenMaximumWidthIsZero_ThenThrows(int size)
+    public void WhenMaximumWidthIsBelowOne_ThenThrows(int size)
     {
         // Act & Assert
         Assert.Throws<ArgumentOutOfRangeException>(() => new ImageRequest { MaximumWidth = size });
@@ -19,7 +19,7 @@ public class ImageTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public void WhenMaximumHeightIsZero_ThenThrows(int size)
+    public void WhenMaximumHeightIsBelowOne_ThenThrows(int size)
     {
         // Act & Assert
         Assert.Throws<ArgumentOutOfRangeException>(() => new ImageRequest { MaximumHeight = size });
@@ -52,7 +52,6 @@ public class ImageTests
 
         // Assert
         Assert.Equal("""{"contentType":"image/jpeg","size":3,"capturedAt":"2026-01-02T03:04:05+00:00"}""", json);
-        Assert.DoesNotContain(Convert.ToBase64String(Data), json);
     }
 
     [Fact]
@@ -66,6 +65,19 @@ public class ImageTests
 
         // Assert
         Assert.Equal("""{"contentType":"image/jpeg","size":3}""", json);
+    }
+
+    [Fact]
+    public void WhenImageIsFormattedAsText_ThenTypeAndSizeAreShown()
+    {
+        // Arrange
+        var image = new Image { Data = Data, ContentType = "image/jpeg" };
+
+        // Act
+        var text = image.ToString();
+
+        // Assert
+        Assert.Equal("image/jpeg, 3 bytes", text);
     }
 
     [Fact]

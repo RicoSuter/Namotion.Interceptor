@@ -23,15 +23,17 @@ public class MethodResultDialogTests : IAsyncLifetime
 
     public async Task DisposeAsync() => await _context.DisposeAsync();
 
-    [Fact]
-    public async Task WhenResultIsImage_ThenPictureIsShown()
+    [Theory]
+    [InlineData("image/jpeg")]
+    [InlineData("IMAGE/JPEG")]
+    public async Task WhenResultIsImage_ThenPictureIsShown(string contentType)
     {
         // Act
-        var dialog = await ShowAsync(new Image { Data = new byte[] { 1, 2, 3 }, ContentType = "image/jpeg" });
+        var dialog = await ShowAsync(new Image { Data = new byte[] { 1, 2, 3 }, ContentType = contentType });
 
         // Assert
         var picture = dialog.Find("img");
-        Assert.Equal("data:image/jpeg;base64,AQID", picture.GetAttribute("src"));
+        Assert.Equal($"data:{contentType};base64,AQID", picture.GetAttribute("src"));
         Assert.Equal("Capture", picture.GetAttribute("alt"));
         Assert.DoesNotContain("monospace", dialog.Markup);
     }
@@ -46,6 +48,17 @@ public class MethodResultDialogTests : IAsyncLifetime
         Assert.Empty(dialog.FindAll("img"));
         Assert.Contains("application/pdf", dialog.Markup);
         Assert.Contains("\"size\": 3", dialog.Find(".mud-paper .mud-typography").TextContent);
+    }
+
+    [Fact]
+    public async Task WhenImageHasNoData_ThenTypeAndSizeAreShown()
+    {
+        // Act
+        var dialog = await ShowAsync(new Image { Data = ReadOnlyMemory<byte>.Empty, ContentType = "image/jpeg" });
+
+        // Assert
+        Assert.Empty(dialog.FindAll("img"));
+        Assert.Contains("\"size\": 0", dialog.Find(".mud-paper .mud-typography").TextContent);
     }
 
     private async Task<IRenderedComponent<MudDialogProvider>> ShowAsync(object result)

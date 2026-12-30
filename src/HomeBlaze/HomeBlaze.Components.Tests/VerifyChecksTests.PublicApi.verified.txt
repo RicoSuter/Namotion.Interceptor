@@ -1760,6 +1760,7 @@ namespace HomeBlaze.Components.Dialogs
         [Microsoft.AspNetCore.Components.Parameter]
         public object? Result { get; set; }
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+        protected override void OnParametersSet() { }
         public static System.Threading.Tasks.Task ShowAsync(MudBlazor.IDialogService dialogService, string operationTitle, object? result) { }
     }
     public static class OperationInputLayout

@@ -12,9 +12,9 @@
             <MudText Typo="Typo.subtitle2" Class="mb-2">Result:</MudText>
         }
 
-        @if (Result is Image image && image.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        @if (_pictureUrl != null)
         {
-            <img src="data:@image.ContentType;base64,@Convert.ToBase64String(image.Data.Span)" alt="@OperationTitle" style="max-width: 100%;" />
+            <img src="@_pictureUrl" alt="@OperationTitle" style="max-width: 100%;" />
         }
         else if (Result != null)
         {
@@ -36,6 +36,15 @@
     [Parameter] public string? OperationTitle { get; set; }
 
     [Parameter] public object? Result { get; set; }
+
+    private string? _pictureUrl;
+
+    protected override void OnParametersSet()
+    {
+        _pictureUrl = Result is Image { Data.IsEmpty: false } image && image.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+            ? $"data:{image.ContentType};base64,{Convert.ToBase64String(image.Data.Span)}"
+            : null;
+    }
 
     private string FormatResult(object? result)
     {

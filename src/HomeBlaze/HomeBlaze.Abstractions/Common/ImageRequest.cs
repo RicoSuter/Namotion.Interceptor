@@ -11,15 +11,9 @@ public sealed record ImageRequest
     public int? MaximumWidth
     {
         get;
-        init
-        {
-            if (value is { } width)
-            {
-                ArgumentOutOfRangeException.ThrowIfLessThan(width, 1, nameof(MaximumWidth));
-            }
-
-            field = value;
-        }
+        init => field = value is < 1
+            ? throw new ArgumentOutOfRangeException(nameof(MaximumWidth), value, "The maximum width must be at least 1.")
+            : value;
     }
 
     /// <summary>
@@ -28,14 +22,8 @@ public sealed record ImageRequest
     public int? MaximumHeight
     {
         get;
-        init
-        {
-            if (value is { } height)
-            {
-                ArgumentOutOfRangeException.ThrowIfLessThan(height, 1, nameof(MaximumHeight));
-            }
-
-            field = value;
-        }
+        init => field = value is < 1
+            ? throw new ArgumentOutOfRangeException(nameof(MaximumHeight), value, "The maximum height must be at least 1.")
+            : value;
     }
 }

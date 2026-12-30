@@ -9,13 +9,14 @@ namespace HomeBlaze.Cameras.Abstractions;
 /// Combined interface for cameras.
 /// Composes ICameraState (readable), ICameraController (commandable) and IImageProvider.
 /// </summary>
+/// <remarks>
+/// <see cref="IImageProvider.GetImageAsync"/> captures with <see cref="ICameraController.CaptureImageAsync"/> and does not
+/// apply the requested size, unless a camera implements it itself.
+/// </remarks>
 [SubjectAbstraction]
 [Description("Combined camera with state and capture operations.")]
 public interface ICamera : ICameraState, ICameraController, IImageProvider
 {
-    /// <summary>
-    /// Captures an image. The requested size is not applied.
-    /// </summary>
     Task<Image?> IImageProvider.GetImageAsync(ImageRequest request, CancellationToken cancellationToken) =>
         CaptureImageAsync(cancellationToken);
 }
