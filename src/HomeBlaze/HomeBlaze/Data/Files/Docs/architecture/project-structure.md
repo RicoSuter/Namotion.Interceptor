@@ -176,6 +176,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 
 **Contents**:
 - `ICamera` and the other `ICamera*` interfaces - A camera, its state and its commands
+- `ICameraViewer` - Shows a camera or any other image source in full screen
 - `FragmentedMp4` - Packs H.264 video for a browser
 
 **Dependencies**: `HomeBlaze.Abstractions`
@@ -298,6 +299,8 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 
 **Features**:
 - **Camera Tile**: `CameraTile`, a widget with the picture of a camera or any other image source
+- **Camera Widget**: One widget for any `ICamera`
+- **Full Screen View**: Implements `ICameraViewer`
 
 **Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Services`, `HomeBlaze.Cameras.Abstractions`, `HomeBlaze.Components`, `HomeBlaze.Components.Abstractions`, `MudBlazor`
 
@@ -316,6 +319,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 - **Navigation Menu**: Sidebar from subject tree
 - **Layout**: Standard application layout
 - **Browser Preferences**: Settings a browser remembers across reloads (navigation drawer, property row layout, display time zone), one `homeblaze.<key>` cookie each, read during the prerender so the first paint is already right (`BrowserPreferences`)
+- **Camera Viewer**: `AddHomeBlazeHost` adds the `ICameraViewer` of `HomeBlaze.Cameras.Components`
 
 **Dependencies**: `HomeBlaze.Host.Services`, `HomeBlaze.Storage.Components`, `MudBlazor`
 

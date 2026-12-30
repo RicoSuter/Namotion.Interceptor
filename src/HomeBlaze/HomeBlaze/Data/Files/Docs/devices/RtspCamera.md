@@ -92,6 +92,7 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 
 | Operation | Description |
 |---|---|
+| `View` | Shows the camera in full screen, with a new picture every 15 seconds. Only for people: agents and automations cannot use it. |
 | `CaptureImage` | **Capture image**: Takes a new picture and shows it. It waits up to 15 seconds for the camera. Decoding the picture comes on top. HomeBlaze decodes one picture at a time, and a small device needs longer for it. |
 
 ## Interfaces

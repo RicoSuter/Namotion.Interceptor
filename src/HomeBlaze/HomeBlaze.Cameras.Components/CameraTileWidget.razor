@@ -1,9 +1,6 @@
-@using System.Globalization
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(CameraTile))]
 @implements ISubjectComponent
 @inject SubjectPathResolver PathResolver
-@inject ITimeZoneDisplay TimeZone
-@inject TimeProvider TimeProvider
 
 @if (Subject is CameraTile tile)
 {
@@ -18,20 +15,11 @@
         var path = tile.Path;
         var source = string.IsNullOrEmpty(path) ? null : ValueReader.ResolveSubject(PathResolver, tile, path) as IImageProvider;
         var label = !string.IsNullOrEmpty(tile.Label) ? tile.Label : GetTitle(source) ?? path;
-
-        <div class="camera-tile place-filler" data-testid="camera-tile">
-            @if (source is null)
-            {
-                <MudIcon Icon="@Icons.Material.Filled.VideocamOff" Class="camera-tile-missing" />
-                @RenderCaption(label, new CameraImageStatus(null, string.IsNullOrEmpty(path) ? "No camera is selected." : $"No camera at the path: {path}"))
-            }
-            else
-            {
-                <CameraImageView @key="source" Source="@source" Interval="@interval" Fit="@tile.Fit" Context="status">
-                    @RenderCaption(label, status)
-                </CameraImageView>
-            }
-        </div>
+        <CameraTileView Source="@source"
+                        MissingMessage="@(string.IsNullOrEmpty(path) ? "No camera is selected." : $"No camera at the path: {path}")"
+                        Label="@label"
+                        Interval="@interval"
+                        Fit="@tile.Fit" />
     }
 }
 
@@ -39,43 +27,6 @@
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
-    private RenderFragment RenderCaption(string? label, CameraImageStatus status) =>
-        @<div class="camera-tile-caption">
-            @{
-                var (time, isToday) = FormatTime(status.CapturedAt);
-            }
-            <span class="camera-tile-label" title="@label" data-testid="camera-tile-label">@label</span>
-            @if (status.Error is not null)
-            {
-                var error = time is null ? status.Error : $"{status.Error} Time of the picture: {time}";
-                <span class="camera-tile-warning" role="img" aria-label="@error" title="@error" data-testid="camera-tile-warning">
-                    <MudIcon Icon="@Icons.Material.Filled.Warning" />
-                </span>
-            }
-            @if (time is not null)
-            {
-                <span class="@(isToday ? "camera-tile-time" : "camera-tile-time camera-tile-date")" data-testid="camera-tile-time">@time</span>
-            }
-        </div>;
-
     private static string? GetTitle(IImageProvider? source) =>
         source is ITitleProvider { Title: { Length: > 0 } title } ? title : null;
-
-    // The time of day for a picture of today, otherwise with the date, so that an old picture does not look like a new one.
-    private (string? Time, bool IsToday) FormatTime(DateTimeOffset? value)
-    {
-        if (value is not { } time)
-        {
-            return (null, false);
-        }
-
-        if (!TimeZone.IsResolved)
-        {
-            return (TimeZone.Placeholder, true);
-        }
-
-        var zoned = TimeZone.ToZoned(time);
-        var isToday = zoned.Date == TimeZone.ToZoned(TimeProvider.GetUtcNow()).Date;
-        return (zoned.ToString(isToday ? "HH:mm" : "g", CultureInfo.CurrentCulture), isToday);
-    }
 }

@@ -1,11 +1,17 @@
 using Bunit;
 using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Cameras.Abstractions;
+using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using MudBlazor.Services;
 using Namotion.Devices.RtspCameras;
+using Namotion.Devices.RtspCameras.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking;
@@ -18,6 +24,7 @@ public class CameraTileWidgetTests : BunitContext
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 1, 1, 14, 32, 0, TimeSpan.Zero));
     private readonly TimeZoneDisplayService _timeZone = new();
+    private readonly TestCameraViewer _viewer = new();
     private readonly TestHome _home;
 
     public CameraTileWidgetTests()
@@ -31,6 +38,7 @@ public class CameraTileWidgetTests : BunitContext
         Services.AddMudLocalization();
         Services.AddSingleton<TimeProvider>(_time);
         Services.AddSingleton<ITimeZoneDisplay>(_timeZone);
+        Services.AddSingleton<ICameraViewer>(_viewer);
         Services.AddSingleton(new SubjectPathResolver(context, () => _home));
     }
 
@@ -170,8 +178,104 @@ public class CameraTileWidgetTests : BunitContext
         Assert.Null(await widget.InvokeAsync(() => view.RefreshAsync(0)));
     }
 
-    private IRenderedComponent<CameraTileWidget> RenderTile(CameraTile tile) =>
-        Render<CameraTileWidget>(parameters => parameters.Add(component => component.Subject, tile));
+    [Fact]
+    public async Task WhenTileIsClicked_ThenItsSourceShowsOnceInFullScreenAndTheTilePausesUntilThatCloses()
+    {
+        // Arrange
+        var widget = RenderTile(new CameraTile { Path = "/Doorbell" });
+        var button = widget.Find("[data-testid=camera-tile-button]");
+
+        // Act
+        var firstClick = button.ClickAsync(new MouseEventArgs());
+        var secondClick = button.ClickAsync(new MouseEventArgs());
+
+        // Assert
+        Assert.Same(_home.Doorbell, Assert.Single(_viewer.Sources));
+        Assert.True(widget.FindComponent<CameraImageView>().Instance.IsPaused);
+
+        // Act
+        _viewer.Close();
+        await Task.WhenAll(firstClick, secondClick);
+
+        // Assert
+        Assert.False(widget.FindComponent<CameraImageView>().Instance.IsPaused);
+    }
+
+    [Fact]
+    public async Task WhenRequestFails_ThenTheButtonNamesTheSourceAndItsTooltipTheError()
+    {
+        // Arrange
+        _home.Doorbell!.Answer = _ => throw new CameraException("The camera did not answer.");
+        var widget = RenderTile(new CameraTile { Path = "/Doorbell" });
+
+        // Act
+        await RefreshAsync(widget);
+
+        // Assert
+        var button = widget.Find("[data-testid=camera-tile-button]");
+        Assert.Equal("Show Doorbell in full screen", button.GetAttribute("aria-label"));
+        Assert.Equal("The camera did not answer.", button.GetAttribute("title"));
+    }
+
+    [Theory]
+    [InlineData("/Camera", true)]
+    [InlineData("/Missing", false)]
+    public void WhenPageIsEditedOrThereIsNoSource_ThenTheTileIsNoButton(string path, bool isEditing)
+    {
+        // Act
+        var widget = RenderTile(new CameraTile { Path = path }, isEditing);
+
+        // Assert
+        Assert.Empty(widget.FindAll("button"));
+    }
+
+    [Fact]
+    public async Task WhenCameraItselfIsShown_ThenItLooksLikeATileWithAnIntervalOf15Seconds()
+    {
+        // Arrange
+        var camera = new RtspCamera(NullLogger<RtspCamera>.Instance) { Name = "Garden" };
+
+        // Act
+        var widget = Render<CameraWidget>(parameters => parameters.Add(component => component.Subject, camera));
+        var click = widget.Find("[data-testid=camera-tile-button]").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        Assert.Equal("Garden", widget.Find("[data-testid=camera-tile-label]").TextContent);
+        Assert.Equal(TimeSpan.FromSeconds(15), widget.FindComponent<CameraImageView>().Instance.Interval);
+        Assert.Same(camera, Assert.Single(_viewer.Sources));
+        _viewer.Close();
+        await click;
+    }
+
+    [Fact]
+    public void WhenSubjectIsACameraOfAnyLibrary_ThenItsWidgetShowsItWithItsTitle()
+    {
+        // Arrange
+        var registry = new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(CameraWidget).Assembly));
+
+        // Act
+        var registration = registry.GetComponent(typeof(TestCamera), SubjectComponentType.Widget);
+        var widget = Render<CameraWidget>(parameters => parameters.Add(component => component.Subject, new TestCamera()));
+
+        // Assert
+        Assert.Equal(typeof(CameraWidget), registration?.ComponentType);
+        Assert.Equal("Driveway", widget.Find("[data-testid=camera-tile-label]").TextContent);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void WhenCameraHasNoTitle_ThenItsWidgetShowsTheNameOfItsType(string? title)
+    {
+        // Act
+        var widget = Render<CameraWidget>(parameters => parameters.Add(component => component.Subject, new TestCamera { Title = title }));
+
+        // Assert
+        Assert.Equal("TestCamera", widget.Find("[data-testid=camera-tile-label]").TextContent);
+    }
+
+    private IRenderedComponent<CameraTileWidget> RenderTile(CameraTile tile, bool isEditing = false) => Render<CameraTileWidget>(
+        parameters => parameters.Add(component => component.Subject, tile).AddCascadingValue("IsEditing", isEditing));
 
     // As the script does: the second call says that the browser shows the picture of the first one.
     private static Task RefreshAsync(IRenderedComponent<CameraTileWidget> widget) => widget.InvokeAsync(async () =>

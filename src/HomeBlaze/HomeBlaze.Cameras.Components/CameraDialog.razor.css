@@ -1,0 +1,55 @@
+.camera-dialog {
+    position: relative;
+    height: 100%;
+}
+
+/* The header stands above the picture instead of over it, so that it covers neither the picture nor the time that many
+   cameras write into its corner. The padding keeps both off the notch and the rounded corners of a phone. */
+.camera-dialog ::deep .camera-image {
+    display: flex;
+    flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.camera-dialog ::deep .camera-image > img {
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+.camera-dialog-header {
+    order: -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+    padding-left: 16px;
+    line-height: 1.25;
+}
+
+.camera-dialog-title {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+}
+
+/* A line of its own below the title, where an error of any length can be read without a tooltip. */
+.camera-dialog-warning {
+    order: 1;
+    flex: 1 0 100%;
+    padding: 0 16px 8px 0;
+    overflow-wrap: anywhere;
+}
+
+/* The color is explained in CameraTileView.razor.css. */
+.camera-dialog-warning ::deep .mud-icon-root {
+    vertical-align: middle;
+    color: #ffa800;
+}
+
+.camera-dialog-header ::deep .camera-dialog-close:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -4px;
+}

@@ -1,0 +1,17 @@
+using HomeBlaze.Abstractions.Common;
+
+namespace HomeBlaze.Cameras.Abstractions;
+
+/// <summary>
+/// Shows an image source in full screen to the person who asks for it. The user interface implements it.
+/// </summary>
+public interface ICameraViewer
+{
+    /// <summary>
+    /// Shows the source and refreshes its image until the person closes the view.
+    /// </summary>
+    /// <param name="source">A camera or any other image source.</param>
+    /// <param name="cancellationToken">Closes the view when it is canceled.</param>
+    /// <returns>A task that completes when the view is closed.</returns>
+    Task ShowAsync(IImageProvider source, CancellationToken cancellationToken);
+}

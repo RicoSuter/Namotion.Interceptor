@@ -19,6 +19,20 @@
     opacity: 0.6;
 }
 
+/* Over the content of the tile instead of around it, because a button must not contain its elements. */
+.camera-tile-button {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.camera-tile-button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -4px;
+}
+
 /* The text keeps its size in a large place, unlike that of other tiles, so that it covers little of the picture. The
    gradient keeps it readable on a bright one. */
 .camera-tile-caption {
@@ -46,9 +60,10 @@
     font-weight: 700;
 }
 
+/* The warning color of the dark theme, because the one of the light theme is too dark on black. */
 .camera-tile-warning {
     display: flex;
-    color: var(--mud-palette-warning);
+    color: #ffa800;
 }
 
 .camera-tile-warning ::deep .mud-icon-root {

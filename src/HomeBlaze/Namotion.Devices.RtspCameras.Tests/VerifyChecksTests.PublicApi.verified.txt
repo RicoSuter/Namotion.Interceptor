@@ -58,6 +58,8 @@ namespace Namotion.Devices.RtspCameras
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         public System.Threading.Tasks.Task StartAsync(System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task StopAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Icon="Fullscreen", RequiresUserInterface=true, Title="View")]
+        public System.Threading.Tasks.Task ViewAsync([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Cameras.Abstractions.ICameraViewer viewer, System.Threading.CancellationToken cancellationToken) { }
         public static System.Threading.Tasks.Task<HomeBlaze.Abstractions.Common.Image> CaptureOnceAsync(string streamUrl, string? username, string? password, Namotion.Devices.RtspCameras.RtspAuthentication authentication, System.Threading.CancellationToken cancellationToken) { }
     }
     public static class RtspCameraServiceCollectionExtensions
