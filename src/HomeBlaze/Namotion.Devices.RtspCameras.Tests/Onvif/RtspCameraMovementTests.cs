@@ -858,9 +858,10 @@ public class RtspCameraMovementTests
         string token, CameraMovementCapabilities? movement, string stream = "stream1", string? videoSource = "lens1") =>
         new(token, "H264", 1280, 720, $"rtsp://{TestOnvifServer.AnnouncedHost}/{stream}", movement, videoSource);
 
+    /// <summary>Without a clock, its time stands still. Otherwise it asks for its position after the test, when a server of another test can have its port.</summary>
     private static RtspCamera CreateCamera(int? onvifPort, TimeProvider? timeProvider = null) => new(NullLogger<RtspCamera>.Instance)
     {
-        TimeProvider = timeProvider ?? TimeProvider.System,
+        TimeProvider = timeProvider ?? new FakeTimeProvider(DateTimeOffset.UtcNow),
         StreamUrl = "rtsp://127.0.0.1:554/stream1",
         Username = Username,
         Password = Password,
