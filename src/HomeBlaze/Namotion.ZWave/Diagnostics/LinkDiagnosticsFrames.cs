@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Namotion.ZWave.SerialApi;
 
 namespace Namotion.ZWave.Diagnostics;
@@ -89,16 +90,19 @@ internal static class LinkDiagnosticsFrames
 
     private static ImmutableArray<byte> ReadRepeaters(byte[] payload)
     {
-        var repeaters = ImmutableArray.CreateBuilder<byte>(4);
-        for (var index = 2; index < 6; index++)
+        var bytes = payload.AsSpan(2, 4);
+        var count = bytes.Length - bytes.Count((byte)0);
+        var repeaters = count == 0 ? [] : new byte[count];
+        var next = 0;
+        foreach (var value in bytes)
         {
-            if (payload[index] != 0)
+            if (value != 0)
             {
-                repeaters.Add(payload[index]);
+                repeaters[next++] = value;
             }
         }
 
-        return repeaters.DrainToImmutable();
+        return ImmutableCollectionsMarshal.AsImmutableArray(repeaters);
     }
 
     /// <summary>Gets the GetRoutingInfo request of a node: the neighbors with every node type and without removing bad links.</summary>

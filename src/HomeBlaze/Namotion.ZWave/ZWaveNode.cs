@@ -24,11 +24,13 @@ public sealed class ZWaveNode
         var state = new NodeState(protocolInfo, protocolInfo, status, [new ZWaveEndpoint(this, 0)], InterviewStage: stage);
         _state = state with { InterviewOutcome = InterviewOutcomes.Compute(state) };
         Warnings = new WarningLimiter(network.Options.TimeProvider, WarningLimiter.OneMinute);
-        SendQueue = new NodeSendQueue(network, this);
         if (network.Options.ReadLinkDiagnostics && id != network.OwnNodeId)
         {
             Link = new NodeLinkState(network, this);
         }
+
+        // After the link statistics, which the queue reads once.
+        SendQueue = new NodeSendQueue(network, this);
     }
 
     /// <summary>The node ID, 1 to 232.</summary>
