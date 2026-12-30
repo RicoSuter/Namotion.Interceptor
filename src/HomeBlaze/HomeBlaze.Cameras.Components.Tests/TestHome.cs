@@ -22,4 +22,7 @@ public partial class TestHome
 
     [State]
     public partial IInterceptorSubject? Video { get; set; }
+
+    [State]
+    public partial Dictionary<string, IInterceptorSubject>? Rooms { get; set; }
 }

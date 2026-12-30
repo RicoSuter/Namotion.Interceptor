@@ -15,7 +15,7 @@ namespace Namotion.Devices.RtspCameras;
 
 /// <summary>A camera with an RTSP stream in H.264. It is connected only while an image is captured or somebody watches its video.</summary>
 [Category("Cameras")]
-[Description("Camera with an RTSP stream: images on demand")]
+[Description("Camera with an RTSP stream: live video, and images on demand")]
 [DisplayName("RTSP camera")]
 [SubjectIcon("Videocam")]
 [InterceptorSubject]

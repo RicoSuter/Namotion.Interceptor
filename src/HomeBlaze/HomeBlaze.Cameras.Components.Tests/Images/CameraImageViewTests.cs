@@ -363,6 +363,32 @@ public class CameraImageViewTests : BunitContext
     }
 
     [Fact]
+    public async Task WhenOnlyTheLatestPictureIsWanted_ThenItShowsWithoutANewOneAlsoWhenThereIsNone()
+    {
+        // Arrange
+        var camera = new TestCamera();
+        var view = Render<CameraImageView>(parameters => parameters
+            .Add(component => component.Source, camera)
+            .Add(component => component.ShowsOnlyLatest, true)
+            .Add(component => component.ChildContent, status => $"<span class=\"status\">{status.CapturedAt:HH:mm}</span>"));
+
+        // Act & Assert
+        Assert.Null(await RefreshAsync(view, 0));
+
+        // Act
+        camera.LatestImage = TestImageProvider.CreateImage(_time.GetUtcNow() - TimeSpan.FromHours(1));
+        var first = await RefreshAsync(view, 0);
+        var picture = await GetPictureAsync(view, first!.Id);
+        var second = await RefreshAsync(view, first.Id);
+
+        // Assert
+        Assert.NotNull(picture);
+        Assert.Null(second);
+        Assert.Equal("13:32", GetStatus(view));
+        Assert.Equal(0, camera.CaptureCount);
+    }
+
+    [Fact]
     public async Task WhenRequestFails_ThenThePictureStaysAndItsTimeAndTheErrorShow()
     {
         // Arrange

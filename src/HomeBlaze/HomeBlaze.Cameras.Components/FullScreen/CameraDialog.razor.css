@@ -3,21 +3,20 @@
     height: 100%;
 }
 
-/* The header stands above the picture instead of over it, so that it covers neither the picture nor the time that many
-   cameras write into its corner. The header is the last child and comes to the top by the reversed column. With
-   "order" Firefox would paint it first, below the placeholder, which then takes the clicks on the close button. */
+/* The header stands above the picture and the video instead of over them, so that it covers neither them nor the time that
+   many cameras write into a corner. It is the last child, so that it is painted over the placeholder, which would otherwise
+   take the clicks on the close button. */
 .camera-dialog ::deep .camera-image {
-    display: flex;
-    flex-direction: column-reverse;
-    justify-content: flex-end;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
 }
 
-.camera-dialog ::deep .camera-image > img {
-    flex: 1 1 0;
-    min-height: 0;
+.camera-dialog ::deep .camera-image > :is(img, .camera-video) {
+    grid-area: 2 / 1 / 3 / 2;
 }
 
 .camera-dialog-header {
+    grid-area: 1 / 1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -35,8 +34,9 @@
     font-weight: 700;
 }
 
-/* A line of its own below the title, where an error of any length can be read without a tooltip. */
-.camera-dialog-warning {
+/* A line of its own below the title, where a text of any length can be read without a tooltip. */
+.camera-dialog-warning,
+.camera-dialog-note {
     order: 1;
     flex: 1 0 100%;
     padding: 0 16px 8px 0;

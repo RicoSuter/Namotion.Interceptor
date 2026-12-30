@@ -5,7 +5,7 @@ navTitle: CameraTile
 
 # CameraTile
 
-A tile that shows the last picture of a camera with its title and time, and gets a new one from time to time while it is visible. A click opens the camera in full screen. It works with any subject that provides images, one that implements `IImageProvider`, such as an [RTSP camera](../../devices/RtspCamera.md). Type name: `HomeBlaze.Cameras.Components.CameraTile`.
+A tile that shows a camera with its title: its last picture, which is replaced by a new one from time to time, or its live video. A click opens the camera in full screen, with live video if the camera has any. It works with any subject that provides images, one that implements `IImageProvider`, such as an [RTSP camera](../../devices/RtspCamera.md). Live video needs one that also implements `IVideoStreamProvider`, which an RTSP camera does. Type name: `HomeBlaze.Cameras.Components.CameraTile`.
 
 ## Arguments
 
@@ -13,8 +13,9 @@ A tile that shows the last picture of a camera with its title and time, and gets
 |----------|---------------|---------|---------|
 | `Path` | Path (Subject) | None | The [path](basics.md#paths) of the camera |
 | `Label` | Text | The title of the camera, otherwise the path | The label of the tile and the title of the full screen view |
-| `Interval` | Duration | `00:00:15` | The age at which the picture is replaced by a new one, at least 1 second |
-| `Fit` | `Crop`, `Whole` or `Stretch` | `Crop` | How the picture fills a tile of another shape: `Crop` cuts off what does not fit, `Whole` shows the whole picture with black bars, `Stretch` distorts it |
+| `Mode` | `Snapshot` or `Live` | `Snapshot` | `Snapshot` shows pictures, `Live` shows live video, see [Live Video](#live-video) |
+| `Interval` | Duration | `00:00:15` | The age at which the picture is replaced by a new one, at least 1 second. `Live` uses it only in a browser that cannot play the video. |
+| `Fit` | `Crop`, `Whole` or `Stretch` | `Crop` | How the picture or the video fills a tile of another shape: `Crop` cuts off what does not fit, `Whole` shows the whole picture with black bars, `Stretch` distorts it |
 
 ## Samples
 
@@ -33,9 +34,21 @@ HomeBlaze ships no sample camera, so the tile of this sample has no `Path` and s
 :::: HomeBlaze.Cameras.Components.CameraTile Interval=00:01:00
 ::
 
+## Live Video
+
+A tile with `Mode=Live` plays the video of the camera in low resolution, so that several of them fit on a page. The full screen view plays the full resolution, whatever the mode of the tile.
+
+- **State**: "Live" shows in place of the time while the video plays. "Connecting" and "Retrying" show together with the time of the last picture, which stays until the video plays.
+- **Only while visible**: The video stops while the tile is not visible or its own full screen view is open. The connection to the camera closes about 10 seconds after the last viewer left. All viewers of the same resolution share one connection.
+- **Interrupted**: The tile connects again every 2 seconds and shows a warning, whose tooltip names the cause. The full screen view shows the cause as text.
+- **Browser cannot play it**: The tile shows pictures as with `Snapshot` and says "No live video". The full screen view shows a picture every 15 seconds. An iPhone needs iOS 17.1 or later, and one that saves power can refuse to play.
+- **Camera without live video**: The tile says so in place of the picture.
+
+Choose `Snapshot` for a page that is always open and does not need live video, because each live tile keeps receiving video as long as it is visible.
+
 ## Behavior and Limits
 
-- **Only while visible**: A tile asks for no picture while it is scrolled out of view, the browser tab is in the background or the page is closed. In full screen, the tile that was clicked pauses, and the full screen view asks every 15 seconds. Other tiles on the page go on.
+- **Only while visible**: A tile asks for no picture while it is scrolled out of view, the browser tab is in the background or the page is closed. In full screen, the tile that was clicked pauses. Other tiles on the page go on.
 - **Shared pictures**: All tiles and pages share the pictures of a camera, so several of them do not connect to it more often than the one with the shortest interval.
 - **Time**: The time of day for a picture of today, otherwise also the date. A tile narrower than 160 pixels leaves out the time of a picture of today.
 - **Camera fails**: The tile keeps the last picture and shows a warning, whose tooltip names the cause. The full screen view shows the cause as text. The next attempt follows after a minute, or after the interval if that is longer, so that a wrong password does not lock the login of the camera. It follows at once when the camera has been corrected.

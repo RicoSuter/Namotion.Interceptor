@@ -5,7 +5,7 @@ icon: Videocam
 
 # RTSP Camera
 
-Takes pictures with an IP camera. Most IP cameras can send their video over RTSP, a standard for video in the local network, so HomeBlaze needs no cloud. The app of the manufacturer is only needed to turn RTSP on. The camera is connected only while a picture is taken.
+Shows live video of an IP camera and takes pictures with it. Most IP cameras can send their video over RTSP, a standard for video in the local network, so HomeBlaze needs no cloud. The app of the manufacturer is only needed to turn RTSP on. The camera is connected only while a picture is taken or somebody watches its video.
 
 ## Supported Cameras
 
@@ -46,6 +46,10 @@ With **Digest**, a camera that offers only basic authentication gives an error, 
 
 HomeBlaze decodes one frame of the video for each picture. On a small device, such as a Raspberry Pi, this takes long for a camera with a high resolution. Enter the low resolution stream address of the camera and set **Image resolution** to **Low**, and pictures are taken from that stream. Without a low resolution address, they are still taken from the stream in full resolution.
 
+### Live Video
+
+A camera opens in full screen with live video from `StreamUrl`. A [CameraTile](../administration/widgets/camera-tile.md#live-video) with `Mode=Live` plays the video from `LowResolutionStreamUrl`, or from `StreamUrl` without one. HomeBlaze passes the video on without decoding it, so this works on a small device as well. There is no sound.
+
 ### Video Format
 
 HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC, and then give an error that names the format. There are two ways to solve it:
@@ -59,7 +63,7 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 |---|---|---|---|
 | `Name` | string | `Camera` | **Name**: Title |
 | `StreamUrl` | string | | **Stream address**: Address of the stream in full resolution. Empty stops the camera. |
-| `LowResolutionStreamUrl` | string | | **Low resolution stream address**: Address of the stream in low resolution, if the camera has one |
+| `LowResolutionStreamUrl` | string | | **Low resolution stream address**: Address of the stream in low resolution, if the camera has one. Live tiles play it. |
 | `Username` | string | | **Username**: User of the camera. Empty for a camera without a login. |
 | `Password` | string | | **Password**: Password of that user, stored as a secret |
 | `Authentication` | enum | `Digest` | **Authentication**: `Digest` or `Basic`, see [Authentication](#authentication) |
@@ -97,12 +101,12 @@ The icon of the camera is red when the status is `Unavailable` or `Error`, gray 
 
 | Operation | Description |
 |---|---|
-| `View` | **View**: Shows the camera in full screen, with a new picture every 15 seconds. Only for people: agents and automations cannot use it. |
+| `View` | **View**: Shows the camera in full screen with live video, or with a new picture every 15 seconds in a browser that cannot play it. Only for people: agents and automations cannot use it. |
 | `CaptureImage` | **Capture image**: Takes a new picture and shows it. It waits up to 15 seconds for the camera. Decoding the picture comes on top. HomeBlaze decodes one picture at a time, and a small device needs longer for it. |
 
 ## Widgets
 
-A [CameraTile](../administration/widgets/camera-tile.md) on a page shows the last picture of the camera and opens it in full screen.
+A [CameraTile](../administration/widgets/camera-tile.md) on a page shows the last picture or the live video of the camera and opens it in full screen.
 
 ## Interfaces
 

@@ -1,7 +1,10 @@
 using Bunit;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Cameras.Abstractions;
+using HomeBlaze.Cameras.Abstractions.Video;
 using HomeBlaze.Cameras.Components.Images;
+using HomeBlaze.Cameras.Components.LiveVideo;
+using HomeBlaze.Cameras.Components.Tests.LiveVideo;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services;
@@ -98,6 +101,76 @@ public class CameraTileWidgetTests : BunitContext
         // Assert
         Assert.Equal("Front yard", GetLabel(widget));
         Assert.Equal("No camera is selected.", widget.Find("[data-testid=camera-tile-message]").TextContent);
+    }
+
+    [Fact]
+    public void WhenLiveTileLeadsToASourceWithoutVideo_ThenTheTileSaysSo()
+    {
+        // Act
+        var widget = RenderTile(new CameraTile { Path = "/Doorbell", Mode = CameraTileMode.Live });
+
+        // Assert
+        Assert.Equal("Doorbell", GetLabel(widget));
+        Assert.Equal("No live video at the path: /Doorbell", widget.Find("[data-testid=camera-tile-message]").TextContent);
+        Assert.Empty(widget.FindComponents<CameraVideoView>());
+    }
+
+    [Theory]
+    [InlineData(CameraTileMode.Snapshot, null)]
+    [InlineData(CameraTileMode.Live, VideoResolution.Low)]
+    public void WhenModeIsSet_ThenOnlyALiveTilePlaysTheVideoInLowResolution(CameraTileMode mode, VideoResolution? expected)
+    {
+        // Arrange
+        _home.Video = new TestLiveCamera();
+        var tile = new CameraTile { Path = "/Video", Interval = TimeSpan.FromMinutes(2) };
+
+        // Act
+        var widget = RenderTile(tile);
+        tile.Mode = mode;
+        widget.Render();
+
+        // Assert
+        var view = widget.FindComponent<CameraVideoView>().Instance;
+        Assert.Equal(expected, view.Resolution);
+        Assert.Equal(TimeSpan.FromMinutes(2), view.Interval);
+        Assert.Equal(expected is null ? 0 : 1, widget.FindAll("video").Count);
+    }
+
+    [Fact]
+    public async Task WhenStateOfTheVideoChanges_ThenTheTileShowsIt()
+    {
+        // Arrange
+        var capturedAt = _time.GetUtcNow() - TimeSpan.FromHours(1);
+        _home.Video = new TestLiveCamera { LatestImage = TestImageProvider.CreateImage(capturedAt) };
+        var widget = RenderTile(new CameraTile { Path = "/Video", Mode = CameraTileMode.Live });
+        await RefreshAsync(widget);
+
+        // Act & Assert
+        Assert.Equal("Connecting 13:32", GetCaption(widget));
+
+        // Act & Assert
+        await ReportAsync(CameraVideoState.Live);
+        Assert.Equal("Live", GetCaption(widget));
+
+        // Act & Assert
+        await ReportAsync(CameraVideoState.Error, "The camera did not answer.");
+        Assert.Equal("Retrying 13:32", GetCaption(widget));
+        Assert.Equal(
+            "The camera did not answer. Retrying. Time of the picture: 13:32",
+            widget.Find("[data-testid=camera-tile-warning]").GetAttribute("aria-label"));
+
+        // Act & Assert
+        await ReportAsync(CameraVideoState.Unsupported);
+        Assert.Equal("No live video 13:32", GetCaption(widget));
+        Assert.Equal(
+            "This browser cannot play the live video, so it shows pictures.",
+            widget.Find("[data-testid=camera-tile-button]").GetAttribute("title"));
+
+        Task ReportAsync(CameraVideoState state, string? error = null) =>
+            widget.InvokeAsync(() => widget.FindComponent<CameraVideoView>().Instance.Report(state, error));
+
+        static string GetCaption(IRenderedComponent<CameraTileWidget> widget) => string.Join(' ', widget
+            .FindAll("[data-testid=camera-video-badge], [data-testid=camera-tile-time]").Select(element => element.TextContent));
     }
 
     [Theory]

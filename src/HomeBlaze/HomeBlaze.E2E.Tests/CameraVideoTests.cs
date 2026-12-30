@@ -1,0 +1,592 @@
+using System.Text.RegularExpressions;
+using HomeBlaze.Abstractions;
+using HomeBlaze.E2E.Tests.Infrastructure;
+using Microsoft.Playwright;
+using Namotion.Devices.RtspCameras;
+using Namotion.Devices.RtspCameras.Tests.Testing;
+using Namotion.Interceptor.Testing;
+
+namespace HomeBlaze.E2E.Tests;
+
+/// <summary>
+/// E2E tests for the live video of a camera on a tile and in the full screen dialog, against a camera on the loopback
+/// interface. With the environment variable <c>CAMERA_SCREENSHOTS</c> naming a folder, they save pictures of both there.
+/// </summary>
+[Collection(nameof(PlaywrightCollection))]
+[Trait("Category", "Integration")]
+public class CameraVideoTests : IAsyncLifetime
+{
+    // A page of the test data that tests may overwrite.
+    private const string PageName = "Scratch.md";
+
+    private const string Password = "correct-horse-battery";
+    private const string Error = "The camera did not answer. <b>Is it on?</b>";
+
+    private const string ScrollAway = "() => document.getElementById('below').scrollIntoView()";
+    private const string ScrollBack = "() => document.querySelector('[data-testid=camera-tile]').scrollIntoView()";
+
+    // A headless browser reports every tab as visible, so the page is told otherwise.
+    private const string GoToBackground =
+        "() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }";
+    private const string GoToForeground = "() => { delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); }";
+
+    private const string LeavePage = "() => Blazor.navigateTo('/pages/Demo/Anchors.md')";
+    private const string ReturnToPage = $"() => Blazor.navigateTo('/pages/Demo/{PageName}')";
+
+    private readonly PlaywrightFixture _fixture;
+    private readonly TestRtspServer _server = new() { Username = "viewer", Password = Password };
+    private StoredSubject<RtspCamera> _camera = null!;
+
+    public CameraVideoTests(PlaywrightFixture fixture)
+    {
+        _fixture = fixture;
+    }
+
+    public async Task InitializeAsync() =>
+        _camera = await _fixture.AddStoredSubjectAsync<RtspCamera>(camera =>
+        {
+            camera.Name = "Driveway";
+            camera.StreamUrl = _server.Url.ToString();
+            camera.LowResolutionStreamUrl = _server.LowResolutionUrl.ToString();
+            camera.Username = _server.Username;
+            camera.Password = Password;
+        });
+
+    public async Task DisposeAsync()
+    {
+        await _camera.DisposeAsync();
+        await _server.DisposeAsync();
+    }
+
+    [Theory]
+    [InlineData(390, 844, true)]
+    [InlineData(844, 390, true)]
+    [InlineData(820, 1180, true)]
+    [InlineData(1180, 820, true)]
+    [InlineData(1440, 900, false)]
+    public async Task WhenScreenHasTheSizeOfADevice_ThenTilesAndDialogFitAndPlay(int width, int height, bool isTouch)
+    {
+        // Arrange
+        var page = await OpenPageAsync(
+            $"""
+            :: HomeBlaze.Components.GridLayout#cameras Rows=1 Columns=3 CellAspectRatio=1:1
+            ::: Cell Row=0 Column=0
+            :::: {CreateTile("Mode=Live Fit=Crop")}
+            ::: Cell Row=0 Column=1
+            :::: {CreateTile("Mode=Live Fit=Whole")}
+            ::: Cell Row=0 Column=2
+            :::: {CreateTile("Mode=Live Fit=Stretch")}
+            ::
+
+            :: {CreateTile("Mode=Live")}
+            ::
+            """,
+            new() { ViewportSize = new() { Width = width, Height = height }, HasTouch = isTouch, IsMobile = isTouch });
+        var tiles = page.GetByTestId("camera-tile");
+
+        // Assert
+        await Assertions.Expect(tiles).ToHaveCountAsync(4);
+        string[] fits = ["cover", "contain", "fill", "cover"];
+        for (var index = 0; index < fits.Length; index++)
+        {
+            var tile = tiles.Nth(index);
+            await tile.ScrollIntoViewIfNeededAsync();
+            await ExpectLiveAsync(tile);
+            await Assertions.Expect(Video(tile)).ToHaveCSSAsync("object-fit", fits[index]);
+            var tileBoxes = await PageGeometry.GetBoxesAsync(tile, Video(tile), Badge(tile));
+            Assert.Equal(tileBoxes[0], tileBoxes[1]);
+            Assert.InRange(tileBoxes[2].Left, tileBoxes[0].Left, tileBoxes[0].Right);
+            Assert.InRange(tileBoxes[2].Right, tileBoxes[0].Left, tileBoxes[0].Right);
+            Assert.InRange(tileBoxes[2].Bottom, tileBoxes[0].Top, tileBoxes[0].Bottom);
+        }
+
+        await tiles.First.EvaluateAsync("tile => tile.scrollIntoView({ block: 'end' })");
+        await ExpectLiveAsync(tiles.First);
+        await RtspCameraSetupTests.SaveScreenshotAsync(page, $"{width}x{height}-live-tile");
+        Assert.DoesNotContain(_server.ReceivedRequests, request => request.Contains(_server.Url.ToString()));
+
+        // Act
+        await (isTouch ? TileButton(tiles.First).TapAsync() : TileButton(tiles.First).ClickAsync());
+
+        // Assert
+        var dialog = page.GetByTestId("camera-dialog");
+        await ExpectLiveAsync(dialog);
+        Assert.Contains(_server.ReceivedRequests, request => request.Contains(_server.Url.ToString()));
+        await Assertions.Expect(Video(dialog)).ToHaveCSSAsync("object-fit", "contain");
+        await page.Locator(".mud-dialog").EvaluateAsync("async dialog => { await Promise.all(dialog.getAnimations().map(animation => animation.finished)); }");
+        var boxes = await PageGeometry.GetBoxesAsync(
+            Video(dialog), dialog.GetByTestId("camera-dialog-title"), Badge(dialog), dialog.GetByTestId("camera-dialog-close"));
+        var (video, title, badge, close) = (boxes[0], boxes[1], boxes[2], boxes[3]);
+        Assert.InRange(badge.Left, title.Right, close.Left);
+        Assert.Equal(0, video.Left, tolerance: 1);
+        Assert.Equal(width, video.Right, tolerance: 1);
+        Assert.Equal(close.Bottom, video.Top, tolerance: 1);
+        Assert.Equal(height, video.Bottom, tolerance: 1);
+        Assert.InRange(await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth"), 0, width);
+        await RtspCameraSetupTests.SaveScreenshotAsync(page, $"{width}x{height}-live-dialog");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenVideoIsLive_ThenPictureReallyMoves(bool isInFullScreen)
+    {
+        // Arrange
+        var page = await OpenLiveTileAsync();
+        var view = page.GetByTestId("camera-tile");
+        if (isInFullScreen)
+        {
+            await TileButton(view).ClickAsync();
+            view = page.GetByTestId("camera-dialog");
+        }
+
+        // Act & Assert
+        await ExpectLiveAsync(view);
+        await ExpectMovingPictureAsync(view);
+        var delay = await Video(view).EvaluateAsync<double>("video => video.buffered.end(video.buffered.length - 1) - video.currentTime");
+        Assert.InRange(delay, 0, 1);
+
+        // Other browsers start only a muted video without a click.
+        await Assertions.Expect(Video(view)).ToHaveJSPropertyAsync("muted", true);
+    }
+
+    [Fact]
+    public async Task WhenTwoPagesShowTheVideo_ThenTheCameraHasOneConnection()
+    {
+        // Arrange
+        var page = await OpenLiveTileAsync();
+
+        // Act
+        var otherPage = await page.Context.NewPageAsync();
+        await otherPage.GotoAsync(page.Url);
+        await ExpectLiveAsync(otherPage.GetByTestId("camera-tile"));
+
+        // Assert
+        await ExpectMovingPictureAsync(page.GetByTestId("camera-tile"));
+        Assert.Equal(1, _server.ConnectionCount);
+    }
+
+    [Theory]
+    [InlineData(ScrollAway, ScrollBack)]
+    [InlineData(GoToBackground, GoToForeground)]
+    [InlineData(LeavePage, ReturnToPage)]
+    public async Task WhenTileIsNotVisible_ThenTheConnectionEndsUntilItIsVisibleAgain(string hide, string show)
+    {
+        // Arrange
+        var page = await OpenLiveTileAsync();
+
+        // Act
+        await page.EvaluateAsync(hide);
+
+        // Assert
+        await WaitForOpenConnectionsAsync(0);
+
+        // Act
+        await page.EvaluateAsync(show);
+
+        // Assert
+        await ExpectLiveAsync(page.GetByTestId("camera-tile"));
+        await ExpectMovingPictureAsync(page.GetByTestId("camera-tile"));
+    }
+
+    [Fact]
+    public async Task WhenDialogIsOpen_ThenTheTilePausesAndPlaysAgainAfterwards()
+    {
+        // Arrange
+        var page = await OpenLiveTileAsync();
+        var tile = page.GetByTestId("camera-tile");
+        var dialog = page.GetByTestId("camera-dialog");
+
+        // Act
+        await TileButton(tile).ClickAsync();
+
+        // Assert: the connection of the tile ends, and that of the dialog stays.
+        await ExpectLiveAsync(dialog);
+        await Assertions.Expect(Video(tile)).Not.ToHaveAttributeAsync("data-playing", "");
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.ConnectionCount == 2, message: "The dialog plays the video of the tile");
+        await WaitForOpenConnectionsAsync(1);
+        await ExpectMovingPictureAsync(dialog);
+
+        // Act
+        await dialog.GetByTestId("camera-dialog-close").ClickAsync();
+
+        // Assert
+        await ExpectLiveAsync(tile);
+    }
+
+    [Fact]
+    public async Task WhenDialogOfASnapshotTileCloses_ThenItsConnectionEnds()
+    {
+        // Arrange
+        var page = await OpenPageAsync($":: {CreateTile("Interval=01:00:00")}\n::");
+        await RtspCameraSetupTests.ExpectPictureAsync(Picture(page.GetByTestId("camera-tile")));
+        await Assertions.Expect(Video(page.GetByTestId("camera-tile"))).ToHaveCountAsync(0);
+        await TileButton(page.GetByTestId("camera-tile")).ClickAsync();
+        await ExpectLiveAsync(page.GetByTestId("camera-dialog"));
+
+        // Act
+        await page.GetByTestId("camera-dialog-close").ClickAsync();
+
+        // Assert
+        await WaitForOpenConnectionsAsync(0);
+    }
+
+    [Fact]
+    public async Task WhenCameraDropsItsConnection_ThenTheVideoComesBack()
+    {
+        // Arrange
+        var page = await OpenLiveTileAsync();
+        var connectionCount = _server.ConnectionCount;
+
+        // Act
+        _server.DropConnections();
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.ConnectionCount > connectionCount, message: "The camera got no new connection");
+        await ExpectMovingPictureAsync(page.GetByTestId("camera-tile"));
+        await ExpectLiveAsync(page.GetByTestId("camera-tile"));
+    }
+
+    [Fact]
+    public async Task WhenCameraGetsAnotherConfiguration_ThenTheVideoComesBack()
+    {
+        // Arrange
+        var page = await OpenLiveTileAsync();
+        var connectionCount = _server.ConnectionCount;
+
+        // Act
+        await _camera.Subject.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Assert
+        await AsyncTestHelpers.WaitUntilAsync(() => _server.ConnectionCount > connectionCount, message: "The camera got no new connection");
+        await ExpectLiveAsync(page.GetByTestId("camera-tile"));
+        await ExpectMovingPictureAsync(page.GetByTestId("camera-tile"));
+    }
+
+    [Fact]
+    public async Task WhenPicturesStopWithoutAnEnd_ThenThePlayerConnectsAgain()
+    {
+        // Arrange: the first connection falls silent, as when a phone changes its network.
+        var webSocketCount = 0;
+        var isSilent = false;
+        var page = await _fixture.CreatePageAsync();
+        await page.RouteWebSocketAsync("**/camera-streams/**", route =>
+        {
+            var isFirst = Interlocked.Increment(ref webSocketCount) == 1;
+            var server = route.ConnectToServer();
+            server.OnMessage(frame =>
+            {
+                if (isFirst && Volatile.Read(ref isSilent))
+                {
+                    return;
+                }
+
+                // Playwright gives both the text and the bytes of every message.
+                if (frame.Text is { } text && text.StartsWith("video/", StringComparison.Ordinal))
+                {
+                    route.Send(text);
+                }
+                else
+                {
+                    route.Send(frame.Binary!);
+                }
+            });
+        });
+        await ShowPageAsync(page, $":: {CreateTile("Mode=Live")}\n::");
+        var tile = page.GetByTestId("camera-tile");
+        await ExpectLiveAsync(tile);
+
+        // Act
+        Volatile.Write(ref isSilent, true);
+
+        // Assert
+        await Assertions.Expect(Badge(tile)).ToHaveTextAsync("Connecting");
+        await Assertions.Expect(Badge(tile)).ToHaveTextAsync("Retrying");
+        await ExpectLiveAsync(tile);
+        Assert.Equal(2, Volatile.Read(ref webSocketCount));
+        await ExpectMovingPictureAsync(tile);
+    }
+
+    [Fact]
+    public async Task WhenVideoIsNotThereYet_ThenTheLatestImageShowsWithItsTime()
+    {
+        // Arrange
+        await CaptureImageAsync();
+        var page = await _fixture.CreatePageAsync();
+
+        // Act: the server accepts the connection and sends nothing.
+        await page.RouteWebSocketAsync("**/camera-streams/**", _ => { });
+        await ShowPageAsync(page, $":: {CreateTile("Mode=Live")}\n::");
+
+        // Assert
+        var tile = page.GetByTestId("camera-tile");
+        await RtspCameraSetupTests.ExpectPictureAsync(Picture(tile));
+        await Assertions.Expect(Badge(tile)).ToHaveTextAsync("Connecting");
+        await Assertions.Expect(tile.GetByTestId("camera-tile-time")).ToBeVisibleAsync();
+        await RtspCameraSetupTests.SaveScreenshotAsync(page, "live-connecting-tile");
+
+        // Act
+        await TileButton(tile).ClickAsync();
+
+        // Assert
+        var dialog = page.GetByTestId("camera-dialog");
+        await RtspCameraSetupTests.ExpectPictureAsync(Picture(dialog));
+        await Assertions.Expect(Badge(dialog)).ToHaveTextAsync("Connecting");
+        await RtspCameraSetupTests.SaveScreenshotAsync(page, "live-connecting-dialog");
+        Assert.Equal(1, _server.ConnectionCount);
+    }
+
+    [Fact]
+    public async Task WhenServerGivesAReason_ThenItShowsAsTextUntilTheVideoPlays()
+    {
+        // Arrange
+        await CaptureImageAsync();
+        var page = await _fixture.CreatePageAsync(new() { ViewportSize = new() { Width = 390, Height = 844 } });
+        var isReachable = false;
+        await page.RouteWebSocketAsync("**/camera-streams/**", route =>
+        {
+            if (Volatile.Read(ref isReachable))
+            {
+                route.ConnectToServer();
+            }
+            else
+            {
+                _ = route.CloseAsync(new() { Code = 1011, Reason = Error });
+            }
+        });
+
+        // Act
+        await ShowPageAsync(page, $":: {CreateTile("Mode=Live")}\n::");
+
+        // Assert
+        var tile = page.GetByTestId("camera-tile");
+        await Assertions.Expect(Badge(tile)).ToHaveTextAsync("Retrying");
+        await Assertions.Expect(tile.GetByTestId("camera-tile-warning")).ToHaveAttributeAsync("aria-label", new Regex($"^{Regex.Escape(Error)} Retrying\\. Time of the picture: "));
+        await RtspCameraSetupTests.ExpectPictureAsync(Picture(tile));
+        await RtspCameraSetupTests.SaveScreenshotAsync(page, "live-error-tile");
+
+        // Act
+        await TileButton(tile).ClickAsync();
+
+        // Assert
+        var dialog = page.GetByTestId("camera-dialog");
+        await Assertions.Expect(dialog.GetByTestId("camera-dialog-warning")).ToContainTextAsync($"{Error} Retrying. Time of the picture: ");
+        await RtspCameraSetupTests.SaveScreenshotAsync(page, "live-error-dialog");
+
+        // Act
+        Volatile.Write(ref isReachable, true);
+
+        // Assert
+        await ExpectLiveAsync(dialog);
+        await Assertions.Expect(dialog.GetByTestId("camera-dialog-warning")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task WhenCameraRefusesTheLogin_ThenItsErrorShows()
+    {
+        // Arrange
+        _camera.Subject.Password = "wrong-password";
+        await _camera.Subject.ApplyConfigurationAsync(CancellationToken.None);
+
+        // Act
+        var page = await OpenPageAsync($":: {CreateTile("Mode=Live")}\n::");
+
+        // Assert
+        var tile = page.GetByTestId("camera-tile");
+        await Assertions.Expect(tile.GetByTestId("camera-tile-warning"))
+            .ToHaveAttributeAsync("aria-label", $"The camera at {_server.Url.Authority} refused the login. Retrying.");
+        await Assertions.Expect(Badge(tile)).ToHaveTextAsync("Retrying");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenBrowserCannotPlayTheVideo_ThenTileAndDialogShowImagesAndANote(bool isRefusedByServer)
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync(new() { ViewportSize = new() { Width = 390, Height = 844 } });
+        if (isRefusedByServer)
+        {
+            // As the server does for a video that is not H.264.
+            await page.RouteWebSocketAsync("**/camera-streams/**", route => _ = route.CloseAsync(new() { Code = 1003 }));
+        }
+        else
+        {
+            await page.AddInitScriptAsync("delete window.MediaSource; delete window.ManagedMediaSource;");
+        }
+
+        // Act
+        await ShowPageAsync(page, $":: {CreateTile("Mode=Live Interval=00:00:01")}\n::");
+
+        // Assert
+        var tile = page.GetByTestId("camera-tile");
+        await RtspCameraSetupTests.ExpectPictureAsync(Picture(tile));
+        await Assertions.Expect(Badge(tile)).ToHaveTextAsync("No live video");
+        await Assertions.Expect(tile.GetByTestId("camera-tile-time")).ToBeVisibleAsync();
+        var source = await Picture(tile).GetAttributeAsync("src");
+        await Assertions.Expect(Picture(tile)).Not.ToHaveAttributeAsync("src", source!);
+        await RtspCameraSetupTests.SaveScreenshotAsync(page, "live-unsupported-tile");
+
+        // Act
+        await TileButton(tile).ClickAsync();
+
+        // Assert
+        var dialog = page.GetByTestId("camera-dialog");
+        await RtspCameraSetupTests.ExpectPictureAsync(Picture(dialog));
+        await Assertions.Expect(dialog.GetByTestId("camera-dialog-note")).ToHaveTextAsync("This browser cannot play the live video, so it shows pictures.");
+        await RtspCameraSetupTests.SaveScreenshotAsync(page, "live-unsupported-dialog");
+        Assert.DoesNotContain(_server.ReceivedRequests, request => request.Contains(_server.LowResolutionUrl.ToString()));
+    }
+
+    [Fact]
+    public async Task WhenCameraIsDeletedWhileItIsWatched_ThenAMessageShowsAndNoFurtherConnectionIsOpened()
+    {
+        // Arrange
+        var page = await OpenPageAsync($":: {CreateTile("Mode=Live")}\n::");
+        var webSocketCount = 0;
+        page.WebSocket += (_, webSocket) => webSocketCount += webSocket.Url.Contains("/_blazor") ? 0 : 1;
+        var tile = page.GetByTestId("camera-tile");
+        await ExpectLiveAsync(tile);
+        await TileButton(tile).ClickAsync();
+        var dialog = page.GetByTestId("camera-dialog");
+        await ExpectLiveAsync(dialog);
+        var connectionCount = _server.ConnectionCount;
+
+        // Act
+        await _camera.DisposeAsync();
+
+        // Assert
+        await Assertions.Expect(dialog.GetByTestId("camera-dialog-warning")).ToContainTextAsync("The camera does not exist anymore.");
+        await Assertions.Expect(tile.GetByTestId("camera-tile-message")).ToHaveTextAsync($"No camera at the path: /{_camera.Name}");
+        await RtspCameraSetupTests.SaveScreenshotAsync(page, "live-deleted-dialog");
+        await Assertions.Expect(Badge(dialog)).ToHaveCountAsync(0);
+
+        // A fixed wait, because nothing happens. It is longer than the player waits before it connects again.
+        var webSocketCountAfterMessage = webSocketCount;
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        Assert.Equal(webSocketCountAfterMessage, webSocketCount);
+        Assert.Equal(connectionCount, _server.ConnectionCount);
+    }
+
+    [Fact]
+    public async Task WhenVideoStops_ThenThePageHoldsNothingOfIt()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+        await page.AddInitScriptAsync(
+            """
+            window.held = new Set();
+            const { createObjectURL, revokeObjectURL } = URL;
+            URL.createObjectURL = object => {
+                const url = createObjectURL.call(URL, object);
+                if (object instanceof MediaSource) {
+                    window.held.add(url);
+                }
+
+                return url;
+            };
+            URL.revokeObjectURL = url => { window.held.delete(url); revokeObjectURL.call(URL, url); };
+            const Socket = window.WebSocket;
+            window.sockets = [];
+            window.WebSocket = class extends Socket {
+                constructor(...values) {
+                    super(...values);
+                    if (this.url.includes('/camera-streams/')) {
+                        window.sockets.push(this);
+                    }
+                }
+            };
+            """);
+        await ShowPageAsync(page, $":: {CreateTile("Mode=Live")}\n::");
+        var tile = page.GetByTestId("camera-tile");
+
+        // Act
+        await ExpectLiveAsync(tile);
+        await page.EvaluateAsync(GoToBackground);
+        await page.EvaluateAsync(GoToForeground);
+        await ExpectLiveAsync(tile);
+
+        // Assert
+        Assert.Equal(1, await page.EvaluateAsync<int>("() => held.size"));
+
+        // Act
+        await page.EvaluateAsync(LeavePage);
+        await Assertions.Expect(tile).ToHaveCountAsync(0);
+
+        // Assert
+        await page.WaitForFunctionAsync("() => held.size === 0 && sockets.length === 2 && sockets.every(socket => socket.readyState === WebSocket.CLOSED)");
+    }
+
+    private async Task CaptureImageAsync()
+    {
+        await AsyncTestHelpers.WaitUntilAsync(() => _camera.Subject.Status == ServiceStatus.Running, message: "The camera did not start");
+        await _camera.Subject.CaptureImageAsync(CancellationToken.None);
+    }
+
+    private string CreateTile(string arguments) => $"HomeBlaze.Cameras.Components.CameraTile Path=\"/{_camera.Name}\" {arguments}";
+
+    private static ILocator Picture(ILocator tileOrDialog) => tileOrDialog.GetByTestId("camera-image");
+
+    private static ILocator Video(ILocator tileOrDialog) => tileOrDialog.GetByTestId("camera-video");
+
+    private static ILocator Badge(ILocator tileOrDialog) => tileOrDialog.GetByTestId("camera-video-badge");
+
+    private static ILocator TileButton(ILocator tile) => tile.GetByTestId("camera-tile-button");
+
+    /// <summary>Opens a page with a live tile and room to scroll it away, and waits until the tile plays.</summary>
+    private async Task<IPage> OpenLiveTileAsync()
+    {
+        var page = await OpenPageAsync($":: {CreateTile("Mode=Live")}\n::\n\n<div style=\"height: 3000px\"></div>\n\n<div id=\"below\">Below</div>");
+        await ExpectLiveAsync(page.GetByTestId("camera-tile"));
+        return page;
+    }
+
+    private async Task<IPage> OpenPageAsync(string content, BrowserNewContextOptions? contextOptions = null)
+    {
+        // First, because it closes the page of the test before, which would show the new content and ask the new camera too.
+        var page = await _fixture.CreatePageAsync(contextOptions);
+        await ShowPageAsync(page, content);
+        return page;
+    }
+
+    private async Task ShowPageAsync(IPage page, string content)
+    {
+        await _fixture.WriteDemoPageAsync(PageName, $"---\ntitle: Cameras\n---\n\n# Cameras\n\n{content}\n");
+        await page.GotoAsync($"{_fixture.ServerAddress}pages/Demo/{PageName}");
+        await page.WaitUntilInteractiveAsync();
+    }
+
+    private static async Task ExpectLiveAsync(ILocator tileOrDialog)
+    {
+        await Assertions.Expect(Badge(tileOrDialog)).ToHaveTextAsync("Live");
+        await Assertions.Expect(Video(tileOrDialog)).ToHaveAttributeAsync("data-playing", "");
+        await Assertions.Expect(Video(tileOrDialog)).ToHaveJSPropertyAsync("videoWidth", 640);
+    }
+
+    // The times are part of the check: a video that only shows a picture now and then has too few different ones.
+    private static async Task ExpectMovingPictureAsync(ILocator tileOrDialog)
+    {
+        var pictures = await Video(tileOrDialog).EvaluateAsync<string[]>(
+            """
+            async video => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 64;
+                canvas.height = 36;
+                const context = canvas.getContext('2d', { willReadFrequently: true });
+                const pictures = [];
+                for (let index = 0; index < 8; index++) {
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    pictures.push(context.getImageData(0, 0, canvas.width, canvas.height).data.join());
+                }
+
+                return pictures;
+            }
+            """);
+        Assert.InRange(pictures.Distinct().Count(), 6, 8);
+    }
+
+    // The camera library closes a connection 10 to 15 seconds after the last viewer left.
+    private Task WaitForOpenConnectionsAsync(int count) => AsyncTestHelpers.WaitUntilAsync(
+        () => _server.OpenConnectionCount == count, message: $"The camera does not have {count} open connections");
+}
