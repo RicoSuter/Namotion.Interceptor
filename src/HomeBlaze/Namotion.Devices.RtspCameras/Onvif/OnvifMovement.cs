@@ -57,6 +57,7 @@ internal sealed class OnvifMovement
         try
         {
             await Start(target => SendMoveAsync(target, command, pan, tilt, zoom, cancellationToken)).WaitAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested(); // The move can end without being sent before the wait is canceled
         }
         catch (OperationCanceledException)
         {

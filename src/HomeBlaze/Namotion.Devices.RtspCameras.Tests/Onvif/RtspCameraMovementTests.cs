@@ -366,6 +366,35 @@ public class RtspCameraMovementTests
     }
 
     [Fact]
+    public async Task WhenAWaitingMoveGetsItsTurnWhileItIsCanceled_ThenItEndsAsCanceledAndCameraIsStopped()
+    {
+        // Arrange
+        var answers = new TaskCompletionSource();
+        await using var server = CreateHeldServer("ContinuousMove", answers);
+        var camera = await StartAsync(server);
+        using var cancellation = new CancellationTokenSource();
+        var sent = MoveAsync(camera, 1, 0, 0);
+        await WaitForRequestAsync(server, "ContinuousMove");
+        var waiting = MoveAsync(camera, -1, 0, 0, cancellation.Token);
+
+        // The callback that was registered last runs first, so the call does not know yet that its token is canceled.
+        await using var registration = cancellation.Token.Register(() =>
+        {
+            answers.SetResult();
+            Task.WhenAny(waiting).Wait(TestTimeouts.Default);
+        });
+
+        // Act
+        await cancellation.CancelAsync();
+
+        // Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        await sent;
+        await WaitForRequestAsync(server, "Stop");
+        Assert.Equal(["ContinuousMove", "Stop"], server.ReceivedRequests.Skip(3).Select(request => request.Action));
+    }
+
+    [Fact]
     public async Task WhenCameraIsMovedBeforeTheStopOfACanceledMoveIsSent_ThenThatStopIsNotSent()
     {
         // Arrange
