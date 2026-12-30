@@ -46,16 +46,20 @@ With **Digest**, a camera that offers only basic authentication gives an error, 
 
 HomeBlaze decodes one frame of the video for each picture. On a small device, such as a Raspberry Pi, this takes long for a camera with a high resolution. Enter the low resolution stream address of the camera and set **Image resolution** to **Low**, and pictures are taken from that stream. Without a low resolution address, they are still taken from the stream in full resolution.
 
-### Live Video
-
-A camera opens in full screen with live video from `StreamUrl`. A [CameraTile](../administration/widgets/camera-tile.md#live-video) with `Mode=Live` plays the video from `LowResolutionStreamUrl`, or from `StreamUrl` without one. HomeBlaze passes the video on without decoding it, so this works on a small device as well. There is no sound.
-
 ### Video Format
 
 HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC, and then give an error that names the format. There are two ways to solve it:
 
 - Change the video format to H.264 in the app or on the web page of the camera.
 - Use the address of a stream that sends H.264. This is often the low resolution one; enter it as the stream address.
+
+## Using the Camera
+
+### Live Video
+
+A camera opens in full screen with live video from `StreamUrl`. A [CameraTile](../administration/widgets/camera-tile.md#live-video) with `Mode=Live` plays the video from `LowResolutionStreamUrl`, or from `StreamUrl` without one. HomeBlaze passes the video on without decoding it, so this works on a small device as well. There is no sound.
+
+After the last viewer left, the connection to the camera stays open for another 10 seconds, so that coming back shows the video at once. **Keep live video open (seconds)** in the edit dialog changes this time, and 0 closes it at once.
 
 ## Configuration
 

@@ -191,7 +191,7 @@ public partial string? Path { get; set; }
 public partial string? Map { get; set; }
 ```
 
-A subject that can deliver a picture implements `IImageProvider`, and a subject that needs one declares a `[Configuration]` `string` property with `[SubjectPath(typeof(IImageProvider))]`.
+A subject that can deliver a picture implements `IImageProvider`, and a subject that needs one declares a `[Configuration]` `string` property with `[SubjectPath(typeof(IImageProvider))]`. One with live video also implements `IVideoStreamProvider`, which hands out the H.264 frames as they come from the source, and a [CameraTile](../../administration/widgets/camera-tile.md#live-video) then plays them.
 
 Without a type, `Kind` says what the path leads to, with the flags of `SubjectPathKind` that combine with OR: `Property`, the default, for a property that holds a value, `Attribute` for an attribute of a property or of an operation, such as `Minimum`, and `Operation` for an `[Operation]` or `[Query]` method. The picker lists an attribute below its property and never offers the metadata of `KnownAttributes.State` and `KnownAttributes.Configuration`. An attribute is a property of the subject, so its path is the name under which the subject registers it, for example `/Demo/Conveyor/TargetSpeed_Minimum`, or `Speed@Minimum` for an attribute added at runtime.
 
