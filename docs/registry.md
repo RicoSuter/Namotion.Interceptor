@@ -138,15 +138,21 @@ registered.AddDerivedProperty("Status", typeof(string),
 
 Derived properties automatically participate in change tracking and will update when their dependencies change.
 
-Each addition copies the properties of the subject. Use `AddProperties` to add several properties and attributes with one copy. A definition cannot define a derived property. The property that an attribute belongs to must exist on the subject or be added in the same call.
+Each addition copies the properties of the subject. Use `AddProperties` to add several properties and attributes with one copy. It takes `SubjectPropertyMetadata`, whose delegates must read and write with the executor of the subject they are called with, since otherwise its reads and writes pass no interceptor and nothing reports it:
 
 ```csharp
 registered.AddProperties(
-    new SubjectPropertyDefinition("SerialNumber", typeof(string), s => ReadSerialNumber(s)),
-    SubjectPropertyDefinition.CreateAttribute("Pressure", "Unit", typeof(string), s => "bar"));
+    new SubjectPropertyMetadata("SerialNumber", typeof(string), [],
+        getValue: s => ((IInterceptorExecutor)s.Context).GetPropertyValue<object?>("SerialNumber", ReadSerialNumber),
+        setValue: null, isIntercepted: true, isDynamic: true),
+    new SubjectPropertyMetadata("SerialNumber@Title", typeof(string), [new PropertyAttributeAttribute("SerialNumber", "Title")],
+        getValue: s => ((IInterceptorExecutor)s.Context).GetPropertyValue<object?>("SerialNumber@Title", _ => "Serial number"),
+        setValue: null, isIntercepted: true, isDynamic: true));
 ```
 
-A definition can be created once and added to many subjects, such as all of a type, which then share it. Its delegates must then use only the subject they are called with: a delegate that captures a subject returns the value of that subject for all of them and keeps it alive.
+Every property must be dynamic, intercepted and not derived, and the property that an attribute belongs to must exist on the subject or be added in the same call. Otherwise, or when a name is already used, `AddProperties` throws and adds nothing.
+
+The metadata can be created once and added to many subjects, such as all of a type, which then share it. Its delegates must then use only the subject they are called with: a delegate that captures a subject returns the value of that subject for all of them and keeps it alive.
 
 #### Locking
 
@@ -154,7 +160,7 @@ Reads and writes of every dynamic property pass the interceptors. Which lock the
 
 | Kind | `getValue` and `setValue` run | The delegates must |
 |---|---|---|
-| With backing data: `AddProperties`, and `AddProperty` without `[Derived]` | under the subject's lock, `getValue` when the property is read and `setValue` when it is written, like the field access of a generated partial property | access only the backing data. Reading or writing another subject takes its lock inside this one's, and two subjects that do so concurrently can deadlock |
+| With backing data: `AddProperty` without `[Derived]`, and `AddProperties`, where they are the delegates given to the executor | under the subject's lock, `getValue` when the property is read and `setValue` when it is written, like the field access of a generated partial property | access only the backing data. Reading or writing another subject takes its lock inside this one's, and two subjects that do so concurrently can deadlock |
 | Derived: `AddDerivedProperty`, `AddDerivedAttribute`, `AddProperty` with `[Derived]` | without the subject's lock unless the caller already holds it, like a `[Derived]` property of a generated subject | synchronize state of their own, such as a captured field that the setter writes and the getter reads |
 
 - Derived properties of subjects that read or write each other cannot deadlock: each property they access takes and releases the lock of its own subject.

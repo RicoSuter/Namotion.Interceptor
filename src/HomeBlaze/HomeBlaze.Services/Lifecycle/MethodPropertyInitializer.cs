@@ -106,7 +106,7 @@ public class MethodPropertyInitializer : ILifecycleHandler
 
         public string PropertyName => propertyName;
 
-        public SubjectPropertyDefinition CreateProperty(IInterceptorSubject subject)
+        public SubjectPropertyMetadata CreateProperty(IInterceptorSubject subject)
         {
             var operationAttribute = attribute as OperationAttribute;
             var metadata = new MethodMetadata(subject, method)
@@ -130,7 +130,7 @@ public class MethodPropertyInitializer : ILifecycleHandler
                 ResultType = _resultType,
             };
 
-            return new SubjectPropertyDefinition(propertyName, typeof(MethodMetadata), _ => metadata, null, _attributes);
+            return ConstantProperty.Create(propertyName, metadata, _attributes);
         }
     }
 
