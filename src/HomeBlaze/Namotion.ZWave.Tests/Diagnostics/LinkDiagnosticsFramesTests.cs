@@ -30,6 +30,7 @@ public class LinkDiagnosticsFramesTests
 
     [Theory]
     [InlineData(1, 0x02, ZWaveRouteSpeed.Speed40K)]
+    [InlineData(2, 0x02, ZWaveRouteSpeed.Speed40K)]
     [InlineData(3, 0x03, ZWaveRouteSpeed.Speed100K)]
     [InlineData(4, 0x01, ZWaveRouteSpeed.Speed9600)]
     public void WhenReportHasRepeaters_ThenTheyAreTrimmedToTheCount(byte repeaterCount, byte speed, ZWaveRouteSpeed expectedSpeed)
@@ -280,11 +281,13 @@ public class LinkDiagnosticsFramesTests
         Assert.Equal(new byte[] { 1, 9 }, neighbors.ToArray());
     }
 
-    [Fact]
-    public void WhenNeighborBitmaskIs28Bytes_ThenParsingFails()
+    [Theory]
+    [InlineData(28)]
+    [InlineData(30)]
+    public void WhenNeighborBitmaskIsNot29Bytes_ThenParsingFails(int length)
     {
         // Act & Assert
-        Assert.False(LinkDiagnosticsFrames.TryParseNeighbors(new byte[28], out _));
+        Assert.False(LinkDiagnosticsFrames.TryParseNeighbors(new byte[length], out _));
     }
 
     [Theory]
