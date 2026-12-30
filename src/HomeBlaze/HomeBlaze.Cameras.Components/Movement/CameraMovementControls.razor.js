@@ -3,7 +3,7 @@ const repeatDelay = 1000;
 
 // Moves the camera of CameraMovementControls while one of its buttons is held with the mouse, a finger or the keyboard, and
 // stops it once when that ends for any reason. Returns a handle with dispose(), after which the server stops the camera.
-export function watchButtons(container, server) {
+export function watchButtons(server, container) {
     const listeners = new AbortController();
 
     // The current press, a new object for each one, so that what an earlier one still waits for has no effect.

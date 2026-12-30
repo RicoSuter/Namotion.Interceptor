@@ -58,10 +58,8 @@
     private const decimal Speed = 0.5m;
 
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly ViewScript _script = new();
     private ElementReference _container;
-    private DotNetObjectReference<CameraMovementControls>? _reference;
-    private IJSObjectReference? _module;
-    private IJSObjectReference? _script;
     private CameraMovementCapabilities? _capabilities;
     private string? _error;
     private bool _isShown;
@@ -137,7 +135,7 @@
             }
 
             // Before the toggle shows, so that each of its buttons works.
-            await StartScriptAsync();
+            await _script.StartAsync(JavaScript, ModulePath, "watchButtons", this, _container);
             _capabilities = capabilities;
             StateHasChanged();
         }
@@ -149,27 +147,6 @@
         {
             Logger.LogWarning(exception, "There are no buttons to move a camera, because it did not say what it can do or their script failed.");
         }
-    }
-
-    private async Task StartScriptAsync()
-    {
-        var module = await JavaScript.InvokeAsync<IJSObjectReference>("import", ModulePath);
-        if (_lifetime.IsCancellationRequested)
-        {
-            await module.DisposeAsync();
-            return;
-        }
-
-        _module = module;
-        _reference = DotNetObjectReference.Create(this);
-        var script = await module.InvokeAsync<IJSObjectReference>("watchButtons", _container, _reference);
-        if (_lifetime.IsCancellationRequested)
-        {
-            await ReleaseAsync(script);
-            return;
-        }
-
-        _script = script;
     }
 
     // Clears the error also when the buttons show again, because a move can fail after they were hidden.
@@ -201,29 +178,7 @@
 
         // First and without the browser, which may be gone.
         var stopping = _isMoving ? StopAsync() : Task.CompletedTask;
-        try
-        {
-            await ReleaseAsync(_script);
-            if (_module is not null)
-            {
-                await _module.DisposeAsync();
-            }
-        }
-        catch (Exception exception) when (exception is JSDisconnectedException or JSException or OperationCanceledException)
-        {
-            // The circuit is gone, and the browser released the script with the page.
-        }
-
-        _reference?.Dispose();
+        await _script.DisposeAsync();
         await stopping;
-    }
-
-    private static async Task ReleaseAsync(IJSObjectReference? script)
-    {
-        if (script is not null)
-        {
-            await script.InvokeVoidAsync("dispose");
-            await script.DisposeAsync();
-        }
     }
 }
