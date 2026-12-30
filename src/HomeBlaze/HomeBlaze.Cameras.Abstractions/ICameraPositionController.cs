@@ -6,6 +6,10 @@ namespace HomeBlaze.Cameras.Abstractions;
 /// <summary>
 /// Controller interface for cameras that can move to a position.
 /// </summary>
+/// <remarks>
+/// When the camera is stopped or its settings change during a call, the call throws <see cref="InvalidOperationException"/>, and
+/// a new call uses the new settings. A movement that the camera has already accepted goes on.
+/// </remarks>
 [SubjectAbstraction]
 [Description("Moves a camera to a pan, tilt and zoom position.")]
 public interface ICameraPositionController
@@ -31,7 +35,7 @@ public interface ICameraPositionController
     /// Another attempt is of no use before something changes, for example because the camera is not running or cannot move to a
     /// position. Any other exception is a failed attempt with a message for the user.
     /// </exception>
-    [Operation(Title = "Move to position")]
+    [Operation]
     Task MoveToPositionAsync(
         [OperationParameter(Unit = StateUnit.Percent)] decimal? pan,
         [OperationParameter(Unit = StateUnit.Percent)] decimal? tilt,

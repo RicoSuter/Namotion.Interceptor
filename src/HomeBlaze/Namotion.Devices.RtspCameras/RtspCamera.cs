@@ -15,9 +15,13 @@ using Namotion.Interceptor.Registry.Attributes;
 
 namespace Namotion.Devices.RtspCameras;
 
-/// <summary>A camera with an RTSP stream in H.264. It is connected only while an image is captured, somebody watches its video or it reports motion.</summary>
+/// <summary>
+/// A camera with an RTSP stream in H.264, which can also be moved and report motion over ONVIF. The stream is opened only while
+/// an image is captured or somebody watches it. With an <see cref="OnvifPort"/>, the camera is also asked for its position when it
+/// starts or its configuration changes, and all the time for motion while <see cref="DetectMotion"/> is on.
+/// </summary>
 [Category("Cameras")]
-[Description("Camera with an RTSP stream: live video, and images on demand")]
+[Description("Camera with an RTSP stream: live video, images on demand, movement and motion")]
 [DisplayName("RTSP camera")]
 [SubjectIcon("Videocam")]
 [InterceptorSubject]

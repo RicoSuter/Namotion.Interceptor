@@ -16,7 +16,7 @@ namespace Namotion.Devices.RtspCameras
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("Videocam")]
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Category("Cameras")]
-    [System.ComponentModel.Description("Camera with an RTSP stream: live video, and images on demand")]
+    [System.ComponentModel.Description("Camera with an RTSP stream: live video, images on demand, movement and motion")]
     [System.ComponentModel.DisplayName("RTSP camera")]
     public class RtspCamera : HomeBlaze.Abstractions.Common.IImageProvider, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IPresenceSensor, HomeBlaze.Cameras.Abstractions.ICamera, HomeBlaze.Cameras.Abstractions.ICameraController, HomeBlaze.Cameras.Abstractions.ICameraMovementController, HomeBlaze.Cameras.Abstractions.ICameraPositionController, HomeBlaze.Cameras.Abstractions.ICameraPositionState, HomeBlaze.Cameras.Abstractions.ICameraState, HomeBlaze.Cameras.Abstractions.Video.IVideoStreamProvider, Microsoft.Extensions.Hosting.IHostedService, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
