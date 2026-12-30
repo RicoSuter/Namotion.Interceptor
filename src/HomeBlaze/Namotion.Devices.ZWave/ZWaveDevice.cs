@@ -497,13 +497,23 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         if (node.LinkStatistics is { } current)
         {
             var link = Link ?? new ZWaveLinkDiagnostics(_hub);
-            if (_linkNode is { } previous && !ReferenceEquals(previous, node) && previous.LinkStatistics is { } final)
+            var previous = _linkNode;
+            _linkNode = node;
+            if (ReferenceEquals(previous, node))
             {
-                _hub.TryRun(() => link.Apply(final));
+                // The same connection: binding it again would add its counts to the totals twice.
+                _hub.TryRun(() => link.Apply(current));
+            }
+            else
+            {
+                if (previous?.LinkStatistics is { } final)
+                {
+                    _hub.TryRun(() => link.Apply(final));
+                }
+
+                _hub.TryRun(() => link.Bind(current));
             }
 
-            _linkNode = node;
-            _hub.TryRun(() => link.Bind(current));
             _hub.TryRun(() => Link = link);
         }
         else

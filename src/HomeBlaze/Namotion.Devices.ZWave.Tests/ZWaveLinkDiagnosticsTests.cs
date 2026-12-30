@@ -104,6 +104,27 @@ public class ZWaveLinkDiagnosticsTests
     }
 
     [Fact]
+    public async Task WhenTheSameNodeIsBoundAgain_ThenTheTotalsDoNotCountItTwice()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20));
+        var device = TestDevices.CreateDevice(20);
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        var node = controller.Nodes[20];
+        await node.Endpoints[0].SendAsync(new SwitchBinarySet { TargetValue = SwitchBinaryTargetValue.On }).WaitAsync(TestTimeouts.Default);
+        device.Bind(node);
+
+        // Act
+        device.Bind(node);
+
+        // Assert
+        var statistics = node.LinkStatistics!.Value;
+        Assert.True(statistics.TransmitCount >= 1);
+        Assert.Equal(statistics.TransmitCount, device.Link!.TransmitCount);
+        Assert.Equal(statistics.ReceivedCount, device.Link.ReceivedCount);
+    }
+
+    [Fact]
     public async Task WhenTheStickDoesNotAnswerTheRouteReadAfterAReconnect_ThenTheRouteKeepsItsPreviousText()
     {
         // Arrange
