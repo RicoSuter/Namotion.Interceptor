@@ -35,6 +35,8 @@ As domains stabilize, extract focused packages:
 
 New capabilities are added as new interfaces, not changes to existing ones. A plugin that does not implement a new interface simply does not provide that capability.
 
+A new option of an existing record or class is an init property, and a new variant of a method is an overload. A further parameter of a constructor or method, also an optional one, breaks every compiled plugin that calls it.
+
 An abstractions package holds contracts, the helpers that read them (the metadata, paths and history of properties) and small helpers that device libraries share, such as `AtomicFile`. Formatting for display, editing and the resolution relative to a page belong to the host.
 
 ## Plugin Compatibility [Implemented]

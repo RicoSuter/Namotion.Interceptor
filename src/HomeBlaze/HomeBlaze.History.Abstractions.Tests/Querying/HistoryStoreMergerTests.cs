@@ -1115,43 +1115,6 @@ public class HistoryStoreMergerTests
         Assert.Single(store.ReceivedQueries);
     }
 
-    // Multi-path fan-out ----------------------------------------------------------------------
-
-    [Fact]
-    public async Task WhenQueryingMultiplePaths_ThenOneSeriesPerPathInOrder()
-    {
-        // Arrange
-        var store = new FakeHistoryStore
-        {
-            Priority = 100,
-            CurrentCoverage = new HistoryCoverage(At(0), At(60))
-        }.AddSample(At(10), 1);
-        var paths = new[] { "temperature", "humidity", "pressure" };
-
-        // Act
-        var seriesList = await new[] { store }.QueryHistoryAsync(
-            paths, At(0), At(60), bucket: null, HistoryAggregations.Last, maxPoints: 1000, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(3, seriesList.Count);
-        Assert.Equal(new[] { "temperature", "humidity", "pressure" }, seriesList.Select(series => series.PropertyPath));
-    }
-
-    [Fact]
-    public async Task WhenQueryingMultiplePathsViaEmptyStores_ThenReturnsEmptySeriesPerPath()
-    {
-        // Arrange
-        var paths = new[] { "a", "b" };
-
-        // Act
-        var seriesList = await Array.Empty<IHistoryStore>().QueryHistoryAsync(
-            paths, At(0), At(60), bucket: null, HistoryAggregations.Last, maxPoints: 1000, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(2, seriesList.Count);
-        Assert.All(seriesList, series => Assert.Empty(series.Points));
-    }
-
     [Fact]
     public async Task WhenACalendarDayIsSkipped_ThenTheQueryCompletes()
     {

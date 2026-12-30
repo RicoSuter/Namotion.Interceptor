@@ -13,7 +13,7 @@ namespace HomeBlaze.History.Blazor;
 /// <param name="Label">The label of the line or band.</param>
 /// <param name="PropertyType">The type of the property, used to name its states.</param>
 /// <param name="IsBand">Whether the series is drawn as a state band rather than a line.</param>
-/// <param name="Aggregation">The aggregation of a line query; lines with the same aggregation share one batch. Ignored for a band, which is always queried as raw samples.</param>
+/// <param name="Aggregation">The aggregation of a line query. Ignored for a band, which is always queried as raw samples.</param>
 /// <param name="Color">The color of a line as <see cref="HistoryChartSeriesResolver.AssignLineColors"/> returned it, which reaches the chart unchecked, or null for the next of <see cref="HistoryChartPalette.LineColors"/>.</param>
 /// <param name="Unit">The unit of the property. A line in <see cref="StateUnit.Percent"/> is drawn in percent, except a count of samples.</param>
 /// <param name="IsNegated">Whether a line is drawn with the opposite sign. Ignored for a band.</param>
@@ -158,8 +158,7 @@ internal static class HistoryChartQuery
 
     /// <summary>
     /// Queries every requested series over [<paramref name="from"/>, <paramref name="to"/>) and builds lines
-    /// and bands from the results. Lines are queried in <paramref name="bucket"/>, one batch per aggregation;
-    /// bands are always queried as raw samples with the value held entering the window. The lines are bars when
+    /// and bands from the results. Lines are queried in <paramref name="bucket"/>; bands are always queried as raw samples with the value held entering the window. The lines are bars when
     /// <paramref name="isBars"/> and a <paramref name="bucket"/> is given, see <see cref="HistoryChartData.IsBars"/>.
     /// A bar chart in a calendar bucket keeps the bars of <paramref name="previous"/> that ended before every store had
     /// committed what it then covered, less <see cref="SettleTime"/>, and queries its lines only from the bucket holding
@@ -210,23 +209,21 @@ internal static class HistoryChartQuery
             ? GetReuse(previous, current.Coverage, stores, requests, from, to, bucket!.Value)
             : null;
 
-        var batches = new List<(List<int> Indexes, Task<IReadOnlyList<HistorySeries>> Query)>();
-        foreach (var (isBand, indexes) in GroupBatches(requests))
+        var queries = new Task<HistorySeries>[requests.Count];
+        for (var index = 0; index < queries.Length; index++)
         {
-            var paths = new string[indexes.Count];
-            for (var position = 0; position < paths.Length; position++)
-            {
-                paths[position] = requests[indexes[position]].PropertyPath;
-            }
-
             // A bucket without a sample is null whether the value was unknown or recorded as null, so a band,
             // which tells the two apart, is always queried raw. Raw samples ignore the aggregation.
-            var query = isBand
-                ? stores.QueryHistoryAsync(
-                    paths, from, to, null, HistoryAggregations.Last, PropertyHistoryChartModel.MaxPoints, cancellationToken)
-                : stores.QueryHistoryAsync(
-                    paths, reuse?.QueryFrom ?? from, to, bucket, requests[indexes[0]].Aggregation, PropertyHistoryChartModel.MaxPoints, cancellationToken);
-            batches.Add((indexes, query));
+            var request = requests[index];
+            var query = request.IsBand
+                ? new HistoryQuery(request.PropertyPath, from, to) { MaxPoints = PropertyHistoryChartModel.MaxPoints }
+                : new HistoryQuery(request.PropertyPath, reuse?.QueryFrom ?? from, to)
+                {
+                    Bucket = bucket,
+                    Aggregation = request.Aggregation,
+                    MaxPoints = PropertyHistoryChartModel.MaxPoints
+                };
+            queries[index] = stores.QueryHistoryAsync(query, cancellationToken);
         }
 
         // The value held entering the window: a raw query returns only the samples inside it, so a band
@@ -241,12 +238,7 @@ internal static class HistoryChartQuery
         }
 
         // Awaited together, so a failing query does not leave the others unobserved.
-        var pending = new List<Task>(batches.Count + requests.Count);
-        foreach (var batch in batches)
-        {
-            pending.Add(batch.Query);
-        }
-
+        var pending = new List<Task>(queries);
         foreach (var valueAtStart in valuesAtStart)
         {
             if (valueAtStart is not null)
@@ -261,16 +253,12 @@ internal static class HistoryChartQuery
         cancellationToken.ThrowIfCancellationRequested();
 
         var series = new HistorySeries[requests.Count];
-        foreach (var (indexes, query) in batches)
+        for (var index = 0; index < series.Length; index++)
         {
-            var results = query.Result;
-            for (var position = 0; position < indexes.Count; position++)
-            {
-                var index = indexes[position];
-                series[index] = reuse is { } kept && !requests[index].IsBand
-                    ? Concat(previous!.Series[index], kept.KeepFrom, kept.QueryFrom, results[position])
-                    : results[position];
-            }
+            var result = queries[index].Result;
+            series[index] = reuse is { } kept && !requests[index].IsBand
+                ? Concat(previous!.Series[index], kept.KeepFrom, kept.QueryFrom, result)
+                : result;
         }
 
         // The window ends at its newest bucket, so a window that ends on a bucket start has the bucket before as its newest.
@@ -540,42 +528,6 @@ internal static class HistoryChartQuery
         }
 
         return bars.Count > 0 ? [bars] : [];
-    }
-
-    /// <summary>
-    /// Groups the request indexes into query batches in order of first use: the bands in one raw batch, the
-    /// lines by aggregation.
-    /// </summary>
-    private static List<(bool IsBand, List<int> Indexes)> GroupBatches(IReadOnlyList<HistoryChartSeriesRequest> requests)
-    {
-        var groups = new List<(bool IsBand, List<int> Indexes)>();
-        List<int>? bands = null;
-        var groupByAggregation = new Dictionary<string, List<int>>(StringComparer.Ordinal);
-        for (var index = 0; index < requests.Count; index++)
-        {
-            var request = requests[index];
-            List<int>? group;
-            if (request.IsBand)
-            {
-                if (bands is null)
-                {
-                    bands = [];
-                    groups.Add((true, bands));
-                }
-
-                group = bands;
-            }
-            else if (!groupByAggregation.TryGetValue(request.Aggregation, out group))
-            {
-                group = [];
-                groupByAggregation[request.Aggregation] = group;
-                groups.Add((false, group));
-            }
-
-            group.Add(index);
-        }
-
-        return groups;
     }
 
     /// <summary>Gets whether a point of the series holds a number.</summary>
