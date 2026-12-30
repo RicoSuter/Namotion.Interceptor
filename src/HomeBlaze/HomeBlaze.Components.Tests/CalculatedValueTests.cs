@@ -1,12 +1,15 @@
 using Bunit;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Components;
 using HomeBlaze.Components.Inputs;
+using HomeBlaze.Components.Tests.Models;
 using HomeBlaze.Services;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
@@ -30,6 +33,7 @@ public class CalculatedValueTests : IAsyncLifetime
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         _context.Services.AddMudServices();
+        _context.Services.AddSingleton<IUserPermissions>(FixedPermissions.Unrestricted);
         _context.Services.AddSingleton(TimeProvider.System);
         _context.Services.AddSingleton(_resolver);
         _context.Services.AddScoped<PreviewTicker>();
@@ -172,6 +176,89 @@ public class CalculatedValueTests : IAsyncLifetime
         // Assert
         Assert.Empty(editor.FindAll("[data-testid=calculated-value-expression-result]"));
         Assert.True(editor.Instance.IsValid);
+    }
+
+    [Fact]
+    public void WhenACellOfATableShowsAValue_ThenItIsCalculated()
+    {
+        // Arrange
+        var card = new Card(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
+        var resolver = new SubjectPathResolver(((IInterceptorSubject)card).Context, () => card);
+        card.Content = new CalculatedValue(resolver) { Expression = "20 + 1", Unit = StateUnit.Watt };
+
+        // Act
+        var reading = ValueReader.ReadProperty(resolver, card.Content, nameof(CalculatedValue.Value), valueMap: null, timeZone: null, FixedPermissions.Unrestricted);
+
+        // Assert
+        Assert.Equal("21 W", reading.Text);
+    }
+
+    [Theory]
+    [InlineData("solar/Value")]
+    [InlineData("/Content/Value")]
+    public void WhenThePathOfAValueIsTypedForAPage_ThenThePickerPreviewsIt(string path)
+    {
+        // Arrange
+        using var graph = new PersistenceTestGraph();
+        var card = CreateCardWithValue(graph);
+
+        // Act
+        var picker = _context.Render<SubjectPathPicker>(parameters => parameters
+            .Add(component => component.Value, path)
+            .Add(component => component.LocalSubjects, new Dictionary<string, IInterceptorSubject> { ["solar"] = card.Content! }));
+
+        // Assert
+        Assert.Contains("Preview: 21", picker.Markup);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenTheTreeIsExpanded_ThenThePickerOffersAValueThatIsNotPublishedOnlyForAPage(bool isForPage)
+    {
+        // Arrange
+        using var graph = new PersistenceTestGraph();
+        CreateCardWithValue(graph);
+        graph.RootManager.Root = new PartlyPublishedSubject(graph.Context);
+        var picker = _context.Render<SubjectPathPicker>(parameters => parameters
+            .Add(component => component.LocalSubjects, isForPage ? new Dictionary<string, IInterceptorSubject>() : null));
+
+        // Act
+        await picker.Find(".mud-treeview-item-arrow button").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        Assert.Contains(nameof(PartlyPublishedSubject.Power), picker.Markup);
+        Assert.Equal(isForPage, picker.Markup.Contains(nameof(PartlyPublishedSubject.Unpublished)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenASubjectHasOnlyAValueThatIsNotPublished_ThenItCanBeExpandedOnlyForAPage(bool isForPage)
+    {
+        // Arrange
+        using var graph = new PersistenceTestGraph();
+        var card = CreateCardWithValue(graph);
+        graph.RootManager.Root = card.Content;
+
+        // Act
+        var picker = _context.Render<SubjectPathPicker>(parameters => parameters
+            .Add(component => component.LocalSubjects, isForPage ? new Dictionary<string, IInterceptorSubject>() : null));
+
+        // Assert
+        Assert.Equal(isForPage ? 1 : 0, picker.FindAll(".mud-treeview-item-arrow button").Count);
+    }
+
+    // Creates a card with the value 21 as the root of the paths, and registers what the path picker needs.
+    private Card CreateCardWithValue(PersistenceTestGraph graph)
+    {
+        var card = new Card(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
+        var resolver = new SubjectPathResolver(((IInterceptorSubject)card).Context, () => card);
+        card.Content = new CalculatedValue(resolver) { Expression = "20 + 1" };
+        _context.Services.AddSingleton(resolver);
+        _context.Services.AddSingleton(graph.RootManager);
+        _context.Render<MudPopoverProvider>();
+        return card;
     }
 
     [Fact]

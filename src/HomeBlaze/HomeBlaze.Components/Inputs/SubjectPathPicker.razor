@@ -80,6 +80,10 @@
     [Parameter]
     public string Placeholder { get; set; } = "Enter path (e.g., motor/Temperature)";
 
+    /// <summary>
+    /// The blocks of the page the path is for, or null when it is for no page. For a page, the picker also offers and previews
+    /// a value that only the render of a page can read, see <see cref="StateMetadata.PublishesChanges"/>.
+    /// </summary>
     [Parameter]
     public IDictionary<string, IInterceptorSubject>? LocalSubjects { get; set; }
 
@@ -310,7 +314,7 @@
                     continue;
 
                 // Determine if property has state attribute
-                var hasState = property.GetStateMetadata() != null;
+                var hasState = IsOfferedState(property);
 
                 // Determine if this property is expandable
                 var isExpandable = false;
@@ -501,6 +505,9 @@
         }
     }
 
+    private bool IsOfferedState(RegisteredSubjectProperty property) =>
+        property.GetStateMetadata() is { } state && (state.PublishesChanges || LocalSubjects is not null);
+
     private bool HasExpandableProperties(IInterceptorSubject subject)
     {
         var registry = subject.Context.TryGetService<ISubjectRegistry>();
@@ -515,7 +522,7 @@
                 return false;
 
             // Has state attribute - will be shown
-            if (p.GetStateMetadata() != null)
+            if (IsOfferedState(p))
                 return true;
 
             // Operation that can be selected - will be shown; skip the metadata lookup when no predicate is
@@ -621,7 +628,7 @@
             }
 
             // Then try absolute/root resolution (e.g., "/Demo/Conveyor/Temperature")
-            if (value is null && RootManager.Root is { } root)
+            if (value is null && PathResolver.ResolveSubject("/", PathStyle.Canonical, relativeTo: null, Permissions) is { } root)
             {
                 value = ResolveReadableValue(Value, root);
             }
@@ -673,7 +680,9 @@
     // The value as the viewer is shown it of a property it is shown through the path, else null as for a path that leads
     // nowhere.
     private object? ResolveReadableValue(string path, IInterceptorSubject from) =>
-        PathResolver.ResolveReadablePropertyFrom(path, from, Permissions) is { } property ? Permissions.GetValue(property) : null;
+        PathResolver.ResolveReadablePropertyFrom(path, from, Permissions) is { } property && (LocalSubjects is not null || property.IsDisplayable())
+            ? Permissions.GetValue(property)
+            : null;
 
     private static List<TreeItemData<PathTreeItem>>? GetChildItems(ITreeItemData<PathTreeItem> context)
     {

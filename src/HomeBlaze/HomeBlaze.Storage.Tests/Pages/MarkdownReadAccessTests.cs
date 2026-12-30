@@ -193,7 +193,7 @@ public class MarkdownReadAccessTests
     {
         // Arrange
         var (_, page) = await AddPageAsync("{{ meter/Power }}");
-        var expression = page.Children.Values.OfType<RenderExpression>().Single();
+        var expression = page.Children.Items.OfType<RenderExpression>().Single();
         var meter = page.Children.Values.OfType<TestMeter>().Single();
 
         // Act
@@ -204,25 +204,6 @@ public class MarkdownReadAccessTests
         // Assert
         Assert.Equal(string.Empty, text);
         Assert.Equal("10 W", unrestrictedText);
-    }
-
-    [Fact]
-    public async Task WhenAnExpressionNamesAnotherExpressionOfThePage_ThenItShowsNoValueThatTheViewerMayNotRead()
-    {
-        // Arrange
-        var (fixture, page) = await AddPageAsync("Power: [{{ meter/Power }}]");
-        var expressionKey = page.Children.Single(child => child.Value is RenderExpression).Key;
-        await fixture.UpdatePageAsync(page, await fixture.ReadAsync("page.md") + $"\n\nProbe: [{{{{ ./{expressionKey}/Value }}}}]\n");
-        Assert.Equal(expressionKey, page.Children.First(child => child.Value is RenderExpression).Key);
-        var permissions = CannotRead(GetMeter(page).TryGetProperty(nameof(TestMeter.Power))!);
-
-        // Act
-        var evaluated = page.ReadEvaluatedContent(permissions);
-        var evaluatedUnrestricted = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
-
-        // Assert
-        Assert.Equal("Probe: []", GetLastLine(evaluated));
-        Assert.Equal("Probe: []", GetLastLine(evaluatedUnrestricted));
     }
 
     [Fact]

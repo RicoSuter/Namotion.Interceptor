@@ -6,6 +6,7 @@
 @using HomeBlaze.Components.Components
 @using HomeBlaze.Authorization.Abstractions
 @using HomeBlaze.Storage.Internal
+@using HomeBlaze.Storage.Pages
 @using Namotion.Interceptor
 @inject ITimeZoneDisplay TimeZone
 @inherits PermissionsComponentBase
@@ -89,10 +90,10 @@ else
     public IInterceptorSubject? Content { get; set; }
 
     /// <summary>
-    /// The segments of a page or of a fragment, in order.
+    /// The content of the page or of the fragment.
     /// </summary>
     [Parameter]
-    public IDictionary<string, IInterceptorSubject>? Children { get; set; }
+    public MarkdownContent? Children { get; set; }
 
     [CascadingParameter(Name = "IsEditing")]
     public bool IsEditing { get; set; }
@@ -124,7 +125,7 @@ else
     // The blocks and widgets of the children, which hold no values: the render reads those, so that it records them. A reload
     // replaces the children and all their segments, and with them these and the text parameters.
     private ImmutableArray<MarkdownRenderSegment> _segments = [];
-    private IDictionary<string, IInterceptorSubject>? _segmentedChildren;
+    private MarkdownContent? _segmentedChildren;
     private bool _areSegmentsGrouped;
 
     // Cleared at the start of each render, so also after one that threw: a value that is kept is outdated and its read is not

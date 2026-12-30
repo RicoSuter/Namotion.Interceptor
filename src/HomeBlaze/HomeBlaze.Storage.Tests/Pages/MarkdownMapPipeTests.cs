@@ -39,7 +39,7 @@ public class MarkdownMapPipeTests
     }
 
     private static RenderExpression GetExpression(MarkdownFile page) =>
-        page.Children.Values.OfType<RenderExpression>().Single();
+        page.Children.Items.OfType<RenderExpression>().Single();
 
     [Theory]
     [InlineData("{{ meter/IsOn | map:onoff }}", "an")]

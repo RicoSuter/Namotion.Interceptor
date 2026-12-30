@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Services.Metadata;
 using Namotion.Interceptor.Registry.Abstractions;
 
@@ -7,7 +8,7 @@ namespace HomeBlaze.Authorization.Internal;
 
 /// <summary>
 /// The path provider that rule paths are matched with: the paths of <see cref="StateAttributePathProvider"/>, and a path
-/// for every attribute and metadata member, whatever its value.
+/// for every [State] property, attribute and metadata member, whatever its value.
 /// </summary>
 internal sealed class RulePathProvider : StateAttributePathProvider
 {
@@ -37,7 +38,16 @@ internal sealed class RulePathProvider : StateAttributePathProvider
             return true;
         }
 
-        segment = property.IsAttribute ? GetAttributeName(property) : null;
+        if (property.IsAttribute)
+        {
+            segment = GetAttributeName(property);
+        }
+        else
+        {
+            // A value that does not publish its changes has no path in the tools, but a rule must still find it.
+            segment = property.TryGetAttribute(KnownAttributes.State) is not null ? property.Name : null;
+        }
+
         return segment is not null;
     }
 

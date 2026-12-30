@@ -59,11 +59,12 @@ public static class SubjectPathResolverExtensions
     /// <summary>
     /// Resolves the property a canonical path ends at for showing its value to a viewer, relative to a subject itself and
     /// not to the page that holds it: the last segment of the path is the property name, and the part before it is resolved
-    /// from <paramref name="from"/>. The property resolves when it is <see cref="SubjectRegistryExtensions.IsDisplayable"/>,
+    /// from <paramref name="from"/>. The property resolves when it is <see cref="SubjectRegistryExtensions.IsRenderable"/>,
     /// the viewer may read every member the path reads through, see
     /// <see cref="SubjectPathResolver.ResolveSubject"/>, and is
     /// shown its value, see <see cref="IUserPermissions.CanRead(RegisteredSubjectProperty)"/>; otherwise null.
     /// </summary>
+    /// <remarks>Only for a render, see <see cref="SubjectRegistryExtensions.IsRenderable"/>.</remarks>
     /// <param name="resolver">The path resolver.</param>
     /// <param name="path">The canonical path of the property.</param>
     /// <param name="from">The subject the path is relative to.</param>
@@ -82,7 +83,7 @@ public static class SubjectPathResolverExtensions
         }
 
         var owner = lastSlash < 0 ? from : resolver.ResolveSubject(lastSlash == 0 ? "/" : path[..lastSlash], PathStyle.Canonical, from, permissions);
-        var property = owner?.TryGetRegisteredProperty(name).AsDisplayable();
+        var property = owner?.TryGetRegisteredProperty(name).AsRenderable();
         return property is not null && permissions.CanRead(property) ? property : null;
     }
 

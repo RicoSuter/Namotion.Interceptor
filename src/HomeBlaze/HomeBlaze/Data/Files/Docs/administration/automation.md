@@ -177,6 +177,7 @@ Conditions, filters and the arguments of actions are expressions with the syntax
 - **Pipes**: conditions, filters and value expressions take no pipes. Only the `{{ }}` of a text template takes the [pipes](pages.md#pipes) `display`, `raw` and `unit`, as in `{{ ../StateEnteredAt | raw }}` or `{{ round(/Weather/WS90/WindGust * 3.6) | unit:KilometerPerHour }}`.
 - **Durations** are written with their units from the largest to the smallest: `30s`, `15m`, `2h`, `8h30m`, `1.5d`. Expressions accept decimals, but the duration fields of the editor take whole units, such as `36h` and not `1.5d`. `time >= 8h30m and time < 21h30m` is true during the day.
 - **Secrets**: secret configuration values and properties marked `[ExcludeFromExpressions]` are missing in automations, so that a notification cannot send them.
+- **Calculated values of pages**: a [CalculatedValue](widgets/calculated-value.md) is missing in automations, because it is only calculated while a page shows it. Write the calculation into the rule, or use a [virtual subject](virtual-subjects.md).
 - **Variables are lowercase**: `/Door/OpenedAt > Now` compares with the text "Now", not with the time. The editor warns about such a word when it differs from a variable only in case, or when it is compared with a number, a date, a duration or a boolean.
 
 ### Time

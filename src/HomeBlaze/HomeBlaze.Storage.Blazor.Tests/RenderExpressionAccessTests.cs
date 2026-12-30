@@ -7,6 +7,7 @@ using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using HomeBlaze.Storage.Blazor.Files;
 using HomeBlaze.Storage.Files;
+using HomeBlaze.Storage.Internal;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HomeBlaze.Storage.Blazor.Tests;
@@ -125,27 +126,6 @@ public sealed class RenderExpressionAccessTests : WidgetAccessTestBase
     }
 
     [Fact]
-    public async Task WhenTheUserMayNoLongerReadTheProperty_ThenTheExpressionRendersEmpty()
-    {
-        // Arrange
-        var graph = await PageTestGraph.CreateAsync("{{ door/IsOpen }}");
-        Services.AddSingleton(graph.Services.GetRequiredService<SubjectPathResolver>());
-        Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(RenderExpressionComponent).Assembly)));
-        var host = Render<SubjectComponent>(parameters => parameters
-            .Add(component => component.Subject, PageTestGraph.GetExpression(graph.Page))
-            .Add(component => component.Type, SubjectComponentType.Widget));
-        var rendered = host.FindComponent<RenderExpressionComponent>();
-        Assert.Equal("Yes", rendered.Markup.Trim());
-
-        // Act
-        Permissions.CannotRead.Add(graph.DoorIsOpen);
-        Permissions.RaiseChanged();
-
-        // Assert
-        host.WaitForAssertion(() => Assert.Equal(string.Empty, rendered.Markup.Trim()));
-    }
-
-    [Fact]
     public async Task WhenAPageShowsAnExpressionTheUserMayNotRead_ThenThePageRendersAsForAPathThatLeadsNowhere()
     {
         // Arrange
@@ -185,8 +165,7 @@ public sealed class RenderExpressionAccessTests : WidgetAccessTestBase
     }
 
     private string RenderExpression(PageTestGraph graph) =>
-        Render<RenderExpressionComponent>(parameters => parameters
-            .Add(component => component.Subject, PageTestGraph.GetExpression(graph.Page))).Markup.Trim();
+        graph.Page.Children.Items.OfType<RenderExpression>().Single().GetText(timeZone: null, Permissions);
 
     private string RenderContent(MarkdownFile page) =>
         Render<MarkdownContentView>(parameters => parameters

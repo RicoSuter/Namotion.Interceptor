@@ -148,6 +148,20 @@ public class StateAttributeOpcUaPathProviderTests
         Assert.Equal("Plain", plainResolved.Value.Property.GetValue());
     }
 
+    [Fact]
+    public void WhenAStateDoesNotPublishItsChanges_ThenItIsNotIncluded()
+    {
+        // Arrange
+        var subject = new PartlyPublishedThing(TestContext.Create()).TryGetRegisteredSubject()!;
+
+        // Act
+        var includedProperties = subject.Properties.Where(_provider.IsPropertyIncluded).Select(property => property.Name).ToList();
+
+        // Assert
+        Assert.Contains(nameof(PartlyPublishedThing.Published), includedProperties);
+        Assert.DoesNotContain(nameof(PartlyPublishedThing.Unpublished), includedProperties);
+    }
+
     private static TestRoot CreateRoot()
     {
         var context = TestContext.Create();

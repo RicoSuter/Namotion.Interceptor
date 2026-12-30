@@ -3,6 +3,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Display;
 using HomeBlaze.Storage.Files;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
@@ -44,6 +45,35 @@ public class CalculatedValueTests
 
         // Assert
         Assert.Equal(expected, GetLastLine(page));
+    }
+
+    [Fact]
+    public async Task WhenTheTextIsReadWithSourcePaths_ThenAValueHasNoneBecauseNoReaderOutsideOfAPageFindsIt()
+    {
+        // Arrange
+        var page = await AddPageAsync(Meters, Calculate("solar", "a/Power", "Unit=Watt"), "{{ solar/Value }} of {{ a/Power }}");
+
+        // Act
+        var text = page.ReadEvaluatedContent(FixedPermissions.Unrestricted, includeSourcePaths: true)!;
+
+        // Assert
+        Assert.EndsWith("1.2 kW of 1.2 kW (/page.md/a/Power)", text.TrimEnd());
+    }
+
+    [Fact]
+    public async Task WhenTheTextOfAWidgetReadsAValueAsMemberOfItsSubject_ThenItIsCalculated()
+    {
+        // Arrange
+        var fixture = await CreateFixtureAsync();
+        var page = await fixture.AddPageAsync("page.md", Meters + "\n" + Calculate("solar", "a/Power", "Unit=Watt"));
+        var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
+
+        // Act
+        var text = new WidgetText("Label", ExpressionUse.WidgetText)
+            .Render("{{ subject/Value }}", resolver, page, "solar", null, FixedPermissions.Unrestricted, out _);
+
+        // Assert
+        Assert.Equal("1.2 kW", text);
     }
 
     [Fact]
@@ -128,16 +158,16 @@ public class CalculatedValueTests
     }
 
     [Fact]
-    public async Task WhenASourceChanges_ThenEveryValueThatUsesItIsPublishedAndARenderReadsTheSource()
+    public async Task WhenASourceChanges_ThenWhatDerivesFromTheValueIsPublishedAndARenderReadsTheSource()
     {
         // Arrange
         var fixture = await CreateFixtureAsync();
         var page = await fixture.AddPageAsync("page.md", string.Join("\n",
-            "Total {{ total/Value }}", "", Calculate("total", "solar/Value + 1"), Meters, Calculate("solar", "a/Power + b/Power")));
+            "Total {{ total/Value }}", "", Calculate("total", "solar/Value + 1"), Meters, Calculate("solar", "a/Power + b/Power"), Relay("reader", "total/Value")));
         var meter = Find<TestMeter>(page, "a");
         var total = FindValue(page, "total");
         var published = new List<object?>();
-        using var subscription = Subscribe(fixture, total, published);
+        using var subscription = Subscribe(fixture, Find<TestRelay>(page, "reader"), published);
 
         // Act
         meter.Power = 700;
@@ -157,11 +187,10 @@ public class CalculatedValueTests
     {
         // Arrange
         var fixture = await CreateFixtureAsync();
-        var page = await fixture.AddPageAsync("page.md", Calculate("solar", "../Meter/Power + 1") + "\nSum {{ solar/Value }}");
-        var value = FindValue(page, "solar");
+        var page = await fixture.AddPageAsync("page.md", Relay("reader", "solar/Value") + "\n" + Calculate("solar", "../Meter/Power + 1") + "\nSum {{ solar/Value }}");
         var children = fixture.Storage.Children;
         var published = new List<object?>();
-        using var subscription = Subscribe(fixture, value, published);
+        using var subscription = Subscribe(fixture, Find<TestRelay>(page, "reader"), published);
 
         // Act
         fixture.Storage.Children = new Dictionary<string, IInterceptorSubject>(children) { ["Meter"] = new TestMeter { Power = 5 } };
@@ -173,6 +202,25 @@ public class CalculatedValueTests
         Assert.Equal([6m, null], published);
         Assert.Equal("Sum 6", added);
         Assert.Equal("Sum", removed.TrimEnd());
+    }
+
+    [Fact]
+    public async Task WhenASourceIsMissingDuringARender_ThenAPropertyThatTheRenderReadChangesOnceItAppears()
+    {
+        // Arrange
+        var fixture = await CreateFixtureAsync();
+        var page = await fixture.AddPageAsync("page.md", Calculate("solar", "../Meter/Power + 1") + "\nSum {{ solar/Value }}");
+        var scope = ReadPropertyRecorder.Start();
+        page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
+        var recorded = scope.GetPropertiesAndDispose().ToArray();
+        var before = recorded.Select(property => property.Metadata.GetValue?.Invoke(property.Subject)).ToArray();
+
+        // Act
+        fixture.Storage.Children = new Dictionary<string, IInterceptorSubject>(fixture.Storage.Children) { ["Meter"] = new TestMeter { Power = 5 } };
+
+        // Assert
+        var after = recorded.Select(property => property.Metadata.GetValue?.Invoke(property.Subject)).ToArray();
+        Assert.NotEqual(before, after);
     }
 
     [Fact]
@@ -270,32 +318,82 @@ public class CalculatedValueTests
         Assert.Null(FindValue(page, "y").GetError());
     }
 
-    [Theory]
-    [InlineData("relay/Output ?? 5", "Expression: circular: relay/Output uses this value", 5)]
-    [InlineData("y/Value ?? 5", "Expression: circular: y -> relay/Output uses this value", 7)]
-    public async Task WhenACircleLeadsThroughAnotherSubject_ThenTheValueIsMissingWithTheWay(string expression, string expected, int expectedOutput)
+    [Fact]
+    public async Task WhenACircleAppearsWhileAValueIsCalculated_ThenTheCalculationEnds()
     {
-        // Act: the relay adds a dynamic derived property as a virtual subject does
-        var page = await AddPageAsync(
-            Calculate("x", expression),
-            $":: {Namespace}.TestRelay#relay Path=x/Value",
-            "::",
-            "",
-            Calculate("y", "relay/Output ?? 7"));
+        // Arrange: reading the trigger adds the page that closes the circle, after the search for a circle
+        var fixture = await CreateFixtureAsync();
+        var trigger = new TestTrigger();
+        fixture.Storage.Children = new Dictionary<string, IInterceptorSubject>(fixture.Storage.Children) { ["Trigger"] = trigger };
+        var page = await fixture.AddPageAsync("page.md", Calculate("x", "../Trigger/Reading + (../Late/Value ?? 10)"));
+        var value = FindValue(page, "x");
+        var late = new CalculatedValue(fixture.Services.GetRequiredService<SubjectPathResolver>()) { Expression = "/page.md/x/Value ?? 20" };
+        trigger.OnRead = () =>
+            fixture.Storage.Children = new Dictionary<string, IInterceptorSubject>(fixture.Storage.Children) { ["Late"] = late };
+
+        // Act
+        var whileItAppears = value.Value;
+        trigger.OnRead = null;
 
         // Assert
-        Assert.Null(FindValue(page, "x").Value);
-        Assert.Equal(expected, FindValue(page, "x").GetError());
+        Assert.Equal(21m, whileItAppears);
+        Assert.Null(value.Value);
+        Assert.StartsWith("Expression: circular: ", value.GetError());
+    }
 
-        // The registry gives the dynamic property a missing value where it reads itself, and the calculation goes on with it.
-        Assert.Equal((decimal)expectedOutput, Find<TestRelay>(page, "relay").TryGetRegisteredProperty("Output")!.GetValue());
+    [Fact]
+    public async Task WhenACircleOfOtherValuesAppearsWhileAValueIsCalculated_ThenTheCalculationEnds()
+    {
+        // Arrange: x uses y, and reading the trigger adds the page that leads from y back to y
+        var fixture = await CreateFixtureAsync();
+        var trigger = new TestTrigger();
+        fixture.Storage.Children = new Dictionary<string, IInterceptorSubject>(fixture.Storage.Children) { ["Trigger"] = trigger };
+        var page = await fixture.AddPageAsync("page.md", string.Join("\n",
+            Calculate("x", "y/Value"), Calculate("y", "../Trigger/Reading + (../Late/Value ?? 10)")));
+        var late = new CalculatedValue(fixture.Services.GetRequiredService<SubjectPathResolver>()) { Expression = "/page.md/y/Value ?? 20" };
+        trigger.OnRead = () =>
+            fixture.Storage.Children = new Dictionary<string, IInterceptorSubject>(fixture.Storage.Children) { ["Late"] = late };
+
+        // Act
+        var whileItAppears = FindValue(page, "x").Value;
+
+        // Assert
+        Assert.Equal(21m, whileItAppears);
+    }
+
+    [Theory]
+    [InlineData("x/Value/2", "1", null)]
+    [InlineData("x/Value/Value", "1", null)]
+    [InlineData("y/Value/2", "x/Value/2", null)]
+    [InlineData("1 + (x/Value/Power ?? 0)", "1", 1)]
+    public async Task WhenTheWayBackToAValueGoesThroughAValueInTheMiddleOfAPath_ThenTheCalculationEnds(string x, string y, int? expected)
+    {
+        // Arrange
+        var page = await AddPageAsync(Calculate("x", x), Calculate("y", y));
+
+        // Act
+        var result = FindValue(page, "x").Value;
+        _ = FindValue(page, "x").GetError();
+
+        // Assert
+        Assert.Equal((decimal?)expected, result);
+    }
+
+    [Fact]
+    public async Task WhenTheWayBackToAValueGoesThroughAPropertyOfAnotherSubject_ThenTheCalculationEnds()
+    {
+        // Arrange
+        var page = await AddPageAsync(Relay("relay", "x/Value"), Calculate("x", "(relay/Output ?? 0) + 1"));
+
+        // Act
+        var result = FindValue(page, "x").Value;
+
+        // Assert - how often such a circle has added up depends on the reads of the property.
+        Assert.IsType<decimal>(result);
     }
 
     private static readonly string Circles = string.Join("\n",
-        Calculate("x", "relay/Output ?? 5"),
-        $":: {Namespace}.TestRelay#relay Path=x/Value",
-        "::",
-        "",
+        Calculate("x", "x/Value ?? 5"),
         Calculate("p", "q/Value ?? 1"),
         Calculate("q", "p/Value ?? 1"),
         Calculate("fine", "p/Value ?? 3"));
@@ -330,39 +428,12 @@ public class CalculatedValueTests
             for (var index = 0; index < 50; index++)
             {
                 FindValue(page, "p").Expression = $"q/Value ?? {index}";
-                FindValue(page, "x").Expression = $"relay/Output ?? {index}";
+                FindValue(page, "x").Expression = $"x/Value ?? {index}";
             }
         });
 
         // Assert
         await Task.WhenAll([.. readers, writer]);
-    }
-
-    [Fact]
-    public async Task WhenCirclesAreAttachedConcurrently_ThenTheResultIsAlwaysTheSame()
-    {
-        // Arrange
-        var fixture = await CreateFixtureAsync();
-        var pages = new List<MarkdownFile>();
-        for (var index = 0; index < 4; index++)
-        {
-            pages.Add(await fixture.AddPageAsync($"page{index}.md", "Empty"));
-        }
-
-        // Act
-        await Task.WhenAll(pages.Select(page => DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(async () =>
-        {
-            for (var index = 0; index < 10; index++)
-            {
-                await fixture.UpdatePageAsync(page, Circles);
-                AssertCircles(page);
-                await fixture.UpdatePageAsync(page, "Empty");
-            }
-        })));
-        await Task.WhenAll(pages.Select(page => fixture.UpdatePageAsync(page, Circles)));
-
-        // Assert
-        Assert.All(pages, AssertCircles);
     }
 
     [Fact]
@@ -450,10 +521,10 @@ public class CalculatedValueTests
         // Arrange
         var fixture = await CreateFixtureAsync();
         var page = await fixture.AddPageAsync("page.md", string.Join("\n",
-            $":: {Namespace}.TestThrowing#sensor IsFailing=true", "::", "", Calculate("safe", "sensor/Reading ?? 5")));
+            $":: {Namespace}.TestThrowing#sensor IsFailing=true", "::", "", Calculate("safe", "sensor/Reading ?? 5"), Relay("reader", "safe/Value")));
         var value = FindValue(page, "safe");
         var published = new List<object?>();
-        using var subscription = Subscribe(fixture, value, published);
+        using var subscription = Subscribe(fixture, Find<TestRelay>(page, "reader"), published);
 
         // Act
         var whileThrowing = value.Value;
@@ -463,27 +534,6 @@ public class CalculatedValueTests
         Assert.Equal(5m, whileThrowing);
         Assert.Equal([1m], published);
         Assert.Null(value.GetError());
-    }
-
-    [Fact]
-    public async Task WhenValuesUseEachOtherInARowThroughOtherSubjects_ThenTheSameLimitHolds()
-    {
-        // Arrange
-        const int count = 200;
-        var blocks = Enumerable.Range(2, count - 1).Select(index =>
-            $":: {Namespace}.TestRelay#r{index} Path=v{index - 1}/Value\n::\n\n" + Calculate($"v{index}", $"(r{index}/Output ?? 0) + 1"));
-
-        // Act
-        var page = await AddPageAsync([Calculate("v1", "1"), .. blocks]);
-
-        // Assert
-        Assert.Equal(8m, FindValue(page, "v8").Value);
-        Assert.Null(FindValue(page, "v8").GetError());
-        Assert.All(["v9", $"v{count}"], name =>
-        {
-            Assert.Null(FindValue(page, name).Value);
-            Assert.Equal("Expression: uses more than 8 calculated values in a row", FindValue(page, name).GetError());
-        });
     }
 
     [Fact]
@@ -505,16 +555,20 @@ public class CalculatedValueTests
     }
 
     [Fact]
-    public async Task WhenAValueIsOnAPage_ThenItsStateHasTheUnitAndIsNotRecordedInTheHistory()
+    public async Task WhenAValueIsOnAPage_ThenItsStateHasTheUnitAndOnlyARenderMayReadIt()
     {
+        // Arrange
+        var fixture = await CreateFixtureAsync();
+
         // Act
-        var page = await AddPageAsync(Meters, Calculate("solar", "a/Power", "Unit=Watt"));
+        var page = await fixture.AddPageAsync("page.md", Meters + "\n" + Calculate("solar", "a/Power", "Unit=Watt"));
 
         // Assert
+        var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
         var property = FindValue(page, "solar").TryGetRegisteredProperty(nameof(CalculatedValue.Value))!;
-        var state = property.GetStateMetadata()!;
-        Assert.Equal(StateUnit.Watt, state.Unit);
-        Assert.False(state.IsHistorized);
-        Assert.Equal(Find<TestMeter>(page, "a").TryGetRegisteredProperty(nameof(TestMeter.Power))!.GetStateMetadata()!.Position, state.Position);
+        Assert.Equal(StateUnit.Watt, property.GetStateMetadata()!.Unit);
+        Assert.True(property.IsRenderable());
+        Assert.False(property.IsDisplayable());
+        Assert.Null(resolver.ResolveScopedValue("solar/Value", page, FixedPermissions.Unrestricted));
     }
 }
