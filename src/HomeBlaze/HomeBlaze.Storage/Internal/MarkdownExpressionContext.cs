@@ -11,19 +11,32 @@ namespace HomeBlaze.Storage.Internal;
 
 /// <summary>
 /// Evaluates an expression in the text of a page: a path resolves from the page like the path of a widget, the pipes
-/// are those of <see cref="ExpressionDisplay"/>, and <c>map</c> applies a value map that the page names. Created on the stack for one evaluation.
+/// are those of <see cref="ExpressionDisplay"/>, and <c>map</c> applies a value map that the page names. A path that is in the
+/// values of the render is not read again. Created on the stack for one evaluation.
 /// </summary>
 internal readonly struct MarkdownExpressionContext(
     SubjectPathResolver pathResolver,
     IInterceptorSubject page,
-    ITimeZoneDisplay? timeZone) : IExpressionContext
+    ITimeZoneDisplay? timeZone,
+    MarkdownPathValues? values = null) : IExpressionContext
 {
     public ExpressionValue ResolvePath(string path)
+    {
+        if (values is null || !values.TryGet(path, out var value))
+        {
+            value = ReadPath(path);
+            values?.Add(path, value);
+        }
+
+        return value;
+    }
+
+    private ExpressionValue ReadPath(string path)
     {
         RegisteredSubjectProperty? property;
         try
         {
-            property = pathResolver.ResolveScopedDisplayableProperty(path, PathStyle.Canonical, page);
+            property = pathResolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, page);
         }
         catch
         {

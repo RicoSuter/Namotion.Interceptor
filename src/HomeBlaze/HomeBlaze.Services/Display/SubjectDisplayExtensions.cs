@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Metadata;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry.Abstractions;
 
@@ -27,8 +28,8 @@ public static class SubjectDisplayExtensions
     /// </summary>
     public static bool IsShownAsValue(this RegisteredSubjectProperty property)
         => property is { IsAttribute: false, CanContainSubjects: false } &&
-           property.GetStateMetadata() is not null &&
-           property.GetConfigurationMetadata()?.IsSecret != true;
+           property.TryGetStateMetadata() is not null &&
+           property.TryGetConfigurationMetadata()?.IsSecret != true;
 
     /// <summary>
     /// Gets the label of a child subject listed under its parent property.

@@ -85,6 +85,9 @@ public partial class HueBridge : BackgroundService,
     private HttpClient? _httpClient;
     private LocalHueApi? _client;
 
+    // Completed to poll at once instead of after the polling interval.
+    private volatile TaskCompletionSource _pollRequest = new();
+
     // Used only by the polling loop, one poll at a time.
     private readonly HueResourceReaders _resourceReaders;
 
@@ -112,6 +115,19 @@ public partial class HueBridge : BackgroundService,
 
     [State]
     public partial bool IsConnected { get; internal set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the event stream for live updates is connected. Without it, values only change with
+    /// the next poll. A connection that died in the network still counts as connected for about a minute.
+    /// </summary>
+    [State(IsDiscrete = true)]
+    public partial bool IsEventStreamConnected { get; internal set; }
+
+    /// <summary>
+    /// Gets why the event stream is not connected while the bridge is, or <c>null</c>.
+    /// </summary>
+    [State]
+    public partial string? EventStreamStatusMessage { get; internal set; }
 
     [State]
     public partial Dictionary<string, HueGroup> Rooms { get; internal set; }
@@ -280,7 +296,7 @@ public partial class HueBridge : BackgroundService,
     }
 
     /// <summary>
-    /// Stops and releases a failed or shutting-down client. A subsequent connection attempt creates
+    /// Releases a failed or shutting-down client. A subsequent connection attempt creates
     /// a fresh HttpClient because HueApi configures it during construction and .NET forbids changing
     /// those properties after the first request.
     /// </summary>
@@ -299,14 +315,7 @@ public partial class HueBridge : BackgroundService,
             _httpClient = null;
         }
 
-        try
-        {
-            client.StopEventStream();
-        }
-        finally
-        {
-            httpClient?.Dispose();
-        }
+        httpClient?.Dispose();
     }
 
     /// <inheritdoc />
@@ -355,7 +364,7 @@ public partial class HueBridge : BackgroundService,
                     StatusMessage = "Bridge not found on network";
                     try
                     {
-                        await Task.Delay(EffectiveRetryInterval, stoppingToken);
+                        await Task.Delay(EffectiveRetryInterval, _timeProvider, stoppingToken);
                     }
                     catch (OperationCanceledException)
                     {
@@ -375,18 +384,18 @@ public partial class HueBridge : BackgroundService,
                 IsConnected = true;
                 StatusMessage = null;
 
+                var eventStream = new HueEventStream(this, httpClient.BaseAddress!, AppKey!, _timeProvider, _logger);
+
                 // The polling loop reconciles before its first delay, so the first poll is covered by
                 // the same tolerance as every later one. Its failure counter is per connection, so
                 // leaving the first poll outside meant a bridge that rejected every poll reconnected
                 // forever without the tolerance ever running.
-                var eventStreamTask = RunEventStreamAsync(client, linkedCts.Token);
+                var eventStreamTask = eventStream.RunAsync(linkedCts.Token);
                 var pollingTask = RunPollingLoopAsync(httpClient, linkedCts.Token);
 
-                // Either one finishing means the connection is no longer whole, so the other is
-                // cancelled and both are observed. Awaiting them together instead let a faulted event
-                // stream sit unobserved behind the polling loop, which never returns: the stream stayed
-                // dead, the reconnect below never ran, and the bridge went on reporting Running while
-                // state changes only arrived at the poll interval.
+                // The event stream reconnects by itself, so normally only the polling loop ends. An unexpected
+                // fault of the event stream must not sit unobserved behind the polling loop, so it ends the
+                // connection as well.
                 await Task.WhenAny(eventStreamTask, pollingTask);
                 await linkedCts.CancelAsync();
                 await Task.WhenAll(eventStreamTask, pollingTask);
@@ -404,7 +413,7 @@ public partial class HueBridge : BackgroundService,
 
                 try
                 {
-                    await Task.Delay(EffectiveRetryInterval, stoppingToken);
+                    await Task.Delay(EffectiveRetryInterval, _timeProvider, stoppingToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -531,22 +540,9 @@ public partial class HueBridge : BackgroundService,
             ? null
             : InvalidHostAddressMessage;
 
-    private async Task RunEventStreamAsync(LocalHueApi client, CancellationToken cancellationToken)
-    {
-        client.OnEventStreamMessage += OnEventStreamMessage;
-        try
-        {
-            await client.StartEventStream(cancellationToken: cancellationToken);
-        }
-        finally
-        {
-            client.OnEventStreamMessage -= OnEventStreamMessage;
-        }
-    }
-
     private TimeSpan EffectivePollingInterval => GetEffectiveInterval(PollingInterval, DefaultPollingIntervalSeconds);
 
-    private TimeSpan EffectiveRetryInterval => GetEffectiveInterval(RetryInterval, DefaultRetryIntervalSeconds);
+    internal TimeSpan EffectiveRetryInterval => GetEffectiveInterval(RetryInterval, DefaultRetryIntervalSeconds);
 
     /// <summary>
     /// Gets the interval a bridge runs with for a configured interval: the configured interval clamped to
@@ -568,12 +564,20 @@ public partial class HueBridge : BackgroundService,
         return configured < minimum ? minimum : configured > maximum ? maximum : configured;
     }
 
+    /// <summary>
+    /// Makes the polling loop poll at once, or once more when a poll is running.
+    /// </summary>
+    internal void RequestPoll() => _pollRequest.TrySetResult();
+
     private async Task RunPollingLoopAsync(HttpClient httpClient, CancellationToken cancellationToken)
     {
         var consecutiveFailures = 0;
 
         while (!cancellationToken.IsCancellationRequested)
         {
+            // Before the poll, so that a request during the poll is not lost.
+            _pollRequest = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
             try
             {
                 await PollDevicesAsync(httpClient, cancellationToken);
@@ -592,9 +596,9 @@ public partial class HueBridge : BackgroundService,
                     throw;
                 }
 
-                // Status stays Running because the connection and its event stream are live, so the
-                // message is the only signal that the device set is not being reconciled. Without it a
-                // bridge whose first poll failed would look healthy while exposing nothing at all.
+                // Status stays Running because the connection is kept, so the message is the only signal
+                // that the device set is not being reconciled. Without it a bridge whose first poll
+                // failed would look healthy while exposing nothing at all.
                 // LastUpdated rather than an empty device set, which is also what a bridge that owns
                 // nothing reports. The cause is appended because this message is the only one a caller
                 // sees while the failure is tolerated, and GetOrCreateClient splices it into its refusal.
@@ -613,7 +617,9 @@ public partial class HueBridge : BackgroundService,
                     consecutiveFailures, MaxConsecutivePollFailures);
             }
 
-            await Task.Delay(EffectivePollingInterval, cancellationToken);
+            await _pollRequest.Task
+                .WaitAsync(EffectivePollingInterval, _timeProvider, cancellationToken)
+                .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 
@@ -799,7 +805,7 @@ public partial class HueBridge : BackgroundService,
         return false;
     }
 
-    private void OnEventStreamMessage(string bridgeIp, List<EventStreamResponse> events)
+    internal void ApplyEvents(List<EventStreamResponse> events)
     {
         foreach (var eventResponse in events)
         {
@@ -963,7 +969,7 @@ public partial class HueBridge : BackgroundService,
         StatusMessage = null;
         IsConnected = false;
 
-        // Route through ResetClient so the event stream is stopped and the HttpClient is released as
+        // Route through ResetClient so the client and its HttpClient are released as
         // a pair. Clearing _client alone left _httpClient non-null and alive, so a disposal racing an
         // in-flight operation let GetOrCreateClient build a replacement into abandoned fields.
         // The disposed flag is set under the same lock that reads the client, which is what makes the

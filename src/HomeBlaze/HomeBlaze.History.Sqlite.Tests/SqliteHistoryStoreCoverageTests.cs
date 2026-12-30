@@ -62,13 +62,12 @@ public sealed class SqliteHistoryStoreCoverageTests : IDisposable
             },
             reopened.CoverageRanges.ToArray());
 
-        var series = reopened.Query(new HistoryQuery(
-            "/a/Value",
-            Base,
-            Base.AddSeconds(40),
-            TimeSpan.FromSeconds(10),
-            HistoryAggregations.Last,
-            MaxPoints: 10));
+        var series = reopened.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(40))
+        {
+            Bucket = TimeSpan.FromSeconds(10),
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 10
+        });
 
         // [10,20) and [30,40) are each covered for one tick by a range already holding a value, so
         // they are partial buckets that keep it.
@@ -548,7 +547,7 @@ public sealed class SqliteHistoryStoreCoverageTests : IDisposable
     }
 
     private static HistoryQuery Query(string aggregation, int toSecond = 20) =>
-        new("/a/Value", Base, Base.AddSeconds(toSecond), TimeSpan.FromSeconds(10), aggregation, MaxPoints: 10);
+        new("/a/Value", Base, Base.AddSeconds(toSecond)) { Bucket = TimeSpan.FromSeconds(10), Aggregation = aggregation, MaxPoints = 10 };
 
     private SqliteHistoryStore NewStore(
         Func<DateTimeOffset> getUtcNow,

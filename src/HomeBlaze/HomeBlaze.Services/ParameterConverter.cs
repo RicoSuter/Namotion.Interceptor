@@ -445,7 +445,8 @@ public static class ParameterConverter
     // flags formats as the names of its members.
     private static bool NamesMembers(object value) => value.ToString() is { Length: > 0 } text && !char.IsAsciiDigit(text[0]) && text[0] != '-';
 
-    private static bool IsNumber(Type type) => !type.IsEnum && Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal;
+    /// <summary>Whether the type is a built-in number, which an enum is not.</summary>
+    internal static bool IsNumber(Type type) => !type.IsEnum && Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal;
 
     private static bool TryChangeNumberType(object value, Type type, out object? converted)
     {

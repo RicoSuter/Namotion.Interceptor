@@ -6,6 +6,7 @@ using HomeBlaze.Automation.Tests.Testing;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Testing;
 using static HomeBlaze.Automation.Tests.Testing.RuleBuilder;
 
 namespace HomeBlaze.Automation.Tests.Runtime;
@@ -124,12 +125,13 @@ public class GraphRoutesTests
 
     // Another automation resolves the path first, so that the resolver and the registry allocated their caches for the
     // replaced sensor, and the allocations of the same resolution without a route are subtracted; the smallest object
-    // takes 24 bytes, so less than 8 bytes a resolution leaves room only for allocations of the runtime that happen once.
+    // takes 24 bytes, so an allocation of every resolution is well above the limit of 8 bytes a resolution.
     [Fact]
     public async Task WhenTheSubjectAPathEndsAtIsReplaced_ThenRecordingTheSameRouteAgainAllocatesNothing()
     {
         // Arrange
         const int resolutions = 1000;
+        const int limit = resolutions * 8;
         await using var fixture = await RouteFixture.CreateAsync();
         var other = new GraphRoutes(fixture.Automation, changes: new AutomationChangeReceiver(new AutomationInputQueue()));
         TestSensor[] sensors = [new(), new()];
@@ -139,38 +141,36 @@ public class GraphRoutesTests
         }
 
         // Act
-        var allocated = 0L;
-        for (var index = 0; index < resolutions; index++)
+        // A GC of a parallel test can add bytes to one of the measurements (see AllocationTestHelpers); only an
+        // allocation in every round comes from the resolutions.
+        var allocated = long.MaxValue;
+        for (var round = 0; round < 3 && allocated >= limit; round++)
         {
-            allocated += ReplaceAndResolve(fixture, other, sensors[index % 2]);
+            allocated = 0;
+            for (var index = 0; index < resolutions; index++)
+            {
+                allocated += ReplaceAndResolve(fixture, other, sensors[index % 2]);
+            }
         }
 
         // Assert
-        Assert.True(allocated < resolutions * 8, $"{allocated} bytes for {resolutions} resolutions");
+        Assert.True(allocated < limit, $"{allocated} bytes for {resolutions} resolutions");
     }
 
-    // As above, less than 8 bytes a resolution leaves room only for allocations of the runtime that happen once.
     [Fact]
     public async Task WhenTheSamePathIsResolvedAgain_ThenResolvingItsTargetAllocatesNothing()
     {
         // Arrange
-        const int resolutions = 1000;
         const string path = "/Room/Sensor/Gust";
         await using var fixture = await RouteFixture.CreateAsync();
         var resolver = fixture.Host.Graph.Resolver;
         Assert.NotNull(resolver.ResolveTarget(path, fixture.Rule));
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var index = 0; index < resolutions; index++)
-        {
-            resolver.ResolveTarget(path, fixture.Rule);
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => resolver.ResolveTarget(path, fixture.Rule));
 
         // Assert
-        Assert.True(allocated < resolutions * 8, $"{allocated} bytes for {resolutions} resolutions");
+        Assert.Equal(0, allocated);
     }
 
     // The event and subject paths of an expression pass a new string per evaluation, made here before the measurement, so

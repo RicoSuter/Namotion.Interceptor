@@ -395,7 +395,7 @@ public class MarkdownFileTests
             new EmbeddedSecretDevice { Password = "s3cr3t", Host = "visible" });
 
         // Act
-        var expressions = markdown.Children.Values.OfType<RenderExpression>().ToDictionary(expression => expression.Text);
+        var expressions = markdown.Children.Items.OfType<RenderExpression>().ToDictionary(expression => expression.Text);
 
         // Assert
         Assert.Equal(string.Empty, expressions["/Devices/motor/Password"].GetText(timeZone: null));
@@ -570,7 +570,7 @@ public class MarkdownFileTests
     [InlineData("/Devices/motor/Password")]
     [InlineData("/Devices/motor/PlainNote")]
     [InlineData("/Docs/page.md/Content")]
-    public async Task WhenAFormattedExpressionOrAValueWidgetReadsAPropertyThatIsNotDisplayable_ThenItShowsNothing(string path)
+    public async Task WhenAFormattedExpressionOrAValueWidgetReadsAPropertyThatIsNotReadable_ThenItShowsNothing(string path)
     {
         // Arrange
         var content =
@@ -584,7 +584,7 @@ public class MarkdownFileTests
         // Act
         var evaluated = markdown.ReadEvaluatedContent();
         var withSourcePaths = markdown.ReadEvaluatedContent(includeSourcePaths: true);
-        var expressions = markdown.Children.Values.OfType<RenderExpression>().ToList();
+        var expressions = markdown.Children.Items.OfType<RenderExpression>().ToList();
         var tile = Assert.IsType<HomeBlaze.Components.ValueTile>(scope.TryGetNamedSubject("tile"));
         var indicator = Assert.IsType<HomeBlaze.Components.Indicator>(scope.TryGetNamedSubject("indicator"));
         var hostReading = HomeBlaze.Components.ValueReader.Read(resolver, tile, "../../Devices/motor/Host", null, null);
@@ -611,7 +611,7 @@ public class MarkdownFileTests
 
         // Act
         var evaluated = markdown.ReadEvaluatedContent();
-        var expressions = markdown.Children.Values.OfType<RenderExpression>().ToDictionary(expression => expression.Text);
+        var expressions = markdown.Children.Items.OfType<RenderExpression>().ToDictionary(expression => expression.Text);
 
         // Assert
         Assert.EndsWith("Own: , relative: , absolute: , title: Page.", evaluated);
@@ -670,7 +670,7 @@ public class MarkdownFileTests
         var card = Assert.IsType<HomeBlaze.Components.Card>(markdown.Children["card"]);
 
         // Act
-        var expressions = Assert.IsType<MarkdownFragment>(card.Content).Children.Values
+        var expressions = Assert.IsType<MarkdownFragment>(card.Content).Children.Items
             .OfType<RenderExpression>()
             .ToDictionary(expression => expression.Text);
 
@@ -691,11 +691,11 @@ public class MarkdownFileTests
         await markdown.OnFileChangedAsync(CancellationToken.None);
 
         // Assert
-        Assert.Collection(markdown.Children.Values.OfType<HtmlSegment>(),
+        Assert.Collection(markdown.Children.Items.OfType<HtmlSegment>(),
             first => Assert.True(first.EndsWithBlock),
             error => Assert.Contains("markdown-block-error", error.Html),
             after => Assert.True(after.StartsWithBlock));
-        var markup = MarkdownMarkup.GetRenderSegments(markdown.Children.Values, timeZone: null).Select(segment => segment.Html).ToArray();
+        var markup = MarkdownMarkup.GetRenderSegments(markdown.Children).Select(segment => segment.Html).ToArray();
         Assert.Equal(3, markup.Length);
         Assert.Contains("markdown-block-error", markup[1]);
     }
@@ -713,17 +713,16 @@ public class MarkdownFileTests
 
         // Assert
         Assert.Collection(
-            markdown.Children,
-            first => AssertBlock(first, "^Html_0_[0-9a-f]{16}$", "<p>First.</p>\n"),
-            second => AssertBlock(second, "^Html_1_[0-9a-f]{16}$", "<p>Second.</p>\n"));
+            markdown.Children.Items,
+            first => AssertBlock(first, "<p>First.</p>\n"),
+            second => AssertBlock(second, "<p>Second.</p>\n"));
 
-        static void AssertBlock(KeyValuePair<string, IInterceptorSubject> child, string keyPattern, string html)
+        static void AssertBlock(object item, string html)
         {
-            var segment = Assert.IsType<HtmlSegment>(child.Value);
+            var segment = Assert.IsType<HtmlSegment>(item);
             Assert.Equal([html], segment.Blocks.ToArray());
             Assert.True(segment.StartsWithBlock);
             Assert.True(segment.EndsWithBlock);
-            Assert.Matches(keyPattern, child.Key);
         }
     }
 
@@ -735,7 +734,7 @@ public class MarkdownFileTests
         await WriteFileAsync(storage, "blocks.md", "First.\n\nSecond.");
         var markdown = CreateMarkdownFile(serviceProvider, storage, "blocks.md");
         await markdown.OnFileChangedAsync(CancellationToken.None);
-        var before = markdown.Children.First();
+        var before = Assert.IsType<HtmlSegment>(markdown.Children.Items[0]);
 
         // Act
         // Raw HTML after the paragraph is joined with it, so the paragraph no longer ends a block.
@@ -743,12 +742,10 @@ public class MarkdownFileTests
         await markdown.OnFileChangedAsync(CancellationToken.None);
 
         // Assert
-        var after = markdown.Children.First();
-        var html = Assert.IsType<HtmlSegment>(after.Value);
-        Assert.Equal(((HtmlSegment)before.Value).Html, html.Html);
-        Assert.False(html.EndsWithBlock);
-        Assert.NotEqual(before.Key, after.Key);
-        Assert.NotSame(before.Value, html);
+        var after = Assert.IsType<HtmlSegment>(markdown.Children.Items[0]);
+        Assert.Equal(before.Html, after.Html);
+        Assert.False(after.EndsWithBlock);
+        Assert.NotSame(before, after);
     }
 
     [Fact]
@@ -770,7 +767,7 @@ public class MarkdownFileTests
         // Assert
         Assert.Same(motor, markdown.Children["mymotor"]);
         Assert.Equal(750, motor.CurrentSpeed);
-        Assert.Contains(markdown.Children.Values.OfType<HtmlSegment>(), segment => segment.Html.Contains("Second heading"));
+        Assert.Contains(markdown.Children.Items.OfType<HtmlSegment>(), segment => segment.Html.Contains("Second heading"));
     }
 
     [Fact]

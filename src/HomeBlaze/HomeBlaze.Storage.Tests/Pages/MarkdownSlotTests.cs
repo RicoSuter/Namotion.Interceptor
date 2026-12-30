@@ -29,7 +29,7 @@ public class MarkdownSlotTests
         var panel = Assert.IsType<TestPanel>(page.Children["panel"]);
         var content = Assert.IsType<MarkdownFragment>(panel.Content);
         Assert.Contains("<strong>bold</strong>", Html(content));
-        var expression = Assert.Single(content.Children.Values.OfType<RenderExpression>());
+        var expression = Assert.Single(content.Children.Items.OfType<RenderExpression>());
         Assert.Equal("/x/y", expression.Text);
         Assert.Same(page, expression.Parent);
         Assert.Null(panel.Footer);
@@ -337,7 +337,7 @@ public class MarkdownSlotTests
         var page = await fixture.AddPageAsync("page.md", string.Format(template, Namespace));
 
         // Assert
-        var html = Flatten(page.Children.Values);
+        var html = Flatten(page.Children.Items);
         Assert.Contains(System.Net.WebUtility.HtmlEncode(expectedMessage), html);
     }
 
@@ -449,7 +449,7 @@ public class MarkdownSlotTests
         // Assert
         Assert.Contains(
             System.Net.WebUtility.HtmlEncode("The name 'a' is used twice on this page."),
-            Flatten(page.Children.Values));
+            Flatten(page.Children.Items));
         Assert.Equal(expectedPanels, page.Children.Values.OfType<TestPanel>().Count());
     }
 
@@ -565,8 +565,8 @@ public class MarkdownSlotTests
 
         // Assert
         var panel = (TestPanel)page.Children["panel"];
-        Assert.Empty(Assert.IsType<MarkdownFragment>(panel.Footer).Children);
-        Assert.Empty(Assert.IsType<MarkdownFragment>(Assert.Single(panel.Items)).Children);
+        Assert.Empty(Assert.IsType<MarkdownFragment>(panel.Footer).Children.Items);
+        Assert.Empty(Assert.IsType<MarkdownFragment>(Assert.Single(panel.Items)).Children.Items);
         Assert.Null(Assert.Single(panel.Rows).Content);
         Assert.Null(panel.Content);
     }
@@ -737,7 +737,7 @@ public class MarkdownSlotTests
         var html = MarkdownPageFixture.Html(page.Children);
         Assert.Contains(System.Net.WebUtility.HtmlEncode("TestPanel has no slot 'Footr'"), html);
         Assert.Contains(System.Net.WebUtility.HtmlEncode("Line 8: The name 'a' is used twice on this page."), html);
-        Assert.All(page.Children.Values, child => Assert.IsType<HtmlSegment>(child));
+        Assert.All(page.Children.Items, child => Assert.IsType<HtmlSegment>(child));
     }
 
     [Fact]
@@ -857,8 +857,8 @@ public class MarkdownSlotTests
         var outer = Assert.IsType<TestPanel>(page.Children["outer"]);
         var outerContent = Assert.IsType<MarkdownFragment>(outer.Content);
         var inner = Assert.IsType<TestPanel>(outerContent.Children["inner"]);
-        var inside = outerContent.Children.Values.OfType<HtmlSegment>().Single(segment => segment.Html.Contains("Inside."));
-        var deep = Assert.IsType<MarkdownFragment>(inner.Content).Children.Values.OfType<HtmlSegment>()
+        var inside = outerContent.Children.Items.OfType<HtmlSegment>().Single(segment => segment.Html.Contains("Inside."));
+        var deep = Assert.IsType<MarkdownFragment>(inner.Content).Children.Items.OfType<HtmlSegment>()
             .Single(segment => segment.Html.Contains("Deep."));
         var parser = fixture.Services.GetRequiredService<MarkdownContentParser>();
 
@@ -913,15 +913,15 @@ public class MarkdownSlotTests
         // Assert
         var content = Assert.IsType<MarkdownFragment>(Assert.IsType<TestPanel>(result.Children["outer"]).Content);
         Assert.DoesNotContain("Unknown type", Html(content));
-        var inside = content.Children.Values.OfType<HtmlSegment>().Single(segment => segment.Html.Contains("Inside."));
+        var inside = content.Children.Items.OfType<HtmlSegment>().Single(segment => segment.Html.Contains("Inside."));
         Assert.Equal(2, result.TextBlocks[inside].Line);
     }
 
-    private static string Flatten(IEnumerable<Namotion.Interceptor.IInterceptorSubject?> subjects) =>
-        string.Concat(subjects.Select(subject => subject switch
+    private static string Flatten(IEnumerable<object?> items) =>
+        string.Concat(items.Select(item => item switch
         {
             HtmlSegment html => html.Html,
-            MarkdownFragment fragment => Flatten(fragment.Children.Values),
+            MarkdownFragment fragment => Flatten(fragment.Children.Items),
             TestPanel panel => Flatten([panel.Content, panel.Footer, .. panel.Items, .. panel.Rows]),
             TestRow row => Flatten([row.Content]),
             _ => string.Empty

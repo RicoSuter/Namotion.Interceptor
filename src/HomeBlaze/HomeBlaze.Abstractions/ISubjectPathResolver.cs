@@ -23,6 +23,13 @@ public interface ISubjectPathResolver
     /// </summary>
     IReadOnlyList<string> GetPaths(IInterceptorSubject subject, PathStyle style);
 
-    /// <summary>Resolves a subject from a path, or null if not found.</summary>
+    /// <summary>
+    /// Resolves a subject from a path.
+    /// </summary>
+    /// <param name="path">The path. A leading <c>/</c> starts at the root, <c>./</c> or no prefix at <paramref name="relativeTo"/>
+    /// and <c>../</c> at its parent.</param>
+    /// <param name="style">The style of the path.</param>
+    /// <param name="relativeTo">The subject a relative path starts at, or null for the root, from which <c>../</c> leads nowhere.</param>
+    /// <returns>The subject, or null if not found.</returns>
     IInterceptorSubject? ResolveSubject(string path, PathStyle style, IInterceptorSubject? relativeTo = null);
 }

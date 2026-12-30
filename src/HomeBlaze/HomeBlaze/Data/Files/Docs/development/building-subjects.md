@@ -130,10 +130,10 @@ public enum StateUnit
     Kilometer,              // 12.3 km
     Millimeter,             // 10 mm
     MillimeterPerHour,      // 5 mm/h
-    Kilobyte,               // 1024 KB
-    KilobytePerSecond,      // 100 KB/s
+    Kilobyte,               // 1024 kB
+    KilobytePerSecond,      // 100 kB/s
     MegabitPerSecond,       // 100 Mbit/s
-    LiterPerHour,           // 50 L/h
+    LiterPerHour,           // 50 l/h
     KilowattHour,           // 500 kWh
     Milliampere,            // 100 mA
     Currency,               // $10.00
@@ -543,7 +543,7 @@ public partial class Motor
 `[Browsable(false)]` from `System.ComponentModel` keeps a method or a subject type out of the lists of user interfaces, and is no access control:
 
 - On an `[Operation]` or `[Query]`, also on an interface method it implements or a method it overrides, the method is not shown as a button and not offered by the path picker, the widget pickers or the operation picker of automations. It stays part of the subject's API: agents list and call it, and a typed path still runs it. Use it for a method that gives an agent what a person does through other controls, such as `GetOrder` and `SetOrder` of a folder, whose order people change by dragging. Only `RequiresConfirmation` and `RequiresUserInterface` keep an operation from agents
-- On a subject class, the subjects of that type and of the types derived from it are internal parts of another subject, such as the parsed segments of a page. They are not listed or counted as children in the browser, not offered by the pickers, not walked by the navigation, and not listed by MCP `browse`, `search` and `list_types`, but are still reached by their path
+- On a subject class, the subjects of that type and of the types derived from it are internal parts of another subject. They are not listed or counted as children in the browser, not offered by the pickers, not walked by the navigation, and not listed by MCP `browse`, `search` and `list_types`, but are still reached by their path
 
 **Supported parameter types:**
 - `string`, `int`, `long`, `double`, `float`, `decimal`, `bool`
@@ -822,7 +822,7 @@ MyModule/
 
 ### Subject Project (No UI)
 
-The subject project should only depend on `Namotion.Interceptor` and optionally `HomeBlaze.Abstractions`:
+The subject project should only depend on `Namotion.Interceptor` and the abstraction packages it needs, such as `HomeBlaze.Abstractions` (see [Abstraction Libraries](#abstraction-libraries)):
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -941,6 +941,9 @@ Core platform interfaces and attributes:
 |------|----------|
 | Attributes | `[Configuration]`, `[State]`, `[Operation]`, `[Query]`, `[Slot]`, `[SubjectPath]`, `[SubjectIcon]`, `[ExcludeFromCreation]`, `[SingleInstance]`, `StateUnit` |
 | Display | `ITitleProvider`, `IIconProvider` |
+| Paths | `ISubjectPathResolver` with `ResolveSubject`, `GetPath`, `ResolveReadableProperty` for a property whose value is read or shown, `ResolveValue` for a value, and `ResolveProperty` for any property, also a secret one. `ResolveScopedSubject`, `ResolveScopedReadableProperty`, `ResolveScopedValue` and `ResolveScopedProperty` do the same from the page a subject is on |
+| Metadata of properties | `TryGetStateMetadata`, `TryGetConfigurationMetadata`, `IsConfigurationProperty`, `IsReadable`, which says whether a value may be read and shown, and `IsExpressionReadable`, which says whether it also publishes its changes |
+| Files | `AtomicFile`, which replaces a file as a whole |
 | Lifecycle | `IConfigurable`, `IMonitoredService`, `IServerSubject` |
 | Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
 | Security | `IAuthenticatedSubject` |
@@ -955,6 +958,15 @@ Device interfaces compose small capability interfaces, split into state and cont
 ### HomeBlaze.Storage.Abstractions
 
 Storage contracts: `IStorageContainer`, `IStorageFile`, `IConfigurationWriter`, `IMetadataStore`, `StorageStatus`, `[FileExtension]`.
+
+### HomeBlaze.History.Abstractions
+
+Recorded values: `IHistoryStore`, `HistoryQuery`, `HasHistory` and `GetHistoryPath` for a property, and `GetHistoryStores` with `QueryHistoryAsync` and `GetValueAtAsync`, which read across all stores (`IHistoryStore.QueryAsync` reads only one). The registry comes from the context of the subject, it is no service that a constructor can take:
+
+```csharp
+var registry = ((IInterceptorSubject)this).Context.GetService<ISubjectRegistry>();
+var series = await registry.GetHistoryStores().QueryHistoryAsync(query, cancellationToken);
+```
 
 ### HomeBlaze.Components.Abstractions
 
@@ -976,13 +988,13 @@ Subjects can inject services via constructor. The system uses `ActivatorUtilitie
 [InterceptorSubject]
 public partial class Widget : IConfigurable
 {
-    private readonly SubjectPathResolver _pathResolver;
+    private readonly ISubjectPathResolver _pathResolver;
     private readonly RootManager _rootManager;
 
     [Configuration]
     public partial string Path { get; set; }
 
-    public Widget(SubjectPathResolver pathResolver, RootManager rootManager)
+    public Widget(ISubjectPathResolver pathResolver, RootManager rootManager)
     {
         _pathResolver = pathResolver;
         _rootManager = rootManager;
@@ -1000,7 +1012,8 @@ public partial class Widget : IConfigurable
 
 | Service | Purpose |
 |---------|---------|
-| `SubjectPathResolver` | Resolve subjects from paths |
+| `ISubjectPathResolver` | Resolve subjects, properties and values from paths, also relative to a page, and get the paths of subjects |
+| `SubjectPathResolver` | The same in `HomeBlaze.Services`, with `PathsVersion` for a component that keeps what it resolved instead of resolving it in each render. Not for plugins without UI |
 | `RootManager` | Access root subject |
 | `SubjectTypeRegistry` | Resolve types by name |
 | `ConfigurableSubjectSerializer` | Serialize/deserialize subjects |
@@ -1022,7 +1035,7 @@ Use paths to reference subjects in the object graph. See [Paths](../administrati
 | `../` (parent) | `../Sibling/Property` |
 | Brackets | `/Devices[0]` (for non-inlined collection indices) |
 
-Use `SubjectPathResolver` to resolve paths in code. A subject that takes a path from its configuration calls `ResolveScopedSubject` and passes itself:
+Use `ISubjectPathResolver` to resolve paths in code. A subject that takes a path from its configuration calls `ResolveScopedSubject` and passes itself:
 
 ```csharp
 [Derived]
@@ -1038,7 +1051,7 @@ private IInterceptorSubject? ResolveSubject()
 }
 ```
 
-`ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Services`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` and `ResolveValue` with the subject as the third argument.
+`ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Abstractions`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` and `ResolveValue` with the subject as the third argument. `ResolveScopedValue` gives null for a value that only pages can read, such as the `Value` of a [CalculatedValue](../administration/widgets/calculated-value.md), whose state metadata has `PublishesChanges = false`. A component that shows a value in its render uses `ResolveScopedReadableProperty` instead, which finds it.
 
 In a `[Derived]` getter, a resolution depends on what its path passes through: the property is computed again when a subject or property on the path changes, or when a target appears where the path stopped resolving, such as a property added at run time, but not when subjects are attached, moved or detached elsewhere in the graph, unless the search for a path meets a cycle, a subject outside the root or a property that is not intercepted, or an absolute path or a subject's path is resolved while no root is set, where it is computed again on every such change. A resolution in a component's render depends on `PathsVersion` instead, which changes on every such change.
 
@@ -1115,7 +1128,7 @@ In an Edit component of your own, use the `SubjectPathField` component for a pat
 | `Placeholder` | `string` | `"Enter path or click to browse"` | Placeholder text |
 | `Variant` | `Variant` | `Variant.Text` | MudBlazor input variant |
 | `Required` | `bool` | `false` | Whether a `MudForm` reports the empty field as invalid |
-| `LocalSubjects` | `IDictionary<string, IInterceptorSubject>?` | `null` | Additional local subjects to show in picker |
+| `LocalSubjects` | `IDictionary<string, IInterceptorSubject>?` | `null` | The blocks of the page that the path is for. When set, also when empty, the picker offers values that only a page can read |
 | `Class` | `string?` | `null` | CSS class for styling |
 | `IsPropertyVisible` | `Func<RegisteredSubjectProperty, bool>?` | `null` | Which properties the picker shows |
 | `CanSelectProperty` | `Func<RegisteredSubjectProperty, bool>?` | `null` | Which properties can be picked. An operation is listed only when this accepts it. Typed text is not checked |
@@ -1146,14 +1159,14 @@ Mark only types whose configuration is plain values and that do nothing but show
 
 ### Properties Shown on Pages
 
-A `{{ path }}` expression on a page and a [value widget](../administration/widgets/basics.md#value-widgets) show the value of a property they reach only when the property is displayable: a partial (intercepted) property, a `[Derived]` property or a property with `[State]`, on the class or through an interface. An expression shows nothing and a value widget shows a dash for:
+A `{{ path }}` expression on a page and a [value widget](../administration/widgets/basics.md#value-widgets) show the value of a property they reach only when the property is readable (`IsReadable`): a partial (intercepted) property, a `[Derived]` property or a property with `[State]`, on the class or through an interface. They also show a value whose state metadata has `PublishesChanges = false`, which automations and virtual subjects do not find. An expression shows nothing and a value widget shows a dash for:
 
 - A plain property, a public property without `[State]` that is no partial or `[Derived]` property. It is registered too but is no tracked value of the subject and can hold internal data, such as the text an agent is still writing. Mark a computed value that pages should show with `[Derived]`.
 - A default property of an interface without `[State]`, such as `bool? IsDoorClosed => DoorState switch { ... }`, unless it is marked with `[Derived]`. It is no partial property of the class, so it counts as a plain property otherwise.
 - A secret configuration property (`[Configuration(IsSecret = true)]`).
 - A property marked with `[ExcludeFromExpressions]`, for a value that can hold secrets in another form, such as the raw source of a file.
 
-A displayable property whose value type holds a secret configuration member, such as a record with a property marked `[Configuration(IsSecret = true)]`, renders as empty text, since the text of a record shows its members.
+A readable property whose value type holds a secret configuration member, such as a record with a property marked `[Configuration(IsSecret = true)]`, renders as empty text, since the text of a record shows its members.
 
 Every other configuration value of any subject is shown by design, also to an AI agent that reads a page with `ReadEvaluatedContent`, while the MCP tools themselves expose only state. Mark a value that must not appear on a page as secret.
 
@@ -1296,7 +1309,7 @@ Three cases ask for a few lines:
 
 | Case | What to do | Example |
 |------|------------|---------|
-| The widget shows nothing on a viewed page | Render a `WidgetChip` while the page is edited inline, so that the widget has an area to click | `ValueMapWidget`, a `Responsive` whose content the screen hides |
+| The widget shows nothing on a viewed page | Render a `WidgetChip` while the page is edited inline, so that the widget has an area to click | `ValueMapWidget`, `CalculatedValueWidget`, a `Responsive` whose content the screen hides |
 | Parts of the widget become blocks of their own once it is selected | Derive from `SelectionContainingWidgetBase` and render those parts only while `ContainsSelection` is true | The rows of a `ValueList`, the cases of a `ValueMap` |
 | The widget has controls that act, such as a button or a switch | Disable them while `IsEditing` is true. The host takes the pointer from the content of a widget while the page is edited, but the keyboard still reaches a control | `DoorLockWidget` |
 

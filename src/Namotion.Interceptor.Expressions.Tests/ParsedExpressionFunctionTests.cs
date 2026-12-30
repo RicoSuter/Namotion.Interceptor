@@ -1,4 +1,5 @@
 using Namotion.Interceptor.Expressions;
+using Namotion.Interceptor.Testing;
 
 namespace Namotion.Interceptor.Expressions.Tests;
 
@@ -207,7 +208,7 @@ public class ParsedExpressionFunctionTests
     [InlineData("max()", "'max' takes two or more arguments at position 0")]
     [InlineData("x > MIN( a )", "'MIN' takes two or more arguments at position 4")]
     [InlineData("foo(a, b)", "unknown function 'foo' at position 0")]
-    [InlineData("x > round(a, 1)", "unknown function 'round' at position 4")]
+    [InlineData("x > average(a, 1)", "unknown function 'average' at position 4")]
     [InlineData("max(a, b", "expected ',' or ')' at position 8")]
     [InlineData("max(a b)", "expected ',' or ')' at position 6")]
     [InlineData("max(a,)", "expected a value after ',' at position 6")]
@@ -287,14 +288,8 @@ public class ParsedExpressionFunctionTests
         expression.Evaluate(ref context);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
         object? result = null;
-        for (var iteration = 0; iteration < 100; iteration++)
-        {
-            result = expression.Evaluate(ref context).Value;
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => result = expression.Evaluate(ref context).Value);
 
         // Assert
         Assert.Same(power, result);

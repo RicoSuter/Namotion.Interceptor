@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Pages;
 using Markdig.Syntax;
@@ -218,7 +219,7 @@ internal static class EmbeddedSubjectRedaction
         // Only the values that the subject vouches for as non-secret configuration are shown, as in the json block. A
         // subject that is no longer registered, such as one a reload detached, vouches for none.
         var visibleNames = subject?.GetConfigurationProperties()
-            .Where(property => property.GetConfigurationMetadata()?.IsSecret != true)
+            .Where(property => property.TryGetConfigurationMetadata()?.IsSecret != true)
             .Select(property => property.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -272,7 +273,7 @@ internal static class EmbeddedSubjectRedaction
         return RedactMembers(jsonObject, (string key, out object? value) =>
         {
             var property = properties.Find(candidate => candidate.Name.Equals(key, StringComparison.OrdinalIgnoreCase));
-            if (property is null || property.GetConfigurationMetadata()?.IsSecret == true)
+            if (property is null || property.TryGetConfigurationMetadata()?.IsSecret == true)
             {
                 value = null;
                 return false;

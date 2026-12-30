@@ -53,6 +53,7 @@ public class ServiceCollectionExtensionsTests
         // Assert
         Assert.Contains(resolver, lifecycleHandlers);
         Assert.Single(lifecycleHandlers.OfType<SubjectPathResolver>());
+        Assert.Same(resolver, serviceProvider.GetRequiredService<ISubjectPathResolver>());
     }
 
     [Fact]

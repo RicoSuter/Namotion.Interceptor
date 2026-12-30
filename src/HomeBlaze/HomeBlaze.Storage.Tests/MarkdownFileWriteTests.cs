@@ -53,8 +53,8 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         // Assert
         Assert.Equal("# New heading\n\nBody", ReadFile("Notes.md"));
         Assert.Equal("# New heading\n\nBody", markdown.Content);
-        Assert.Contains(markdown.Children.Values.OfType<HtmlSegment>(), segment => segment.Html.Contains("New heading"));
-        Assert.DoesNotContain(markdown.Children.Values.OfType<HtmlSegment>(), segment => segment.Html.Contains("Old heading"));
+        Assert.Contains(markdown.Children.Items.OfType<HtmlSegment>(), segment => segment.Html.Contains("New heading"));
+        Assert.DoesNotContain(markdown.Children.Items.OfType<HtmlSegment>(), segment => segment.Html.Contains("Old heading"));
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         WriteFile("Notes.md", "# Notes\n\nOld text.\n");
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
-        var segment = markdown.Children.Values.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Old text."));
+        var segment = markdown.Children.Items.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Old text."));
 
         // Act
         var result = await markdown.ReplaceTextBlockAsync(segment, "Old text.", "New text.", CancellationToken.None);
@@ -73,7 +73,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         Assert.Equal("# Notes\n\nNew text.\n", ReadFile("Notes.md"));
         var written = Assert.IsType<HtmlSegment>(result.Subject);
         Assert.Contains("New text.", written.Html);
-        Assert.Contains(written, markdown.Children.Values);
+        Assert.Contains(written, markdown.Children.Items);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         Assert.Equal("# Notes\n\nOld text.\n\nAdded text.\n", ReadFile("Notes.md"));
         var written = Assert.IsType<HtmlSegment>(result.Subject);
         Assert.Contains("Added text.", written.Html);
-        Assert.Contains(written, markdown.Children.Values);
+        Assert.Contains(written, markdown.Children.Items);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Cards.md"]);
         var first = markdown.Children["first"];
-        var segment = markdown.Children.Values.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Old text."));
+        var segment = markdown.Children.Items.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Old text."));
 
         // Act
         var result = await markdown.ReplaceTextBlockAsync(
@@ -127,7 +127,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Cards.md"]);
         var first = markdown.Children["first"];
-        var segment = markdown.Children.Values.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Old text."));
+        var segment = markdown.Children.Items.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Old text."));
 
         // Act
         var result = await markdown.ReplaceTextBlockAsync(
@@ -147,7 +147,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         WriteFile("Notes.md", "# Notes\n\nOld text.\n");
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
-        var segment = markdown.Children.Values.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Old text."));
+        var segment = markdown.Children.Items.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Old text."));
 
         // Act
         var result = await markdown.ReplaceTextBlockAsync(
@@ -167,7 +167,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         WriteFile("Notes.md", "# Notes\n\nFirst.\n\nSecond.\n");
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
-        var segment = markdown.Children.Values.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Second."));
+        var segment = markdown.Children.Items.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("Second."));
 
         // Act
         var result = await markdown.MoveBlockAsync(segment, -1, CancellationToken.None);
@@ -176,7 +176,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         Assert.Equal("# Notes\n\nSecond.\n\nFirst.\n", ReadFile("Notes.md"));
         var moved = Assert.IsType<HtmlSegment>(result.Subject);
         Assert.Contains("Second.", moved.Html);
-        Assert.Contains(moved, markdown.Children.Values);
+        Assert.Contains(moved, markdown.Children.Items);
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Cards.md"]);
         var card = Assert.IsType<HomeBlaze.Components.Card>(markdown.Children["card"]);
-        var segment = Assert.IsType<MarkdownFragment>(card.Content).Children.Values.OfType<HtmlSegment>()
+        var segment = Assert.IsType<MarkdownFragment>(card.Content).Children.Items.OfType<HtmlSegment>()
             .Single(candidate => candidate.Html.Contains("Card body."));
 
         // Act
@@ -198,7 +198,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var content = Assert.IsType<MarkdownFragment>(card.Content);
         Assert.Contains("Changed body.", Pages.MarkdownPageFixture.Html(content.Children));
         Assert.DoesNotContain("Card body.", Pages.MarkdownPageFixture.Html(content.Children));
-        Assert.Contains(Assert.IsType<HtmlSegment>(result.Subject), content.Children.Values);
+        Assert.Contains(Assert.IsType<HtmlSegment>(result.Subject), content.Children.Items);
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         WriteFile("Notes.md", "# Notes\r\n\r\nFirst line\r\nsecond line.\r\n");
         var storage = await ConnectAsync();
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
-        var segment = markdown.Children.Values.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("First line"));
+        var segment = markdown.Children.Items.OfType<HtmlSegment>().Single(candidate => candidate.Html.Contains("First line"));
         var expectedText = markdown.GetTextBlockText(segment);
 
         // Act
@@ -904,7 +904,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         var markdown = Assert.IsType<MarkdownFile>(storage.Children["Notes.md"]);
         Assert.Equal("# Notes", markdown.Content);
         Assert.Equal("/Notes.md", markdown.FullPath);
-        Assert.Contains(markdown.Children.Values.OfType<HtmlSegment>(), segment => segment.Html.Contains("Notes"));
+        Assert.Contains(markdown.Children.Items.OfType<HtmlSegment>(), segment => segment.Html.Contains("Notes"));
     }
 
     [Fact]
@@ -1031,6 +1031,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.SubjectTable Source=motor\n::: Column Property=CurrentSpeed Label=Speed\n:::\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.History.Blazor.HistoryChart Range=6h\n::: Series Path=motor/CurrentSpeed Label=Speed\n:::\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.History.Blazor.HistoryChart\n::: Series Path=motor/CurrentSpeed Color=\"#E4572E\"\n:::\n::")]
+    [InlineData("Some text.", "Speed {{ fast/Value }}.\n\n:: HomeBlaze.Components.CalculatedValue#fast Expression=\"motor/CurrentSpeed * 2\" Unit=Hertz\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.ValueMap#online\n::: Case Value=True Text=online\n:::\n::\n\n:: HomeBlaze.Components.ValueTile Path=motor/IsPowered Map=online\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.ValueTile Path=motor/IsPowered Map=online\n::\n\n:: HomeBlaze.Components.ValueMap#online\n::: Case Value=True Text=online\n:::\n::")]
     public async Task WhenAnAgentMayEditPageLayoutAndChangesLayoutBlocks_ThenThePageIsWritten(string oldText, string newText)
@@ -1161,8 +1162,6 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     [InlineData("End.", "End.\n\n:: HomeBlaze.Components.Card#kitchen Title=Kitchen\n::", "is used by another block")]
     [InlineData("# Plant\n", "# Plant\n\n:: HomeBlaze.Components.Card#kitchen Title=Kitchen\n::\n", "is used by another block")]
     [InlineData("End.", "End.\n\n:: HomeBlaze.Components.Card#Motor_5 Title=Shape\n::", "has the shape of a key")]
-    [InlineData("End.", "End.\n\n:: HomeBlaze.Components.Card#Html_note Title=Shape\n::", "has the shape of a key")]
-    [InlineData("End.", "End.\n\n:: HomeBlaze.Components.Card#Expression_note Title=Shape\n::", "has the shape of a key")]
     // A value in a json block that does not fit its property.
     [InlineData(":: HomeBlaze.Components.Card#card Title=Card\n", ":: HomeBlaze.Components.Card#card\n```json\n{ \"Title\": 5 }\n```\n", "would show a layout block as an error")]
     [InlineData(":: HomeBlaze.Components.Card#card Title=Card\n", ":: HomeBlaze.Components.Card#card\n```json\n{ \"Title\": true }\n```\n", "would show a layout block as an error")]

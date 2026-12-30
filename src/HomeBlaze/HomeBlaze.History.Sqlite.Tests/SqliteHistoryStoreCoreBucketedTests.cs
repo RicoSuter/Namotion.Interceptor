@@ -29,8 +29,13 @@ public sealed class SqliteHistoryStoreCoreBucketedTests : IDisposable
 
     private static HistoryQuery BucketedQuery(string aggregation, int fromSecond, int toSecond,
         HistoryPoint? carrySeed = null) =>
-        new("/a/Value", Base.AddSeconds(fromSecond), Base.AddSeconds(toSecond), Bucket, aggregation,
-            MaxPoints: 1000, CarrySeed: carrySeed);
+        new("/a/Value", Base.AddSeconds(fromSecond), Base.AddSeconds(toSecond))
+        {
+            Bucket = Bucket,
+            Aggregation = aggregation,
+            MaxPoints = 1000,
+            CarrySeed = carrySeed
+        };
 
     private async Task<SqliteHistoryStore> WithDoublesAsync(params (int second, double value)[] samples)
     {
@@ -173,8 +178,12 @@ public sealed class SqliteHistoryStoreCoreBucketedTests : IDisposable
         using var core = await WithDoublesAsync((1, 1), (11, 2), (21, 3), (31, 4), (41, 5));
 
         // Act - budget 2 -> newest two buckets ([30,40),[40,50))
-        var series = core.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(50), Bucket,
-            HistoryAggregations.Last, MaxPoints: 2));
+        var series = core.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(50))
+        {
+            Bucket = Bucket,
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 2
+        });
 
         // Assert
         Assert.True(series.IsTruncated);
@@ -188,13 +197,12 @@ public sealed class SqliteHistoryStoreCoreBucketedTests : IDisposable
         using var core = await WithDoublesAsync((1, 7));
 
         // Act
-        var series = core.Query(new HistoryQuery(
-            "/a/Value",
-            Base,
-            Base.AddSeconds(50),
-            Bucket,
-            HistoryAggregations.Last,
-            MaxPoints: 2));
+        var series = core.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(50))
+        {
+            Bucket = Bucket,
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 2
+        });
 
         // Assert
         Assert.True(series.IsTruncated);
@@ -211,7 +219,11 @@ public sealed class SqliteHistoryStoreCoreBucketedTests : IDisposable
 
         // Act & Assert
         var exception = Assert.Throws<HistoryAggregationNotSupportedException>(() =>
-            core.Query(new HistoryQuery("/a/Name", Base, Base.AddSeconds(10), Bucket, HistoryAggregations.SampleAverage)));
+            core.Query(new HistoryQuery("/a/Name", Base, Base.AddSeconds(10))
+            {
+                Bucket = Bucket,
+                Aggregation = HistoryAggregations.SampleAverage
+            }));
         Assert.Contains(HistoryAggregations.Last, exception.Available);
     }
 
@@ -224,7 +236,11 @@ public sealed class SqliteHistoryStoreCoreBucketedTests : IDisposable
         await core.FlushAsync(CancellationToken.None);
 
         // Act
-        var point = core.Query(new HistoryQuery("/a/Name", Base, Base.AddSeconds(10), Bucket, HistoryAggregations.Last))
+        var point = core.Query(new HistoryQuery("/a/Name", Base, Base.AddSeconds(10))
+        {
+            Bucket = Bucket,
+            Aggregation = HistoryAggregations.Last
+        })
             .Points.Single();
 
         // Assert

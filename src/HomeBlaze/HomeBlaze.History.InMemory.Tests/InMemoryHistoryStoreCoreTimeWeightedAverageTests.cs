@@ -22,8 +22,13 @@ public class InMemoryHistoryStoreCoreTimeWeightedAverageTests
     }
 
     private static HistoryQuery Twa(int fromSecond, int toSecond, HistoryPoint? carrySeed = null) =>
-        new("/a/Value", Base.AddSeconds(fromSecond), Base.AddSeconds(toSecond), Bucket,
-            HistoryAggregations.TimeWeightedAverage, MaxPoints: 1000, CarrySeed: carrySeed);
+        new("/a/Value", Base.AddSeconds(fromSecond), Base.AddSeconds(toSecond))
+        {
+            Bucket = Bucket,
+            Aggregation = HistoryAggregations.TimeWeightedAverage,
+            MaxPoints = 1000,
+            CarrySeed = carrySeed
+        };
 
     [Fact]
     public void WhenStepValueHeldHalfThenOther_ThenDurationWeightedMean()

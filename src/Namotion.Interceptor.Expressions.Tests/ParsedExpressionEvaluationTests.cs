@@ -1,5 +1,6 @@
 using System.Globalization;
 using Namotion.Interceptor.Expressions;
+using Namotion.Interceptor.Testing;
 
 namespace Namotion.Interceptor.Expressions.Tests;
 
@@ -353,19 +354,7 @@ public class ParsedExpressionEvaluationTests
         expression.EvaluateCondition(ref context);
 
         // Act
-        // The runtime holds its cache of enum names weakly, so a GC from a parallel test makes the next comparison of the
-        // enum with a text rebuild it once; only an allocation in every round comes from the evaluation itself.
-        var allocated = long.MaxValue;
-        for (var round = 0; round < 3 && allocated > 0; round++)
-        {
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var iteration = 0; iteration < 100; iteration++)
-            {
-                expression.EvaluateCondition(ref context);
-            }
-
-            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        }
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => expression.EvaluateCondition(ref context));
 
         // Assert
         Assert.Equal(0, allocated);
@@ -383,13 +372,7 @@ public class ParsedExpressionEvaluationTests
         Assert.True(expression.EvaluateCondition(ref context));
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var iteration = 0; iteration < 100; iteration++)
-        {
-            expression.EvaluateCondition(ref context);
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => expression.EvaluateCondition(ref context));
 
         // Assert
         Assert.Equal(0, allocated);
