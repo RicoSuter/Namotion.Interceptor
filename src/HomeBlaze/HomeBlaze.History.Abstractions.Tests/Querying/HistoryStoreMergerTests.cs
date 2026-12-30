@@ -28,7 +28,7 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(30), At(60))
         }.AddSample(At(40), 3).AddSample(At(50), 4);
-        var query = new HistoryQuery("temp", At(0), At(60), Aggregation: HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(0), At(60)) { Aggregation = HistoryAggregations.Last };
 
         // Act
         var series = await new[] { older, newer }.QueryHistoryAsync(query, CancellationToken.None);
@@ -58,7 +58,7 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(40), At(60))
         }.AddSample(At(50), 5);
-        var query = new HistoryQuery("temp", At(0), At(60), Aggregation: HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(0), At(60)) { Aggregation = HistoryAggregations.Last };
 
         // Act
         var series = await new[] { persistent, live }.QueryHistoryAsync(query, CancellationToken.None);
@@ -118,7 +118,7 @@ public class HistoryStoreMergerTests
             CurrentCoverage = new HistoryCoverage(At(0), At(60)),
             ThrowOnQuery = true
         };
-        var query = new HistoryQuery("temp", At(0), At(60), Aggregation: HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(0), At(60)) { Aggregation = HistoryAggregations.Last };
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(
@@ -129,7 +129,7 @@ public class HistoryStoreMergerTests
     public async Task WhenStoreSetIsEmpty_ThenUniversalAggregationReturnsEmptySeries()
     {
         // Arrange
-        var query = new HistoryQuery("temp", At(0), At(60), Aggregation: HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(0), At(60)) { Aggregation = HistoryAggregations.Last };
 
         // Act
         var series = await Array.Empty<IHistoryStore>().QueryHistoryAsync(query, CancellationToken.None);
@@ -149,7 +149,7 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(0), At(30))
         }.AddSample(At(10), 1);
-        var query = new HistoryQuery("temp", At(0), At(60), Aggregation: HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(0), At(60)) { Aggregation = HistoryAggregations.Last };
 
         // Act
         var series = await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -176,7 +176,11 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(40), At(60))
         }.AddSample(At(45), 3).AddSample(At(55), 4);
-        var query = new HistoryQuery("temp", At(0), At(60), TimeSpan.FromMinutes(10), HistoryAggregations.SampleAverage);
+        var query = new HistoryQuery("temp", At(0), At(60))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.SampleAverage
+        };
 
         // Act
         var series = await new[] { persistent, live }.QueryHistoryAsync(query, CancellationToken.None);
@@ -200,7 +204,11 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(0), At(60))
         }.AddSample(At(5), 1);
-        var query = new HistoryQuery("temp", At(0), At(60), TimeSpan.FromMinutes(10), HistoryAggregations.SampleAverage);
+        var query = new HistoryQuery("temp", At(0), At(60))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.SampleAverage
+        };
 
         // Act
         await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -220,13 +228,12 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(0), At(60))
         };
-        var query = new HistoryQuery(
-            "temp",
-            At(0),
-            At(60),
-            TimeSpan.FromMinutes(10),
-            HistoryAggregations.Count,
-            MaxPoints: 2);
+        var query = new HistoryQuery("temp", At(0), At(60))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.Count,
+            MaxPoints = 2
+        };
 
         // Act
         var series = await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -250,7 +257,11 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(0), At(30))
         }.AddSample(At(5), 1).AddSample(At(22), 2).AddSample(At(27), 100);
-        var query = new HistoryQuery("temp", At(0), At(25), TimeSpan.FromMinutes(10), HistoryAggregations.SampleAverage);
+        var query = new HistoryQuery("temp", At(0), At(25))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.SampleAverage
+        };
 
         // Act
         var series = await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -279,7 +290,11 @@ public class HistoryStoreMergerTests
             CurrentCoverage = new HistoryCoverage(At(0), At(60)),
             SupportedAggregations = Only(HistoryAggregations.SampleAverage)
         };
-        var query = new HistoryQuery("temp", At(0), At(60), TimeSpan.FromMinutes(10), HistoryAggregations.Minimum);
+        var query = new HistoryQuery("temp", At(0), At(60))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.Minimum
+        };
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<HistoryAggregationNotSupportedException>(
@@ -306,7 +321,11 @@ public class HistoryStoreMergerTests
             CurrentCoverage = new HistoryCoverage(At(30), At(60)),
             SupportedAggregations = Only(HistoryAggregations.Last)
         }.AddSample(At(45), 2);
-        var query = new HistoryQuery("temp", At(0), At(30), TimeSpan.FromMinutes(10), HistoryAggregations.Minimum);
+        var query = new HistoryQuery("temp", At(0), At(30))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.Minimum
+        };
 
         // Act: query only the part the Minimum store covers, so eligibility passes.
         await new[] { minStore, lastStore }.QueryHistoryAsync(query, CancellationToken.None);
@@ -332,7 +351,7 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(30), At(60))
         }.AddSample(At(40), 3).AddSample(At(50), 4);
-        var query = new HistoryQuery("temp", At(0), At(60), Aggregation: HistoryAggregations.Last, MaxPoints: 2);
+        var query = new HistoryQuery("temp", At(0), At(60)) { Aggregation = HistoryAggregations.Last, MaxPoints = 2 };
 
         // Act
         var series = await new[] { older, newer }.QueryHistoryAsync(query, CancellationToken.None);
@@ -352,7 +371,7 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(0), At(60))
         }.AddSample(At(10), 1).AddSample(At(20), 2).AddSample(At(30), 3);
-        var query = new HistoryQuery("temp", At(0), At(60), Aggregation: HistoryAggregations.Last, MaxPoints: 2);
+        var query = new HistoryQuery("temp", At(0), At(60)) { Aggregation = HistoryAggregations.Last, MaxPoints = 2 };
 
         // Act
         var series = await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -388,7 +407,7 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(20), At(60))
         }.AddSample(At(30), 7);
-        var query = new HistoryQuery("temp", At(0), At(60), Aggregation: HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(0), At(60)) { Aggregation = HistoryAggregations.Last };
 
         // Act
         var series = await new[] { persistent, live }.QueryHistoryAsync(query, CancellationToken.None);
@@ -416,7 +435,7 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(30), At(60))
         }.AddSample(At(55), 4).AddSample(At(35), 3);
-        var query = new HistoryQuery("temp", At(0), At(60), Aggregation: HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(0), At(60)) { Aggregation = HistoryAggregations.Last };
 
         // Act
         var series = await new[] { older, newer }.QueryHistoryAsync(query, CancellationToken.None);
@@ -443,7 +462,7 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(40), At(60))
         };
-        var query = new HistoryQuery("temp", At(40), At(60), TimeSpan.FromMinutes(10), HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(40), At(60)) { Bucket = TimeSpan.FromMinutes(10), Aggregation = HistoryAggregations.Last };
 
         // Act
         var series = await new[] { persistent, live }.QueryHistoryAsync(query, CancellationToken.None);
@@ -470,7 +489,7 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(0), At(60))
         }.AddSample(At(10), 9);
-        var query = new HistoryQuery("temp", At(40), At(60), TimeSpan.FromMinutes(10), HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(40), At(60)) { Bucket = TimeSpan.FromMinutes(10), Aggregation = HistoryAggregations.Last };
 
         // Act
         await new[] { lowPriority, highPriority }.QueryHistoryAsync(query, CancellationToken.None);
@@ -493,7 +512,7 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(40), At(60))
         };
-        var query = new HistoryQuery("temp", At(0), At(60), TimeSpan.FromMinutes(10), HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(0), At(60)) { Bucket = TimeSpan.FromMinutes(10), Aggregation = HistoryAggregations.Last };
 
         // Act
         var series = await new[] { persistent, live }.QueryHistoryAsync(query, CancellationToken.None);
@@ -520,8 +539,7 @@ public class HistoryStoreMergerTests
                 new HistoryCoverage(At(40), At(60))
             ]
         }.AddSample(At(10), 7);
-        var query = new HistoryQuery(
-            "temp", At(0), At(60), TimeSpan.FromMinutes(10), HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(0), At(60)) { Bucket = TimeSpan.FromMinutes(10), Aggregation = HistoryAggregations.Last };
 
         // Act
         var series = await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -552,8 +570,7 @@ public class HistoryStoreMergerTests
             CoverageRanges = [new HistoryCoverage(At(0), At(13)), new HistoryCoverage(At(16), At(20))]
         }.AddSample(At(5), 7);
         var low = new FakeHistoryStore { Priority = 50, CurrentCoverage = new HistoryCoverage(At(20), At(40)) };
-        var query = new HistoryQuery(
-            "temp", At(10), At(40), TimeSpan.FromMinutes(10), HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(10), At(40)) { Bucket = TimeSpan.FromMinutes(10), Aggregation = HistoryAggregations.Last };
 
         // Act
         await new[] { high, low }.QueryHistoryAsync(query, CancellationToken.None);
@@ -575,8 +592,7 @@ public class HistoryStoreMergerTests
             CurrentCoverage = new HistoryCoverage(At(0), At(25))
         }.AddSample(At(5), 7);
         var low = new FakeHistoryStore { Priority = 50, CurrentCoverage = new HistoryCoverage(At(25), At(40)) };
-        var query = new HistoryQuery(
-            "temp", At(10), At(40), TimeSpan.FromMinutes(10), HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(10), At(40)) { Bucket = TimeSpan.FromMinutes(10), Aggregation = HistoryAggregations.Last };
 
         // Act
         await new[] { high, low }.QueryHistoryAsync(query, CancellationToken.None);
@@ -602,8 +618,11 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(40), At(60))
         };
-        var query = new HistoryQuery(
-            "temp", At(0), At(60), TimeSpan.FromMinutes(10), HistoryAggregations.TimeWeightedAverage);
+        var query = new HistoryQuery("temp", At(0), At(60))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.TimeWeightedAverage
+        };
 
         // Act
         var series = await new[] { persistent, live }.QueryHistoryAsync(query, CancellationToken.None);
@@ -626,7 +645,7 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(0), At(60))
         }.AddSample(At(35), 5);
-        var query = new HistoryQuery("temp", At(0), At(60), TimeSpan.FromMinutes(10), HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(0), At(60)) { Bucket = TimeSpan.FromMinutes(10), Aggregation = HistoryAggregations.Last };
 
         // Act
         await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -655,7 +674,7 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(40), At(60))
         };
-        var query = new HistoryQuery("temp", At(40), At(60), TimeSpan.FromMinutes(10), HistoryAggregations.Last);
+        var query = new HistoryQuery("temp", At(40), At(60)) { Bucket = TimeSpan.FromMinutes(10), Aggregation = HistoryAggregations.Last };
 
         // Act
         var series = await new[] { persistent, live }.QueryHistoryAsync(query, CancellationToken.None);
@@ -679,7 +698,11 @@ public class HistoryStoreMergerTests
         // Arrange: the durable store covers [0,20) and holds 100 at 5; the live store covers [20,40) and holds 130 at 25.
         var durable = new FakeHistoryStore { Priority = 10, CurrentCoverage = new(At(0), At(20)) }.AddSample(At(5), 100);
         var live = new FakeHistoryStore { Priority = 100, CurrentCoverage = new(At(20), At(40)) }.AddSample(At(25), 130);
-        var query = new HistoryQuery("/a/Energy", At(0), At(40), TimeSpan.FromMinutes(20), HistoryAggregations.Delta);
+        var query = new HistoryQuery("/a/Energy", At(0), At(40))
+        {
+            Bucket = TimeSpan.FromMinutes(20),
+            Aggregation = HistoryAggregations.Delta
+        };
 
         // Act
         await new[] { durable, live }.QueryHistoryAsync(query, CancellationToken.None);
@@ -695,7 +718,11 @@ public class HistoryStoreMergerTests
         // Arrange: nothing covers [20,30); the live store covers [30,40).
         var durable = new FakeHistoryStore { Priority = 10, CurrentCoverage = new(At(0), At(20)) }.AddSample(At(5), 100);
         var live = new FakeHistoryStore { Priority = 100, CurrentCoverage = new(At(30), At(40)) }.AddSample(At(35), 130);
-        var query = new HistoryQuery("/a/Energy", At(0), At(40), TimeSpan.FromMinutes(10), HistoryAggregations.Delta);
+        var query = new HistoryQuery("/a/Energy", At(0), At(40))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.Delta
+        };
 
         // Act
         await new[] { durable, live }.QueryHistoryAsync(query, CancellationToken.None);
@@ -712,7 +739,11 @@ public class HistoryStoreMergerTests
         // and owns [30,40). The live reading at 29 lies inside the durable store's bucket, which never consumed it.
         var durable = new FakeHistoryStore { Priority = 10, CurrentCoverage = new(At(0), At(27)) }.AddSample(At(22), 120);
         var live = new FakeHistoryStore { Priority = 100, CurrentCoverage = new(At(24), At(40)) }.AddSample(At(29), 128).AddSample(At(35), 130);
-        var query = new HistoryQuery("/a/Energy", At(0), At(40), TimeSpan.FromMinutes(10), HistoryAggregations.Delta);
+        var query = new HistoryQuery("/a/Energy", At(0), At(40))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.Delta
+        };
 
         // Act
         await new[] { durable, live }.QueryHistoryAsync(query, CancellationToken.None);
@@ -731,7 +762,11 @@ public class HistoryStoreMergerTests
         var durable = new FakeHistoryStore { Priority = 10, CurrentCoverage = new(At(0), At(27)) }.AddSample(At(22), 120);
         var live = new FakeHistoryStore { Priority = 100, CurrentCoverage = new(At(24), At(40)) }.AddSample(At(29), 128);
         var archive = new FakeHistoryStore { Priority = 50, CurrentCoverage = new(At(40), At(50)) }.AddSample(At(45), 140);
-        var query = new HistoryQuery("/a/Energy", At(0), At(50), TimeSpan.FromMinutes(10), HistoryAggregations.Delta);
+        var query = new HistoryQuery("/a/Energy", At(0), At(50))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.Delta
+        };
 
         // Act
         await new[] { durable, live, archive }.QueryHistoryAsync(query, CancellationToken.None);
@@ -747,7 +782,11 @@ public class HistoryStoreMergerTests
         // Arrange: the higher-priority store holds an older reading (90 at 2) than the lower-priority one (100 at 15).
         var lowPriority = new FakeHistoryStore { Priority = 10, CurrentCoverage = new(At(0), At(20)) }.AddSample(At(15), 100);
         var highPriority = new FakeHistoryStore { Priority = 100, CurrentCoverage = new(At(20), At(40)) }.AddSample(At(2), 90);
-        var query = new HistoryQuery("/a/Energy", At(20), At(40), TimeSpan.FromMinutes(10), HistoryAggregations.Delta);
+        var query = new HistoryQuery("/a/Energy", At(20), At(40))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.Delta
+        };
 
         // Act
         await new[] { lowPriority, highPriority }.QueryHistoryAsync(query, CancellationToken.None);
@@ -776,8 +815,11 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(coverageStart, now)
         }.AddSample(now.AddSeconds(-45), 20).AddSample(now.AddSeconds(-15), 22);
-        var query = new HistoryQuery(
-            "temp", now.AddHours(-24), now, bucket, HistoryAggregations.TimeWeightedAverage);
+        var query = new HistoryQuery("temp", now.AddHours(-24), now)
+        {
+            Bucket = bucket,
+            Aggregation = HistoryAggregations.TimeWeightedAverage
+        };
 
         // Act: must not throw despite the 24h range exceeding the 60s coverage window.
         var series = await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -815,7 +857,11 @@ public class HistoryStoreMergerTests
             CurrentCoverage = new HistoryCoverage(At(30), At(60)),
             SupportedAggregations = Only(HistoryAggregations.SampleAverage)
         };
-        var query = new HistoryQuery("temp", At(0), At(60), TimeSpan.FromMinutes(10), HistoryAggregations.Minimum);
+        var query = new HistoryQuery("temp", At(0), At(60))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.Minimum
+        };
 
         // Act: no throw; only the Minimum-capable covered part is served.
         var series = await new[] { minStore, otherStore }.QueryHistoryAsync(query, CancellationToken.None);
@@ -834,7 +880,11 @@ public class HistoryStoreMergerTests
     public async Task WhenStoreSetIsEmpty_ThenNonUniversalAggregationThrows()
     {
         // Arrange
-        var query = new HistoryQuery("temp", At(0), At(60), TimeSpan.FromMinutes(10), HistoryAggregations.Minimum);
+        var query = new HistoryQuery("temp", At(0), At(60))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.Minimum
+        };
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<HistoryAggregationNotSupportedException>(
@@ -859,7 +909,11 @@ public class HistoryStoreMergerTests
             CurrentCoverage = new HistoryCoverage(At(5), At(25)),
             SupportedAggregations = Only(HistoryAggregations.Minimum)
         }.AddSample(At(10), 1);
-        var query = new HistoryQuery("temp", At(5), At(25), TimeSpan.FromMinutes(10), HistoryAggregations.Minimum);
+        var query = new HistoryQuery("temp", At(5), At(25))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.Minimum
+        };
 
         // Act: a coverage shortfall is not a capability gap, so this must not throw.
         var series = await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -890,8 +944,12 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(now.AddHours(-4), now.AddMilliseconds(5))
         }.AddSample(now.AddMinutes(-90), 1).AddSample(now.AddMinutes(-20), 2);
-        var query = new HistoryQuery(
-            "temp", now.AddHours(-3), now, TimeSpan.FromHours(1), HistoryAggregations.Last, MaxPoints: 100);
+        var query = new HistoryQuery("temp", now.AddHours(-3), now)
+        {
+            Bucket = TimeSpan.FromHours(1),
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 100
+        };
 
         // Act
         var series = await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -914,7 +972,7 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(30), At(60))
         }.AddSample(At(40), 3).AddSample(At(50), 4);
-        var query = new HistoryQuery("temp", At(0), At(60), Aggregation: HistoryAggregations.Last, MaxPoints: 2);
+        var query = new HistoryQuery("temp", At(0), At(60)) { Aggregation = HistoryAggregations.Last, MaxPoints = 2 };
 
         // Act
         var series = await new[] { older, newer }.QueryHistoryAsync(query, CancellationToken.None);
@@ -934,8 +992,12 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(30), At(120))
         }.AddSample(At(45), 1);
-        var query = new HistoryQuery(
-            "temp", At(0), At(120), TimeSpan.FromHours(1), HistoryAggregations.Last, MaxPoints: 100);
+        var query = new HistoryQuery("temp", At(0), At(120))
+        {
+            Bucket = TimeSpan.FromHours(1),
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 100
+        };
 
         // Act
         var series = await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -953,8 +1015,12 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(0), At(180))
         }.AddSample(At(45), 1);
-        var query = new HistoryQuery(
-            "temp", At(23), At(143), TimeSpan.FromHours(1), HistoryAggregations.Count, MaxPoints: 100);
+        var query = new HistoryQuery("temp", At(23), At(143))
+        {
+            Bucket = TimeSpan.FromHours(1),
+            Aggregation = HistoryAggregations.Count,
+            MaxPoints = 100
+        };
 
         // Act
         var series = await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -972,8 +1038,12 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CurrentCoverage = new HistoryCoverage(At(10), At(180))
         }.AddSample(At(12), 1);
-        var query = new HistoryQuery(
-            "temp", At(23), At(143), TimeSpan.FromHours(1), HistoryAggregations.Count, MaxPoints: 100);
+        var query = new HistoryQuery("temp", At(23), At(143))
+        {
+            Bucket = TimeSpan.FromHours(1),
+            Aggregation = HistoryAggregations.Count,
+            MaxPoints = 100
+        };
 
         // Act
         var series = await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -1009,8 +1079,12 @@ public class HistoryStoreMergerTests
             Priority = 100,
             CoverageRanges = [new HistoryCoverage(At(0), At(13)), new HistoryCoverage(At(16), At(30))]
         }.AddSample(At(5), 1);
-        var query = new HistoryQuery(
-            "temp", At(0), At(30), TimeSpan.FromMinutes(10), HistoryAggregations.Last, MaxPoints: 100);
+        var query = new HistoryQuery("temp", At(0), At(30))
+        {
+            Bucket = TimeSpan.FromMinutes(10),
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 100
+        };
 
         // Act
         var series = await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -1031,7 +1105,7 @@ public class HistoryStoreMergerTests
             CurrentCoverage = new HistoryCoverage(At(0), At(60)),
             SupportedAggregations = Only()
         }.AddSample(At(10), 1);
-        var query = new HistoryQuery("temp", At(0), At(60), TimeSpan.FromMinutes(10), HistoryAggregations.Count);
+        var query = new HistoryQuery("temp", At(0), At(60)) { Bucket = TimeSpan.FromMinutes(10), Aggregation = HistoryAggregations.Count };
 
         // Act: no eligibility exception is thrown even though the store advertises no aggregations.
         var series = await new[] { store }.QueryHistoryAsync(query, CancellationToken.None);
@@ -1084,12 +1158,11 @@ public class HistoryStoreMergerTests
         // Arrange - Fakaofo skipped 2011-12-30; its zero-width day bucket used to spin the planner forever.
         var bucket = HistoryBucket.Calendar(
             HistoryCalendarUnit.Day, TimeZoneInfo.FindSystemTimeZoneById("Pacific/Fakaofo"));
-        var query = new HistoryQuery(
-            "/X",
-            new DateTimeOffset(2011, 12, 28, 0, 0, 0, TimeSpan.Zero),
-            new DateTimeOffset(2012, 1, 2, 0, 0, 0, TimeSpan.Zero),
-            bucket,
-            HistoryAggregations.Last);
+        var query = new HistoryQuery("/X", new DateTimeOffset(2011, 12, 28, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2012, 1, 2, 0, 0, 0, TimeSpan.Zero))
+        {
+            Bucket = bucket,
+            Aggregation = HistoryAggregations.Last
+        };
         var store = new FakeHistoryStore
         {
             Priority = 100,

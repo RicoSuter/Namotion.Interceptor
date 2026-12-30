@@ -604,7 +604,12 @@ public class HistoryMcpToolProvider : IMcpToolProvider
 
             result = await stores
                 .QueryHistoryAsync(
-                    new HistoryQuery(path, from, to, bucket, aggregation, maxPoints), cancellationToken)
+                    new HistoryQuery(path, from, to)
+                    {
+                        Bucket = bucket,
+                        Aggregation = aggregation,
+                        MaxPoints = maxPoints
+                    }, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (HistoryAggregationNotSupportedException exception)

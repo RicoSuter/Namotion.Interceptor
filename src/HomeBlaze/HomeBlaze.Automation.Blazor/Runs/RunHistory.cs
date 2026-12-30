@@ -56,7 +56,7 @@ internal static class RunHistory
         IReadOnlyCollection<IHistoryStore> stores, RunSource rule, DateTimeOffset from, DateTimeOffset to, int maxRuns, CancellationToken cancellationToken)
     {
         var countPath = rule.RulePath + Separator + nameof(AutomationRule.RunCount);
-        var series = await stores.QueryHistoryAsync(new HistoryQuery(countPath, from, to, MaxPoints: maxRuns + 1), cancellationToken);
+        var series = await stores.QueryHistoryAsync(new HistoryQuery(countPath, from, to) { MaxPoints = maxRuns + 1 }, cancellationToken);
         var points = series.Points;
         var isFull = points.Length > maxRuns;
         var previous = isFull ? points[0] : await stores.GetValueAtAsync(countPath, from.AddTicks(-1), cancellationToken);

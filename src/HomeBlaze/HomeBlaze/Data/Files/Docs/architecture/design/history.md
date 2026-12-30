@@ -89,14 +89,13 @@ public readonly record struct HistoryBucket
     public static implicit operator HistoryBucket(TimeSpan size);
 }
 
-public record HistoryQuery(
-    string PropertyPath,
-    DateTimeOffset From,
-    DateTimeOffset To,
-    HistoryBucket? Bucket = null,
-    string Aggregation = HistoryAggregations.Last,
-    int MaxPoints = 10_000,
-    HistoryPoint? CarrySeed = null);
+public record HistoryQuery(string PropertyPath, DateTimeOffset From, DateTimeOffset To)
+{
+    public HistoryBucket? Bucket { get; init; }
+    public string Aggregation { get; init; } = HistoryAggregations.Last;
+    public int MaxPoints { get; init; } = 10_000;
+    public HistoryPoint? CarrySeed { get; init; }
+}
 
 public record HistorySeries(
     string PropertyPath,
@@ -105,7 +104,7 @@ public record HistorySeries(
     ImmutableArray<HistoryCoverage> CoverageRanges);
 ```
 
-Queries require a non-empty path and aggregation, `From < To`, an optional bucket that is either a positive fixed size or a defined calendar unit, and a positive `MaxPoints`. Every entry point validates these invariants and honors cancellation.
+Queries require a non-empty path and aggregation, `From < To`, an optional bucket that is either a positive fixed size or a defined calendar unit, and a positive `MaxPoints`. The options are init properties, so a new one does not break compiled plugins. Every entry point validates these invariants and honors cancellation.
 
 `IsRecording` says whether the coverage of a store can still grow, which is the default. It is false for a finished import and for a store that was started disabled, has failed or has stopped. Whoever needs a complete history up to a time waits only for the stores that record.
 

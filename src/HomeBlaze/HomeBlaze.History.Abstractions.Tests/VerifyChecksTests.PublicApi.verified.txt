@@ -123,7 +123,7 @@ namespace HomeBlaze.History.Abstractions
     }
     public class HistoryQuery : System.IEquatable<HomeBlaze.History.Abstractions.HistoryQuery>
     {
-        public HistoryQuery(string PropertyPath, System.DateTimeOffset From, System.DateTimeOffset To, HomeBlaze.History.Abstractions.HistoryBucket? Bucket = default, string Aggregation = "Last", int MaxPoints = 10000, HomeBlaze.History.Abstractions.HistoryPoint? CarrySeed = null) { }
+        public HistoryQuery(string PropertyPath, System.DateTimeOffset From, System.DateTimeOffset To) { }
         public string Aggregation { get; init; }
         public HomeBlaze.History.Abstractions.HistoryBucket? Bucket { get; init; }
         public HomeBlaze.History.Abstractions.HistoryPoint? CarrySeed { get; init; }

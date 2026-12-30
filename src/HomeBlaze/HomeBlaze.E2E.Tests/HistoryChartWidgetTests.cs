@@ -781,7 +781,7 @@ public class HistoryChartWidgetTests
                 {
                     var now = DateTimeOffset.UtcNow;
                     query = registry.GetHistoryStores().ToArray().QueryHistoryAsync(
-                        new HistoryQuery(path, now.AddMinutes(-2), now, bucket, HistoryAggregations.Integral),
+                        new HistoryQuery(path, now.AddMinutes(-2), now) { Bucket = bucket, Aggregation = HistoryAggregations.Integral },
                         CancellationToken.None);
                 }
 

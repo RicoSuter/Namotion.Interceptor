@@ -42,7 +42,12 @@ public static class HistoryStoreExtensions
         var tasks = new Task<HistorySeries>[propertyPaths.Count];
         for (var index = 0; index < propertyPaths.Count; index++)
         {
-            var query = new HistoryQuery(propertyPaths[index], from, to, bucket, aggregation, maxPoints);
+            var query = new HistoryQuery(propertyPaths[index], from, to)
+            {
+                Bucket = bucket,
+                Aggregation = aggregation,
+                MaxPoints = maxPoints
+            };
             tasks[index] = ordered.QueryHistoryAsync(query, cancellationToken);
         }
 
