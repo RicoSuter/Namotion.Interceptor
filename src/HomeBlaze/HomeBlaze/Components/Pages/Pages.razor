@@ -568,9 +568,17 @@ else
             return;
         }
 
+        bool isSaved;
         _isSaving = true;
-        var isSaved = await editPanel.SaveAsync(CancellationToken.None);
-        _isSaving = false;
+        try
+        {
+            isSaved = await editPanel.SaveAsync(CancellationToken.None);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+
         if (isSaved)
         {
             _componentKey++;
