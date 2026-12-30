@@ -97,7 +97,7 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
     [Configuration]
     public partial TimeSpan StreamIdleTimeout { get; set; }
 
-    /// <summary>The port of ONVIF on the host of <see cref="StreamUrl"/>, or null when it is not known. Without it, the camera cannot be moved and reports no motion.</summary>
+    /// <summary>The port of ONVIF on the host of <see cref="StreamUrl"/>, or null when it is not known. Without it, the camera cannot be moved and reports neither its position nor motion.</summary>
     [Configuration]
     public partial int? OnvifPort { get; set; }
 
@@ -221,6 +221,7 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
     /// configuration, but again after an attempt that failed, and one minute after a refused login. Throws
     /// <see cref="CameraException"/> when it does not say it, and <see cref="InvalidOperationException"/> when the camera is
     /// not started, has no valid address or has several video sources and does not name the one of <see cref="StreamUrl"/>.
+    /// Also starts to read the position, without waiting for it.
     /// </summary>
     public Task<CameraMovementCapabilities> GetMovementCapabilitiesAsync(CancellationToken cancellationToken) =>
         OnvifPort is null
@@ -264,7 +265,7 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
         return Task.CompletedTask;
     }
 
-    /// <summary>Ends a running capture, the live video and the reading of motion, without waiting for them.</summary>
+    /// <summary>Ends a running capture, the live video and the reading of the position and of motion, without waiting for them.</summary>
     public Task StopAsync(CancellationToken cancellationToken)
     {
         lock (_lock)
@@ -276,8 +277,8 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
     }
 
     /// <summary>
-    /// Ends the live video and starts a running capture and the reading of motion again with the new configuration, without
-    /// waiting for the old ones.
+    /// Ends the live video and starts a running capture and the reading of the position and of motion again with the new
+    /// configuration, without waiting for the old ones.
     /// </summary>
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {

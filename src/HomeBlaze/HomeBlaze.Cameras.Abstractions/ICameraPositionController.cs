@@ -13,7 +13,8 @@ public interface ICameraPositionController
     /// <summary>
     /// Moves the camera to a position and returns when the camera has accepted it, which is before it gets there. The call and
     /// the ones of <see cref="ICameraMovementController"/> replace each other: the latest one counts, and any of them that
-    /// still waits for the camera is dropped.
+    /// still waits for the camera is dropped, also when the latest one is refused because the camera cannot do it. The movement
+    /// does not end by itself before the camera gets there, so repeat a stop that failed or was dropped.
     /// </summary>
     /// <param name="pan">The horizontal position from -1 (left end) to 1 (right end), or null to keep it.</param>
     /// <param name="tilt">The vertical position from -1 (lower end) to 1 (upper end), or null to keep it.</param>
