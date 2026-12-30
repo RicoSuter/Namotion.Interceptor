@@ -15,7 +15,8 @@ public class RegisteredSubjectProperty
     [ThreadStatic]
     private static Dictionary<IInterceptorSubject, int>? _reusableChildPositions;
 
-    // Created with the first child and never replaced after, so it is the lock as well: most properties never have a child.
+    // Most properties never have a child. Only AddChild sets it, once and never to another list, so a read without a lock
+    // that finds it null saw no child, and one that finds the list can lock it.
     private List<SubjectPropertyChild>? _children;
     private ImmutableArray<SubjectPropertyChild> _childrenCache;
 
@@ -233,17 +234,14 @@ public class RegisteredSubjectProperty
         get
         {
             DerivedGraphDependencies.RecordChildrenRead(Parent.Subject);
-            var children = Volatile.Read(ref _children);
-            if (children is null)
-            {
+            if (_children is null)
                 return [];
-            }
 
-            lock (children)
+            lock (_children)
             {
                 if (_childrenCache.IsDefault)
                 {
-                    _childrenCache = [.. children];
+                    _childrenCache = [.. _children];
                 }
 
                 return _childrenCache;
@@ -412,51 +410,45 @@ public class RegisteredSubjectProperty
     /// </summary>
     internal ImmutableArray<SubjectPropertyChild> TakeChildren()
     {
-        var children = Volatile.Read(ref _children);
-        if (children is null)
-        {
+        if (_children is null)
             return [];
-        }
 
-        lock (children)
+        lock (_children)
         {
-            if (children.Count == 0)
+            if (_children.Count == 0)
             {
-                return [];
+                return ImmutableArray<SubjectPropertyChild>.Empty;
             }
 
-            ImmutableArray<SubjectPropertyChild> taken = _childrenCache.IsDefault ? [.. children] : _childrenCache;
-            children.Clear();
+            ImmutableArray<SubjectPropertyChild> children = _childrenCache.IsDefault ? [.. _children] : _childrenCache;
+            _children.Clear();
             _childrenCache = default;
-            return taken;
+            return children;
         }
     }
 
     internal void AddChild(SubjectPropertyChild child)
     {
-        var children = LazyInitializer.EnsureInitialized(ref _children, static () => []);
-        lock (children)
+        LazyInitializer.EnsureInitialized(ref _children, static () => []);
+        lock (_children)
         {
             // No Contains check needed - LifecycleInterceptor attaches a subject to a property once.
-            children.Insert(GetInsertPosition(children, child.Index), child);
+            _children.Insert(GetInsertPosition(child.Index), child);
             _childrenCache = default;
         }
     }
 
     internal void RemoveChild(IInterceptorSubject subject)
     {
-        var children = Volatile.Read(ref _children);
-        if (children is null)
-        {
+        if (_children is null)
             return;
-        }
 
-        lock (children)
+        lock (_children)
         {
-            var position = IndexOfChild(children, subject);
+            var position = IndexOfChild(subject);
             if (position >= 0)
             {
-                children.RemoveAt(position);
+                _children.RemoveAt(position);
                 _childrenCache = default;
             }
         }
@@ -467,41 +459,38 @@ public class RegisteredSubjectProperty
     /// Must be called inside the registry's _knownSubjects lock, which every change to children and
     /// parent entries takes first.
     /// </summary>
-    /// <param name="movedChildren">The children that moved, with their new key or position.</param>
+    /// <param name="children">The children that moved, with their new key or position.</param>
     /// <param name="knownSubjects">The registered subjects, to find the parent entries of the children.</param>
-    internal void UpdateChildIndices(ReadOnlySpan<SubjectChild> movedChildren, Dictionary<IInterceptorSubject, RegisteredSubject> knownSubjects)
+    internal void UpdateChildIndices(ReadOnlySpan<SubjectChild> children, Dictionary<IInterceptorSubject, RegisteredSubject> knownSubjects)
     {
-        var children = Volatile.Read(ref _children);
-        if (children is null)
-        {
+        if (_children is null)
             return;
-        }
 
-        lock (children)
+        lock (_children)
         {
             // A lookup pays off from the second child on, since a moved collection item usually
             // shifts the rest.
             Dictionary<IInterceptorSubject, int>? positions = null;
-            if (movedChildren.Length > 1)
+            if (children.Length > 1)
             {
                 positions = _reusableChildPositions ??= new Dictionary<IInterceptorSubject, int>(ReferenceEqualityComparer.Instance);
-                for (var i = 0; i < children.Count; i++)
+                for (var i = 0; i < _children.Count; i++)
                 {
-                    positions[children[i].Subject] = i;
+                    positions[_children[i].Subject] = i;
                 }
             }
 
-            foreach (var child in movedChildren)
+            foreach (var child in children)
             {
-                var position = positions?.GetValueOrDefault(child.Subject, -1) ?? IndexOfChild(children, child.Subject);
+                var position = positions?.GetValueOrDefault(child.Subject, -1) ?? IndexOfChild(child.Subject);
                 if (position < 0)
                     continue;
 
-                children[position] = children[position] with { Index = child.Index };
+                _children[position] = _children[position] with { Index = child.Index };
                 knownSubjects.GetValueOrDefault(child.Subject)?.UpdateParentIndex(this, child.Index);
             }
 
-            SortByPosition(children);
+            SortByPosition();
             _childrenCache = default;
 
             // Release references so subjects can be GC'd on idle threads. Nothing above runs user code or
@@ -512,11 +501,11 @@ public class RegisteredSubjectProperty
 
     // Searches backwards because a reconciled write detaches in reverse order, which finds each
     // child removed from the end of the value at the end of the list.
-    private static int IndexOfChild(List<SubjectPropertyChild> children, IInterceptorSubject subject)
+    private int IndexOfChild(IInterceptorSubject subject)
     {
-        for (var i = children.Count - 1; i >= 0; i--)
+        for (var i = _children!.Count - 1; i >= 0; i--)
         {
-            if (children[i].Subject == subject)
+            if (_children[i].Subject == subject)
                 return i;
         }
 
@@ -526,13 +515,13 @@ public class RegisteredSubjectProperty
     // Children of a collection are kept in position order, which an append leaves as it is. A
     // property declared as a dictionary is not reordered by key, so its children stay in
     // the order they were attached, whatever the type of their keys.
-    private int GetInsertPosition(List<SubjectPropertyChild> children, object? index)
+    private int GetInsertPosition(object? index)
     {
-        var position = children.Count;
+        var position = _children!.Count;
         if (index is int newPosition && !IsSubjectDictionary)
         {
             while (position > 0 &&
-                   children[position - 1].Index is int previousPosition &&
+                   _children[position - 1].Index is int previousPosition &&
                    previousPosition > newPosition)
             {
                 position--;
@@ -542,18 +531,18 @@ public class RegisteredSubjectProperty
         return position;
     }
 
-    private void SortByPosition(List<SubjectPropertyChild> children)
+    private void SortByPosition()
     {
         if (IsSubjectDictionary)
             return;
 
-        foreach (var child in children)
+        foreach (var child in _children!)
         {
             if (child.Index is not int)
                 return;
         }
 
-        children.Sort(static (a, b) => ((int)a.Index!).CompareTo((int)b.Index!));
+        _children.Sort(static (a, b) => ((int)a.Index!).CompareTo((int)b.Index!));
     }
 
     private static bool IsSetterPublic(PropertyInfo? propertyInfo)

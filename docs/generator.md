@@ -782,7 +782,8 @@ public class TrackedEntityBase : IInterceptorSubject, INotifyPropertyChanged, IR
     IInterceptorSubjectContext IInterceptorSubject.Context
         => InterceptorExecutor.GetOrCreate(ref _context, this);
 
-    ConcurrentDictionary<(string? property, string key), object?> IInterceptorSubject.Data { get; } = new();
+    ConcurrentDictionary<(string? property, string key), object?> IInterceptorSubject.Data { get; }
+        = new(concurrencyLevel: 1, capacity: 31); // One lock is enough, as writes are rare.
 
     object IInterceptorSubject.SyncRoot { get; } = new object();
 
