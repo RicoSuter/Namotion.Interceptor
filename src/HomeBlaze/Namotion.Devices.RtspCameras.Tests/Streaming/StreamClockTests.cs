@@ -48,6 +48,23 @@ public class StreamClockTests
         Assert.Equal([4, 5], times.Select(time => Math.Round((time - before).TotalSeconds, 3)));
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(9)]
+    public void WhenCameraSetsItsClockBack_ThenTimeIncreasesByWhatHasPassed(int seconds)
+    {
+        // Arrange
+        var before = _clock.GetTime(50 * Second);
+        _timeProvider.Advance(TimeSpan.FromSeconds(1));
+
+        // Act
+        var next = (uint)(50 - seconds) * Second;
+        var times = new[] { _clock.GetTime(next), _clock.GetTime(next + Second) };
+
+        // Assert
+        Assert.Equal([1, 2], times.Select(time => Math.Round((time - before).TotalSeconds, 3)));
+    }
+
     [Fact]
     public void WhenClockRunsForYears_ThenTimeStillIncreasesByWhatHasPassed()
     {
@@ -66,10 +83,10 @@ public class StreamClockTests
     public void WhenTimestampRepeatsOrGoesBack_ThenTimeStillIncreasesAndDoesNotDrift()
     {
         // Act
-        var times = new[] { 0u, 3 * Second, Second, Second, 4 * Second }.Select(_clock.GetTime).ToArray();
+        var times = new[] { 0u, Second, Second / 2, Second / 2, 3 * Second / 2 }.Select(_clock.GetTime).ToArray();
 
         // Assert
         Assert.Equal(times.Order().Distinct(), times);
-        Assert.Equal([0, 3, 3, 3, 4], times.Select(time => Math.Round((time - times[0]).TotalSeconds, 3)));
+        Assert.Equal([0, 1, 1, 1, 1.5], times.Select(time => Math.Round((time - times[0]).TotalSeconds, 3)));
     }
 }

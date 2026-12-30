@@ -8,6 +8,7 @@ internal sealed class StreamClock(TimeProvider timeProvider)
 {
     private const int UnitsPerSecond = 90000;
     private const int MaximumStep = 10 * UnitsPerSecond; // A connection without a packet ends after 10 seconds
+    private const int MaximumStepBack = UnitsPerSecond; // More than pictures that are not in the order of their times
 
     private uint? _timestamp;
     private long _updatedAt = timeProvider.GetTimestamp();
@@ -20,7 +21,7 @@ internal sealed class StreamClock(TimeProvider timeProvider)
     public TimeSpan GetTime(uint timestamp)
     {
         var step = timestamp - _timestamp is { } difference ? (int)difference : int.MaxValue;
-        if (Math.Abs((long)step) <= MaximumStep)
+        if (step is >= -MaximumStepBack and <= MaximumStep)
         {
             _cameraTime += step;
         }
@@ -33,7 +34,7 @@ internal sealed class StreamClock(TimeProvider timeProvider)
         _timestamp = timestamp;
         _updatedAt = timeProvider.GetTimestamp();
 
-        // A timestamp that goes back is only corrected, so that the times stay close to those of the camera.
+        // A timestamp that goes back a little is only corrected, so that the times stay close to those of the camera.
         _time = Math.Max(_time + 1, _cameraTime);
 
         // Ticks per second divided by units per second, reduced, because the unreduced product overflows after 118 days.
