@@ -5,7 +5,7 @@ icon: Videocam
 
 # RTSP Camera
 
-Shows live video of an IP camera and takes pictures with it. A camera that supports ONVIF can also be [moved](#pan-tilt-and-zoom), show its [position](#position) and report [motion](#motion). Most IP cameras can send their video over RTSP, a standard for video in the local network, so HomeBlaze needs no cloud. The app of the manufacturer is only needed to turn RTSP on. The video is opened only while a picture is taken or somebody watches it. A camera with an **ONVIF port** is also asked for its position when HomeBlaze starts or its configuration changes, and all the time while it reports motion.
+Shows live video of an IP camera and takes pictures with it. A camera that supports ONVIF can also be [moved](#pan-tilt-and-zoom), show its [position](#position) and report [motion](#motion). Most IP cameras can send their video over RTSP, a standard for video in the local network, so HomeBlaze needs no cloud. The app of the manufacturer is only needed to turn RTSP on. The video is opened only while a picture is taken or somebody watches it. HomeBlaze also asks a camera with an **ONVIF port** for its position when HomeBlaze starts or the configuration of the camera changes. While **Report motion** is on, it asks the camera all the time whether it sees motion.
 
 ## Supported Cameras
 
