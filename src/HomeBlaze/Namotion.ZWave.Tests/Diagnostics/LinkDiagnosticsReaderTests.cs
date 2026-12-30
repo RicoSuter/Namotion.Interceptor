@@ -546,6 +546,50 @@ public class LinkDiagnosticsReaderTests
         Assert.Equal(oldReadTime, oldNode.LinkStatistics.Value.LastReadTime);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenARouteReadAndAReadOfBothWaitForTheSameNode_ThenBothAreReadInAnyOrder(bool isRouteRequestedFirst)
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(2), SimulatedNodes.BinarySwitch(5));
+        await using var controller = await simulator.ConnectWithLinkDiagnosticsAsync().WaitAsync(TestTimeouts.Default);
+        await WaitForConnectReadsAsync(controller);
+        var reader = controller.LinkDiagnostics!;
+        var node = controller.Nodes[2];
+        // The route read of node 5 waits for its response, so that the reads requested next wait behind it; the response is
+        // sent below instead of letting the read time out, which would stop the route reads of this connection.
+        simulator.PriorityRouteAnswer = SimulatedAnswer.Silent;
+        var held = controller.Nodes[5].ReadLinkDiagnosticsAsync();
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            DiagnosticFrames(simulator).Count(frame => frame == (FunctionId.GetPriorityRoute, 5)) == 2 &&
+            simulator.Time.CountActiveTimers(SerialApiDriver.DiagnosticResponseTimeout) == 1);
+        var framesBefore = simulator.Stick.ReceivedDataFrames.Count;
+
+        // Act
+        if (isRouteRequestedFirst)
+        {
+            reader.RequestRoute(node);
+        }
+
+        var read = reader.ReadAsync(node, CancellationToken.None);
+        if (!isRouteRequestedFirst)
+        {
+            reader.RequestRoute(node);
+        }
+
+        simulator.PriorityRouteAnswer = SimulatedAnswer.Answer;
+        simulator.Stick.SendFrame(FrameType.Response, FunctionId.GetPriorityRoute, 5, 0x01, 0x00, 0x00, 0x00, 0x00, 0x03);
+        var hasRead = await read.WaitAsync(TestTimeouts.Default);
+        await held.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.True(hasRead);
+        Assert.Equal(
+            [(FunctionId.GetPriorityRoute, (byte)2), (FunctionId.GetRoutingInfo, (byte)2)],
+            Frames(simulator).Skip(framesBefore).Where(frame => frame.NodeId == 2));
+    }
+
     [Fact]
     public async Task WhenTheNodeIsTheControllersOwnNode_ThenItHasNoLinkStatisticsAndReadLinkDiagnosticsThrows()
     {

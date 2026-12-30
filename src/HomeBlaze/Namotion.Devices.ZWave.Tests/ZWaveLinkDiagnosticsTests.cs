@@ -567,6 +567,25 @@ public class ZWaveLinkDiagnosticsTests
     }
 
     [Fact]
+    public async Task WhenTheStickProvidesNeitherRoutesNorNeighbors_ThenTheHubReadReturnsFalse()
+    {
+        // Arrange
+        var simulator = new SimulatedController(SimulatedNodes.BinarySwitch(20), SimulatedNodes.BinarySwitch(21));
+        simulator.Unlist(FunctionId.GetPriorityRoute, FunctionId.GetRoutingInfo);
+        var hub = ZWaveTestHost.CreateHub(simulator);
+        await using var running = await ZWaveTestHost.StartAsync(hub);
+        await WaitForSwitchAsync(hub, 21, 0);
+
+        // Act
+        var hasRead = await hub.ReadAllLinkDiagnosticsAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.False(hasRead);
+        Assert.Null(hub.Devices[20].Link!.LastReadTime);
+        Assert.Null(hub.Devices[21].Link!.LastReadTime);
+    }
+
+    [Fact]
     public async Task WhenTheHubReadsAllLinkDiagnostics_ThenTheReadsOfAllDevicesAreRequestedBeforeTheFirstEnds()
     {
         // Arrange
