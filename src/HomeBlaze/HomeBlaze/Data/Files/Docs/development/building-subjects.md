@@ -55,6 +55,7 @@ Everything a device library can offer. Go through the list before you design one
 - **Headless subject project**: the subjects without any UI dependency, registered in a plain .NET host through an `Add...` extension. Every library needs it. See [Subject Project](building-subjects/example.md#subject-project-no-ui).
 - **UI project**: a separate project for the Blazor components. Needed for a widget, a Setup or an Edit component. See [UI Project](building-subjects/example.md#ui-project-blazor-components).
 - **JSON configuration file**: how a configured device is stored. Every subject that has settings needs its `[Configuration]` properties to round-trip through it. See [JSON Configuration File](building-subjects/example.md#json-configuration-file).
+- **App registration**: project references in `HomeBlaze.csproj`, and both the subject and the UI assembly added in `Program.cs` with `TypeProvider.AddAssembly`. Needed for every library that ships with HomeBlaze. See [`Program.cs`](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/src/HomeBlaze/HomeBlaze/Program.cs).
 - **Tests**: a test project for the device library. Every library needs it. See [Test Project](building-subjects/example.md#test-project).
 - **Documentation page**: how a user sets the device up, listed on the start page of the documentation. Every library needs it. See [Documentation Page](building-subjects/example.md#documentation-page).
 
@@ -65,7 +66,7 @@ Everything a device library can offer. Go through the list before you design one
 - **State properties and units**: the values the property panel shows, with their formatting and order. Every device needs them. See [State Properties](building-subjects/properties.md#state-properties).
 - **History**: state is recorded by default. Needed to switch a noisy value off with `IsHistorized = false` or to record a type of your own with `[Historizable]`. See [History: Recording](../architecture/design/history.md#recording).
 - **Cumulative counters**: totals that only grow, such as energy or operating hours. See [Naming Cumulative Properties](building-subjects/properties.md#naming-cumulative-properties).
-- **Readings are null until observed**: how a reading behaves before the device reports and while it is offline. Applies to every reading. See [Readings Are Null Until Observed](building-subjects/properties.md#readings-are-null-until-observed).
+- **Readings are null until observed**: how a reading behaves before the device reports and while it is offline. Applies to every reading, and implement `ILastUpdatedProvider` where values can get stale. See [Readings Are Null Until Observed](building-subjects/properties.md#readings-are-null-until-observed).
 - **Position ranges**: the common order of state across device kinds. Needed for every class with state. See [Position Ranges](building-subjects/properties.md#position-ranges).
 - **Derived properties**: values computed from other properties. Needed for flags and sums that the device does not report. See [Derived Properties](building-subjects/properties.md#derived-properties).
 - **Range attributes**: the minimum and maximum of a number. Needed for a value that sliders and gauges should show within its range. See [Range Attributes](building-subjects/properties.md#range-attributes).
@@ -83,6 +84,7 @@ Everything a device library can offer. Go through the list before you design one
 
 ### Behavior
 
+- **Status and connection state**: `IMonitoredService` (`Status`, `StatusMessage`) for a subject that runs, `IConnectionState` (`IsConnected`) for one that connects to something. See [Abstraction Libraries](building-subjects/modeling.md#abstraction-libraries).
 - **Background service**: a loop that polls or listens. Needed for every device that reports values on its own. See [Background Services](building-subjects/paths-and-services.md#background-services).
 - **Configuration lifecycle**: reacting to changed settings, for example by reconnecting. See [Configuration Lifecycle](building-subjects/paths-and-services.md#configuration-lifecycle).
 - **Constructor injection**: services such as `IHttpClientFactory` and `ILogger<T>`. See [Constructor Injection](building-subjects/paths-and-services.md#constructor-injection).

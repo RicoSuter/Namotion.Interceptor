@@ -129,7 +129,7 @@ Core platform interfaces and attributes:
 | Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
 | Security | `IAuthenticatedSubject` |
 | Networking | `IConnectionState`, `INetworkAdapter`, `INetworkHost`, `INetworkClient`, `MacAddresses`, `MacAddressComparison` |
-| Devices | Switches, lighting, covers, locks, energy, media, input devices, vehicles, pairing |
+| Devices | Switches, lighting, covers, locks, energy, media, input devices, vehicles, pairing, device identity (`IDeviceInfo`), software version and updates (`ISoftwareState`), uptime (`IUptimeState`), hubs (`IHubDevice`) |
 | Sensors | Temperature, humidity, presence, light, door, rain, soil, power, camera, air quality, water leak, smoke, carbon monoxide, tamper |
 
 Subjects implement these interfaces to declare their capabilities. For example, a Zigbee temperature sensor plugin would implement `ITemperatureSensor`, and a Philips Hue light plugin would implement `ILightbulb` (which composes `ISwitchDevice`, `IBrightnessController`, `IColorController`).
@@ -157,7 +157,7 @@ See [Project Structure](../../architecture/project-structure.md) for the full de
 
 ## A New Abstraction Interface
 
-Put `[SubjectAbstraction]` and `[Description]` on a new public capability interface. The MCP tool `list_types` lists only interfaces with `[SubjectAbstraction]`, with the description, so that agents can find the subjects that implement one.
+Put `[SubjectAbstraction]` and `[Description]` on a new public capability interface. Of the interfaces, the MCP tool `list_types` lists only those with `[SubjectAbstraction]`, with the description (it also lists the registered subject types), so that agents can find the subjects that implement one.
 
 ```csharp
 [SubjectAbstraction]

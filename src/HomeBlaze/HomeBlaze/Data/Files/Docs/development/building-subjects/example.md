@@ -220,8 +220,8 @@ Only `[Configuration]` properties are persisted. The `$type` field enables polym
 
 ## Test Project
 
-A device library has a test project `Namotion.Devices.{Name}.Tests`. The existing ones cover, as far as their device has it: parsing and mapping of the answers of the device, the client against a fake HTTP handler or a server on loopback, connecting, polling and reconnecting with a `TimeProvider` that the test advances, operations and when they are enabled, subject discovery, the `Add...` extension, and a snapshot of the public API (`VerifyChecksTests`). A test that needs more than that has the category `Integration`.
+A device library has a test project `Namotion.Devices.{Name}.Tests`. The existing ones cover, as far as their device has it: parsing and mapping of the answers of the device, the client against a fake HTTP handler or a server on loopback, connecting, polling and reconnecting with a `TimeProvider` that the test advances, operations and when they are enabled, subject discovery, the `Add...` extension, and a snapshot of the public API (`VerifyChecksTests`). A test against a real device, and a slow one such as the Modbus server tests of Luxtronik and SunSpec, has the category `Integration`.
 
 ## Documentation Page
 
-A device library has a page `Docs/devices/{Name}.md` for the people who set the device up, with `title` and `icon` in its front matter, and a line in the "Devices" list of [home.md](../../home.md). The existing pages cover the supported devices, discovery, the configuration properties, the state and operations, the implemented interfaces and a JSON configuration example.
+A device library has a page `Docs/devices/{Name}.md` for the people who set the device up, with `title` and `icon` in its front matter, and a line in the "Devices" list of [home.md](../../home.md). The existing pages cover, as far as it applies, the supported devices, discovery, the configuration properties, the state and operations, the implemented interfaces and a JSON configuration example.
