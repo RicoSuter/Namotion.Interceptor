@@ -25,8 +25,6 @@ internal sealed class MotionReader(
 
     private static readonly TimeSpan RequestInterval = TimeSpan.FromSeconds(1); // For a camera that answers without waiting
     private static readonly TimeSpan UnsubscribeTimeout = TimeSpan.FromSeconds(3);
-    private static readonly TimeSpan RefusedLoginDelay = TimeSpan.FromMinutes(1); // Some cameras lock a login that fails too often
-    private static readonly int[] RetrySeconds = [1, 2, 4, 8, 15];
 
     private int _failureCount; // Since a subscription lasted until its renewal, also when the camera refuses to renew it
     private string? _loggedProblem; // Since a renewal, so that a camera that refuses each one is logged once
@@ -60,7 +58,7 @@ internal sealed class MotionReader(
 
             if (failure is not null)
             {
-                var delay = isLoginRefused ? RefusedLoginDelay : TimeSpan.FromSeconds(RetrySeconds[Math.Min(_failureCount++, RetrySeconds.Length - 1)]);
+                var delay = isLoginRefused ? RetryDelays.RefusedLogin : RetryDelays.Get(isLoginRefused: false, _failureCount++);
                 await Task.Delay(delay, timeProvider, stopping).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
         }
