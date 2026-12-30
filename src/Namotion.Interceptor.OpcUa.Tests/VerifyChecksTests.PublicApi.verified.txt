@@ -362,6 +362,7 @@ namespace Namotion.Interceptor.OpcUa.Server
         public OpcUaServerConfiguration() { }
         public string ApplicationName { get; set; }
         public string? ApplicationUri { get; set; }
+        public System.Func<Opc.Ua.UserIdentityToken, Opc.Ua.IUserIdentity?>? AuthenticateUser { get; set; }
         public bool AutoAcceptUntrustedCertificates { get; set; }
         public string BaseAddress { get; set; }
         public System.TimeSpan? BufferTime { get; set; }

@@ -105,6 +105,7 @@ await server.StartAsync(cancellationToken);
 | `AutoAcceptUntrustedCertificates` | `bool` | false | Accept untrusted client certificates (testing/development only) |
 | `CleanCertificateStore` | `bool` | false | Empty `{CertificateStoreBasePath}/own` on every start, so the server creates a new certificate each time, see [Certificates](#certificates) |
 | `CertificateStoreBasePath` | `string` | "pki" | Base directory for certificate stores |
+| `AuthenticateUser` | `Func<UserIdentityToken, IUserIdentity?>?` | null | Decides which users may connect, every user when null, see [User Authentication](#user-authentication) |
 
 Final outbound delivery on stop uses the internal five-second safety bound described in [Flushing On Stop](connectors.md#flushing-on-stop). It cannot be configured per connector.
 
@@ -141,7 +142,32 @@ Three authentication methods are supported by default:
 | UserName | Basic256Sha256 | Username and password authentication |
 | Certificate | Basic256Sha256 | X.509 certificate-based authentication |
 
-To customize authentication policies or add authorization logic, override `CreateApplicationInstanceAsync()` in a derived configuration class.
+To customize authentication policies, override `CreateApplicationInstanceAsync()` in a derived configuration class.
+
+**By default, the server accepts every user**: any user name with any password, and any user certificate. Fewer entries in `UserTokenPolicies` do not change that. To validate users, set `AuthenticateUser`, which returns the identity of an accepted user and null for a refused one:
+
+```csharp
+new OpcUaServerConfiguration
+{
+    AuthenticateUser = token => token switch
+    {
+        UserNameIdentityToken user when IsPasswordOf(user.UserName, user.DecryptedPassword) =>
+            new UserIdentity(token) { GrantedRoleIds = { ObjectIds.WellKnownRole_Operator } },
+        X509IdentityToken user when IsTrustedUser(user.CertificateData) => // Compare the thumbprint and check the validity period
+            new UserIdentity(token) { GrantedRoleIds = { ObjectIds.WellKnownRole_Engineer } },
+        _ => null // Also refuses an AnonymousIdentityToken
+    }
+};
+```
+
+- The server calls the callback for every activation of a session, from the first one after each start or restart. This includes a reconnect and a change of the user. A session that is already active keeps its user when the user is removed or when a change is refused.
+- **Keep the callback fast**, for example a lookup in memory. The server answers no request of any session during the call, and every client can cause a call, also with a wrong password. The callback must not wait for the server either. A typical trap is a password hash that is slow on purpose. Use user certificates instead, or long random passwords, for which a fast hash such as SHA-256 is enough.
+- The server only checks that the client owns a user certificate. The validity period, the issuer and the revocation are up to the callback. The certificate stores of the server are for client applications and not for users.
+- An exception refuses the user and is logged.
+- A change of the property takes effect with the next start or restart of the server.
+- The server refuses a user itself when the token does not have the type of the policy that the client selected, or when a certificate comes under a policy whose `SecurityPolicyUri` is `None`, because nothing then proves that the client owns the certificate. A policy without a `SecurityPolicyUri` is fine.
+- `DecryptedPassword` can be null, for example when neither the endpoint nor any of its user policies has security.
+- The roles are in the identity of the session, for custom node managers and the role permissions of nodes. The library itself restricts nothing by role.
 
 ### Custom Application Configuration
 
