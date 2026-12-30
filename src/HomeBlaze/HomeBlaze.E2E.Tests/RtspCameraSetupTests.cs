@@ -435,13 +435,13 @@ public class RtspCameraSetupTests
         await dialog.GetByLabel("Password", new() { Exact = true }).FillAsync(password);
     }
 
-    private static async Task ExpectPictureAsync(ILocator picture)
+    internal static async Task ExpectPictureAsync(ILocator picture)
     {
         await Assertions.Expect(picture).ToBeVisibleAsync();
         await Assertions.Expect(picture).ToHaveJSPropertyAsync("naturalWidth", 640);
     }
 
-    private static async Task SaveScreenshotAsync(IPage page, string name)
+    internal static async Task SaveScreenshotAsync(IPage page, string name)
     {
         if (Environment.GetEnvironmentVariable("CAMERA_SCREENSHOTS") is { Length: > 0 } folder)
         {
