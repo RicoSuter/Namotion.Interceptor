@@ -121,7 +121,7 @@ With `edit_page_layout`, the agent's Markdown tools and `invoke_operation` may a
   - Blocks inside a non-layout block never change.
   - A block of an uninstalled type or in error stays as shown, while the layout around it can change.
 - **No error boxes**: the page is checked the way it is read, without creating anything. A change that would show a layout block as an error box, such as an invalid value, a second `Footer` or loose text without a place, is refused, because the subjects inside would leave the page. `json` values are checked against their properties.
-- **Names**: a layout block may not take another block's `#name`, or one shaped like a key of unnamed content, such as `Card_3`, `Html_2` or `Expression_1`. A page that already repeats a name, or a key in one content, must first be fixed in the page editor, because which block wins follows the page order.
+- **Names**: a layout block may not take another block's `#name`, or one shaped like a key of an unnamed block, such as `Card_3`. A page that already repeats a name, or a key in one content, must first be fixed in the page editor, because which block wins follows the page order.
 - **Shown values**: value widgets and formatted expressions such as `{{ path | raw }}` show only the [properties shown on pages](../../development/building-subjects.md#properties-shown-on-pages), never a secret.
 
 ### Built-in Agents [Implemented]
