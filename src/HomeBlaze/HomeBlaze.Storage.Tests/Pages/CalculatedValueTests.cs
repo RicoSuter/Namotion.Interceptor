@@ -567,7 +567,7 @@ public class CalculatedValueTests
         var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
         var property = FindValue(page, "solar").TryGetRegisteredProperty(nameof(CalculatedValue.Value))!;
         Assert.Equal(StateUnit.Watt, property.TryGetStateMetadata()!.Unit);
-        Assert.True(property.IsRenderable());
+        Assert.True(property.IsReadable());
         Assert.False(property.IsDisplayable());
         Assert.Null(resolver.ResolveScopedValue("solar/Value", PathStyle.Canonical, page));
     }

@@ -42,7 +42,7 @@ The package responsibilities are:
 | `HomeBlaze.History.Mcp` | `get_property_history` MCP tool |
 | Store-specific `.Blazor` packages | Store configuration components |
 
-`HomeBlaze.History.Abstractions` holds everything a consumer of history needs, so a plugin queries history without referencing an implementation package: it finds the stores (`IHistoryStore`) among the known subjects, checks a property with `HasHistory`, gets its path with `GetHistoryPath` and reads across the stores with `QueryHistoryAsync` and `GetValueAtAsync` (namespace `HomeBlaze.History.Abstractions.Querying`). It references only `HomeBlaze.Abstractions`, for the state metadata and the path resolver. The store and query contracts themselves work on paths and values and use no graph type.
+`HomeBlaze.History.Abstractions` holds everything a consumer of history needs, so a plugin queries history without referencing an implementation package: it finds the stores with `GetHistoryStores`, checks a property with `HasHistory`, gets its path with `GetHistoryPath` and reads across the stores with `QueryHistoryAsync` and `GetValueAtAsync`. It references only `HomeBlaze.Abstractions`, for the state metadata and the path resolver. The store and query contracts themselves work on paths and values and use no graph type.
 
 The MCP tool ships with the history packages rather than with `HomeBlaze.AI`, so installing history brings its tool along and the AI package does not reference the history stack. The host composes the two by registering the provider with `AddHomeBlazeMcpToolProvider`, which adds it to every HomeBlaze tool configuration.
 

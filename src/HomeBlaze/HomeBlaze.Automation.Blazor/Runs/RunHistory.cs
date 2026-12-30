@@ -1,6 +1,5 @@
 using System.Text.Json;
 using HomeBlaze.History.Abstractions;
-using HomeBlaze.History.Abstractions.Querying;
 
 namespace HomeBlaze.Automation.Blazor.Runs;
 

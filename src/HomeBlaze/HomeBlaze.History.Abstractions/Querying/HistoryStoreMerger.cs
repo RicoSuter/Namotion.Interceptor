@@ -6,18 +6,13 @@ namespace HomeBlaze.History.Abstractions.Querying;
 /// Stateless cross-store query merger. Resolves a single <see cref="HistoryQuery"/> against a set
 /// of <see cref="IHistoryStore"/> instances by planning non-overlapping sub-queries (raw coverage
 /// subtraction or per-bucket single-owner dispatch) and executing them under a shared point budget.
-/// The merger is a pure function over the store set, which is the extraction-ready seam: the host
-/// decides where the set comes from (HomeBlaze: the registry's known subjects).
+/// The merger is a pure function over the store set, which is the extraction-ready seam: the caller
+/// decides where the set comes from, see <see cref="HistoryStoreExtensions.GetHistoryStores"/>.
 /// </summary>
-public static class HistoryStoreMerger
+internal static class HistoryStoreMerger
 {
-    /// <summary>
-    /// Queries the store set for a single property path, merging the results across stores.
-    /// Higher-priority stores win overlapping ranges and identical timestamps. The coverage of a
-    /// bucketed result starts at its first bucket start rather than at <see cref="HistoryQuery.From"/>.
-    /// </summary>
-    public static async Task<HistorySeries> QueryHistoryAsync(
-        this IEnumerable<IHistoryStore> stores, HistoryQuery query, CancellationToken cancellationToken)
+    public static async Task<HistorySeries> QueryAsync(
+        IEnumerable<IHistoryStore> stores, HistoryQuery query, CancellationToken cancellationToken)
     {
         query.Validate();
         cancellationToken.ThrowIfCancellationRequested();
@@ -36,17 +31,8 @@ public static class HistoryStoreMerger
         return await ExecuteWithBudget(ordered, plan, query, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Gets the value held at <paramref name="asOf"/> from the store set: the newest sample at or before
-    /// it, taking the first hit in priority order. A store whose coverage holds the instant without a
-    /// sample vouches that the value did not change since the start of that coverage range, so the value
-    /// held just before that start is looked up the same way, also in the other stores. A raw query only
-    /// returns the samples inside its window, so a caller that renders a held value (the state timeline)
-    /// needs this to know what the value was entering the window. Returns null when the value is unknown:
-    /// no store has a sample at or before the instant inside the coverage that reaches it without a gap.
-    /// </summary>
     public static Task<HistoryPoint?> GetValueAtAsync(
-        this IEnumerable<IHistoryStore> stores, string propertyPath, DateTimeOffset asOf, CancellationToken cancellationToken) =>
+        IEnumerable<IHistoryStore> stores, string propertyPath, DateTimeOffset asOf, CancellationToken cancellationToken) =>
         ResolveHeldValueAsync(OrderByPriority(stores), propertyPath, asOf, cancellationToken);
 
     /// <summary>
@@ -61,32 +47,6 @@ public static class HistoryStoreMerger
             .OrderByDescending(store => store.Priority)
             .ThenBy(store => store.GetType().FullName, StringComparer.Ordinal)
             .ToArray();
-
-    /// <summary>
-    /// Fans the query out across multiple property paths that share the same time range, bucket,
-    /// aggregation, and point cap. Returns one <see cref="HistorySeries"/> per path, in input order.
-    /// The per-path queries may run concurrently. This is a thin fan-out, not an engine change.
-    /// </summary>
-    public static async Task<IReadOnlyList<HistorySeries>> QueryHistoryAsync(
-        this IEnumerable<IHistoryStore> stores,
-        IReadOnlyList<string> propertyPaths,
-        DateTimeOffset from,
-        DateTimeOffset to,
-        HistoryBucket? bucket,
-        string aggregation,
-        int maxPoints,
-        CancellationToken cancellationToken)
-    {
-        var ordered = stores.ToArray();
-        var tasks = new Task<HistorySeries>[propertyPaths.Count];
-        for (var index = 0; index < propertyPaths.Count; index++)
-        {
-            var query = new HistoryQuery(propertyPaths[index], from, to, bucket, aggregation, maxPoints);
-            tasks[index] = ordered.QueryHistoryAsync(query, cancellationToken);
-        }
-
-        return await Task.WhenAll(tasks).ConfigureAwait(false);
-    }
 
     /// <summary>
     /// Executes the planned segments under the shared point budget and merges their points.

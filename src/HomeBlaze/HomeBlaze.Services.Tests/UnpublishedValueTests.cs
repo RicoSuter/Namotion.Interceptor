@@ -20,7 +20,7 @@ public class UnpublishedValueTests
 
         // Act & Assert
         Assert.Equal(isDisplayable, property.IsDisplayable());
-        Assert.True(property.IsRenderable());
+        Assert.True(property.IsReadable());
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public class UnpublishedValueTests
         var property = CreateSubject(out _).TryGetRegisteredProperty(nameof(UnpublishedValueSubject.Internal))!;
 
         // Act & Assert
-        Assert.False(property.IsRenderable());
+        Assert.False(property.IsReadable());
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class UnpublishedValueTests
         var value = resolver.ResolveValue(path, PathStyle.Canonical);
         var scopedValue = resolver.ResolveScopedValue(path, PathStyle.Canonical, subject);
         var rendered = resolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, subject);
-        var member = resolver.ResolveRenderablePropertyFrom(nameof(UnpublishedValueSubject.Unpublished), PathStyle.Canonical, subject);
+        var member = resolver.ResolveReadableProperty(nameof(UnpublishedValueSubject.Unpublished), PathStyle.Canonical, subject);
 
         // Assert
         Assert.Null(value);

@@ -941,8 +941,8 @@ Core platform interfaces and attributes:
 |------|----------|
 | Attributes | `[Configuration]`, `[State]`, `[Operation]`, `[Query]`, `[Slot]`, `[SubjectPath]`, `[SubjectIcon]`, `[ExcludeFromCreation]`, `[SingleInstance]`, `StateUnit` |
 | Display | `ITitleProvider`, `IIconProvider` |
-| Paths | `ISubjectPathResolver` with `ResolveSubject`, `GetPath` and `ResolveProperty` |
-| Metadata of properties | `TryGetStateMetadata`, `TryGetConfigurationMetadata`, `IsConfigurationProperty`, and `IsDisplayable`, which says whether a value may be shown or passed on |
+| Paths | `ISubjectPathResolver` with `ResolveSubject`, `GetPath`, `ResolveReadableProperty` for a property whose value is read or shown, and `ResolveProperty` for any property, also a secret one |
+| Metadata of properties | `TryGetStateMetadata`, `TryGetConfigurationMetadata`, `IsConfigurationProperty`, and `IsReadable`, which says whether a value may be read and shown |
 | Files | `AtomicFile`, which replaces a file as a whole |
 | Lifecycle | `IConfigurable`, `IMonitoredService`, `IServerSubject` |
 | Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
@@ -961,11 +961,10 @@ Storage contracts: `IStorageContainer`, `IStorageFile`, `IConfigurationWriter`, 
 
 ### HomeBlaze.History.Abstractions
 
-Recorded values: `IHistoryStore`, `HistoryQuery`, `HasHistory` and `GetHistoryPath` for a property, and in the namespace `HomeBlaze.History.Abstractions.Querying` the extensions `QueryHistoryAsync` and `GetValueAtAsync`, which read across all stores:
+Recorded values: `IHistoryStore`, `HistoryQuery`, `HasHistory` and `GetHistoryPath` for a property, and `GetHistoryStores` with `QueryHistoryAsync` and `GetValueAtAsync`, which read across all stores (`IHistoryStore.QueryAsync` reads only one):
 
 ```csharp
-var stores = registry.KnownSubjects.Keys.OfType<IHistoryStore>();
-var series = await stores.QueryHistoryAsync(query, cancellationToken);
+var series = await registry.GetHistoryStores().QueryHistoryAsync(query, cancellationToken);
 ```
 
 ### HomeBlaze.Components.Abstractions

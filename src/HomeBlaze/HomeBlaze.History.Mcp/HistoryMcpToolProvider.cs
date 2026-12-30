@@ -4,7 +4,6 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.History.Abstractions;
-using HomeBlaze.History.Abstractions.Querying;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Mcp;
@@ -309,7 +308,7 @@ public class HistoryMcpToolProvider : IMcpToolProvider
         var rootSubject = _rootSubjectProvider();
         var registry = rootSubject.Context.GetService<ISubjectRegistry>();
         var rootRegistered = rootSubject.TryGetRegisteredSubject();
-        var stores = registry.KnownSubjects.Keys.OfType<IHistoryStore>().ToArray();
+        var stores = registry.GetHistoryStores().ToArray();
 
         // One query per path with its own error boundary. The fan-out overload fails the whole call if
         // any single path throws, so asking for one property no store can aggregate threw away the

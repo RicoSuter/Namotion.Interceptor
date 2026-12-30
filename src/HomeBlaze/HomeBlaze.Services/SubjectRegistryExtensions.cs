@@ -49,13 +49,30 @@ public static class SubjectRegistryExtensions
         }
     }
 
-    /// <summary>Gets the property when it is <see cref="PropertyMetadataExtensions.IsDisplayable"/>, else null.</summary>
+    /// <summary>
+    /// Gets whether an expression may read the value of the property: an intercepted (partial) property, a derived
+    /// property or a property with <see cref="StateMetadata"/> (marked with <see cref="StateAttribute"/>, also through an
+    /// interface) that says that it publishes its changes, that is no secret configuration property and is not marked with
+    /// <see cref="ExcludeFromExpressionsAttribute"/>.
+    /// </summary>
+    /// <remarks>
+    /// A plain public property without state metadata is registered as well, but it is no tracked value of the subject
+    /// and can hold internal data, such as the text of an answer while an agent writes it, so it is not shown.
+    /// What only renders a page uses <see cref="PropertyMetadataExtensions.IsReadable"/>.
+    /// </remarks>
+    public static bool IsDisplayable(this RegisteredSubjectProperty property) =>
+        property.IsReadable() &&
+        // The metadata is only read where it can say no: a reader that is derived would depend on it.
+        (property.Reference.Metadata is { IsIntercepted: true } or { IsDerived: true } ||
+         property.TryGetStateMetadata()?.PublishesChanges != false);
+
+    /// <summary>Gets the property when it is <see cref="IsDisplayable"/>, else null.</summary>
     internal static RegisteredSubjectProperty? AsDisplayable(this RegisteredSubjectProperty? property) =>
         property is not null && property.IsDisplayable() ? property : null;
 
-    /// <summary>Gets the property when it is <see cref="PropertyMetadataExtensions.IsRenderable"/>, else null.</summary>
-    internal static RegisteredSubjectProperty? AsRenderable(this RegisteredSubjectProperty? property) =>
-        property is not null && property.IsRenderable() ? property : null;
+    /// <summary>Gets the property when it is <see cref="PropertyMetadataExtensions.IsReadable"/>, else null.</summary>
+    internal static RegisteredSubjectProperty? AsReadable(this RegisteredSubjectProperty? property) =>
+        property is not null && property.IsReadable() ? property : null;
 
     /// <summary>
     /// Gets the display name for a property: its <see cref="StateMetadata"/> title, else the property name.

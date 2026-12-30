@@ -99,6 +99,7 @@ namespace HomeBlaze.Abstractions
     public static class SubjectPathResolverPropertyExtensions
     {
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveProperty(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo = null) { }
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveReadableProperty(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo = null) { }
     }
 }
 namespace HomeBlaze.Abstractions.Attributes
@@ -1109,8 +1110,7 @@ namespace HomeBlaze.Abstractions.Metadata
     public static class PropertyMetadataExtensions
     {
         public static bool IsConfigurationProperty(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
-        public static bool IsDisplayable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
-        public static bool IsRenderable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
+        public static bool IsReadable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static HomeBlaze.Abstractions.Metadata.ConfigurationMetadata? TryGetConfigurationMetadata(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static HomeBlaze.Abstractions.Metadata.StateMetadata? TryGetStateMetadata(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
     }

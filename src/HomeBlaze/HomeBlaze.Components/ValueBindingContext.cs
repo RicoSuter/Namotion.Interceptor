@@ -58,7 +58,7 @@ internal readonly struct ValueBindingContext(
 
         try
         {
-            var property = resolver.ResolveRenderablePropertyFrom(memberPath, PathStyle.Canonical, subject);
+            var property = resolver.ResolveReadableProperty(memberPath, PathStyle.Canonical, subject);
             return property is null ? ExpressionValue.Missing : ExpressionValue.FromProperty(property, property.GetValue());
         }
         catch

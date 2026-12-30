@@ -1104,7 +1104,7 @@
             return false;
         }
 
-        return SubjectRegistry.KnownSubjects.Keys.OfType<IHistoryStore>().Any();
+        return SubjectRegistry.GetHistoryStores().Any();
     }
 
     private async Task OpenPropertyHistoryDialogAsync(RegisteredSubjectProperty property)

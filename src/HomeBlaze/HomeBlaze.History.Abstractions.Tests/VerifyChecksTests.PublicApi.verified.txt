@@ -141,6 +141,13 @@ namespace HomeBlaze.History.Abstractions
         public System.Collections.Immutable.ImmutableArray<HomeBlaze.History.Abstractions.HistoryPoint> Points { get; init; }
         public string PropertyPath { get; init; }
     }
+    public static class HistoryStoreExtensions
+    {
+        public static System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> GetHistoryStores(this Namotion.Interceptor.Registry.Abstractions.ISubjectRegistry registry) { }
+        public static System.Threading.Tasks.Task<HomeBlaze.History.Abstractions.HistoryPoint?> GetValueAtAsync(this System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> stores, string propertyPath, System.DateTimeOffset asOf, System.Threading.CancellationToken cancellationToken) { }
+        public static System.Threading.Tasks.Task<HomeBlaze.History.Abstractions.HistorySeries> QueryHistoryAsync(this System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> stores, HomeBlaze.History.Abstractions.HistoryQuery query, System.Threading.CancellationToken cancellationToken) { }
+        public static System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HomeBlaze.History.Abstractions.HistorySeries>> QueryHistoryAsync(this System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> stores, System.Collections.Generic.IReadOnlyList<string> propertyPaths, System.DateTimeOffset from, System.DateTimeOffset to, HomeBlaze.History.Abstractions.HistoryBucket? bucket, string aggregation, int maxPoints, System.Threading.CancellationToken cancellationToken) { }
+    }
     public interface IHistoryRecorder
     {
         void RecordMove(System.DateTimeOffset timestamp, string fromPath, string toPath);
@@ -161,14 +168,5 @@ namespace HomeBlaze.History.Abstractions
         Long = 0,
         Double = 1,
         Json = 2,
-    }
-}
-namespace HomeBlaze.History.Abstractions.Querying
-{
-    public static class HistoryStoreMerger
-    {
-        public static System.Threading.Tasks.Task<HomeBlaze.History.Abstractions.HistoryPoint?> GetValueAtAsync(this System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> stores, string propertyPath, System.DateTimeOffset asOf, System.Threading.CancellationToken cancellationToken) { }
-        public static System.Threading.Tasks.Task<HomeBlaze.History.Abstractions.HistorySeries> QueryHistoryAsync(this System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> stores, HomeBlaze.History.Abstractions.HistoryQuery query, System.Threading.CancellationToken cancellationToken) { }
-        public static System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<HomeBlaze.History.Abstractions.HistorySeries>> QueryHistoryAsync(this System.Collections.Generic.IEnumerable<HomeBlaze.History.Abstractions.IHistoryStore> stores, System.Collections.Generic.IReadOnlyList<string> propertyPaths, System.DateTimeOffset from, System.DateTimeOffset to, HomeBlaze.History.Abstractions.HistoryBucket? bucket, string aggregation, int maxPoints, System.Threading.CancellationToken cancellationToken) { }
     }
 }
