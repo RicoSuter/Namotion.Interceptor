@@ -59,7 +59,7 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 
 A camera opens in full screen with live video from `StreamUrl`. A [CameraTile](../administration/widgets/camera-tile.md#live-video) with `Mode=Live` plays the video from `LowResolutionStreamUrl`, or from `StreamUrl` without one. HomeBlaze passes the video on without decoding it, so this works on a small device as well. There is no sound.
 
-After the last viewer left, the connection to the camera stays open for another 10 seconds, so that coming back shows the video at once. **Keep live video open (seconds)** in the edit dialog changes this time, and 0 closes it at once.
+After the last viewer left, the connection to the camera stays open for another 10 seconds, so that coming back needs no new connection. **Keep live video open (seconds)** in the edit dialog changes this time. When you come back in this time, the video starts with the next key frame of the camera (also called I-frame). When that takes long, set a shorter interval of key frames in the camera, or enter 0, which closes the connection at once.
 
 ## Configuration
 
