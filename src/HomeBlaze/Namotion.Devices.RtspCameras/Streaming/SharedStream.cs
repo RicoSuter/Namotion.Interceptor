@@ -37,6 +37,7 @@ internal sealed class SharedStream(
     // Only used by the loop
     private readonly StreamClock _clock = new(timeProvider);
     private int _unprovenCount; // Connections with pictures since one has played for long enough
+    private int _failureCount; // Failed attempts since then
 
     private readonly Lock _lock = new();
     private readonly List<SharedStreamViewer> _viewers = [];
@@ -44,10 +45,9 @@ internal sealed class SharedStream(
     private VideoFormat? _format; // Null while no connection delivers pictures
     private long _idleSince; // When the last viewer left
     private TaskCompletionSource<(H264Format Format, H264Frame Frame)?>? _nextKeyFrame;
-    private CameraException? _failure; // Of the last attempt, until a connection is reported without it
+    private CameraException? _failure; // Of the last failed attempt
     private long _failedAt;
     private TimeSpan _retryDelay;
-    private int _failureCount; // Since a connection has played for long enough
 
     /// <summary>
     /// Adds a viewer and returns when the video runs. Throws <see cref="CameraException"/> when it cannot be opened, and also
@@ -65,7 +65,7 @@ internal sealed class SharedStream(
                 throw CreateStoppedException();
             }
 
-            if (_format is null && _failure is not null && timeProvider.GetElapsedTime(_failedAt) < _retryDelay)
+            if (_failure is not null && timeProvider.GetElapsedTime(_failedAt) < _retryDelay)
             {
                 throw new CameraException(_failure.Message, _failure);
             }
@@ -210,12 +210,11 @@ internal sealed class SharedStream(
             if (startedAt is null)
             {
                 startedAt = timeProvider.GetTimestamp();
-                var failure = _unprovenCount > 1 ? _failure : null;
-                onChanged(true, failure);
-                StartConnection(source.Format!, failure);
+                onChanged(true, _unprovenCount > 1 ? _failure : null);
+                StartConnection(source.Format!);
                 _unprovenCount++;
             }
-            else if (_unprovenCount > 0 && timeProvider.GetElapsedTime(startedAt.Value) >= ProvenAfter)
+            else if (timeProvider.GetElapsedTime(startedAt.Value) >= ProvenAfter)
             {
                 ProveConnection();
             }
@@ -229,11 +228,10 @@ internal sealed class SharedStream(
         }
     }
 
-    private void StartConnection(H264Format format, CameraException? failure)
+    private void StartConnection(H264Format format)
     {
         lock (_lock)
         {
-            _failure = failure;
             _format = new VideoFormat
             {
                 Codec = format.Codec,
@@ -261,16 +259,10 @@ internal sealed class SharedStream(
     /// </summary>
     private void ProveConnection()
     {
+        var isProblemShown = _unprovenCount > 2; // With the current connection
         _unprovenCount = 0;
-        CameraException? failure;
-        lock (_lock)
-        {
-            failure = _failure;
-            _failure = null;
-            _failureCount = 0;
-        }
-
-        if (failure is not null)
+        _failureCount = 0;
+        if (isProblemShown)
         {
             onChanged(true, null);
         }
