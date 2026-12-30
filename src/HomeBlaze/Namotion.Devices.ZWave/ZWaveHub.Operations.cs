@@ -140,7 +140,7 @@ public partial class ZWaveHub : IPairingController
     /// Reads the route and the neighbors of every device that has <see cref="ZWaveDevice.Link"/> from the stick's memory,
     /// one device after another, as <see cref="ZWaveDevice.ReadLinkDiagnosticsAsync"/> does, and returns when all are read.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The stick is not connected, no device has a link because the connection does not read link diagnostics, or a device was removed meanwhile.</exception>
+    /// <exception cref="InvalidOperationException">The stick is not connected, no device has a link because link diagnostics are off or every device is hidden, or a device was removed meanwhile.</exception>
     /// <exception cref="ObjectDisposedException">The hub closed the connection while the reads ran, as it reconnected or stopped.</exception>
     /// <exception cref="ZWaveConnectionException">The connection failed while the reads ran.</exception>
     [Operation(Title = "Read Link Diagnostics", Icon = "Route", Position = 6, Description = "Reads the routes and the neighbors of all devices from the stick's memory, without sending anything to the devices.")]
@@ -154,7 +154,7 @@ public partial class ZWaveHub : IPairingController
 
         if (!HasLink())
         {
-            throw new InvalidOperationException("No device has link diagnostics: the connection does not read them.");
+            throw new InvalidOperationException("No device has link diagnostics: they are off, the stick has not connected yet, or every device is hidden.");
         }
 
         foreach (var device in Devices.Values)
