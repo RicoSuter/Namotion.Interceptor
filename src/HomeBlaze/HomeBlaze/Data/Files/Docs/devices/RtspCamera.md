@@ -139,6 +139,7 @@ Messages name only the IP address and port of the camera, never the rest of the 
 |---|---|
 | "... did not answer." | The IP address or port is wrong, the camera is off, or RTSP is not turned on. For **Read addresses**, ONVIF is not turned on or its port is wrong, or another port of the camera, which the camera names itself, does not answer. |
 | "... stopped sending video." | The camera restarted, was turned off or lost its connection to the network. HomeBlaze connects again as long as somebody watches. |
+| "... took longer than 30 seconds to answer." | The camera answers **Read addresses** very slowly. Try it again or enter the addresses by hand. |
 | "... refused the login." | The username or password is wrong or missing. Many cameras use a separate account for RTSP, not the login of the app. After several wrong logins, some cameras also refuse the right one for some minutes, so wait or restart the camera. |
 | "... offers only basic authentication. ..." | To allow it, set **Authentication** of the camera in HomeBlaze to **Basic**. The password is then sent in readable form, see [Authentication](#authentication). |
 | "... answered with error 404." | The path of the address, the part after the port, is wrong. For **Read addresses**, the port is not the one of ONVIF. |
