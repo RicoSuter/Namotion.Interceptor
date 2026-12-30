@@ -474,6 +474,13 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
 
     private void ReconcileProperty(PropertyReference property, object? newValue)
     {
+        // The subject left this graph before the write reconciles, or its attach as a root has not completed. It may be
+        // in another graph by now, whose handlers the attach and the undo of a child would run.
+        if (!_attachedSubjects.ContainsKey(property.Subject))
+        {
+            return;
+        }
+
         var lastProcessed = _lastProcessedValues.GetValueOrDefault(property);
         if (ReferenceEquals(lastProcessed, newValue) ||
             (IsScalarValue(lastProcessed) && IsScalarValue(newValue)))
@@ -524,7 +531,7 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
 
             _lastProcessedValues[writtenProperty] = newValue;
 
-            // Parent was concurrently detached between next() and lock acquisition.
+            // A handler of the reconciliation detached the parent.
             // Undo: remove dangling _lastProcessedValues and detach orphaned children.
             if (!_attachedSubjects.ContainsKey(writtenProperty.Subject))
             {

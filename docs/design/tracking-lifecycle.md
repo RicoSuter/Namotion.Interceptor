@@ -90,7 +90,7 @@ if (!_lastProcessedValues.TryGetValue(context.Property, out var lastProcessed))
     lastProcessed = null;  // nothing was ever processed for this property
 ```
 
-The fallback to `null` handles the rare case where no entry exists (e.g., a write to a property whose entry was concurrently removed by a parent detach). Using `null` rather than `context.CurrentValue` is important: `context.CurrentValue` reflects what is *in the backing store*, not what the lifecycle *actually processed*. If the property already contains children that were never attached, `context.CurrentValue` would make them look "already processed", causing `ReferenceEquals` to skip re-discovery. `null` honestly represents "nothing was processed" and ensures the diff discovers all children in the backing store.
+The fallback to `null` handles the rare case where no entry exists (e.g., the first write of a property that was added to the subject after its attach). Using `null` rather than `context.CurrentValue` is important: `context.CurrentValue` reflects what is *in the backing store*, not what the lifecycle *actually processed*. If the property already contains children that were never attached, `context.CurrentValue` would make them look "already processed", causing `ReferenceEquals` to skip re-discovery. `null` honestly represents "nothing was processed" and ensures the diff discovers all children in the backing store.
 
 ### 4. Read during detach (instead of backing store)
 
@@ -114,29 +114,35 @@ Entries are cleaned up in three places:
 |----------|------|
 | `DetachFromProperty` (isLastDetach) | Last reference to subject removed: all structural property entries cleaned |
 | `DetachFromContext` | Root subject removed: all structural property entries cleaned |
-| Parent-dead check in `WriteProperty` | Undo after attaching to a dead parent: single entry cleaned |
+| [Parent-dead check](#the-parent-dead-check) after the diff | Undo when a handler detached the parent: single entry cleaned |
 
 ## The Parent-Dead Check
 
-After `WriteProperty` attaches new children and stores the `_lastProcessedValues` entry, it checks whether the parent is still in the graph:
+The parent can leave the graph before or while its write is reconciled, so the reconciliation checks twice whether it is still attached.
+
+**Before the diff.** A parent that is not in `_attachedSubjects` is skipped:
+
+1. Thread B: `next()` writes a new child to the backing store
+2. Thread A: detaches the parent, with the old child from `_lastProcessedValues`, and removes its entries
+3. Thread B: acquires the lock and finds the parent detached
+
+Nothing is left to do, so the new child is neither attached nor detached and no handler runs for it. Attaching and undoing it would not be neutral: the handlers come from the context the parent has now, which is the one of another graph when thread A moved the parent there. The undo would then remove the child from that graph, where the attach of the parent had just added it.
+
+The check also skips a write that a lifecycle handler makes to a root whose children still attach. The entry that the attach seeded stays, so the replaced child, which the attach may still have to attach, is detached with the next write of the property or with the root. The child that the handler wrote is not attached until the property is written again, which is a known limitation.
+
+**After the diff.** A handler that runs while a child attaches can detach the parent on the same thread, which finds the old entry in `_lastProcessedValues` and not the new child:
 
 ```csharp
-if (!_attachedSubjects.ContainsKey(context.Property.Subject))
+_lastProcessedValues[writtenProperty] = newValue;
+
+if (!_attachedSubjects.ContainsKey(writtenProperty.Subject))
 {
-    _lastProcessedValues.Remove(context.Property);
-    // detach children we just attached
+    _lastProcessedValues.Remove(writtenProperty);
+    // detach the children this write attached
 }
 ```
 
-This catches the following race:
-
-1. Thread A: `DetachFromProperty` removes parent from `_attachedSubjects`
-2. Thread B: `next()` already wrote a new child to backing store (before Thread A's lock)
-3. Thread A: reads `_lastProcessedValues` (the old child), detaches it, releases lock
-4. Thread B: acquires lock, diffs, attaches new child, writes `_lastProcessedValues`
-5. Thread B: **parent-dead check** finds the parent is not in `_attachedSubjects` → undo
-
-Without this check, the child would be attached to a dead parent and never cleaned up, which is a memory leak.
+Without this check, the child would stay attached to a detached parent and never be cleaned up, which is a memory leak.
 
 ## Write That Missed the Attach
 
@@ -174,11 +180,9 @@ Thread X processes Thread Y's write; Thread Y becomes a no-op. Correct and effic
 1. Thread A: detaching parent → `_attachedSubjects.Remove(parent)`
 2. Thread B: `next()` wrote new child to backing store (before lock)
 3. Thread A: reads `_lastProcessedValues` → detaches old children → removes entries → releases lock
-4. Thread B: acquires lock → no `_lastProcessedValues` entry → falls back to `null`
-   - Diffs `null` vs backing store, attaches new child, writes `_lastProcessedValues`
-   - Parent-dead check fires → undo (removes entry, detaches child)
+4. Thread B: acquires lock → the parent is not in `_attachedSubjects` → returns, the new child is never attached
 
-No leak.
+No leak. If the parent moved to another graph, the attach there reads the new child from the backing store.
 
 ### DetachSubjectFromContext races with child property write
 
@@ -186,7 +190,7 @@ No leak.
    - Reads `_lastProcessedValues` (the actually-attached children), detaches them
 2. Thread B: waiting for lock (already ran `next()` on a child's property)
 3. Thread A: finishes, releases lock
-4. Thread B: acquires lock → parent-dead check fires → undo
+4. Thread B: acquires lock → the written subject is not in `_attachedSubjects` → returns
 
 No leak.
 

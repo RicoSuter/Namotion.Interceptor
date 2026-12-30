@@ -213,8 +213,10 @@ public class WriteDuringAttachTests
         Assert.Same(root, Assert.Single(registry.KnownSubjects).Key);
     }
 
-    [Fact]
-    public async Task WhenChildIsWrittenWhileTheParentMovesToAnotherGraph_ThenChildIsAttachedThere()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenChildIsWrittenWhileTheParentMovesToAnotherGraph_ThenChildIsAttachedThere(bool isValueStored)
     {
         // Arrange
         var (root, registry) = CreateRoot();
@@ -230,7 +232,8 @@ public class WriteDuringAttachTests
             {
                 root.Child = null;
                 otherRoot.Child = node;
-            });
+            },
+            isValueStored);
 
         // Assert
         Assert.Null(registry.TryGetRegisteredSubject(child));
@@ -272,6 +275,26 @@ public class WriteDuringAttachTests
         // Assert
         AssertDetached(registry, node);
         AssertDetached(registry, child);
+    }
+
+    [Fact]
+    public void WhenHandlerReplacesChildrenOfARootThatIsStillAttaching_ThenTheReplacedChildLeavesWithTheRoot()
+    {
+        // Arrange: the replaced child was read by the attach and attaches after the write of the handler.
+        var context = CreateContext();
+        var registry = context.GetService<ISubjectRegistry>();
+        var firstChild = new RaceNode();
+        var replacedChild = new RaceNode();
+        var root = new RaceNode { Child = firstChild, Children = [replacedChild] };
+        context.AddService(new BeforeInheritanceHandler(firstChild, () => root.Children = [new RaceNode()]));
+        ((IInterceptorSubject)root).Context.AddFallbackContext(context);
+
+        // Act
+        ((IInterceptorSubject)root).Context.RemoveFallbackContext(context);
+
+        // Assert
+        AssertDetached(registry, replacedChild);
+        Assert.Empty(registry.KnownSubjects);
     }
 
     [Fact]
@@ -334,10 +357,12 @@ public class WriteDuringAttachTests
     /// <summary>
     /// Starts a write on another thread, holds it right before its value lands, runs <paramref name="during"/> and
     /// lets the write complete. Without a context, <paramref name="writeWithoutContext"/> runs the callback before the
-    /// value lands; with one, an interceptor of the node's own context holds <paramref name="writeWithContext"/>.
+    /// value lands; with one, an interceptor of the node's own context holds <paramref name="writeWithContext"/>, or, with
+    /// <paramref name="isValueStored"/>, holds it after the value landed and before the lifecycle reconciles it.
     /// </summary>
     private static async Task WriteDuringAsync(
-        RaceNode node, bool hasContext, Action<Action> writeWithoutContext, Action writeWithContext, Action during)
+        RaceNode node, bool hasContext, Action<Action> writeWithoutContext, Action writeWithContext, Action during,
+        bool isValueStored = false)
     {
         var reached = new TaskCompletionSource();
         var release = new TaskCompletionSource();
@@ -353,7 +378,7 @@ public class WriteDuringAttachTests
 
         if (hasContext)
         {
-            ((IInterceptorSubject)node).Context.AddService(new BeforeStoreGate(Gate));
+            ((IInterceptorSubject)node).Context.AddService<IWriteInterceptor>(isValueStored ? new AfterStoreGate(Gate) : new BeforeStoreGate(Gate));
         }
 
         var write = DedicatedThreadTestHelpers.RunOnDedicatedThreadAsync(() =>
@@ -385,6 +410,16 @@ public class WriteDuringAttachTests
             {
                 action();
             }
+        }
+    }
+
+    [RunsAfter(typeof(LifecycleInterceptor))]
+    private sealed class AfterStoreGate(Action afterStore) : IWriteInterceptor
+    {
+        public void WriteProperty<TProperty>(ref PropertyWriteContext<TProperty> context, WriteInterceptionDelegate<TProperty> next)
+        {
+            next(ref context);
+            afterStore();
         }
     }
 
