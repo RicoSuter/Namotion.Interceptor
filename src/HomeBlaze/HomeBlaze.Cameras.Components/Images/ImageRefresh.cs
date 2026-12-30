@@ -49,6 +49,7 @@ internal sealed class ImageRefresh(TimeProvider timeProvider)
         }
 
         var remaining = GetRemainingFreshness(source, interval);
+        _hadImageAfterLastRequest |= GetCurrent(source) is not null;
         var hasDroppedImage = _hadImageAfterLastRequest && GetCurrent(source) is null;
         if (_lastRequest is { } timestamp && !hasDroppedImage)
         {

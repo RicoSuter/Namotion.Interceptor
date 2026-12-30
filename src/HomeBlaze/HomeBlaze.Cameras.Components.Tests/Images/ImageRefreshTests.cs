@@ -108,6 +108,23 @@ public class ImageRefreshTests
     }
 
     [Fact]
+    public async Task WhenCameraClearsAnImageThatCameAfterTheRequest_ThenANewOneIsCapturedAtOnce()
+    {
+        // Arrange
+        var camera = new TestCamera { Capture = () => Task.FromResult<Image?>(null) };
+        await GetAsync(camera);
+        camera.LatestImage = CreateImage(TimeSpan.Zero);
+        var dueBefore = _refresh.GetTimeUntilDue(camera, Interval);
+
+        // Act
+        camera.LatestImage = null;
+
+        // Assert
+        Assert.Equal(Interval, dueBefore);
+        Assert.Equal(TimeSpan.Zero, _refresh.GetTimeUntilDue(camera, Interval));
+    }
+
+    [Fact]
     public async Task WhenCameraDoesNotReportItsImageAsTheLatestOne_ThenTheCapturedOneIsUsedUntilItReportsOne()
     {
         // Arrange
