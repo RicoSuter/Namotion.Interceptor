@@ -2,7 +2,6 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Metadata;
-using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services.Lifecycle;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
@@ -13,7 +12,7 @@ using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
-namespace HomeBlaze.History.Tests;
+namespace HomeBlaze.History.Abstractions.Tests;
 
 public class HistoryEligibilityTests
 {

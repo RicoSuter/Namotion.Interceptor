@@ -5,7 +5,6 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="HomeBlaze.History.Abstractions.Tests" />
-        <InternalsVisibleTo Include="HomeBlaze.History.Tests" />
     </ItemGroup>
 
     <ItemGroup>
