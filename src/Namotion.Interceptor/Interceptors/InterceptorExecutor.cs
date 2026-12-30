@@ -127,7 +127,7 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
                 context.IsDerivedRecalculation,
                 depth,
                 hasFailed,
-                mayHaveMissedInterceptors: CanHoldSubject<TProperty>() && !ReferenceEquals(state, CurrentState)));
+                mayHaveMissedInterceptors: state is not null && !ReferenceEquals(state, CurrentState)));
         }
     }
 
