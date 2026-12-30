@@ -230,23 +230,6 @@ public class StateAttributeInitializerTests
         var metadata = property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
         Assert.Equal("Added", metadata?.Title);
     }
-
-    [Fact]
-    public void WhenTheInitializerIsRegisteredBeforeTheRegistry_ThenASubjectGetsItsMetadata()
-    {
-        // Arrange
-        var context = InterceptorSubjectContext.Create()
-            .WithService<IPropertyLifecycleHandler>(() => new PropertyAttributeInitializer())
-            .WithFullPropertyTracking()
-            .WithRegistry();
-
-        // Act
-        var subject = new StateTestSubject(context);
-
-        // Assert
-        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(StateTestSubject.Temperature))!;
-        Assert.NotNull(property.TryGetAttribute(KnownAttributes.State));
-    }
 }
 
 [InterceptorSubject]

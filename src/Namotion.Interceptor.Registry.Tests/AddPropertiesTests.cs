@@ -25,8 +25,8 @@ public class AddPropertiesTests
 
         // Act
         var added = registered.AddProperties(
-            new SubjectPropertyDefinition("Extra", typeof(string), _ => "a", null),
-            SubjectPropertyDefinition.CreateAttribute(nameof(Person.FirstName), "Unit", typeof(string), _ => "b", null));
+            new SubjectPropertyDefinition("Extra", typeof(string), _ => "a"),
+            SubjectPropertyDefinition.CreateAttribute(nameof(Person.FirstName), "Unit", typeof(string), _ => "b"));
 
         // Assert
         Assert.Equal(["Extra", "FirstName@Unit"], added.Select(property => property.Name));
@@ -73,10 +73,76 @@ public class AddPropertiesTests
 
         // Act & Assert
         Assert.Throws<ArgumentException>(() => registered.AddProperties(
-            new SubjectPropertyDefinition(firstName, typeof(string), _ => null, null),
-            new SubjectPropertyDefinition(secondName, typeof(string), _ => null, null)));
+            new SubjectPropertyDefinition(firstName, typeof(string), _ => null),
+            new SubjectPropertyDefinition(secondName, typeof(string), _ => null)));
         Assert.Equal(count, registered.Properties.Length);
         Assert.Equal(count, ((IInterceptorSubject)person).Properties.Count);
+    }
+
+    [Fact]
+    public void WhenAnAttributeBelongsToNoProperty_ThenItThrowsAndAddsNoProperty()
+    {
+        // Arrange
+        var person = new Person(CreateContext());
+        var registered = person.TryGetRegisteredSubject()!;
+        var count = registered.Properties.Length;
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(() => registered.AddProperties(
+            new SubjectPropertyDefinition("Extra", typeof(string), _ => null),
+            SubjectPropertyDefinition.CreateAttribute("Missing", "Unit", typeof(string), _ => null)));
+        Assert.Contains("Missing", exception.Message);
+        Assert.Equal(count, registered.Properties.Length);
+        Assert.Equal(count, ((IInterceptorSubject)person).Properties.Count);
+    }
+
+    [Fact]
+    public void WhenAnAttributeBelongsToALaterPropertyOfTheSameCall_ThenBothAreAdded()
+    {
+        // Arrange
+        var registered = new Person(CreateContext()).TryGetRegisteredSubject()!;
+
+        // Act
+        var added = registered.AddProperties(
+            SubjectPropertyDefinition.CreateAttribute("Extra", "Unit", typeof(string), _ => "b"),
+            new SubjectPropertyDefinition("Extra", typeof(string), _ => "a"));
+
+        // Assert
+        Assert.Same(added[1], added[0].GetAttributedProperty());
+        Assert.Same(added[0], added[1].TryGetAttribute("Unit"));
+    }
+
+    [Fact]
+    public void WhenAPropertyThrowsWhileItAttaches_ThenTheOthersAreAttachedAndTheFirstExceptionIsThrown()
+    {
+        // Arrange
+        var person = new Person(CreateContext());
+        var registered = person.TryGetRegisteredSubject()!;
+        var child = new Person();
+
+        // Act
+        var exception = Assert.Throws<InvalidOperationException>(() => registered.AddProperties(
+            new SubjectPropertyDefinition("First", typeof(string), _ => throw new InvalidOperationException("First")),
+            new SubjectPropertyDefinition("Second", typeof(string), _ => throw new InvalidOperationException("Second")),
+            new SubjectPropertyDefinition("Child", typeof(Person), _ => child)));
+
+        // Assert
+        Assert.Equal("First", exception.Message);
+        Assert.Same(child, Assert.Single(registered.TryGetProperty("Child")!.Children).Subject);
+        Assert.NotNull(child.TryGetRegisteredSubject());
+    }
+
+    [Fact]
+    public void WhenASinglePropertyIsAddedWithAUsedName_ThenTheExceptionNamesItsParameter()
+    {
+        // Arrange
+        var registered = new Person(CreateContext()).TryGetRegisteredSubject()!;
+
+        // Act
+        var exception = Assert.Throws<ArgumentException>(() => registered.AddProperty(nameof(Person.FirstName), typeof(string), _ => null, null));
+
+        // Assert
+        Assert.Equal("name", exception.ParamName);
     }
 
     [Fact]
@@ -97,8 +163,8 @@ public class AddPropertiesTests
 
         // Act
         var added = person.TryGetRegisteredSubject()!.AddProperties(
-            new SubjectPropertyDefinition("FirstChild", typeof(Person), _ => firstChild, null),
-            new SubjectPropertyDefinition("SecondChild", typeof(Person), _ => secondChild, null));
+            new SubjectPropertyDefinition("FirstChild", typeof(Person), _ => firstChild),
+            new SubjectPropertyDefinition("SecondChild", typeof(Person), _ => secondChild));
 
         // Assert
         Assert.Same(firstChild, Assert.Single(added[0].Children).Subject);

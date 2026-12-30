@@ -677,7 +677,8 @@ namespace HomeBlaze.Services.Lifecycle
         public void HandleLifecycleChange(Namotion.Interceptor.Tracking.Lifecycle.SubjectLifecycleChange change) { }
     }
     [Namotion.Interceptor.Attributes.RunsAfter(new System.Type[] {
-            typeof(Namotion.Interceptor.Registry.SubjectRegistry)})]
+            typeof(Namotion.Interceptor.Registry.SubjectRegistry),
+            typeof(Namotion.Interceptor.Tracking.Lifecycle.ContextInheritanceHandler)})]
     [Namotion.Interceptor.Attributes.RunsBefore(new System.Type[] {
             typeof(HomeBlaze.Services.Lifecycle.MethodPropertyInitializer)})]
     public class PropertyAttributeInitializer : Namotion.Interceptor.Tracking.Lifecycle.ILifecycleHandler, Namotion.Interceptor.Tracking.Lifecycle.IPropertyLifecycleHandler

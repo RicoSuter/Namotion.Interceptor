@@ -1,6 +1,7 @@
 ﻿using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
 using Namotion.Interceptor.Attributes;
@@ -356,7 +357,7 @@ public class RegisteredSubject
             }
         }
 
-        return AddProperties([new SubjectPropertyDefinition(name, type, getValue, readValue, writeValue, attributes)])[0];
+        return AddPropertiesCore([new SubjectPropertyDefinition(name, type, getValue, readValue, writeValue, attributes)], nameof(name))[0];
     }
 
     /// <summary>
@@ -364,48 +365,57 @@ public class RegisteredSubject
     /// </summary>
     /// <param name="definitions">The properties to add.</param>
     /// <returns>The added properties, in the order of <paramref name="definitions"/>.</returns>
-    /// <exception cref="ArgumentException">The subject already has a property with the name of a definition, or two definitions have the same name. No property is added then.</exception>
+    /// <exception cref="ArgumentException">The subject already has a property with the name of a definition, two definitions have the same name, or a definition is an attribute of a property that neither the subject nor <paramref name="definitions"/> has. No property is added then.</exception>
+    /// <remarks>When a delegate or a handler throws while a property attaches, the others still attach and the first exception is thrown afterwards. All properties stay added then.</remarks>
     public RegisteredSubjectProperty[] AddProperties(params IReadOnlyList<SubjectPropertyDefinition> definitions)
     {
-        if (definitions.Count == 0)
-        {
-            return [];
-        }
+        return definitions.Count > 0 ? AddPropertiesCore(definitions, nameof(definitions)) : [];
+    }
 
-        // Under the subject's lock, which AddProperties re-enters, so two adds of one name cannot both pass the check.
+    private RegisteredSubjectProperty[] AddPropertiesCore(IReadOnlyList<SubjectPropertyDefinition> definitions, string parameterName)
+    {
+        // Under the subject's lock, which Subject.AddProperties re-enters, so two adds of one name cannot both pass the check.
         lock (Subject.SyncRoot)
         {
-            var names = new HashSet<string>(definitions.Count);
-            foreach (var definition in definitions)
+            ThrowIfNotAddable(definitions, parameterName);
+
+            var metadata = new SubjectPropertyMetadata[definitions.Count];
+            for (var i = 0; i < metadata.Length; i++)
             {
-                if (Subject.Properties.ContainsKey(definition.Name) || !names.Add(definition.Name))
-                {
-                    throw new ArgumentException($"The subject already has a property named '{definition.Name}'.", nameof(definitions));
-                }
+                metadata[i] = definitions[i].Metadata;
             }
 
-            Subject.AddProperties(definitions.Select(definition => definition.Metadata));
+            Subject.AddProperties(metadata);
         }
 
         var hasFailed = true;
         try
         {
-            var properties = definitions
-                .Select(definition => new RegisteredSubjectProperty(this, definition.Name, definition.Metadata.Type, definition.Metadata.Attributes))
-                .ToArray();
+            var properties = new RegisteredSubjectProperty[definitions.Count];
+            for (var i = 0; i < properties.Length; i++)
+            {
+                var definition = definitions[i];
+                properties[i] = new RegisteredSubjectProperty(this, definition.Name, definition.Metadata.Type, definition.Metadata.Attributes);
+            }
 
             lock (_lock)
             {
-                _properties = _properties.Values
-                    .Concat(properties)
-                    .ToFrozenDictionary(property => property.Name);
+                // With the final capacity, so that it does not grow.
+                var newProperties = new Dictionary<string, RegisteredSubjectProperty>(_properties.Count + properties.Length);
+                foreach (var property in _properties.Values)
+                {
+                    newProperties[property.Name] = property;
+                }
+
+                foreach (var property in properties)
+                {
+                    newProperties[property.Name] = property;
+                }
+
+                _properties = newProperties.ToFrozenDictionary();
             }
 
-            for (var i = 0; i < properties.Length; i++)
-            {
-                AttachAddedProperty(properties[i], definitions[i].GetValue);
-            }
-
+            AttachAddedProperties(properties, definitions);
             hasFailed = false;
             return properties;
         }
@@ -415,6 +425,50 @@ public class RegisteredSubject
             // the derived properties that read the registered properties, which can throw.
             DerivedGraphDependencies.Changed(Subject, hasFailed);
         }
+    }
+
+    private void ThrowIfNotAddable(IReadOnlyList<SubjectPropertyDefinition> definitions, string parameterName)
+    {
+        var existingProperties = Subject.Properties;
+        var names = definitions.Count > 1 ? new HashSet<string>(definitions.Count) : null;
+        for (var i = 0; i < definitions.Count; i++)
+        {
+            var name = definitions[i].Name;
+            if (existingProperties.ContainsKey(name) || names?.Add(name) == false)
+            {
+                throw new ArgumentException($"The subject already has a property named '{name}'.", parameterName);
+            }
+        }
+
+        for (var i = 0; i < definitions.Count; i++)
+        {
+            if (definitions[i].AttributedPropertyName is { } attributedName &&
+                !existingProperties.ContainsKey(attributedName) &&
+                names?.Contains(attributedName) != true)
+            {
+                throw new ArgumentException(
+                    $"The subject has no property named '{attributedName}' for the attribute '{definitions[i].Name}'.", parameterName);
+            }
+        }
+    }
+
+    private void AttachAddedProperties(RegisteredSubjectProperty[] properties, IReadOnlyList<SubjectPropertyDefinition> definitions)
+    {
+        ExceptionDispatchInfo? firstException = null;
+        for (var i = 0; i < properties.Length; i++)
+        {
+            try
+            {
+                AttachAddedProperty(properties[i], definitions[i].GetValue);
+            }
+            catch (Exception exception)
+            {
+                // The properties behind it are registered as well and cannot be added again, so they attach too.
+                firstException ??= ExceptionDispatchInfo.Capture(exception);
+            }
+        }
+
+        firstException?.Throw();
     }
 
     private void AttachAddedProperty(RegisteredSubjectProperty property, Func<IInterceptorSubject, object?>? getValue)

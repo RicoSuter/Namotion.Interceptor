@@ -30,9 +30,8 @@ internal static partial class PageErrorBoxes
 
     /// <summary>Gets the messages of the error boxes of a loaded page without their line numbers, in the order they are found.</summary>
     /// <remarks>
-    /// The children of a page and of a fragment are found in the order of the page text, because the parser
-    /// fills them in that order into a new dictionary and removes nothing from it. Inside a widget the boxes
-    /// are found slot by slot, which is the order of the slot properties and not that of the page.
+    /// The boxes of a page and of a fragment are found in the order of the page text. Inside a widget they are
+    /// found slot by slot, which is the order of the slot properties and not that of the page.
     /// </remarks>
     public static List<string> FindMessages(MarkdownFile page) =>
         Find(page)
@@ -46,16 +45,16 @@ internal static partial class PageErrorBoxes
     public static string RenderSyntaxOnly(MarkdownPage page) => Concatenate(MarkdownSegmentBuilder.Build(page));
 
     /// <summary>
-    /// Gets the subjects of a page at every depth: the given ones, what is inside their fragments and the
-    /// values of their slots.
+    /// Gets the text, the expressions and the subjects of a page at every depth: the given ones, what is inside their
+    /// fragments and the values of their slots.
     /// </summary>
-    public static IEnumerable<IInterceptorSubject> Flatten(IEnumerable<IInterceptorSubject?> subjects)
+    public static IEnumerable<object> Flatten(IEnumerable<object?> items)
     {
-        foreach (var subject in subjects.OfType<IInterceptorSubject>())
+        foreach (var item in items.OfType<object>())
         {
-            yield return subject;
+            yield return item;
 
-            var nested = subject is MarkdownFragment fragment ? fragment.Children.Values : GetSlotValues(subject);
+            var nested = item is MarkdownFragment fragment ? fragment.Children.Items : GetSlotValues(item);
             foreach (var child in Flatten(nested))
             {
                 yield return child;
@@ -64,12 +63,12 @@ internal static partial class PageErrorBoxes
     }
 
     private static IEnumerable<(int Line, string Message)> Find(MarkdownFile page) =>
-        Flatten(page.Children.Values)
+        Flatten(page.Children.Items)
             .OfType<HtmlSegment>()
             .SelectMany(segment => BoxRegex().Matches(segment.Html))
             .Select(match => (int.Parse(match.Groups[1].Value), WebUtility.HtmlDecode(match.Groups[2].Value)));
 
-    private static IEnumerable<IInterceptorSubject?> GetSlotValues(IInterceptorSubject subject) =>
+    private static IEnumerable<object?> GetSlotValues(object subject) =>
         subject.GetType()
             .GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(property => property.GetCustomAttribute<SlotAttribute>(true) is not null)

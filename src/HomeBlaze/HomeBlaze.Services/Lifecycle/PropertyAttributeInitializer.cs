@@ -16,8 +16,14 @@ namespace HomeBlaze.Services.Lifecycle;
 /// Lifecycle handler that registers State and Configuration registry attributes
 /// from [State] and [Configuration] C# attributes on first attach.
 /// </summary>
-// Before the method properties are added, so that a subject still has the properties of its type, which key the cache.
-[RunsAfter(typeof(SubjectRegistry)), RunsBefore(typeof(MethodPropertyInitializer))]
+/// <remarks>
+/// The attributes of the properties a subject type declares are added before <see cref="LifecycleInterceptor.SubjectAttached"/>
+/// and before any <see cref="ISubjectPropertyInitializer"/> runs, so an initializer that adds one of them itself must check
+/// <see cref="RegisteredSubjectProperty.TryGetAttribute"/> first.
+/// </remarks>
+// After the context is inherited, without which a child finds no registry. Before the method properties are added, so that
+// a subject still has the properties of its type, which key the cache.
+[RunsAfter(typeof(SubjectRegistry), typeof(ContextInheritanceHandler)), RunsBefore(typeof(MethodPropertyInitializer))]
 public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycleHandler
 {
     // Per property dictionary of a subject type, which all its instances share until a property is added. Weak, so that
@@ -32,15 +38,10 @@ public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycl
             var properties = change.Subject.Properties;
             if (!DefinitionsByProperties.TryGetValue(properties, out var definitions))
             {
-                var isShared = true;
-                var createdDefinitions = new List<SubjectPropertyDefinition>();
-                foreach (var property in registeredSubject.Properties)
-                {
-                    isShared &= AddDefinitions(property, createdDefinitions) && !property.Reference.Metadata.IsDynamic;
-                }
+                definitions = CreateDefinitions(registeredSubject, out var isShared);
 
-                definitions = [.. createdDefinitions];
-                if (isShared)
+                // Another thread that added an attribute meanwhile may have hidden a definition that the type needs.
+                if (isShared && ReferenceEquals(change.Subject.Properties, properties))
                 {
                     DefinitionsByProperties.TryAdd(properties, definitions);
                 }
@@ -50,15 +51,18 @@ public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycl
         }
     }
 
-    // A property that is added to an attached subject. The others have their attributes already.
+    // A property that is added to an attached subject or that a subject attaches with. The others have their attributes already.
     public void AttachProperty(SubjectPropertyLifecycleChange change)
     {
         if (change.Property.Metadata.IsDynamic &&
             change.Subject.TryGetRegisteredProperty(change.Property.Name) is { } property)
         {
-            var definitions = new List<SubjectPropertyDefinition>();
-            AddDefinitions(property, definitions);
-            property.Parent.AddProperties(definitions);
+            List<SubjectPropertyDefinition>? definitions = null;
+            AddDefinitions(property, ref definitions);
+            if (definitions is not null)
+            {
+                property.Parent.AddProperties(definitions);
+            }
         }
     }
 
@@ -66,11 +70,30 @@ public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycl
     {
     }
 
+    private static SubjectPropertyDefinition[] CreateDefinitions(RegisteredSubject registeredSubject, out bool isShared)
+    {
+        isShared = true;
+        List<SubjectPropertyDefinition>? definitions = null;
+        foreach (var property in registeredSubject.Properties)
+        {
+            if (property.Reference.Metadata.IsDynamic)
+            {
+                // Gets its attributes when it attaches, which another thread that adds it may be doing right now.
+                isShared = false;
+                continue;
+            }
+
+            isShared &= AddDefinitions(property, ref definitions);
+        }
+
+        return definitions?.ToArray() ?? [];
+    }
+
     // Defines the attributes that the property has not got yet. False when it logged a conflict, which each subject reports.
-    private static bool AddDefinitions(RegisteredSubjectProperty property, List<SubjectPropertyDefinition> definitions)
+    private static bool AddDefinitions(RegisteredSubjectProperty property, ref List<SubjectPropertyDefinition>? definitions)
     {
         var hasState = false;
-        ConfigurationAttribute? configurationAttribute = null;
+        bool? isSecretConfiguration = null;
 
         // Merge fields: first explicitly-set value wins (class attributes come first)
         string? title = null;
@@ -115,17 +138,19 @@ public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycl
             }
             else if (reflectionAttribute is ConfigurationAttribute configAttribute)
             {
-                configurationAttribute = configAttribute;
-                if (property.TryGetAttribute(KnownAttributes.Configuration) is null)
-                {
-                    var metadata = new ConfigurationMetadata
-                    {
-                        IsSecret = configAttribute.IsSecret
-                    };
-                    definitions.Add(SubjectPropertyDefinition.CreateAttribute(
-                        property.Name, KnownAttributes.Configuration, typeof(ConfigurationMetadata), _ => metadata, null));
-                }
+                // Secret when any is, as a secret must never be shown.
+                isSecretConfiguration = isSecretConfiguration == true || configAttribute.IsSecret;
             }
+        }
+
+        if (isSecretConfiguration is { } isSecret && property.TryGetAttribute(KnownAttributes.Configuration) is null)
+        {
+            var metadata = new ConfigurationMetadata
+            {
+                IsSecret = isSecret
+            };
+            (definitions ??= []).Add(SubjectPropertyDefinition.CreateAttribute(
+                property.Name, KnownAttributes.Configuration, typeof(ConfigurationMetadata), _ => metadata));
         }
 
         // Fail closed on the [State] + secret [Configuration] conflict: a secret must never be
@@ -134,7 +159,7 @@ public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycl
         // could stop the whole host (see #384 for making lifecycle handler failures recoverable).
         // The warning is best-effort (only if host logging was made available to the context, see
         // RootManager) and wrapped, so a disposed or faulting logging provider cannot re-abort attach.
-        if (hasState && configurationAttribute is { IsSecret: true })
+        if (hasState && isSecretConfiguration == true)
         {
             var subject = property.Parent.Subject;
             try
@@ -167,8 +192,8 @@ public class PropertyAttributeInitializer : ILifecycleHandler, IPropertyLifecycl
                 IsHistorized = isHistorized ?? true,
                 Category = categoryAttribute.GetNormalizedCategory(),
             };
-            definitions.Add(SubjectPropertyDefinition.CreateAttribute(
-                property.Name, KnownAttributes.State, typeof(StateMetadata), _ => stateMetadata, null));
+            (definitions ??= []).Add(SubjectPropertyDefinition.CreateAttribute(
+                property.Name, KnownAttributes.State, typeof(StateMetadata), _ => stateMetadata));
         }
 
         return true;
