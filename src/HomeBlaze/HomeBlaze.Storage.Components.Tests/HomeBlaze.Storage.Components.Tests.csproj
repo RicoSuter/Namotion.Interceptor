@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HomeBlaze.Storage.Components\HomeBlaze.Storage.Components.csproj" />
+    <!-- The page editor opens the expression dialog of the host by its type name. -->
+    <ProjectReference Include="..\HomeBlaze.Host\HomeBlaze.Host.csproj" />
     <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
     <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

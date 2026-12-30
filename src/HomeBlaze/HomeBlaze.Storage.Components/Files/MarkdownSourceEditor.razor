@@ -398,14 +398,48 @@ else
 
     private async Task OnCursorPositionChangedAsync(CursorPositionChangedEvent change)
     {
-        var line = change.Position.LineNumber;
-        var column = change.Position.Column;
-        var region = _regions.FirstOrDefault(candidate => candidate.ContainsPosition(line, column));
+        await SetActiveRegionAsync(FindRegion(_regions, change.Position));
+    }
+
+    private async Task SetActiveRegionAsync(DecorationRegion? region)
+    {
         if (region != _activeRegion)
         {
             _activeRegion = region;
             await ActiveRegionChanged.InvokeAsync(region);
         }
+    }
+
+    private static DecorationRegion? FindRegion(IReadOnlyList<DecorationRegion> regions, BlazorMonaco.Position position) =>
+        regions.FirstOrDefault(candidate => candidate.ContainsPosition(position.LineNumber, position.Column));
+
+    /// <summary>
+    /// Gets the text of the editor with the region of that text at the cursor, both read now, because
+    /// <see cref="ActiveRegionChanged"/> follows the editor with a delay and matched the cursor against an earlier text.
+    /// Null without a region at the cursor, and in a text area or an editor that is gone. The region, or its absence,
+    /// becomes the active one, as from a move of the cursor.
+    /// </summary>
+    internal async Task<(string Text, DecorationRegion Region)?> GetRegionAtCursorAsync()
+    {
+        if (await GetTextAsync() is not { } text || _editor is null)
+            return null;
+
+        BlazorMonaco.Position? position;
+        try
+        {
+            position = await _editor.GetPosition();
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException)
+        {
+            return null;
+        }
+
+        if (_isDisposed || position is null)
+            return null;
+
+        var region = FindRegion(MarkdownDecorationParser.ParseDecorations(text, GetBlockSubject).Regions, position);
+        await SetActiveRegionAsync(region);
+        return region is null ? null : (text, region);
     }
 
     /// <summary>Gets the text of the editor, or null while the editor is not there or once it is gone.</summary>
