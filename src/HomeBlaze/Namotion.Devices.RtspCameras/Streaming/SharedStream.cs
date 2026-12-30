@@ -33,8 +33,6 @@ internal sealed class SharedStream(
     CancellationToken stopping)
 {
     private static readonly TimeSpan ProvenAfter = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan RefusedLoginDelay = TimeSpan.FromMinutes(1); // Some cameras lock a login that fails too often
-    private static readonly int[] RetrySeconds = [1, 2, 4, 8, 15];
 
     // Only used by the loop
     private readonly StreamClock _clock = new(timeProvider);
@@ -319,10 +317,7 @@ internal sealed class SharedStream(
         {
             _failure = failure;
             _failedAt = timeProvider.GetTimestamp();
-            _retryDelay = failure.IsLoginRefused
-                ? RefusedLoginDelay
-                : TimeSpan.FromSeconds(RetrySeconds[Math.Min(_failureCount, RetrySeconds.Length - 1)]);
-            _failureCount++;
+            _retryDelay = RetryDelays.Get(failure.IsLoginRefused, _failureCount++);
             RemoveViewers(viewer => viewer.TryFail(failure));
             return _retryDelay;
         }
