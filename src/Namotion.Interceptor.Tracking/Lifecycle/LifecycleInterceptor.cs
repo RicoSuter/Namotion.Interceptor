@@ -428,7 +428,6 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
         lock (_attachedSubjects)
         {
             using var suspension = SubjectLifecycleAttachments.SuspendDerivedRecording();
-            var lastProcessed = _lastProcessedValues.GetValueOrDefault(context.Property);
 
             // Read the actual backing store value to handle concurrent writes correctly.
             // context.NewValue may differ from the backing store if another thread
@@ -438,18 +437,20 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
                 ? getValue(context.Property.Subject)
                 : context.NewValue;
 
-            if (ReferenceEquals(lastProcessed, newValue))
-            {
-                return;
-            }
-
-            if (IsScalarValue(lastProcessed) && IsScalarValue(newValue))
-            {
-                return;
-            }
-
-            ReconcilePropertySubjects(ref context, lastProcessed, newValue);
+            ReconcileProperty(context.Property, newValue);
         }
+    }
+
+    private void ReconcileProperty(PropertyReference property, object? newValue)
+    {
+        var lastProcessed = _lastProcessedValues.GetValueOrDefault(property);
+        if (ReferenceEquals(lastProcessed, newValue) ||
+            (IsScalarValue(lastProcessed) && IsScalarValue(newValue)))
+        {
+            return;
+        }
+
+        ReconcilePropertySubjects(property, lastProcessed, newValue);
     }
 
     private static bool IsScalarValue(object? value)
@@ -458,8 +459,7 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
         return value is not (null or IInterceptorSubject or IEnumerable) || value is string;
     }
 
-    private void ReconcilePropertySubjects<TProperty>(ref PropertyWriteContext<TProperty> context,
-        object? lastProcessed, object? newValue)
+    private void ReconcilePropertySubjects(PropertyReference writtenProperty, object? lastProcessed, object? newValue)
     {
         var oldCollectedSubjects = GetList();
         var newCollectedSubjects = GetList();
@@ -468,8 +468,8 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
 
         try
         {
-            FindSubjectsInProperty(context.Property, lastProcessed, oldCollectedSubjects, oldTouchedSubjects);
-            FindSubjectsInProperty(context.Property, newValue, newCollectedSubjects, newTouchedSubjects);
+            FindSubjectsInProperty(writtenProperty, lastProcessed, oldCollectedSubjects, oldTouchedSubjects);
+            FindSubjectsInProperty(writtenProperty, newValue, newCollectedSubjects, newTouchedSubjects);
 
             // Detach in reverse order so that collection children are removed from the end first.
             // RemoveChild searches backwards to match this order for O(1) per removal.
@@ -478,7 +478,7 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
                 var (subject, property, index) = oldCollectedSubjects[i];
                 if (!newTouchedSubjects.Contains(subject))
                 {
-                    DetachFromProperty(subject, context.Property.Subject.Context, property, index);
+                    DetachFromProperty(subject, writtenProperty.Subject.Context, property, index);
                 }
             }
 
@@ -487,18 +487,18 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
                 var (subject, property, index) = newCollectedSubjects[i];
                 if (!oldTouchedSubjects.Contains(subject))
                 {
-                    AttachToProperty(subject, context.Property.Subject.Context, property, index);
+                    AttachToProperty(subject, writtenProperty.Subject.Context, property, index);
                 }
             }
 
-            _lastProcessedValues[context.Property] = newValue;
+            _lastProcessedValues[writtenProperty] = newValue;
 
             // Parent was concurrently detached between next() and lock acquisition.
             // Undo: remove dangling _lastProcessedValues and detach orphaned children.
-            if (!_attachedSubjects.ContainsKey(context.Property.Subject))
+            if (!_attachedSubjects.ContainsKey(writtenProperty.Subject))
             {
-                _lastProcessedValues.Remove(context.Property);
-                DetachOrphanedSubjects(ref context, newCollectedSubjects, oldTouchedSubjects);
+                _lastProcessedValues.Remove(writtenProperty);
+                DetachOrphanedSubjects(writtenProperty.Subject.Context, newCollectedSubjects, oldTouchedSubjects);
 
                 return;
             }
@@ -508,7 +508,7 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
             // newTouchedSubjects up, so nothing may read the set after it.
             if (lastProcessed is IEnumerable || newValue is IEnumerable)
             {
-                ChildIndexRefresher.RefreshMovedChildren(context.Property,
+                ChildIndexRefresher.RefreshMovedChildren(writtenProperty,
                     oldCollectedSubjects, newCollectedSubjects, oldTouchedSubjects, newTouchedSubjects);
             }
         }
@@ -521,7 +521,7 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
         }
     }
 
-    private void DetachOrphanedSubjects<TProperty>(ref PropertyWriteContext<TProperty> context,
+    private void DetachOrphanedSubjects(IInterceptorSubjectContext context,
         List<(IInterceptorSubject subject, PropertyReference property, object? index)> newCollectedSubjects,
         HashSet<IInterceptorSubject> oldTouchedSubjects)
     {
@@ -530,7 +530,7 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
             var (subject, property, index) = newCollectedSubjects[i];
             if (!oldTouchedSubjects.Contains(subject))
             {
-                DetachFromProperty(subject, context.Property.Subject.Context, property, index);
+                DetachFromProperty(subject, context, property, index);
             }
         }
     }
