@@ -39,7 +39,7 @@ HomeBlaze ships no sample camera, so the tile of this sample has no `Path` and s
 A tile with `Mode=Live` plays the video of the camera in low resolution, so that several of them fit on a page. The full screen view plays the full resolution, whatever the mode of the tile.
 
 - **State**: "Live" shows in place of the time while the video plays. "Connecting" and "Retrying" show together with the time of the last picture, which stays until the video plays.
-- **Only while visible**: The video stops while the tile is not visible or its own full screen view is open. The connection to the camera closes about 10 seconds after the last viewer left. All viewers of the same resolution share one connection.
+- **Only while visible**: The video stops while the tile is not visible or its own full screen view is open. The connection to the camera closes some time after the last viewer left, by default 10 seconds. All viewers of the same resolution share one connection.
 - **Interrupted**: The tile connects to HomeBlaze again every 2 seconds and shows a warning, whose tooltip names the cause. The full screen view shows the cause as text.
 - **Browser cannot play it**: The tile shows pictures as with `Snapshot` and says "No live video". The full screen view shows a picture every 15 seconds. An iPhone needs iOS 17.1 or later, and one that saves power can refuse to play.
 - **Camera without live video**: The tile says so in place of the picture.

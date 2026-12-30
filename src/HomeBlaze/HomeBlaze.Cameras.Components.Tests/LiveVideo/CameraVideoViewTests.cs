@@ -231,6 +231,23 @@ public class CameraVideoViewTests : BunitContext
         Assert.False(view.FindComponent<CameraImageView>().Instance.ShowsOnlyLatest);
     }
 
+    [Fact]
+    public async Task WhenAnswerOfTheStartIsLostAfterTheVideoPlays_ThenItStaysLive()
+    {
+        // Arrange
+        var start = new TaskCompletionSource();
+        _module.Running = start.Task;
+        var view = RenderView();
+        await ReportAsync(view, CameraVideoState.Live);
+
+        // Act
+        start.SetCanceled();
+        await view.InvokeAsync(() => { }); // After what the view does with the failure
+
+        // Assert
+        Assert.Equal(CameraVideoState.Live, _video?.State);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
