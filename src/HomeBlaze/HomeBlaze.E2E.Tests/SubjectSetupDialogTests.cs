@@ -5,7 +5,6 @@ using HomeBlaze.E2E.Tests.Models;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
 using HomeBlaze.Storage;
-using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Namotion.Interceptor;
@@ -1487,52 +1486,40 @@ public class SubjectSetupDialogTests
     }
 
     [Fact]
-    public async Task WhenAStorageWithAPathInTheDataDirectoryIsCreated_ThenItConnectsWithoutAnError()
+    public async Task WhenASubjectWithInjectedServicesIsCreated_ThenItsConfigurationIsStoredWithoutBeingAppliedWhileDetached()
     {
-        // The working directory of the test host is the data directory, so it is another one while the storage is created.
-        // It belongs to the whole process, which includes the server, so it is changed for as short as possible.
-        var name = $"CreatedStorage{Guid.NewGuid():N}";
-        var relativePath = $"StorageOf{name}";
+        var name = $"CreatedDetached{Guid.NewGuid():N}";
         var filePath = Path.Combine(AppContext.BaseDirectory, "TestData", $"{name}.json");
-        var rootManager = _fixture.ServerServices.GetRequiredService<RootManager>();
-        var root = Assert.IsType<FluentStorageContainer>(rootManager.Root);
-        var storageDirectory = Path.Combine(rootManager.DataDirectory, relativePath);
-        var previousWorkingDirectory = Environment.CurrentDirectory;
-        var workingDirectory = Directory.CreateTempSubdirectory("homeblaze-e2e-");
+        var root = Assert.IsType<FluentStorageContainer>(_fixture.ServerServices.GetRequiredService<RootManager>().Root);
         try
         {
             // Arrange
-            Directory.CreateDirectory(storageDirectory);
-
             var page = await _fixture.CreatePageAsync();
             await OpenDialogAsync(page);
-            await PickTypeAsync(page, "fluentstoragecontainer");
+            await PickTypeAsync(page, "detachedfailingconfigurationsubject");
             await NameInput(page).FillAsync(name);
-            await Dialog(page).GetByLabel("ConnectionString").FillAsync(relativePath);
+            await Dialog(page).GetByLabel("Label").FillAsync("Edited");
             await Assertions.Expect(CreateButton(page)).ToBeEnabledAsync(new() { Timeout = ElementVisibilityTimeout });
 
             // Act
-            Environment.CurrentDirectory = workingDirectory.FullName;
             await CreateButton(page).ClickAsync();
 
             // Assert - a failed apply is reported before the dialog closes.
             await Assertions.Expect(Dialog(page)).Not.ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
             await Assertions.Expect(page.GetByText("Error applying configuration")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
             await AsyncTestHelpers.WaitUntilAsync(
-                () => root.Children.TryGetValue(name, out var created) && created is FluentStorageContainer { Status: StorageStatus.Connected },
-                message: "The created storage did not connect to its folder in the data directory.");
+                () => root.Children.TryGetValue(name, out var stored) && stored is DetachedFailingConfigurationSubject { Label: "Edited" },
+                message: "The created subject was not stored with the edited label.");
+            Assert.Contains("Edited", await File.ReadAllTextAsync(filePath));
         }
         finally
         {
-            Environment.CurrentDirectory = previousWorkingDirectory;
             if (root.Children.TryGetValue(name, out var created))
             {
                 await root.DeleteSubjectAsync(created, CancellationToken.None);
             }
 
             File.Delete(filePath);
-            Directory.Delete(storageDirectory, recursive: true);
-            workingDirectory.Delete(recursive: true);
         }
     }
 
