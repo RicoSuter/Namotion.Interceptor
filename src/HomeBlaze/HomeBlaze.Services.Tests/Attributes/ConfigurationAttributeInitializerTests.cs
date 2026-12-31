@@ -83,12 +83,12 @@ public class ConfigurationAttributeInitializerTests
         var context = CreateContext();
         bool? hadMetadata = null;
         bool? wasReadable = null;
-        context.TryGetLifecycleInterceptor()!.SubjectAttached += change =>
+        context.AddService<ILifecycleHandler>(new BeforeMetadataHandler(subject =>
         {
-            var property = change.Subject.TryGetRegisteredProperty(nameof(SecretConfigTestSubject.SecretKey))!;
+            var property = subject.TryGetRegisteredProperty(nameof(SecretConfigTestSubject.SecretKey))!;
             hadMetadata = property.TryGetConfigurationMetadata() is not null;
             wasReadable = property.IsReadable();
-        };
+        }));
 
         // Act
         _ = new SecretConfigTestSubject(context);
@@ -165,6 +165,18 @@ public class ConfigurationAttributeInitializerTests
 
         // Assert
         Assert.Equal(2, logger.Warnings.Count);
+    }
+
+    [RunsAfter(typeof(SubjectRegistry)), RunsBefore(typeof(PropertyAttributeInitializer))]
+    private sealed class BeforeMetadataHandler(Action<IInterceptorSubject> onAttach) : ILifecycleHandler
+    {
+        public void HandleLifecycleChange(SubjectLifecycleChange change)
+        {
+            if (change.IsContextAttach)
+            {
+                onAttach(change.Subject);
+            }
+        }
     }
 }
 
