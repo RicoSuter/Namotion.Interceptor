@@ -5,7 +5,7 @@ navTitle: Dashboard Demo
 
 # Dashboard Demo
 
-This page is a complete dashboard that uses every widget for pages: maps, value tiles, gauges, indicators, progress bars, controls, history charts, a table of subjects, blocks that depend on the width of the screen, expansion panels with cards and value lists, tabs inside tabs, a grid and a canvas. Every value is live, and every motor is the same motor wherever it is shown. [Widgets](../Docs/administration/widgets/overview.md) is the reference of each widget, with live samples.
+This page is a complete dashboard that uses every widget for pages: maps, a calculated value, value tiles, gauges, indicators, progress bars, controls, history charts, a table of subjects, blocks that depend on the width of the screen, expansion panels with cards and value lists, tabs inside tabs, a grid and a canvas. Every value is live, and every motor is the same motor wherever it is shown. [Widgets](../Docs/administration/widgets/overview.md) is the reference of each widget, with live samples.
 
 :: HomeBlaze.Components.Alert
 Every motor on this page is simulated. The speeds climb to the target of the motor, and the temperatures follow the speeds and the load. The controls change the power, the mode and the load of a motor until the next restart. They never change the files of the motors.
@@ -23,6 +23,9 @@ Every motor on this page is simulated. The speeds climb to the target of the mot
 ::: Case Value=Eco Text="Eco" Color=Success Icon=EnergySavingsLeaf
 ::: Case Value=Normal Text="Normal" Color=Info Icon=Speed
 ::: Case Value=Boost Text="Boost" Color=Warning Icon=RocketLaunch
+::
+
+:: HomeBlaze.Components.CalculatedValue#averagespeed Expression="(/Demo/Compressor/CurrentSpeed + /Demo/WaterPump/CurrentSpeed + /Demo/Conveyor/CurrentSpeed + /Demo/CoolingFan/CurrentSpeed + /Demo/ExhaustFan/CurrentSpeed) / 5"
 ::
 
 ## Widgets and Views
@@ -69,23 +72,23 @@ Every motor on this page is simulated. The speeds climb to the target of the mot
 :::: HomeBlaze.Components.Card Title="Temperature Trends, Last Hour" Icon=Timeline
 ::::: HomeBlaze.Components.FlowLayout MinWidth=180
 :::::: Item
-::::::: HomeBlaze.History.Blazor.HistoryChart Range=1h Height=100 Compact=true
+::::::: HomeBlaze.History.Components.HistoryChart Range=1h Height=100 Compact=true
 :::::::: Series Path=/Demo/Compressor/Temperature Label="Compressor"
 :::::: Item
-::::::: HomeBlaze.History.Blazor.HistoryChart Range=1h Height=100 Compact=true
+::::::: HomeBlaze.History.Components.HistoryChart Range=1h Height=100 Compact=true
 :::::::: Series Path=/Demo/WaterPump/Temperature Label="Water Pump"
 :::::: Item
-::::::: HomeBlaze.History.Blazor.HistoryChart Range=1h Height=100 Compact=true
+::::::: HomeBlaze.History.Components.HistoryChart Range=1h Height=100 Compact=true
 :::::::: Series Path=/Demo/Conveyor/Temperature Label="Conveyor"
 :::::: Item
-::::::: HomeBlaze.History.Blazor.HistoryChart Range=1h Height=100 Compact=true
+::::::: HomeBlaze.History.Components.HistoryChart Range=1h Height=100 Compact=true
 :::::::: Series Path=/Demo/CoolingFan/Temperature Label="Cooling Fan"
 :::::: Item
-::::::: HomeBlaze.History.Blazor.HistoryChart Range=1h Height=100 Compact=true
+::::::: HomeBlaze.History.Components.HistoryChart Range=1h Height=100 Compact=true
 :::::::: Series Path=/Demo/ExhaustFan/Temperature Label="Exhaust Fan"
 ::::
 
-A phone shows the status list above, a wider screen the speed tiles and the temperature gauges. The small charts show the temperature of each motor in the last hour. Click a small chart to open its history. The cards below show the status as chips, whether a motor is at its target as an icon, and the temperatures as bars:
+A phone shows the status list above, a wider screen the speed tiles and the temperature gauges. The small charts show the temperature of each motor in the last hour. Click a small chart to open its history. The cards below show the status as chips, whether a motor is at its target as an icon, and the temperatures as bars. The motors run at {{ averagespeed/Value }} RPM on average:
 
 :::: HomeBlaze.Components.FlowLayout MinWidth=300
 ::::: Item
@@ -139,7 +142,7 @@ The speed of the compressor in the three sizes of a gauge.
 ::::::: HomeBlaze.Components.Gauge Path=/Demo/Compressor/CurrentSpeed Label="Large" Minimum=0 Maximum=3000 Size=Large
 ::::
 
-Widgets of this tab: [ValueList](../Docs/administration/widgets/value-list.md), [ValueTile](../Docs/administration/widgets/value-tile.md), [Gauge](../Docs/administration/widgets/gauge.md), [HistoryChart](../Docs/administration/widgets/history-chart.md), [Indicator](../Docs/administration/widgets/indicator.md), [Progress](../Docs/administration/widgets/progress.md), [Card](../Docs/administration/widgets/card.md), [FlowLayout](../Docs/administration/widgets/flow-layout.md) and [Responsive](../Docs/administration/widgets/responsive.md). The texts, colors and icons of the status and the mode come from the two [ValueMap](../Docs/administration/widgets/value-map.md) blocks at the top of this page.
+Widgets of this tab: [ValueList](../Docs/administration/widgets/value-list.md), [ValueTile](../Docs/administration/widgets/value-tile.md), [Gauge](../Docs/administration/widgets/gauge.md), [HistoryChart](../Docs/administration/widgets/history-chart.md), [Indicator](../Docs/administration/widgets/indicator.md), [Progress](../Docs/administration/widgets/progress.md), [Card](../Docs/administration/widgets/card.md), [FlowLayout](../Docs/administration/widgets/flow-layout.md) and [Responsive](../Docs/administration/widgets/responsive.md). The texts, colors and icons of the status and the mode come from the two [ValueMap](../Docs/administration/widgets/value-map.md) blocks at the top of this page, and the average speed from the [CalculatedValue](../Docs/administration/widgets/calculated-value.md) block below them.
 ::: Tab#controls Title="Controls" Icon=Tune
 :::: HomeBlaze.Components.Responsive From=Sm
 ::::: HomeBlaze.Components.Card Title="Load" Icon=DonutLarge
@@ -217,7 +220,7 @@ A wider screen shows the load of each motor as a gauge, which its slider sets. P
 The front door is a simulated lock, which its [DoorLock](../Docs/administration/widgets/door-lock.md) tile locks or unlocks with one click.
 ::: Tab#history Title="History" Icon=Timeline
 :::: HomeBlaze.Components.Card Title="Speeds, Last Hour" Icon=Timeline
-::::: HomeBlaze.History.Blazor.HistoryChart#trends Range=1h Height=320 ShowLegendValues=true
+::::: HomeBlaze.History.Components.HistoryChart#trends Range=1h Height=320 ShowLegendValues=true
 :::::: Series Path=/Demo/Compressor/CurrentSpeed Label="Compressor"
 :::::: Series Path=/Demo/WaterPump/CurrentSpeed Label="Water Pump"
 :::::: Series Path=/Demo/Conveyor/CurrentSpeed Label="Conveyor"
@@ -229,7 +232,7 @@ The front door is a simulated lock, which its [DoorLock](../Docs/administration/
 The speeds of the last hour as lines, and the status of the compressor as a band below them. The CPU and memory usage of the machine that runs HomeBlaze in the last hour, in percent:
 
 :::: HomeBlaze.Components.Card Title="Host CPU and Memory, Last Hour" Icon=Computer
-::::: HomeBlaze.History.Blazor.HistoryChart#hosttrends Range=1h Height=200 ShowLegendValues=true
+::::: HomeBlaze.History.Components.HistoryChart#hosttrends Range=1h Height=200 ShowLegendValues=true
 :::::: Series Path=/Services/HostSystem/CpuUsage Label="CPU"
 :::::: Series Path=/Services/HostSystem/MemoryUsage Label="Memory"
 ::::

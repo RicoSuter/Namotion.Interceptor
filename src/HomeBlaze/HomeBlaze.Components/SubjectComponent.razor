@@ -4,7 +4,7 @@
 
 @inject SubjectComponentRegistry ComponentRegistry
 @inject SubjectPathResolver PathResolver
-@inject IDialogService DialogService
+@inject ISubjectEditService SubjectEditService
 @inject IJSRuntime JSRuntime
 
 @* The widget below tracks its own reads, so a parent that renders again with the same parameters, as a page does for a change of an expression, renders neither this wrapper nor the widget. *@
@@ -18,9 +18,10 @@
     if (registration?.ComponentType != null)
     {
         var isSelectable = IsSelectable;
-        if (isSelectable)
+        if (isSelectable && !_isTextBlock)
         {
-            // Only a selectable widget is named by these properties, so a viewed page never reads the version.
+            // Only a selectable widget is named by these properties, so a viewed page never reads the version. Text is named by
+            // its markup and is never registered.
             ResolveNamePropertiesWhileUnregistered();
         }
 
@@ -309,8 +310,8 @@
         (ComponentRegistry.HasComponent(Subject.GetType(), SubjectComponentType.Edit) || Subject.HasConfigurationProperties());
 
     // Every block of a page is configurable, also one without configuration properties of its own, and a block of text is
-    // selectable as well. The content of a slot, such as the body of a card, and an expression in the text are not. A
-    // disposed widget is not, so that the selection never falls back onto a widget that a render removed.
+    // selectable as well. The content of a slot, such as the body of a card, is not. A disposed widget is not, so that the
+    // selection never falls back onto a widget that a render removed.
     internal bool IsSelectable =>
         !_isDisposed &&
         IsEditing &&
@@ -623,7 +624,7 @@
         }
 
         var title = SubjectNames.TryGetTitle(Subject, _labelProperty);
-        await SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, Subject, SubjectEditDialog.GetTitle(null, title));
+        await SubjectEditService.EditAsync(Subject, SubjectEditDialog.GetTitle(null, title));
     }
 
     // The edit replaced the element that had the focus, such as the moved block or the button of its bar, which leaves the

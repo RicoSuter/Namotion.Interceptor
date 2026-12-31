@@ -421,6 +421,96 @@ public class ValueWidgetTests
         await Assertions.Expect(page.GetByTestId("value-tile")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
     }
 
+    [Fact]
+    public async Task WhenASourceOfACalculatedValueChanges_ThenTheTextBeforeItAndTheTileAfterItUpdateWithoutAReload()
+    {
+        // Arrange
+        var name = PlaywrightFixture.CreatePlainSubjectName();
+        var page = await OpenQuietPageAsync(
+            "Start {{ status/Value }} End\n\n" +
+            $":: HomeBlaze.Components.CalculatedValue#status Expression=\"/{name}/Label ?? 'none'\"\n::\n\n" +
+            ":: HomeBlaze.Components.ValueTile Path=status/Value\n::\n");
+        var paragraph = GetExpressionParagraph(page);
+        var tile = page.GetByTestId("value-tile").GetByTestId("value-text");
+        await Assertions.Expect(paragraph).ToHaveTextAsync("Start none End", new() { Timeout = Timeout });
+        await Assertions.Expect(tile).ToHaveTextAsync("none", new() { Timeout = Timeout });
+
+        // Act: the source appears
+        var (_, subject) = await _fixture.AddPlainSubjectToRootAsync(name, "First label");
+        try
+        {
+            // Assert
+            await Assertions.Expect(paragraph).ToHaveTextAsync("Start First label End", new() { Timeout = Timeout });
+            await Assertions.Expect(tile).ToHaveTextAsync("First label", new() { Timeout = Timeout });
+
+            // Act: the source changes
+            subject.Label = "Changed label";
+
+            // Assert
+            await Assertions.Expect(paragraph).ToHaveTextAsync("Start Changed label End", new() { Timeout = Timeout });
+            await Assertions.Expect(tile).ToHaveTextAsync("Changed label", new() { Timeout = Timeout });
+        }
+        finally
+        {
+            _fixture.RemoveSubjectFromRoot(name, subject);
+        }
+
+        // Assert: the source is gone
+        await Assertions.Expect(paragraph).ToHaveTextAsync("Start none End", new() { Timeout = Timeout });
+    }
+
+    [Fact]
+    public async Task WhenACalculatedValueStandsInALayout_ThenItTakesNoSpace()
+    {
+        // Arrange
+        const string value = "HomeBlaze.Components.CalculatedValue Expression=\"1 + 1\"\n";
+        const string tile = "HomeBlaze.Components.ValueTile Kind=Tile Path=Title\n";
+
+        // Act
+        var page = await OpenQuietPageAsync(
+            ":: HomeBlaze.Components.FlowLayout MinWidth=100\n" +
+            $"::: Item\n:::: {tile}" +
+            $"::: Item\n:::: {value}:::: {tile}" +
+            "::\n\n" +
+            ":: HomeBlaze.Components.GridLayout Rows=1 Columns=2 CellAspectRatio=1:1\n" +
+            $"::: Cell Row=0 Column=0\n:::: {tile}" +
+            $"::: Cell Row=0 Column=1\n:::: {value}:::: {tile}" +
+            "::\n");
+        var tiles = page.GetByTestId("value-tile");
+        await Assertions.Expect(tiles).ToHaveCountAsync(4, new() { Timeout = Timeout });
+
+        // Assert
+        var boxes = await PageGeometry.GetBoxesAsync(tiles.Nth(0), tiles.Nth(1), tiles.Nth(2), tiles.Nth(3));
+        AssertSameRow(boxes[0], boxes[1]);
+        AssertSameRow(boxes[2], boxes[3]);
+
+        static void AssertSameRow(Box expected, Box actual)
+        {
+            Assert.True(expected.Height > 0);
+            Assert.Equal(expected.Top, actual.Top, PositionTolerance);
+            Assert.Equal(expected.Height, actual.Height, PositionTolerance);
+        }
+    }
+
+    [Fact]
+    public async Task WhenCalculatedValuesHaveMistakes_ThenTheViewedPageShowsTheErrors()
+    {
+        // Arrange & Act
+        var page = await OpenQuietPageAsync(
+            ":: HomeBlaze.Components.CalculatedValue#wrong Expression=\"1 +\"\n::\n\n" +
+            ":: HomeBlaze.Components.CalculatedValue#a Expression=\"b/Value\"\n::\n\n" +
+            ":: HomeBlaze.Components.CalculatedValue#b Expression=\"a/Value\"\n::\n");
+
+        // Assert
+        await Assertions.Expect(page.GetByTestId("widget-argument-error")).ToHaveTextAsync(
+            [
+                "Expression: expected a value after '+' at position 3",
+                "Expression: circular: a -> b -> a",
+                "Expression: circular: b -> a -> b"
+            ],
+            new() { Timeout = Timeout });
+    }
+
     private static string CreateCssColorPage(string subjectName, string quietColor) =>
         ":: HomeBlaze.Components.ValueMap#motion\n" +
         "::: Case Value=moving Color=\"#ffffff\"\n" +

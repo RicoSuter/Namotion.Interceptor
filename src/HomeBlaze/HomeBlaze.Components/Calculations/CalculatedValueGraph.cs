@@ -1,0 +1,142 @@
+namespace HomeBlaze.Components.Calculations;
+
+/// <summary>
+/// The calculated values that an evaluation reaches, each with its error and its result, so that a value which others use several
+/// times is calculated once. It follows every path of the expressions from one value to the next, also one in a branch that is not
+/// evaluated right now, so that the same expressions always give the same error.
+/// </summary>
+internal sealed class CalculatedValueGraph
+{
+    /// <summary>The number of calculated values that can use each other in a row, which bounds the stack of an evaluation.</summary>
+    public const int MaximumDepth = 8;
+
+    /// <summary>The error of a value with more than <see cref="MaximumDepth"/> calculated values in a row.</summary>
+    public static readonly string TooDeepError = $"uses more than {MaximumDepth} calculated values in a row";
+
+    private readonly Dictionary<CalculatedValue, CalculatedValueNode> _nodes = [];
+    private readonly CalculatedValueNode _root;
+
+    /// <summary>Creates the graph of an evaluation.</summary>
+    /// <param name="value">The value that is evaluated.</param>
+    /// <param name="calculation">Its calculation, which can be another one than the value has.</param>
+    public CalculatedValueGraph(CalculatedValue value, ParsedCalculation calculation)
+    {
+        _root = new CalculatedValueNode(value, calculation) { IsEvaluated = true };
+        _nodes.Add(value, _root);
+    }
+
+    /// <summary>
+    /// Gets the error of the evaluated value when it uses itself, which names the shortest way back to it such as
+    /// <c>circular: a -> b -> a</c>, or when it uses too many calculated values in a row, otherwise null. A circle of too many
+    /// values is such a row. A row ends at a value on a circle, which is not calculated.
+    /// </summary>
+    public string? GetError()
+    {
+        if (FindCircle(_root) is { Length: > 0 } circle)
+        {
+            return $"circular: {circle}";
+        }
+
+        return IsRowTooLong() ? TooDeepError : null;
+    }
+
+    /// <summary>Gets the result of a value that an evaluation of this graph uses, or null when it is missing.</summary>
+    public object? GetResult(CalculatedValue value)
+    {
+        var node = GetNode(value);
+        if (!node.IsEvaluated)
+        {
+            // Set first: a path can lead somewhere else than in the search for circles when another thread changes the page
+            // meanwhile, and an evaluation that comes back to a value would never end.
+            node.IsEvaluated = true;
+            if (node.Calculation.Expression is { } expression && FindCircle(node).Length == 0)
+            {
+                node.Result = value.Evaluate(expression, this);
+            }
+        }
+
+        return node.Result;
+    }
+
+    private CalculatedValueNode GetNode(CalculatedValue value)
+    {
+        if (!_nodes.TryGetValue(value, out var node))
+        {
+            node = new CalculatedValueNode(value, value.GetCalculation());
+            _nodes.Add(value, node);
+        }
+
+        return node;
+    }
+
+    private List<(string Name, CalculatedValueNode Node)> GetUses(CalculatedValueNode node)
+    {
+        if (node.Uses is not { } uses)
+        {
+            uses = [];
+            foreach (var path in node.Calculation.ValuePaths)
+            {
+                if (node.Value.FindCalculatedValue(path) is { } used)
+                {
+                    uses.Add((ParsedCalculation.GetName(path), GetNode(used)));
+                }
+            }
+
+            node.Uses = uses;
+        }
+
+        return uses;
+    }
+
+    // A step to the values that the current ones use, each once, leaves none when every row has ended.
+    private bool IsRowTooLong()
+    {
+        var current = new HashSet<CalculatedValueNode> { _root };
+        for (var depth = 0; depth < MaximumDepth && current.Count > 0; depth++)
+        {
+            var next = new HashSet<CalculatedValueNode>();
+            foreach (var node in current)
+            {
+                foreach (var (_, used) in GetUses(node))
+                {
+                    if (FindCircle(used).Length == 0)
+                    {
+                        next.Add(used);
+                    }
+                }
+            }
+
+            current = next;
+        }
+
+        return current.Count > 0;
+    }
+
+    // Gets the shortest way from the node back to it with at most MaximumDepth values, or an empty text.
+    private string FindCircle(CalculatedValueNode node) => node.Circle ??= SearchCircle(node);
+
+    private string SearchCircle(CalculatedValueNode node)
+    {
+        var visited = new HashSet<CalculatedValueNode>();
+        var steps = new Queue<(CalculatedValueNode Node, string Way, int Depth)>([(node, string.Empty, 1)]);
+        while (steps.TryDequeue(out var step))
+        {
+            foreach (var (name, used) in GetUses(step.Node))
+            {
+                var way = $"{step.Way} -> {name}";
+                if (ReferenceEquals(used, node))
+                {
+                    // The value does not know its own name, so the path that leads back to it names it at both ends.
+                    return name + way;
+                }
+
+                if (step.Depth < MaximumDepth && visited.Add(used))
+                {
+                    steps.Enqueue((used, way, step.Depth + 1));
+                }
+            }
+        }
+
+        return string.Empty;
+    }
+}

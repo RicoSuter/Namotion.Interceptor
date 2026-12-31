@@ -1,6 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Components;
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Pages;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,7 +13,7 @@ namespace HomeBlaze.Storage.Tests.Pages;
 public class WidgetListSlotConfigurationTests
 {
     private const string ChartPage =
-        ":: HomeBlaze.History.Blazor.HistoryChart#chart Range=1h\n" +
+        ":: HomeBlaze.History.Components.HistoryChart#chart Range=1h\n" +
         "::: Series Path=/Demo/Pump/CurrentSpeed Label=Pump\n" +
         "::: Series Path=/Demo/Pump/Status Label=Status\n" +
         "::\n";

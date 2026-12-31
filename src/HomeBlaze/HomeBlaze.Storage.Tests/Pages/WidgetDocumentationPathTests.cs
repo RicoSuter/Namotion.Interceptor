@@ -39,7 +39,7 @@ public class WidgetDocumentationPathTests : IClassFixture<AdministrationFolderFi
         var page = _folder.FindPage(pagePath);
 
         // Assert
-        var expressions = DocumentationFolderFixture.FindSubjects(page).OfType<RenderExpression>().ToList();
+        var expressions = PageErrorBoxes.Flatten(page.Children.Items).OfType<RenderExpression>().ToList();
         var expressionsWithAnError = expressions
             .Where(expression => expression.Error is not null)
             .Select(expression => $"{pagePath}: the expression '{expression.Text}' does not parse: {expression.Error}");
@@ -138,7 +138,7 @@ public class WidgetDocumentationPathTests : IClassFixture<AdministrationFolderFi
                         {
                             yield return $"{name}: the path '{path}' needs a subject, and the Path of the widget leads to none";
                         }
-                        else if (resolver.ResolveDisplayablePropertyFrom(path["subject/".Length..], PathStyle.Canonical, boundSubject) is null)
+                        else if (resolver.ResolveReadableProperty(path["subject/".Length..], PathStyle.Canonical, boundSubject) is null)
                         {
                             yield return $"{name}: the path '{path}' leads to no property of the subject of the Path";
                         }

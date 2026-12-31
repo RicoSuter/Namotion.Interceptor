@@ -334,6 +334,31 @@ public class InlineStructureEditingTests
     }
 
     [Fact]
+    public async Task WhenTheChipOfACalculatedValueIsEdited_ThenThePageHasTheNewExpressionAndTheTextTheNewValue()
+    {
+        // Arrange
+        var page = await OpenPageInInlineModeAsync(
+            Content + "\n:: HomeBlaze.Components.CalculatedValue#structuresum Expression=\"1 + 1\" Unit=Watt\n::\n\nSum {{ structuresum/Value }}\n");
+        await Assertions.Expect(page.GetByText("Sum 2 W", new() { Exact = true })).ToBeVisibleAsync(new() { Timeout = Timeout });
+        var actionBar = await page.GetByTestId("invisible-widget-chip").Filter(new() { HasText = "structuresum" }).SelectWidgetAsync();
+
+        // Act
+        await page.OpenDialogAfterSelectionAsync(actionBar.GetByTestId("edit-subject-button"));
+        var dialog = page.GetByRole(AriaRole.Dialog);
+        await Assertions.Expect(dialog.GetByTestId("calculated-value-expression-result")).ToHaveTextAsync("Result now: 2", new() { Timeout = Timeout });
+        await dialog.GetByTestId("calculated-value-expression-text").FillAsync("2 * structuremotor/TargetSpeed");
+        await Assertions.Expect(dialog.GetByTestId("calculated-value-expression-result")).ToHaveTextAsync("Result now: 2000", new() { Timeout = Timeout });
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+
+        // Assert
+        await _fixture.WaitForDemoPageTextAsync(
+            PageName,
+            text => text.Contains(":: HomeBlaze.Components.CalculatedValue#structuresum Expression=\"2 * structuremotor/TargetSpeed\" Unit=Watt\n"),
+            "The expression was not saved.");
+        await Assertions.Expect(page.GetByText("Sum 2 kW", new() { Exact = true })).ToBeVisibleAsync(new() { Timeout = Timeout });
+    }
+
+    [Fact]
     public async Task WhenACaseInTheListOfAValueMapIsDeleted_ThenItIsRemovedFromThePage()
     {
         // Arrange
@@ -901,6 +926,7 @@ public class InlineStructureEditingTests
 
         // The editor only knows its block regions once the decorations are applied, and a click before reveals nothing.
         await Assertions.Expect(page.Locator(".subject-block-decoration").First).ToBeVisibleAsync(new() { Timeout = Timeout });
+        await WaitForMotorNoticeAsync(page);
         return page;
     }
 
@@ -949,8 +975,18 @@ public class InlineStructureEditingTests
         public double Height { get; set; }
     }
 
-    private Task<IPage> OpenPageInInlineModeAsync(string content = Content, BrowserNewContextOptions? contextOptions = null) =>
-        _fixture.OpenDemoPageInInlineModeAsync(PageName, content, contextOptions);
+    private async Task<IPage> OpenPageInInlineModeAsync(string content = Content, BrowserNewContextOptions? contextOptions = null)
+    {
+        var page = await _fixture.OpenDemoPageInInlineModeAsync(PageName, content, contextOptions);
+        await WaitForMotorNoticeAsync(page);
+        return page;
+    }
+
+    // The first test to write the page creates its motor, whose widget shows a notice about its speed only once the motor
+    // runs. The notice moves the blocks below the motor, and a forced click, which does not check what it hits, would land
+    // on another block if that happened after it read the position of its target.
+    private static Task WaitForMotorNoticeAsync(IPage page) =>
+        Assertions.Expect(page.GetByText(new Regex("Adjusting|At target speed"))).ToBeVisibleAsync(new() { Timeout = Timeout });
 
     // A row can be selected once its list is. The list has a bar with a move button as well, so the bar is returned only
     // once it belongs to the row.

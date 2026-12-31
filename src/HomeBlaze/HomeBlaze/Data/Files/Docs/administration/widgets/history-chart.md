@@ -5,7 +5,7 @@ navTitle: HistoryChart
 
 # HistoryChart
 
-Shows the recorded history of properties in one chart: numbers as lines, areas or bars (side by side or stacked) on one value axis, and states as bands below them, with a legend that can show the values. Type name: `HomeBlaze.History.Blazor.HistoryChart`. Slot blocks: `Series`.
+Shows the recorded history of properties in one chart: numbers as lines, areas or bars (side by side or stacked) on one value axis, and states as bands below them, with a legend that can show the values. Type name: `HomeBlaze.History.Components.HistoryChart`. Slot blocks: `Series`.
 
 ## Arguments
 
@@ -50,13 +50,13 @@ The speed of both motors in one chart. Neither speed has a unit, so they share t
 
 <!-- sample: live -->
 ~~~~markdown
-:: HomeBlaze.History.Blazor.HistoryChart
+:: HomeBlaze.History.Components.HistoryChart
 ::: Series Path=../Pump/CurrentSpeed Label="Pump"
 ::: Series Path=../Fan/CurrentSpeed Label="Fan"
 ::
 ~~~~
 
-:: HomeBlaze.History.Blazor.HistoryChart
+:: HomeBlaze.History.Components.HistoryChart
 ::: Series Path=../Pump/CurrentSpeed Label="Pump"
 ::: Series Path=../Fan/CurrentSpeed Label="Fan"
 ::
@@ -65,13 +65,13 @@ The status of the pump as a band below its speed. With `ShowLegendValues` the ba
 
 <!-- sample: live -->
 ~~~~markdown
-:: HomeBlaze.History.Blazor.HistoryChart Range=6h Height=200 ShowLegendValues=true
+:: HomeBlaze.History.Components.HistoryChart Range=6h Height=200 ShowLegendValues=true
 ::: Series Path=../Pump/CurrentSpeed Label="Pump speed"
 ::: Series Path=../Pump/Status Label="Pump status"
 ::
 ~~~~
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=6h Height=200 ShowLegendValues=true
+:: HomeBlaze.History.Components.HistoryChart Range=6h Height=200 ShowLegendValues=true
 ::: Series Path=../Pump/CurrentSpeed Label="Pump speed"
 ::: Series Path=../Pump/Status Label="Pump status"
 ::
@@ -80,12 +80,12 @@ The last hour with a color of its own and a refresh every five minutes at most:
 
 <!-- sample: live -->
 ~~~~markdown
-:: HomeBlaze.History.Blazor.HistoryChart Range=1h RefreshInterval=00:05:00
+:: HomeBlaze.History.Components.HistoryChart Range=1h RefreshInterval=00:05:00
 ::: Series Path=../Fan/Temperature Label="Fan temperature" Color="#E4572E"
 ::
 ~~~~
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=1h RefreshInterval=00:05:00
+:: HomeBlaze.History.Components.HistoryChart Range=1h RefreshInterval=00:05:00
 ::: Series Path=../Fan/Temperature Label="Fan temperature" Color="#E4572E"
 ::
 
@@ -93,13 +93,13 @@ The highest speed of the pump in each ten minutes of the last six hours, next to
 
 <!-- sample: live -->
 ~~~~markdown
-:: HomeBlaze.History.Blazor.HistoryChart Range=6h Bucket=10m Aggregation=Maximum Height=200
+:: HomeBlaze.History.Components.HistoryChart Range=6h Bucket=10m Aggregation=Maximum Height=200
 ::: Series Path=../Pump/CurrentSpeed Label="Highest speed"
 ::: Series Path=../Pump/CurrentSpeed Label="Average speed" Aggregation=TimeWeightedAverage
 ::
 ~~~~
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=6h Bucket=10m Aggregation=Maximum Height=200
+:: HomeBlaze.History.Components.HistoryChart Range=6h Bucket=10m Aggregation=Maximum Height=200
 ::: Series Path=../Pump/CurrentSpeed Label="Highest speed"
 ::: Series Path=../Pump/CurrentSpeed Label="Average speed" Aggregation=TimeWeightedAverage
 ::
@@ -108,13 +108,13 @@ The energy that each motor used per day in the last week. `Energy` is a counter 
 
 <!-- sample: live -->
 ~~~~markdown
-:: HomeBlaze.History.Blazor.HistoryChart Range=7d Bucket=day Aggregation=Delta Height=200
+:: HomeBlaze.History.Components.HistoryChart Range=7d Bucket=day Aggregation=Delta Height=200
 ::: Series Path=../Pump/Energy Label="Pump"
 ::: Series Path=../Fan/Energy Label="Fan"
 ::
 ~~~~
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=7d Bucket=day Aggregation=Delta Height=200
+:: HomeBlaze.History.Components.HistoryChart Range=7d Bucket=day Aggregation=Delta Height=200
 ::: Series Path=../Pump/Energy Label="Pump"
 ::: Series Path=../Fan/Energy Label="Fan"
 ::
@@ -123,13 +123,13 @@ Energy in both directions per day, one direction below the axis with `Negate`. A
 
 <!-- sample: live -->
 ~~~~markdown
-:: HomeBlaze.History.Blazor.HistoryChart Range=7d Bucket=day Aggregation=Delta Height=200
+:: HomeBlaze.History.Components.HistoryChart Range=7d Bucket=day Aggregation=Delta Height=200
 ::: Series Path=../Pump/Energy Label="Taken"
 ::: Series Path=../Fan/Energy Label="Fed in" Negate=true
 ::
 ~~~~
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=7d Bucket=day Aggregation=Delta Height=200
+:: HomeBlaze.History.Components.HistoryChart Range=7d Bucket=day Aggregation=Delta Height=200
 ::: Series Path=../Pump/Energy Label="Taken"
 ::: Series Path=../Fan/Energy Label="Fed in" Negate=true
 ::
@@ -138,13 +138,13 @@ The same energy as one stack per day with `Kind=StackedBar`, the pump at the bot
 
 <!-- sample: live -->
 ~~~~markdown
-:: HomeBlaze.History.Blazor.HistoryChart Range=7d Bucket=day Aggregation=Delta Kind=StackedBar ShowValues=true Height=200
+:: HomeBlaze.History.Components.HistoryChart Range=7d Bucket=day Aggregation=Delta Kind=StackedBar ShowValues=true Height=200
 ::: Series Path=../Pump/Energy Label="Pump"
 ::: Series Path=../Fan/Energy Label="Fan"
 ::
 ~~~~
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=7d Bucket=day Aggregation=Delta Kind=StackedBar ShowValues=true Height=200
+:: HomeBlaze.History.Components.HistoryChart Range=7d Bucket=day Aggregation=Delta Kind=StackedBar ShowValues=true Height=200
 ::: Series Path=../Pump/Energy Label="Pump"
 ::: Series Path=../Fan/Energy Label="Fan"
 ::
@@ -153,13 +153,13 @@ The energy of the pump per hour of the last day, once from its power with `Integ
 
 <!-- sample: live -->
 ~~~~markdown
-:: HomeBlaze.History.Blazor.HistoryChart Range=24h Bucket=1h Height=200
+:: HomeBlaze.History.Components.HistoryChart Range=24h Bucket=1h Height=200
 ::: Series Path=../Pump/Power Label="From power" Aggregation=Integral
 ::: Series Path=../Pump/Energy Label="From counter" Aggregation=Delta
 ::
 ~~~~
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=24h Bucket=1h Height=200
+:: HomeBlaze.History.Components.HistoryChart Range=24h Bucket=1h Height=200
 ::: Series Path=../Pump/Power Label="From power" Aggregation=Integral
 ::: Series Path=../Pump/Energy Label="From counter" Aggregation=Delta
 ::
@@ -168,13 +168,13 @@ The temperature of both motors on a value axis from at least 0 to 60 °C, so cha
 
 <!-- sample: live -->
 ~~~~markdown
-:: HomeBlaze.History.Blazor.HistoryChart Range=6h AxisMinimum=0 AxisMaximum=60 Height=200
+:: HomeBlaze.History.Components.HistoryChart Range=6h AxisMinimum=0 AxisMaximum=60 Height=200
 ::: Series Path=../Pump/Temperature Label="Pump"
 ::: Series Path=../Fan/Temperature Label="Fan"
 ::
 ~~~~
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=6h AxisMinimum=0 AxisMaximum=60 Height=200
+:: HomeBlaze.History.Components.HistoryChart Range=6h AxisMinimum=0 AxisMaximum=60 Height=200
 ::: Series Path=../Pump/Temperature Label="Pump"
 ::: Series Path=../Fan/Temperature Label="Fan"
 ::
@@ -183,12 +183,12 @@ The power of the pump in the last six hours as an area with `Kind=Area`, filled 
 
 <!-- sample: live -->
 ~~~~markdown
-:: HomeBlaze.History.Blazor.HistoryChart Range=6h Kind=Area Height=200
+:: HomeBlaze.History.Components.HistoryChart Range=6h Kind=Area Height=200
 ::: Series Path=../Pump/Power Label="Pump power"
 ::
 ~~~~
 
-:: HomeBlaze.History.Blazor.HistoryChart Range=6h Kind=Area Height=200
+:: HomeBlaze.History.Components.HistoryChart Range=6h Kind=Area Height=200
 ::: Series Path=../Pump/Power Label="Pump power"
 ::
 
@@ -198,26 +198,26 @@ Three compact charts in a row. A click on a chart opens the history dialog of it
 ~~~~markdown
 :: HomeBlaze.Components.FlowLayout MinWidth=180
 ::: Item
-:::: HomeBlaze.History.Blazor.HistoryChart Range=1h Height=100 Compact=true
+:::: HomeBlaze.History.Components.HistoryChart Range=1h Height=100 Compact=true
 ::::: Series Path=../Pump/Temperature Label="Pump"
 ::: Item
-:::: HomeBlaze.History.Blazor.HistoryChart Range=1h Height=100 Compact=true
+:::: HomeBlaze.History.Components.HistoryChart Range=1h Height=100 Compact=true
 ::::: Series Path=../Fan/Temperature Label="Fan"
 ::: Item
-:::: HomeBlaze.History.Blazor.HistoryChart Range=1h Height=100 Compact=true
+:::: HomeBlaze.History.Components.HistoryChart Range=1h Height=100 Compact=true
 ::::: Series Path=../Pump/CurrentSpeed Label="Pump speed"
 ::
 ~~~~
 
 :: HomeBlaze.Components.FlowLayout MinWidth=180
 ::: Item
-:::: HomeBlaze.History.Blazor.HistoryChart Range=1h Height=100 Compact=true
+:::: HomeBlaze.History.Components.HistoryChart Range=1h Height=100 Compact=true
 ::::: Series Path=../Pump/Temperature Label="Pump"
 ::: Item
-:::: HomeBlaze.History.Blazor.HistoryChart Range=1h Height=100 Compact=true
+:::: HomeBlaze.History.Components.HistoryChart Range=1h Height=100 Compact=true
 ::::: Series Path=../Fan/Temperature Label="Fan"
 ::: Item
-:::: HomeBlaze.History.Blazor.HistoryChart Range=1h Height=100 Compact=true
+:::: HomeBlaze.History.Components.HistoryChart Range=1h Height=100 Compact=true
 ::::: Series Path=../Pump/CurrentSpeed Label="Pump speed"
 ::
 

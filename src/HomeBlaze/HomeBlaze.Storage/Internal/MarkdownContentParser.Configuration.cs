@@ -98,6 +98,11 @@ public sealed partial class MarkdownContentParser
 
         if (skipped is not null)
         {
+            foreach (var typeName in skipped.UnknownTypeNames)
+            {
+                state.AddUnresolvedTypeName(typeName);
+            }
+
             return (null, FormatSkippedProperty(skipped));
         }
 
@@ -195,8 +200,8 @@ public sealed partial class MarkdownContentParser
         var block = segment.Block;
         var slots = SlotMap.For(existing.GetType());
         if (!_appliedBlocks.TryGetValue(existing, out var applied) ||
-            !state.TryGetBlockSpan(block, out var start, out var length) ||
-            !state.Source.AsSpan(start, length).SequenceEqual(applied.Text) ||
+            !state.TryGetBlockText(block, out var text) ||
+            !text.Span.SequenceEqual(applied.Text.Span) ||
             !TryArrangeContent(existing.GetType(), slots, segment, state.OwnsName, out var content, out _))
         {
             return false;
@@ -223,6 +228,9 @@ public sealed partial class MarkdownContentParser
             return false;
         }
 
+        // The same text in the page of this parse, so that a kept block does not keep the whole text of an earlier version.
+        // In place, because a record that a write removed meanwhile must stay removed.
+        applied.Text = text;
         state.Register(block, block.Head!.Id, existing);
         return true;
 
@@ -253,7 +261,7 @@ public sealed partial class MarkdownContentParser
     private void RememberAppliedBlock(IInterceptorSubject subject, BlockMarkdownSegment segment, ParseState state, int registrationCount)
     {
         var block = segment.Block;
-        if (!state.TryGetBlockSpan(block, out var start, out var length))
+        if (!state.TryGetBlockText(block, out var text))
         {
             _appliedBlocks.Remove(subject);
             return;
@@ -278,14 +286,7 @@ public sealed partial class MarkdownContentParser
         }
 
         state.RememberedSubjects.Add(subject);
-        _appliedBlocks.AddOrUpdate(
-            subject,
-            new AppliedBlock(
-                state.Source,
-                start,
-                length,
-                innerSubjects.ToArray(),
-                fragments.ToArray()));
+        _appliedBlocks.AddOrUpdate(subject, new AppliedBlock(text, innerSubjects.ToArray(), fragments.ToArray()));
     }
 
     private bool CanUpdateInPlace([NotNullWhen(true)] IInterceptorSubject? existing, Type type, BlockConfiguration configuration)
@@ -531,18 +532,16 @@ public sealed partial class MarkdownContentParser
     }
 
     /// <summary>
-    /// Where the text of a block is in the text of the page it was parsed from, which all blocks of that parse share
+    /// The text of a block as a part of the text of the page that last applied or kept it, which all blocks of that parse share
     /// instead of a copy each, and the subjects of the blocks inside it by their distance from the block.
     /// </summary>
     // Fragments are the contents of the block and of its slot blocks by the distance of the slot block, 0 for the block.
     private sealed record AppliedBlock(
-        string Source,
-        int Start,
-        int Length,
+        ReadOnlyMemory<char> Text,
         (int Offset, IInterceptorSubject Subject)[] InnerSubjects,
         (int Offset, MarkdownFragment Fragment)[] Fragments)
     {
-        public ReadOnlySpan<char> Text => Source.AsSpan(Start, Length);
+        public ReadOnlyMemory<char> Text { get; set; } = Text;
     }
 
     private sealed record AppliedConfiguration(string Json, bool IsComplete);

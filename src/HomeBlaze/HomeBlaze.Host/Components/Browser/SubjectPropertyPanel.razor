@@ -3,8 +3,7 @@
 @using HomeBlaze.Abstractions.Attributes
 @using HomeBlaze.Abstractions.Metadata
 @using HomeBlaze.History.Abstractions
-@using HomeBlaze.History
-@using HomeBlaze.History.Blazor
+@using HomeBlaze.History.Components
 @using HomeBlaze.Components.Operations
 @using HomeBlaze.Services.Metadata
 @using HomeBlaze.Storage
@@ -17,6 +16,7 @@
 
 @inject IDialogService DialogService
 @inject SubjectComponentRegistry ComponentRegistry
+@inject ISubjectEditService SubjectEditService
 @inject SubjectPathResolver PathResolver
 @inject IServiceProvider ServiceProvider
 @inject ITimeZoneDisplay TimeZone
@@ -1069,7 +1069,7 @@
         if (Subject == null) return;
 
         var title = GetSubjectTitle();
-        await SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, Subject, $"Edit {title}");
+        await SubjectEditService.EditAsync(Subject, $"Edit {title}");
     }
 
     private Task OpenTagFilterAsync(string tag) => MetadataTagFilterDialog.ShowAsync(DialogService, tag);
@@ -1105,7 +1105,7 @@
             return false;
         }
 
-        return SubjectRegistry.KnownSubjects.Keys.OfType<IHistoryStore>().Any();
+        return SubjectRegistry.GetHistoryStores().Any();
     }
 
     private async Task OpenPropertyHistoryDialogAsync(RegisteredSubjectProperty property)
@@ -1122,7 +1122,7 @@
     private SubjectMemberGroups<RegisteredSubjectProperty, MethodMetadata> GetMemberGroups() =>
         SubjectMemberGrouping.Group(
             GetPrimitiveProperties().ToList(),
-            static property => property.GetStateMetadata()?.Category,
+            static property => property.TryGetStateMetadata()?.Category,
             static property => property.GetDisplayPosition(),
             _registeredSubject?.GetAllMethods(browsableOnly: true, excludeMethodsWithPurpose: true) ?? [],
             static method => method.Category,
