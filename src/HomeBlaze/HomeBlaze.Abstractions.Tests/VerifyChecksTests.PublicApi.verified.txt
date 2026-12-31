@@ -1,5 +1,124 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace HomeBlaze.Abstractions
+{
+    public static class AtomicFile
+    {
+        public static void DeleteTemporaryFiles(string path) { }
+        public static bool IsTemporaryFile(System.ReadOnlySpan<char> fileName, System.ReadOnlySpan<char> targetFileName) { }
+        public static void WriteAllBytes(string path, System.ReadOnlySpan<byte> content, System.IO.UnixFileMode? unixCreateMode = default) { }
+        public static System.Threading.Tasks.Task WriteAllBytesAsync(string path, System.ReadOnlyMemory<byte> content, System.Threading.CancellationToken cancellationToken) { }
+        public static System.Threading.Tasks.Task WriteAllTextAsync(string path, string content, System.Threading.CancellationToken cancellationToken) { }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Subject with persistable configuration properties.")]
+    public interface IConfigurable
+    {
+        System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken);
+    }
+    public interface IDataDirectoryProvider
+    {
+        string DataDirectory { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Subject that provides an icon name and color for UI display.")]
+    public interface IIconProvider
+    {
+        string? IconColor { get; }
+        string? IconName { get; }
+    }
+    public interface ILinkScope
+    {
+        string ResolveLink(string link);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Subject with lifecycle status tracking (running, stopped, error).")]
+    public interface IMonitoredService
+    {
+        [HomeBlaze.Abstractions.Attributes.State(Position=910)]
+        HomeBlaze.Abstractions.ServiceStatus Status { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=911)]
+        string? StatusMessage { get; }
+    }
+    public interface IPathScope
+    {
+        Namotion.Interceptor.IInterceptorSubject? TryGetNamedSubject(string name);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Subject that acts as a server with URL and port.")]
+    public interface IServerSubject : HomeBlaze.Abstractions.IMonitoredService
+    {
+        [HomeBlaze.Abstractions.Attributes.State(Position=920)]
+        [Namotion.Interceptor.Attributes.Derived]
+        bool IsServerRunning { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=922)]
+        [Namotion.Interceptor.Attributes.Derived]
+        int? Port { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=921)]
+        [Namotion.Interceptor.Attributes.Derived]
+        string? ServerUrl { get; }
+    }
+    public interface ISubjectPathResolver
+    {
+        string? GetPath(Namotion.Interceptor.IInterceptorSubject subject, HomeBlaze.Abstractions.PathStyle style);
+        System.Collections.Generic.IReadOnlyList<string> GetPaths(Namotion.Interceptor.IInterceptorSubject subject, HomeBlaze.Abstractions.PathStyle style);
+        Namotion.Interceptor.IInterceptorSubject? ResolveSubject(string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo = null);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Subject that provides a display title.")]
+    public interface ITitleProvider
+    {
+        string? Title { get; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Non-physical virtual subject (e.g., room, zone, or group).")]
+    public interface IVirtualSubject { }
+    public static class KnownAttributes
+    {
+        public const string Configuration = "HomeBlaze:Configuration";
+        public const string DisabledReason = "DisabledReason";
+        public const string IsEnabled = "IsEnabled";
+        public const string Maximum = "Maximum";
+        public const string Metadata = "HomeBlaze:Metadata";
+        public const string Minimum = "Minimum";
+        public const string State = "HomeBlaze:State";
+    }
+    public sealed class OneTimeSecret : System.IEquatable<HomeBlaze.Abstractions.OneTimeSecret>
+    {
+        public OneTimeSecret(string Title, string Message, string Secret) { }
+        public string Message { get; init; }
+        public string Secret { get; init; }
+        public string Title { get; init; }
+        public override string ToString() { }
+    }
+    public enum PathStyle
+    {
+        Canonical = 0,
+        Route = 1,
+    }
+    public enum ServiceStatus
+    {
+        Stopped = 0,
+        Starting = 1,
+        Running = 2,
+        Stopping = 3,
+        Unavailable = 4,
+        Error = 5,
+    }
+    public static class SubjectPathResolverPropertyExtensions
+    {
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveProperty(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo = null) { }
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveReadableProperty(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo = null) { }
+        public static object? ResolveValue(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo = null) { }
+    }
+    public static class SubjectPathResolverScopeExtensions
+    {
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedProperty(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedReadableProperty(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
+        public static Namotion.Interceptor.IInterceptorSubject? ResolveScopedSubject(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
+        public static object? ResolveScopedValue(this HomeBlaze.Abstractions.ISubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from) { }
+    }
+}
 namespace HomeBlaze.Abstractions.Attributes
 {
     [System.AttributeUsage(System.AttributeTargets.Property)]
@@ -8,6 +127,7 @@ namespace HomeBlaze.Abstractions.Attributes
         public ConfigurationAttribute() { }
         public bool IsSecret { get; set; }
         public bool RecreateOnChange { get; set; }
+        public bool ResetWhenUnreadable { get; set; }
     }
     [System.AttributeUsage(System.AttributeTargets.Class, Inherited=false)]
     public sealed class ExcludeFromCreationAttribute : System.Attribute
@@ -747,104 +867,6 @@ namespace HomeBlaze.Abstractions.Discovery
         public System.Net.IPAddress SenderAddress { get; init; }
     }
 }
-namespace HomeBlaze.Abstractions
-{
-    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Subject with persistable configuration properties.")]
-    public interface IConfigurable
-    {
-        System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken);
-    }
-    public interface IDataDirectoryProvider
-    {
-        string DataDirectory { get; }
-    }
-    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Subject that provides an icon name and color for UI display.")]
-    public interface IIconProvider
-    {
-        string? IconColor { get; }
-        string? IconName { get; }
-    }
-    public interface ILinkScope
-    {
-        string ResolveLink(string link);
-    }
-    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Subject with lifecycle status tracking (running, stopped, error).")]
-    public interface IMonitoredService
-    {
-        [HomeBlaze.Abstractions.Attributes.State(Position=910)]
-        HomeBlaze.Abstractions.ServiceStatus Status { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=911)]
-        string? StatusMessage { get; }
-    }
-    public interface IPathScope
-    {
-        Namotion.Interceptor.IInterceptorSubject? TryGetNamedSubject(string name);
-    }
-    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Subject that acts as a server with URL and port.")]
-    public interface IServerSubject : HomeBlaze.Abstractions.IMonitoredService
-    {
-        [HomeBlaze.Abstractions.Attributes.State(Position=920)]
-        [Namotion.Interceptor.Attributes.Derived]
-        bool IsServerRunning { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=922)]
-        [Namotion.Interceptor.Attributes.Derived]
-        int? Port { get; }
-        [HomeBlaze.Abstractions.Attributes.State(Position=921)]
-        [Namotion.Interceptor.Attributes.Derived]
-        string? ServerUrl { get; }
-    }
-    public interface ISubjectPathResolver
-    {
-        string? GetPath(Namotion.Interceptor.IInterceptorSubject subject, HomeBlaze.Abstractions.PathStyle style);
-        System.Collections.Generic.IReadOnlyList<string> GetPaths(Namotion.Interceptor.IInterceptorSubject subject, HomeBlaze.Abstractions.PathStyle style);
-        Namotion.Interceptor.IInterceptorSubject? ResolveSubject(string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject? relativeTo = null);
-    }
-    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Subject that provides a display title.")]
-    public interface ITitleProvider
-    {
-        string? Title { get; }
-    }
-    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Non-physical virtual subject (e.g., room, zone, or group).")]
-    public interface IVirtualSubject { }
-    public static class KnownAttributes
-    {
-        public const string Configuration = "HomeBlaze:Configuration";
-        public const string DisabledReason = "DisabledReason";
-        public const string IsEnabled = "IsEnabled";
-        public const string Maximum = "Maximum";
-        public const string Metadata = "HomeBlaze:Metadata";
-        public const string Minimum = "Minimum";
-        public const string State = "HomeBlaze:State";
-    }
-    public sealed class OneTimeSecret : System.IEquatable<HomeBlaze.Abstractions.OneTimeSecret>
-    {
-        public OneTimeSecret(string Title, string Message, string Secret) { }
-        public string Message { get; init; }
-        public string Secret { get; init; }
-        public string Title { get; init; }
-        public override string ToString() { }
-    }
-    public enum PathStyle
-    {
-        Canonical = 0,
-        Route = 1,
-    }
-    public enum ServiceStatus
-    {
-        Stopped = 0,
-        Starting = 1,
-        Running = 2,
-        Stopping = 3,
-        Unavailable = 4,
-        Error = 5,
-    }
-}
 namespace HomeBlaze.Abstractions.Inputs
 {
     public class ButtonEvent : HomeBlaze.Abstractions.Devices.DeviceEvent, System.IEquatable<HomeBlaze.Abstractions.Inputs.ButtonEvent>
@@ -1112,6 +1134,15 @@ namespace HomeBlaze.Abstractions.Metadata
         public bool RequiresInput { get; }
         public required System.Type Type { get; init; }
         public HomeBlaze.Abstractions.Attributes.StateUnit? Unit { get; init; }
+    }
+    public static class PropertyMetadataExtensions
+    {
+        public static string GetDisplayName(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
+        public static bool IsConfigurationProperty(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
+        public static bool IsExpressionReadable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
+        public static bool IsReadable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
+        public static HomeBlaze.Abstractions.Metadata.ConfigurationMetadata? TryGetConfigurationMetadata(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
+        public static HomeBlaze.Abstractions.Metadata.StateMetadata? TryGetStateMetadata(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
     }
     public class StateMetadata
     {

@@ -47,15 +47,15 @@ internal static class SubjectPathResolverAutomationExtensions
         this SubjectPathResolver resolver, string path, AutomationRule rule, IUserPermissions permissions, GraphRouteBuilder? recorder = null)
     {
         var property = resolver.ResolveTarget(path, rule, permissions, recorder);
-        return property is not null && IsReadable(property, recorder) && permissions.CanRead(property) ? property : null;
+        return property is not null && MayExpressionRead(property, recorder) && permissions.CanRead(property) ? property : null;
     }
 
-    private static bool IsReadable(RegisteredSubjectProperty property, GraphRouteBuilder? recorder)
+    private static bool MayExpressionRead(RegisteredSubjectProperty property, GraphRouteBuilder? recorder)
     {
-        var isReadable = property.IsDisplayable();
+        var isExpressionReadable = property.IsExpressionReadable();
         if (recorder is null)
         {
-            return isReadable;
+            return isExpressionReadable;
         }
 
         // Added at run time, a secret configuration hides the property and state metadata shows a plain one.
@@ -65,13 +65,13 @@ internal static class SubjectPathResolverAutomationExtensions
             AddAttribute(property, ConfigurationNames, CreateConfigurationName, recorder);
         }
 
-        if (!isReadable && configuration?.GetValue() is not ConfigurationMetadata { IsSecret: true } &&
+        if (!isExpressionReadable && configuration?.GetValue() is not ConfigurationMetadata { IsSecret: true } &&
             property.TryGetAttribute(KnownAttributes.State) is null)
         {
             AddAttribute(property, StateNames, CreateStateName, recorder);
         }
 
-        return isReadable;
+        return isExpressionReadable;
     }
 
     // A route that reached the subject through one of its parents records the attribute on the subject of that parent,
@@ -225,7 +225,7 @@ internal static class SubjectPathResolverAutomationExtensions
     public static ExpressionValue ReadFrom(this SubjectPathResolver resolver, string path, IInterceptorSubject subject, IUserPermissions permissions)
     {
         var property = ResolveFrom(resolver, path, subject, permissions);
-        return property is not null && IsReadable(property, recorder: null) && permissions.CanRead(property)
+        return property is not null && MayExpressionRead(property, recorder: null) && permissions.CanRead(property)
             ? ExpressionValue.FromProperty(property, permissions.GetValue(property))
             : ExpressionValue.Missing;
     }

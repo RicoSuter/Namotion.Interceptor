@@ -3,6 +3,7 @@
 /// <summary>
 /// Units for state property values.
 /// </summary>
+/// <remarks>Add a new unit at the end: a compiled plugin holds the number of a unit, not its name.</remarks>
 public enum StateUnit
 {
     Default,

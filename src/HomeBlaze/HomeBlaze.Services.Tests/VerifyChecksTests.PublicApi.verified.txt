@@ -1,17 +1,13 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Components.Tests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Host.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.OpcUa.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Plugins.Tests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Services.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Storage.Tests")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace HomeBlaze.Services
 {
-    public static class AtomicFile
-    {
-        public static bool IsTemporaryFile(System.ReadOnlySpan<char> fileName, System.ReadOnlySpan<char> targetFileName) { }
-        public static void WriteAllBytes(string path, System.ReadOnlySpan<byte> content, System.IO.UnixFileMode? unixCreateMode = default) { }
-        public static System.Threading.Tasks.Task WriteAllBytesAsync(string path, System.ReadOnlyMemory<byte> content, System.Threading.CancellationToken cancellationToken) { }
-        public static System.Threading.Tasks.Task WriteAllTextAsync(string path, string content, System.Threading.CancellationToken cancellationToken) { }
-    }
     public static class BrowsableExtensions
     {
         public static bool IsBrowsable(this Namotion.Interceptor.IInterceptorSubject subject) { }
@@ -21,6 +17,8 @@ namespace HomeBlaze.Services
     {
         public const string TypeDiscriminatorPropertyName = "$type";
         public ConfigurableSubjectSerializer(HomeBlaze.Services.TypeProvider typeProvider, System.IServiceProvider serviceProvider) { }
+        public System.Collections.Generic.IReadOnlyCollection<HomeBlaze.Services.SkippedConfigurationProperty> ApplySkipped(Namotion.Interceptor.IInterceptorSubject subject, string json, System.Collections.Generic.IReadOnlyCollection<HomeBlaze.Services.SkippedConfigurationProperty> skipped, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
+        public bool CanApplySkipped(HomeBlaze.Services.SkippedConfigurationProperty property, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
         public bool CanDeserialize(string json, System.Type propertyType, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
         public HomeBlaze.Abstractions.IConfigurable? Deserialize(string json, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
         public HomeBlaze.Abstractions.IConfigurable? Deserialize(string json, System.Action<Namotion.Interceptor.IInterceptorSubject>? created, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
@@ -28,9 +26,10 @@ namespace HomeBlaze.Services
         public System.Text.Json.JsonElement? GetDefaultConfiguration(System.Type type, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
         public void Release(Namotion.Interceptor.IInterceptorSubject subject) { }
         public void ReleaseSecrets(Namotion.Interceptor.IInterceptorSubject subject) { }
-        public void ReplaceConfiguration(Namotion.Interceptor.IInterceptorSubject subject, string json, System.Action<HomeBlaze.Services.SkippedConfigurationProperty>? skipped, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
+        public void ReplaceConfiguration(Namotion.Interceptor.IInterceptorSubject subject, string json, System.Collections.Generic.IReadOnlyCollection<HomeBlaze.Services.SkippedConfigurationProperty> previouslySkipped, System.Action<HomeBlaze.Services.SkippedConfigurationProperty> skipped, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
         public string Serialize(Namotion.Interceptor.IInterceptorSubject subject, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
         public string Serialize(Namotion.Interceptor.IInterceptorSubject subject, System.Func<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty, bool> isExcluded, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
+        public string Serialize(Namotion.Interceptor.IInterceptorSubject subject, System.Collections.Generic.IReadOnlyCollection<HomeBlaze.Services.SkippedConfigurationProperty> skipped, out System.Collections.Generic.IReadOnlyCollection<HomeBlaze.Services.SkippedConfigurationProperty> kept, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
         public bool TryConvertSecrets(string json, HomeBlaze.Services.ConfigurationNaming naming, out string converted) { }
         public bool TryConvertSecrets(string json, System.Type type, HomeBlaze.Services.ConfigurationNaming naming, out string converted) { }
         public void UpdateConfiguration(Namotion.Interceptor.IInterceptorSubject subject, string json, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
@@ -67,15 +66,12 @@ namespace HomeBlaze.Services
         public const string DataProtectionCertificatePasswordKey = "HomeBlaze:DataProtection:CertificatePassword";
         public const string DataProtectionCertificatePathKey = "HomeBlaze:DataProtection:CertificatePath";
         public const string DataProtectionKeysDirectory = "DataProtection-Keys";
-        public const string PluginConfigurationPathKey = "PluginConfigurationPath";
         public const string RootConfigurationFileKey = "HomeBlaze:RootConfigFile";
         public const string SecretsFile = "Secrets.json";
         public const string SeedDirectoryKey = "HomeBlaze:SeedDirectory";
-        public static readonly string DefaultPluginConfigurationFile;
         public static readonly string DefaultRootConfigurationFile;
         public static string? GetDataProtectionCertificatePath(Microsoft.Extensions.Configuration.IConfiguration configuration) { }
         public static string GetDataProtectionKeysPath(Microsoft.Extensions.Configuration.IConfiguration? configuration) { }
-        public static string GetPluginConfigurationPath(Microsoft.Extensions.Configuration.IConfiguration configuration) { }
         public static string GetRootConfigurationPath(Microsoft.Extensions.Configuration.IConfiguration? configuration) { }
         public static string GetSecretsPath(Microsoft.Extensions.Configuration.IConfiguration? configuration) { }
     }
@@ -153,9 +149,24 @@ namespace HomeBlaze.Services
     {
         public SkippedConfigurationProperty(string PropertyName, System.Type PropertyType, string Json, System.Exception Exception) { }
         public System.Exception Exception { get; init; }
+        public bool IsCreationFailed { get; init; }
         public string Json { get; init; }
         public string PropertyName { get; init; }
         public System.Type PropertyType { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> UnknownTypeNames { get; init; }
+    }
+    public sealed class StartupGate : Namotion.Interceptor.Tracking.IStartupCompletion
+    {
+        public StartupGate() { }
+        public System.Threading.Tasks.Task Completed { get; }
+        public System.IDisposable Defer() { }
+        public static void ReleaseWhenCompleted(System.IDisposable deferral, System.Threading.Tasks.Task task, Microsoft.Extensions.Logging.ILogger? logger = null) { }
+    }
+    public static class StartupGateExtensions
+    {
+        public static System.IDisposable DeferStartupCompletion(this Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        public static bool IsStartupCompleted(this Namotion.Interceptor.IInterceptorSubjectContext context) { }
+        public static System.Threading.Tasks.Task WaitForStartupAsync(this Namotion.Interceptor.IInterceptorSubjectContext context, System.Threading.CancellationToken cancellationToken) { }
     }
     public static class SubjectContextFactory
     {
@@ -208,22 +219,16 @@ namespace HomeBlaze.Services
     {
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveReadableProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
-        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedRenderableProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveScopedReadableProperty(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
         public static Namotion.Interceptor.IInterceptorSubject? ResolveScopedSubject(this HomeBlaze.Services.SubjectPathResolver resolver, string path, HomeBlaze.Abstractions.PathStyle style, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
         public static object? ResolveScopedValue(this HomeBlaze.Services.SubjectPathResolver resolver, string path, Namotion.Interceptor.IInterceptorSubject from, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
     }
     public static class SubjectRegistryExtensions
     {
-        public static HomeBlaze.Abstractions.Metadata.ConfigurationMetadata? GetConfigurationMetadata(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static System.Collections.Generic.IEnumerable<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty> GetConfigurationProperties(this Namotion.Interceptor.IInterceptorSubject subject) { }
-        public static string GetDisplayName(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static int GetDisplayPosition(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
-        public static HomeBlaze.Abstractions.Metadata.StateMetadata? GetStateMetadata(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static System.Collections.Generic.IEnumerable<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty> GetStateProperties(this Namotion.Interceptor.IInterceptorSubject subject) { }
         public static bool HasConfigurationProperties(this Namotion.Interceptor.IInterceptorSubject subject) { }
-        public static bool IsConfigurationProperty(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
-        public static bool IsDisplayable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
-        public static bool IsRenderable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static Namotion.Interceptor.IInterceptorSubject? TryGetConfigurationOwner(this Namotion.Interceptor.IInterceptorSubject subject) { }
         public static Namotion.Interceptor.IInterceptorSubject? TryGetConfigurationOwner(this Namotion.Interceptor.IInterceptorSubject subject, System.Func<Namotion.Interceptor.IInterceptorSubject, bool> isOwner) { }
     }
@@ -266,8 +271,11 @@ namespace HomeBlaze.Services
     {
         public TypeProvider() { }
         public System.Collections.Generic.IReadOnlyCollection<System.Type> Types { get; }
+        public event System.EventHandler? TypesChanged;
+        public System.Collections.Generic.IReadOnlyList<System.Type> AddAssemblies(System.Collections.Generic.IEnumerable<System.Reflection.Assembly> assemblies) { }
         public HomeBlaze.Services.TypeProvider AddAssembly(System.Reflection.Assembly assembly) { }
-        public void AddTypes(System.Collections.Generic.IEnumerable<System.Type> types) { }
+        public System.Collections.Generic.IReadOnlyList<System.Type> AddTypes(System.Collections.Generic.IEnumerable<System.Type> types) { }
+        public bool TryGetType(string fullName, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out System.Type? type) { }
     }
 }
 namespace HomeBlaze.Services.Clients
@@ -812,6 +820,10 @@ namespace HomeBlaze.Services.Navigation
         public const string Root = "/browser";
         public static string Create(System.Collections.Generic.IEnumerable<string> segments) { }
         public static string FromRoutePath(string routePath) { }
+    }
+    public static class UrlPaths
+    {
+        public static string? GetEscapedPathBelow(string baseRelativeUrl, string prefix) { }
     }
 }
 namespace HomeBlaze.Services.Secrets

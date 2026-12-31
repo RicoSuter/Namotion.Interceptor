@@ -32,13 +32,14 @@ Read these directories thoroughly — they define how subjects must be built:
 - `docs/*.md` — all interceptor system docs (subject guidelines, registry, lifecycle, tracking, derived properties, etc.)
 - `src/HomeBlaze/HomeBlaze/Data/Files/Docs/*.md` — HomeBlaze architecture and general docs
 - `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/*.md` — building subjects guide, conventions
+- `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/*.md`: the topic pages of the building subjects guide
 - `src/HomeBlaze/HomeBlaze/Data/Files/Docs/devices/*.md` — existing device documentation as examples
 
 ### Step 3: Read reference implementations
 
-Scan `src/Namotion.Devices.*` for existing subject libraries. Read their source to understand the patterns in practice. Compare complexity: hub devices with children (like Philips Hue) vs simpler standalone devices (like GPIO). Pick the closest match to the subject being built as the primary reference.
+Scan `src/HomeBlaze/Namotion.Devices.*` for existing subject libraries. Read their source to understand the patterns in practice. Compare complexity: hub devices with children (like Philips Hue) vs simpler standalone devices (like GPIO). Pick the closest match to the subject being built as the primary reference.
 
-Also read the corresponding `src/Namotion.Devices.*.HomeBlaze/` UI projects to understand the Blazor component patterns:
+Also read the corresponding `src/HomeBlaze/Namotion.Devices.*.HomeBlaze/` UI projects to understand the Blazor component patterns:
 - `.csproj` structure (Razor SDK, references to subject project + `HomeBlaze.Components.Abstractions`)
 - `_Imports.razor` (standard usings for MudBlazor, subject namespace, component abstractions)
 - Widget components (`*Widget.razor`) — compact display with `ISubjectComponent`
@@ -72,7 +73,7 @@ Before creating subject-specific state properties, check whether a measurement o
 - Follow existing pattern: `I{Concept}Sensor` for sensors, `I{Concept}Controller` for controllable capabilities, `I{Concept}State` for status interfaces
 - Use `Electrical` prefix for electrical measurements to avoid ambiguity (e.g., `ElectricalCurrent` not `Current`)
 - Keep property names consistent with the interface name
-- Name cumulative properties `Total<Modifier><Quantity>` (for example `TotalImportedEnergy`), see [Naming Cumulative Properties](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#naming-cumulative-properties)
+- Name cumulative properties `Total<Modifier><Quantity>` (for example `TotalImportedEnergy`), see [Naming Cumulative Properties](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/properties.md#naming-cumulative-properties)
 
 ### Step 7: Present plan
 
@@ -86,7 +87,7 @@ Following the brainstorming pattern, present the plan in incremental sections (2
 6. **Background work** — polling, event listening, connectivity patterns
 7. **External integration** — API client design, DTOs, authentication
 8. **UI components** — which Blazor components to create (Widget, Edit, Setup), what fields/displays each contains, referencing existing `.HomeBlaze` projects as patterns
-9. **Feature checklist** — complete list of what the library will support
+9. **Feature checklist**: go through every line of the [Feature Checklist](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#feature-checklist) of the guide and answer it with yes, no or later, with the reason. Then add what the library supports beyond those lines
 
 ## Phase 2: Implementation
 
@@ -116,26 +117,26 @@ These are critical conventions the implementation MUST follow:
    - `.csproj` (Razor SDK, references subject project + `HomeBlaze.Components.Abstractions`, MudBlazor)
    - `_Imports.razor` (standard usings: `Microsoft.AspNetCore.Components`, `MudBlazor`, subject namespace, `HomeBlaze.Authorization.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Components.Abstractions.Attributes`)
    - Widget component (`{SubjectName}Widget.razor`): implements `ISubjectComponent` with a compact display. It needs no base class and follows the access rules of building-subjects.md, each explained there:
-     - Operations: `RequiresConfirmation` and `RequiresAdministration`, and no confirmation for a safety action, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#operations`
-     - Widgets run operations by name through `OperationInvoker` and disable the control with `CanInvoke` and `AccessDeniedTexts.Tooltip`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#permissions`
-     - Property writes check `CanWrite` and go through `PropertyWriter`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#permissions`
-     - Widgets check every value they show with `CanRead`, `Read`, `TryRead`, `ReadSubjects` or `TryReadSubjects`, and a hidden value never looks like another value, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#permissions`
-     - Queries that show other members take `[FromServices] IUserPermissions`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#permissions`
-     - `[Browsable(false)]` is no access control, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#operations`
-     - The Edit operation and edit components: save only through the operation and never load a stored secret, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#edit-components` and `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#secret-configuration`
-     - Widget access tests use `WidgetAccessTestBase` and `WidgetReadGuardTests`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#permissions`
+     - Operations: `RequiresConfirmation` and `RequiresAdministration`, and no confirmation for a safety action, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/operations-and-events.md#operations`
+     - Widgets run operations by name through `OperationInvoker` and disable the control with `CanInvoke` and `AccessDeniedTexts.Tooltip`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
+     - Property writes check `CanWrite` and go through `PropertyWriter`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
+     - Widgets check every value they show with `CanRead`, `Read`, `TryRead`, `ReadSubjects` or `TryReadSubjects`, and a hidden value never looks like another value, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
+     - Queries that show other members take `[FromServices] IUserPermissions`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
+     - `[Browsable(false)]` is no access control, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/operations-and-events.md#operations`
+     - The Edit operation and edit components: save only through the operation and never load a stored secret, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/creating-and-editing.md#edit-components` and `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/properties.md#secret-configuration`
+     - Widget access tests use `WidgetAccessTestBase` and `WidgetReadGuardTests`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
    - Edit component (`{SubjectName}EditComponent.razor`) — implements `ISubjectEditComponent`, configuration form with local state, dirty tracking, `OnInitialized` (NOT `OnParametersSet`)
    - Setup component (`{SubjectName}SetupComponent.razor`) — only if initial discovery/registration is needed (e.g., API key pairing). Not needed for simple IP-based subjects.
    - Subject discovery (`{SubjectName}Discovery.cs` in the device library): only if the device announces itself (mDNS, SSDP, UDP) or a vendor service lists it. Follow `development/subject-discovery.md` in the HomeBlaze docs: a `SubjectDiscovery<TSubject, TResult>` that takes the services it uses, such as `IMulticastDnsBrowser`, `ISsdpSearch` or `IUdpDiscovery`, through its constructor, a result record implementing `IDiscoveryResult<TSubject>` with the type's own `Matches` rule, and `ISubjectDiscoveryComponent` on the Setup component (or the Edit component when there is none).
 4. **Documentation** — `src/HomeBlaze/HomeBlaze/Data/Files/Docs/devices/{Name}.md` for devices, or the appropriate `Docs/` subfolder for other subject types
 5. **JSON config** — `src/HomeBlaze/HomeBlaze/Data/Files/Devices/{Name}.json` for devices, or the appropriate `Data/Files/` subfolder for other subject types
 6. **Solution integration** — add all projects to `src/Namotion.Interceptor.slnx`
-7. **HomeBlaze registration** — add project references to `src/HomeBlaze/HomeBlaze/HomeBlaze.csproj` and register assemblies in `src/HomeBlaze/HomeBlaze/Program.cs` (both the subject assembly and the `.HomeBlaze` UI assembly via `TypeProvider.AddAssembly`)
-8. **Tests** — `src/HomeBlaze/Namotion.Devices.{Name}.Tests/` where applicable
+7. **HomeBlaze registration** — add project references to `src/HomeBlaze/HomeBlaze/HomeBlaze.csproj` and register assemblies in `src/HomeBlaze/HomeBlaze/Program.cs` (both the subject assembly and the `.HomeBlaze` UI assembly in the list passed to `TypeProvider.AddAssemblies`)
+8. **Tests**: `src/HomeBlaze/Namotion.Devices.{Name}.Tests/`. Every device library needs them, see [Test Project](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/example.md#test-project) in the guide
 9. **New interfaces** (if needed) — added to `src/HomeBlaze/HomeBlaze.Abstractions/`
 
 ### Verification
 
 - `dotnet build src/Namotion.Interceptor.slnx` — must succeed with 0 errors, 0 warnings
 - `dotnet test src/Namotion.Interceptor.slnx --filter "Category!=Integration"` — must pass
-- Review feature checklist — confirm all planned features are implemented
+- Review feature checklist: go through the [Feature Checklist](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#feature-checklist) of the guide again, confirm that every yes is implemented, and report every no and later with its reason

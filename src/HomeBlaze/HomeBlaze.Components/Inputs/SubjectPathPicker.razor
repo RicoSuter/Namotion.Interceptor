@@ -506,7 +506,7 @@
     }
 
     private bool IsOfferedState(RegisteredSubjectProperty property) =>
-        property.GetStateMetadata() is { } state && (state.PublishesChanges || LocalSubjects is not null);
+        property.TryGetStateMetadata() is { } state && (state.PublishesChanges || LocalSubjects is not null);
 
     private bool HasExpandableProperties(IInterceptorSubject subject)
     {
@@ -680,7 +680,7 @@
     // The value as the viewer is shown it of a property it is shown through the path, else null as for a path that leads
     // nowhere.
     private object? ResolveReadableValue(string path, IInterceptorSubject from) =>
-        PathResolver.ResolveReadablePropertyFrom(path, from, Permissions) is { } property && (LocalSubjects is not null || property.IsDisplayable())
+        PathResolver.ResolveReadablePropertyFrom(path, from, Permissions) is { } property && (LocalSubjects is not null || property.IsExpressionReadable())
             ? Permissions.GetValue(property)
             : null;
 

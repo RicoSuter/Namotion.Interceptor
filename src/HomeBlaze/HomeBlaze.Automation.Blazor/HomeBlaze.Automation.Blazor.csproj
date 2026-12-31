@@ -14,7 +14,6 @@
         <ProjectReference Include="..\HomeBlaze.Authorization.Blazor\HomeBlaze.Authorization.Blazor.csproj" />
         <ProjectReference Include="..\HomeBlaze.Components\HomeBlaze.Components.csproj" />
         <ProjectReference Include="..\HomeBlaze.Components.Abstractions\HomeBlaze.Components.Abstractions.csproj" />
-        <ProjectReference Include="..\HomeBlaze.History\HomeBlaze.History.csproj" />
         <ProjectReference Include="..\HomeBlaze.History.Abstractions\HomeBlaze.History.Abstractions.csproj" />
         <PackageReference Include="MudBlazor" />
         <PackageReference Include="Microsoft.AspNetCore.Components.Web" />

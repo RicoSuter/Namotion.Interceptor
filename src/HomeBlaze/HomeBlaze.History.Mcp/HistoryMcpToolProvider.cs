@@ -317,11 +317,10 @@ public class HistoryMcpToolProvider : IMcpToolProvider
         var rootSubject = _rootSubjectProvider();
         var registry = rootSubject.Context.GetService<ISubjectRegistry>();
         var rootRegistered = rootSubject.TryGetRegisteredSubject();
-        var stores = registry.KnownSubjects.Keys.OfType<IHistoryStore>().ToArray();
+        var stores = registry.GetHistoryStores().ToArray();
 
-        // One query per path with its own error boundary. The fan-out overload fails the whole call if
-        // any single path throws, so asking for one property no store can aggregate threw away the
-        // results for every other path in the same request.
+        // One query per path with its own error boundary: one property that no store can aggregate
+        // must not throw away the results for every other path in the same request.
         var results = await Task.WhenAll(paths.Select(path => QueryOnePathAsync(
                 stores, rootRegistered, path, from, to, bucket, aggregation, maxPoints, cancellationToken)))
             .ConfigureAwait(false);
@@ -569,7 +568,7 @@ public class HistoryMcpToolProvider : IMcpToolProvider
                 valueType = HistoryToolParsing.ValueType(property.Type);
             }
 
-            var state = property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
+            var state = property.TryGetStateMetadata();
             if (state is { Unit: not StateUnit.Default })
             {
                 unit = state.Unit.ToString();
@@ -602,7 +601,12 @@ public class HistoryMcpToolProvider : IMcpToolProvider
 
             result = await stores
                 .QueryHistoryAsync(
-                    new HistoryQuery(GetQueryPath(resolved, rootRegistered, path), from, to, bucket, aggregation, maxPoints), cancellationToken)
+                    new HistoryQuery(GetQueryPath(resolved, rootRegistered, path), from, to)
+                    {
+                        Bucket = bucket,
+                        Aggregation = aggregation,
+                        MaxPoints = maxPoints
+                    }, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (HistoryAggregationNotSupportedException exception)

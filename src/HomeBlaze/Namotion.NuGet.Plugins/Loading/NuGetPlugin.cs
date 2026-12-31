@@ -11,6 +11,7 @@ namespace Namotion.NuGet.Plugins.Loading;
 public class NuGetPlugin : IDisposable
 {
     private readonly AssemblyLoadContext? _loadContext;
+    private readonly IReadOnlyList<Assembly> _sharedAssemblies;
     private IReadOnlyList<Assembly>? _assemblies;
     private int _disposed;
 
@@ -18,6 +19,7 @@ public class NuGetPlugin : IDisposable
         string packageName,
         string packageVersion,
         IReadOnlyList<Assembly> assemblies,
+        IReadOnlyList<Assembly> sharedAssemblies,
         AssemblyLoadContext? loadContext,
         NuGetPackageMetadata? metadata = null,
         XDocument? nuspec = null,
@@ -28,6 +30,7 @@ public class NuGetPlugin : IDisposable
         PackageName = packageName;
         PackageVersion = packageVersion;
         _assemblies = assemblies;
+        _sharedAssemblies = sharedAssemblies;
         Metadata = metadata ?? new NuGetPackageMetadata();
         Nuspec = nuspec;
         PluginManifest = pluginManifest;
@@ -47,7 +50,7 @@ public class NuGetPlugin : IDisposable
     public string PackageVersion { get; }
 
     /// <summary>
-    /// Gets the assemblies loaded for this plugin.
+    /// Gets the assemblies loaded for this plugin into its own load context.
     /// </summary>
     public IReadOnlyList<Assembly> Assemblies
     {
@@ -55,6 +58,20 @@ public class NuGetPlugin : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed != 0, this);
             return _assemblies!;
+        }
+    }
+
+    /// <summary>
+    /// Gets the assemblies of the plugin's external host packages: the shared packages loaded from a feed into the
+    /// default <see cref="AssemblyLoadContext"/>, which stay loaded until the process exits. Assemblies the host or the
+    /// shared framework provides are not listed.
+    /// </summary>
+    public IReadOnlyList<Assembly> SharedAssemblies
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
+            return _sharedAssemblies;
         }
     }
 

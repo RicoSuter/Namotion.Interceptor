@@ -53,7 +53,12 @@ public class CalendarBucketParityTests
     {
         // Arrange - day one holds 0..23, the DST day 24..46, day three 47..70.
         using var store = await WithHourlySamplesAsync(factory, DayOne, 70);
-        var query = new HistoryQuery("/a/Value", DayOne, End, HistoryBucket.Calendar(HistoryCalendarUnit.Day, Zurich), aggregation, MaxPoints: 1000);
+        var query = new HistoryQuery("/a/Value", DayOne, End)
+        {
+            Bucket = HistoryBucket.Calendar(HistoryCalendarUnit.Day, Zurich),
+            Aggregation = aggregation,
+            MaxPoints = 1000
+        };
 
         // Act
         var series = store.Query(query);
@@ -81,8 +86,12 @@ public class CalendarBucketParityTests
         }
 
         await store.FlushAsync();
-        var query = new HistoryQuery(
-            "/a/Value", from, to, HistoryBucket.Calendar(HistoryCalendarUnit.Day, timeZone), HistoryAggregations.Count, MaxPoints: 1000);
+        var query = new HistoryQuery("/a/Value", from, to)
+        {
+            Bucket = HistoryBucket.Calendar(HistoryCalendarUnit.Day, timeZone),
+            Aggregation = HistoryAggregations.Count,
+            MaxPoints = 1000
+        };
 
         // Act
         var series = store.Query(query);
@@ -104,13 +113,12 @@ public class CalendarBucketParityTests
         }
 
         await store.FlushAsync();
-        var query = new HistoryQuery(
-            "/a/Value",
-            new DateTimeOffset(2025, 12, 31, 23, 0, 0, TimeSpan.Zero),
-            new DateTimeOffset(2026, 3, 31, 22, 0, 0, TimeSpan.Zero),
-            HistoryBucket.Calendar(HistoryCalendarUnit.Month, Zurich),
-            HistoryAggregations.Count,
-            MaxPoints: 1000);
+        var query = new HistoryQuery("/a/Value", new DateTimeOffset(2025, 12, 31, 23, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 3, 31, 22, 0, 0, TimeSpan.Zero))
+        {
+            Bucket = HistoryBucket.Calendar(HistoryCalendarUnit.Month, Zurich),
+            Aggregation = HistoryAggregations.Count,
+            MaxPoints = 1000
+        };
 
         // Act
         var series = store.Query(query);
@@ -145,13 +153,12 @@ public class CalendarBucketParityTests
     {
         // Arrange
         using var store = await WithHourlySamplesAsync(factory, DstEndDayOne, 72);
-        var query = new HistoryQuery(
-            "/a/Value",
-            DstEndDayOne,
-            DstEndDayOne.AddHours(73),
-            HistoryBucket.Calendar(HistoryCalendarUnit.Day, Zurich),
-            aggregation,
-            MaxPoints: 1000);
+        var query = new HistoryQuery("/a/Value", DstEndDayOne, DstEndDayOne.AddHours(73))
+        {
+            Bucket = HistoryBucket.Calendar(HistoryCalendarUnit.Day, Zurich),
+            Aggregation = aggregation,
+            MaxPoints = 1000
+        };
 
         // Act
         var series = store.Query(query);
@@ -176,13 +183,12 @@ public class CalendarBucketParityTests
         }
 
         await store.FlushAsync();
-        var query = new HistoryQuery(
-            "/a/Value",
-            new DateTimeOffset(2026, 1, 4, 23, 0, 0, TimeSpan.Zero),
-            new DateTimeOffset(2026, 1, 25, 23, 0, 0, TimeSpan.Zero),
-            HistoryBucket.Calendar(HistoryCalendarUnit.Week, Zurich),
-            HistoryAggregations.Count,
-            MaxPoints: 1000);
+        var query = new HistoryQuery("/a/Value", new DateTimeOffset(2026, 1, 4, 23, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 1, 25, 23, 0, 0, TimeSpan.Zero))
+        {
+            Bucket = HistoryBucket.Calendar(HistoryCalendarUnit.Week, Zurich),
+            Aggregation = HistoryAggregations.Count,
+            MaxPoints = 1000
+        };
 
         // Act
         var series = store.Query(query);
@@ -211,13 +217,12 @@ public class CalendarBucketParityTests
         }
 
         await store.FlushAsync();
-        var query = new HistoryQuery(
-            "/a/Value",
-            new DateTimeOffset(2024, 12, 31, 23, 0, 0, TimeSpan.Zero),
-            new DateTimeOffset(2026, 12, 31, 23, 0, 0, TimeSpan.Zero),
-            HistoryBucket.Calendar(HistoryCalendarUnit.Year, Zurich),
-            HistoryAggregations.Count,
-            MaxPoints: 1000);
+        var query = new HistoryQuery("/a/Value", new DateTimeOffset(2024, 12, 31, 23, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 31, 23, 0, 0, TimeSpan.Zero))
+        {
+            Bucket = HistoryBucket.Calendar(HistoryCalendarUnit.Year, Zurich),
+            Aggregation = HistoryAggregations.Count,
+            MaxPoints = 1000
+        };
 
         // Act
         var series = store.Query(query);
@@ -237,7 +242,12 @@ public class CalendarBucketParityTests
     private static readonly DateTimeOffset MayStart = new(2026, 4, 30, 22, 0, 0, TimeSpan.Zero);
 
     private static HistoryQuery MonthQuery(string propertyPath, string aggregation) =>
-        new(propertyPath, FebruaryStart, MayStart, HistoryBucket.Calendar(HistoryCalendarUnit.Month, Zurich), aggregation, MaxPoints: 1000);
+        new(propertyPath, FebruaryStart, MayStart)
+        {
+            Bucket = HistoryBucket.Calendar(HistoryCalendarUnit.Month, Zurich),
+            Aggregation = aggregation,
+            MaxPoints = 1000
+        };
 
     public static TheoryData<ParityStoreFactory, string, double?[]> MonthCases()
     {

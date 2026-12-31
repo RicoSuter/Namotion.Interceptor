@@ -131,7 +131,7 @@ public static class ExpressionDisplay
         }
 
         TryGetUnit(unitName, out var unit);
-        if (input.Property?.GetStateMetadata()?.Unit is { } propertyUnit and not StateUnit.Default && propertyUnit != unit)
+        if (input.Property?.TryGetStateMetadata()?.Unit is { } propertyUnit and not StateUnit.Default && propertyUnit != unit)
         {
             return ExpressionValue.FromText($"The value already has the unit {propertyUnit}");
         }

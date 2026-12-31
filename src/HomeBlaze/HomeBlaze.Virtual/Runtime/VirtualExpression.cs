@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Abstractions.Security;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
@@ -57,7 +58,7 @@ public static class VirtualExpression
             return false;
         }
 
-        return property.IsDisplayable() && property.HasPublicSetter && !property.CanContainSubjects && !property.IsConfigurationProperty();
+        return property.IsExpressionReadable() && property.HasPublicSetter && !property.CanContainSubjects && !property.IsConfigurationProperty();
     }
 
     /// <summary>
@@ -78,7 +79,7 @@ public static class VirtualExpression
         {
             // Sources are read as trusted configuration, under the system rules of non-human principals.
             var subject = separator < 0 ? scope : resolver.ResolveSubject(path[..(separator + 1)], PathStyle.Canonical, scope, permissions);
-            return subject?.TryGetRegisteredSubject()?.TryGetProperty(name) is { } property && property.IsDisplayable() && resolver.CanRead(property, permissions) ? property : null;
+            return subject?.TryGetRegisteredSubject()?.TryGetProperty(name) is { } property && property.IsExpressionReadable() && resolver.CanRead(property, permissions) ? property : null;
         }
         catch (Exception)
         {

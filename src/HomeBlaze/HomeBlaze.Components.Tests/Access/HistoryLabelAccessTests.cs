@@ -1,5 +1,6 @@
 using Bunit;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;

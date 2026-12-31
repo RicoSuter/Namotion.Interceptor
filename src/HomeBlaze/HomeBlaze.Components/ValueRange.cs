@@ -1,8 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Authorization.Abstractions;
-using HomeBlaze.Services;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Components;
@@ -127,7 +127,7 @@ internal static class ValueRangeResolver
     /// Gets whether the property has the unit <see cref="StateUnit.Percent"/>, whose values run from 0 to 1.
     /// </summary>
     internal static bool IsPercent(RegisteredSubjectProperty? property) =>
-        property?.GetStateMetadata()?.Unit == StateUnit.Percent;
+        property?.TryGetStateMetadata()?.Unit == StateUnit.Percent;
 
     // An attribute that external sources provide can hold anything, and a value that is no finite number is ignored. One
     // the viewer may not read counts as unreadable whatever it holds, as its value must not be read.

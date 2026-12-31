@@ -77,6 +77,28 @@ public class ConfigurationAttributeInitializerTests
     }
 
     [Fact]
+    public void WhenASubjectIsBeingAttached_ThenItsSecretIsNotReadable()
+    {
+        // Arrange: the subject is known before its properties get their metadata.
+        var context = CreateContext();
+        bool? hadMetadata = null;
+        bool? wasReadable = null;
+        context.TryGetLifecycleInterceptor()!.SubjectAttached += change =>
+        {
+            var property = change.Subject.TryGetRegisteredProperty(nameof(SecretConfigTestSubject.SecretKey))!;
+            hadMetadata = property.TryGetConfigurationMetadata() is not null;
+            wasReadable = property.IsReadable();
+        };
+
+        // Act
+        _ = new SecretConfigTestSubject(context);
+
+        // Assert
+        Assert.False(hadMetadata);
+        Assert.False(wasReadable);
+    }
+
+    [Fact]
     public void WhenConfigurationIsNotSecret_ThenMetadataHasIsSecretFalse()
     {
         // Arrange

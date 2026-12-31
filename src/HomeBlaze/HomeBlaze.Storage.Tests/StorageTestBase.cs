@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
 namespace HomeBlaze.Storage.Tests;
@@ -46,6 +47,9 @@ public abstract class StorageTestBase : IAsyncLifetime
     /// <summary>The context of the storage connected last.</summary>
     protected IInterceptorSubjectContext? Context { get; private set; }
 
+    /// <summary>The type provider of the storage created last.</summary>
+    protected TypeProvider? TypeProvider { get; private set; }
+
     /// <summary>The members of the subjects of the graph of <see cref="Context"/> that <paramref name="predicate"/> selects.</summary>
     protected HashSet<RegisteredSubjectProperty> GetMembers(Func<RegisteredSubjectProperty, bool> predicate) =>
         [.. Context!.GetService<ISubjectRegistry>().KnownSubjects.Values.SelectMany(subject => subject.Properties).Where(predicate)];
@@ -59,9 +63,11 @@ public abstract class StorageTestBase : IAsyncLifetime
 
     protected async Task<FluentStorageContainer> ConnectAsync(
         bool enableFileWatching = false,
-        Action<FluentStorageContainer>? configure = null)
+        Action<FluentStorageContainer>? configure = null,
+        bool withSampleTypes = true,
+        Action<IServiceCollection>? configureServices = null)
     {
-        var storage = CreateStorage(enableFileWatching, configure);
+        var storage = CreateStorage(enableFileWatching, configure, withSampleTypes: withSampleTypes, configureServices: configureServices);
         await storage.ConnectAsync(CancellationToken.None);
         return storage;
     }
@@ -69,16 +75,28 @@ public abstract class StorageTestBase : IAsyncLifetime
     /// <summary>
     /// The storage of <see cref="ConnectAsync"/> before it connects, for tests that start it another way.
     /// </summary>
+    /// <param name="enableFileWatching">Whether the storage watches its directory.</param>
+    /// <param name="configure">Configures the storage before it is returned.</param>
+    /// <param name="logger">The logger of the storage.</param>
+    /// <param name="withSampleTypes">Whether the types of the samples and of the tests are loaded, or only those of the storage.</param>
+    /// <param name="configureServices">Adds services, such as loggers, before the service provider is built.</param>
     protected FluentStorageContainer CreateStorage(
         bool enableFileWatching = false,
         Action<FluentStorageContainer>? configure = null,
-        ILogger<FluentStorageContainer>? logger = null)
+        ILogger<FluentStorageContainer>? logger = null,
+        bool withSampleTypes = true,
+        Action<IServiceCollection>? configureServices = null)
     {
         var typeProvider = new TypeProvider();
         typeProvider.AddAssembly(typeof(FluentStorageContainer).Assembly);
-        typeProvider.AddAssembly(typeof(Samples.Motor).Assembly);
-        typeProvider.AddAssembly(typeof(GatedFile).Assembly);
+        if (withSampleTypes)
+        {
+            typeProvider.AddAssembly(typeof(Samples.Motor).Assembly);
+            typeProvider.AddAssembly(typeof(GatedFile).Assembly);
+        }
+
         var typeRegistry = new SubjectTypeRegistry(typeProvider);
+        TypeProvider = typeProvider;
 
         // The application's context, so that the Children setters run change tracking, registry and lifecycle code.
         var services = new ServiceCollection();
@@ -97,6 +115,7 @@ public abstract class StorageTestBase : IAsyncLifetime
         services.AddSingleton<RootManager>();
         services.AddSingleton(sp => new SubjectPathResolver(context, () => sp.GetRequiredService<RootManager>().Root));
         services.AddSingleton<MarkdownContentParser>();
+        configureServices?.Invoke(services);
         var serviceProvider = services.BuildServiceProvider();
         _serviceProvider = serviceProvider;
         Context = context;
@@ -117,6 +136,17 @@ public abstract class StorageTestBase : IAsyncLifetime
         ((IInterceptorSubject)storage).Context.AddFallbackContext(context);
         configure?.Invoke(storage);
         _storages.Add(storage);
+        return storage;
+    }
+
+    /// <summary>Connects a storage for which only the given types and those of the storage are loaded.</summary>
+    protected Task<FluentStorageContainer> ConnectWithTypesAsync(params Type[] types) => ConnectWithTypesAsync(null, types);
+
+    protected async Task<FluentStorageContainer> ConnectWithTypesAsync(ILogger<FluentStorageContainer>? logger, params Type[] types)
+    {
+        var storage = CreateStorage(logger: logger, withSampleTypes: false);
+        TypeProvider!.AddTypes(types);
+        await storage.ConnectAsync(CancellationToken.None);
         return storage;
     }
 
@@ -163,6 +193,12 @@ public abstract class StorageTestBase : IAsyncLifetime
             ? file
             : throw error;
 
+    protected JsonElement ReadJson(string relativePath)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(GetFullPath(relativePath)));
+        return document.RootElement.Clone();
+    }
+
     protected void WriteFile(string relativePath, string content = "content")
     {
         var fullPath = GetFullPath(relativePath);
@@ -195,6 +231,19 @@ public abstract class StorageTestBase : IAsyncLifetime
         _temporaryDirectories.Add(directory);
         return directory;
     }
+
+    /// <summary>
+    /// Waits for something that passes started by the trigger bring about, with a clock that only the test moves.
+    /// </summary>
+    private protected static Task WaitWhileClockRunsAsync(ManualTimeProvider timeProvider, Func<bool> condition)
+        => AsyncTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                // A quiet period per poll: a storage call is given up after thirty of them, which no call on a local disk takes.
+                timeProvider.Advance(ReconcileTrigger.QuietPeriod);
+                return condition();
+            },
+            WatcherTimeout);
 
     protected static IReadOnlySet<string> Named(params string[] relativePaths)
         => relativePaths.ToHashSet(StringComparer.Ordinal);
