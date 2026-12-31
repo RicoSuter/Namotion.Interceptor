@@ -71,7 +71,7 @@ foreach (var type in loader.GetTypes<ISensorDevice>())
 
 ### Package files
 
-`NuGetPlugin.PackageDirectory` is the folder the plugin package was unpacked to (null when it is not available), and `NuGetPluginDependency.PackageDirectory` that of a private dependency (null for a host dependency). Use it to read files the package ships beside its assemblies; for example, the static web assets of a Razor class library are in its `staticwebassets` subfolder.
+`NuGetPlugin.PackageDirectory` is the folder the plugin package was unpacked to (null when it is not available), and `NuGetPluginDependency.PackageDirectory` that of a private dependency or an external host package (null for a package the host or the shared framework provides). Use it to read files the package ships beside its assemblies; for example, the static web assets of a Razor class library are in its `staticwebassets` subfolder.
 
 Do not change the files of this folder while a loader uses it. Without a `CacheDirectory`, the loader deletes the folder when the loader is disposed.
 
@@ -87,7 +87,7 @@ Do not change the files of this folder while a loader uses it. Without a `CacheD
 | `HostIdentifier` | `string?` | `null` | Host identifier for matching assembly-level host package attributes. When null, attribute discovery is skipped. |
 | `CacheDirectory` | `string?` | `null` | Local directory for downloaded packages (auto-generated temp dir if null) |
 | `IncludePrerelease` | `bool` | `false` | Whether a plugin package without a version may load a pre-release as its latest version; dependencies follow their ranges, see [Dependency Resolution](#dependency-resolution) |
-| `VerifyReferences` | `bool` | `false` | Whether each plugin's assemblies are checked after loading and a plugin whose references do not resolve is rejected, see [Reference Verification](#reference-verification) |
+| `VerifyReferences` | `bool` | `false` | Whether each plugin's assemblies are checked before loading and a plugin whose references do not resolve is rejected, see [Reference Verification](#reference-verification) |
 
 The `CacheDirectory` option controls where extracted packages are stored. When omitted, a temporary directory with a unique name is created per loader instance: packages are re-downloaded on every application restart. Set `CacheDirectory` to a stable path (e.g., `Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MyApp", "plugins")`) to cache packages across restarts. When using multiple `NuGetPluginLoader` instances in the same process, sharing a single `CacheDirectory` is recommended to avoid redundant downloads.
 
@@ -164,6 +164,8 @@ Plugins typically need to share certain packages with the host application so th
 | Host author | `IsHostPackage` predicate in loader options | Manual fallback / escape hatch |
 
 All three mechanisms are additive: a package is host-shared if *any* source declares it so.
+
+A host-shared package is not limited to contracts: it may contain implementations, UI components and static files that several plugins use, and all of them then use the same types. A host registers the types of `NuGetPlugin.SharedAssemblies` next to those of `NuGetPlugin.Assemblies`, and finds the unpacked package in `NuGetPluginDependency.PackageDirectory`. A new version of a shared package needs a restart, see [Reload behavior](#reload-behavior).
 
 ### IsHostPackage predicate
 
@@ -339,7 +341,7 @@ foreach (var plugin in loader.LoadedPlugins)
 }
 ```
 
-`GetTypes<T>()` returns concrete (non-abstract, non-interface) types assignable to `T`. The type `T` must come from a host assembly so that the type identity matches across the host and plugin contexts.
+`GetTypes<T>()` returns concrete (non-abstract, non-interface) types assignable to `T`. The type `T` must come from a host assembly so that the type identity matches across the host and plugin contexts. It searches `NuGetPlugin.Assemblies` only, not `NuGetPlugin.SharedAssemblies`.
 
 ## Unloading Plugins
 
@@ -379,12 +381,12 @@ All failures are isolated to the affected plugin while other plugins continue lo
 - **Package not found or download error**: reported in `NuGetPluginLoadResult.Failures`
 - **Dependency resolution failure**: reported in `NuGetPluginLoadResult.Failures`, with NuGet's dependency paths for the failures restore reports, see [Dependency Resolution](#dependency-resolution)
 - **Load context or plugin creation error**: reported in `NuGetPluginLoadResult.Failures`
-- **Assembly load error or unresolved references, when `VerifyReferences` is on**: reported in `NuGetPluginLoadResult.Failures`, see [Reference Verification](#reference-verification). With the option off, an assembly that fails to load is logged and skipped.
+- **Assembly load error or unresolved references, when `VerifyReferences` is on**: reported in `NuGetPluginLoadResult.Failures`, see [Reference Verification](#reference-verification). With the option off, an assembly of the plugin or its private dependencies that fails to load is logged and skipped; for external host packages, see [External host packages](#external-host-packages).
 
 ```csharp
 var result = await loader.LoadPluginsAsync(plugins, cancellationToken);
 
-// All failures are reported in the result:
+// Plugin-level failures are reported in the result:
 foreach (var failure in result.Failures)
 {
     logger.LogWarning("Plugin '{Plugin}' failed to load: {Reason}",
@@ -417,6 +419,10 @@ foreach (var plugin in result.LoadedPlugins)
 }
 ```
 
+### Call-level failures (thrown)
+
+`LoadPluginsAsync` throws an `ArgumentException` that names the plugins when one is requested more than once in a call, also in another casing or another version, before it reads any feed. No plugin of the call loads.
+
 ## Reference Verification
 
 A plugin built against a different version of a host assembly can load without an error and fail only when it first calls a member the host no longer has, often with a `MissingMethodException` long after startup. This is likely when the host's assemblies keep the same assembly version across releases, because the runtime then binds any build of the plugin to them. Set `VerifyReferences = true` to find such a plugin while loading it:
@@ -428,9 +434,11 @@ var options = new NuGetPluginLoaderOptions
 };
 ```
 
-After loading a plugin, the loader checks every assembly in its load context: the plugin package and its private dependencies, where code often lives. All types of each assembly must load, and every type and member reference in its metadata must resolve, against host and private assemblies alike. An assembly that fails to load also fails the check.
+Before loading a plugin, the loader checks the assemblies of the plugin package and its private dependencies, where code often lives, and those of its external host packages that the default context has not loaded yet. All types of each assembly must load, and every type and member reference in its metadata must resolve, against host, shared and private assemblies alike. An assembly that fails to load also fails the check.
 
-A plugin that fails the check is unloaded and reported in `NuGetPluginLoadResult.Failures` like any other plugin failure, with a reason that starts with `References of the plugin do not resolve:` and lists the first 20 problems. Other plugins keep loading.
+The check runs in a separate collectible context that is unloaded afterwards. An assembly of the plugin's external host packages that the default context has already loaded resolves to that assembly. Any other is checked as a copy of the file the default context would load for it, which may be in another loader's cache. So a plugin that fails the check loads none of its external host packages into the default context, which would keep their version until the process exits. A name the check cannot resolve in its context, such as an assembly outside the plugin's dependencies, falls back to the default context, which may load it. A load call whose plugins have no external host packages does not wait for calls that do, so such a fallback can load a shared assembly that another call is still checking, which then keeps its version even if that call's plugin fails.
+
+A plugin that fails the check is not loaded and is reported in `NuGetPluginLoadResult.Failures` like any other plugin failure, with a reason that starts with `References of the plugin do not resolve:` and lists the first 20 problems. Other plugins keep loading.
 
 The check finds what is missing, not what changed:
 
@@ -440,7 +448,7 @@ The check finds what is missing, not what changed:
 
 The check can also reject a plugin that would have worked. A private dependency that references an assembly it never needs at run time, such as an optional or platform-specific one, fails the plugin with a `FileNotFoundException` message for that assembly.
 
-The check reads the metadata of every assembly of a plugin and loads all its types, so it adds load time that grows with the plugin's size.
+The check reads the metadata of every assembly of a plugin and loads all its types, and the plugin's assemblies are loaded twice, so it adds load time that grows with the plugin's size.
 
 ## Limitations
 
@@ -484,8 +492,8 @@ flowchart TD
     C -.- C1["Check the required versions\nof deps.json host packages\nagainst the host"]
     D -.- D1["Download packages not\nalready in local cache"]
     D2 -.- D2a["Scan assembly attributes,\nplugin.json, and IsHostPackage\npredicate for host-shared packages,\nthen check their required ranges\nagainst loaded versions and\nacross plugins"]
-    E -.- E1["Load external host packages\ninto the default AssemblyLoadContext\nin a version all plugins accept"]
-    F -.- F1["Create isolated AssemblyLoadContext\nper plugin, load assemblies,\noptionally verify references"]
+    E -.- E1["Register external host packages\nfor the default AssemblyLoadContext\nin a version all plugins accept"]
+    F -.- F1["Optionally verify references in\na throwaway context, load assemblies\ninto an isolated AssemblyLoadContext\nper plugin, then load its external\nhost packages into the default context"]
 ```
 
 The library is fully standalone with no application-specific dependencies. It uses the NuGet SDK (`NuGet.Protocol`, `NuGet.Frameworks`, `NuGet.DependencyResolver.Core`) for package resolution and download, and .NET's `AssemblyLoadContext` (collectible) for isolation and unloading.
@@ -559,11 +567,15 @@ The distinction between priority 2, 3, and 4 matters at runtime:
 
 The ranges plugins require of an external host package are checked against the version already loaded and across plugins, see [Version Validation Rules](#version-validation-rules).
 
-The default context holds one version of each external host package, which every plugin that requires it uses, and `NuGetPluginDependency.Version` reports. Phase 6 loads the version that an earlier `LoadPluginsAsync` call loaded, on this or another loader in the process. Otherwise it loads the highest version that one of the plugins still loading resolved within the common range of these plugins, which with one feed is the lowest version all of them accept, since each resolves the lowest version in its range. A plugin of a later call that requires a higher minimum fails with a reason that names the version already loaded. Phase 6 selects the versions of all external host packages before it registers any: the plugins that require any package without such a version fail together, as do those of a package whose download fails, and the selection starts over without them. So only plugins that fail later, when their assemblies load, can narrow a range. This is deterministic regardless of plugin enumeration order and dependency declaration order. With separate cache directories, a loader that reuses a version another loader loaded downloads its own copy, so its feeds must also provide that version.
+The default context holds one version of each external host package, which every plugin that requires it uses, and `NuGetPluginDependency.Version` reports. Phase 6 loads the version that an earlier `LoadPluginsAsync` call loaded, on this or another loader in the process. Otherwise it loads the highest version that one of the plugins still loading resolved within the common range of these plugins, which with one feed is the lowest version all of them accept, since each resolves the lowest version in its range. A plugin of a later call that requires a higher minimum fails with a reason that names the version already loaded. Phase 6 selects the versions of all external host packages before it registers any: the plugins that require any package without such a version fail together, as do those of a package whose download fails, and the selection starts over without them. A plugin also fails when a dependency of a selected version cannot be downloaded or is private to the plugin, even if only another plugin of the call requires that version; a later call without that plugin can load it. Plugins that fail later, when their assemblies load, can still narrow a range. This is deterministic regardless of plugin enumeration order and dependency declaration order. With separate cache directories, a loader that reuses a version another loader loaded downloads its own copy, so its feeds must also provide that version.
 
-A loaded version stays registered while a loader holds it. At the start and end of each `LoadPluginsAsync` call, a loader releases the external host packages that none of its loaded plugins requires, such as those of plugins that failed or that `UnloadPlugin` unloaded, and disposing the loader releases all of them. Once an assembly of the package is resolved into the default context, it stays loaded and its version stays registered for the rest of the process; only a package whose assemblies were never resolved is forgotten when its last loader releases it.
+`Dependencies` and `SharedAssemblies` follow the selected versions: they include the external host packages those depend on, and leave out the ones only a replaced version depends on. The ranges of the replaced version still count, so a plugin can fail over a dependency that only it has.
 
-The dependencies of an external host package must be provided by the host or be host-shared themselves, because the shared assembly in the default context cannot resolve a package that only the plugin contexts load. This is checked for the version each plugin resolves: a plugin whose external host package depends on a package that is neither host-provided nor host-shared fails with a reason that names both packages; declare the dependency host-shared too, for example with the `IsHostPackage` predicate or the plugin's `plugin.json`.
+A loaded version stays registered while a loader holds it. At the start and end of each `LoadPluginsAsync` call, a loader releases the external host packages that none of its loaded plugins requires, such as those of plugins that failed or that `UnloadPlugin` unloaded, and disposing the loader releases all of them. Once an assembly of the package is resolved into the default context, it stays loaded, and its version and those of the external host packages it depends on stay registered for the rest of the process; any other package is forgotten when its last loader releases it.
+
+A plugin's external host packages are loaded into the default context after its own assemblies, so their types exist before the plugin is used. A file in them that is no managed assembly, such as a native library, is skipped, as it is among the plugin's own assemblies when `VerifyReferences` is off. Any other assembly of them that fails to load fails the plugin, and the packages whose loading already started keep their version.
+
+The dependencies of an external host package must be provided by the host or be host-shared themselves, because the shared assembly in the default context cannot resolve a package that only the plugin contexts load. This is checked for the version each plugin resolves and for the one it uses: a plugin whose external host package depends on a package that is neither host-provided nor host-shared fails with a reason that names both packages; declare the dependency host-shared too, for example with the `IsHostPackage` predicate or the plugin's `plugin.json`.
 
 #### Host-shared discovery flow
 
@@ -621,7 +633,7 @@ The loader also registers a `Resolving` handler on `AssemblyLoadContext.Default`
 Loaded into the default `AssemblyLoadContext`. This category includes:
 
 - **DependencyContext host packages**: assemblies already present in the host process (NuGet packages and project references from the host's `DependencyContext`). They and their transitive dependencies are skipped during resolution and not downloaded; only the version the plugin requires of the package itself is checked.
-- **External host packages**: packages matching the `IsHostPackage` predicate or discovered as host-shared via assembly attributes and plugin.json. Downloaded from NuGet and loaded into the default context on demand via the `Resolving` hook, in one version, see [External host packages](#external-host-packages). Their transitive dependencies must be host-provided or host-shared as well.
+- **External host packages**: packages matching the `IsHostPackage` predicate or discovered as host-shared via assembly attributes and plugin.json. Downloaded from NuGet and loaded into the default context through the `Resolving` hook when a plugin that uses them loads, in one version, see [External host packages](#external-host-packages). Their transitive dependencies must be host-provided or host-shared as well.
 - **Framework assemblies**: assemblies from the .NET shared framework (e.g., `Microsoft.AspNetCore.Components`, `System.Text.Json`) that appear in the Trusted Platform Assemblies (TPA) list outside the application's directory. These are detected automatically without explicit configuration, regardless of whether they have been loaded into the process yet: during resolution by package id (see [Shared framework packages](#shared-framework-packages)) and at load time by assembly name.
 
 Host assemblies are shared across the host application and all plugins. This ensures that when a plugin implements a host-defined interface (e.g., `ISensorDevice`), the type identity is the same across all contexts.
@@ -683,7 +695,7 @@ The main entry point. Implements `IDisposable`.
 | Member | Description |
 |---|---|
 | `NuGetPluginLoader(options, logger?)` | Constructor. Logger is optional and defaults to `NullLogger`. |
-| `LoadPluginsAsync(plugins, cancellationToken)` | Resolves, validates, downloads, and loads the given plugin requests. Returns `NuGetPluginLoadResult`. |
+| `LoadPluginsAsync(plugins, cancellationToken)` | Resolves, validates, downloads, and loads the given plugin requests, each plugin once. Returns `NuGetPluginLoadResult`. |
 | `LoadedPlugins` | All currently loaded plugins. |
 | `GetTypes<T>()` | Finds all concrete types assignable to `T` across all loaded plugins. |
 | `GetTypes(predicate)` | Finds all types matching a predicate across all loaded plugins. |
@@ -723,6 +735,7 @@ Represents one loaded plugin and its private dependencies. Implements `IDisposab
 | `Dependencies` | Classified dependencies for this plugin (`IReadOnlyList<NuGetPluginDependency>`). |
 | `PackageDirectory` | The folder the plugin package was unpacked to (`string?`). |
 | `Assemblies` | All assemblies loaded in this plugin's context. |
+| `SharedAssemblies` | The assemblies of the plugin's external host packages, loaded into the default context. |
 | `GetTypes<T>()` | Finds concrete types assignable to `T` within this plugin. |
 | `GetTypes(predicate)` | Finds types matching a predicate within this plugin. |
 | `Dispose()` | Unloads the plugin's `AssemblyLoadContext`. |
@@ -756,7 +769,7 @@ public record NuGetPluginDependency
     public required string PackageName { get; init; }
     public required string Version { get; init; }
     public required NuGetDependencyClassification Classification { get; init; }
-    public string? PackageDirectory { get; init; } // unpacked folder; null for Host dependencies
+    public string? PackageDirectory { get; init; } // unpacked folder; null for packages the host or the shared framework provides
 }
 ```
 
@@ -781,7 +794,7 @@ public enum NuGetDependencyClassification
 | `HostIdentifier` | `string?` | `null` | Host identifier for matching assembly-level host package attributes. When null, attribute discovery is skipped. |
 | `CacheDirectory` | `string?` | `null` | Local directory for downloaded packages (auto-generated temp dir if null) |
 | `IncludePrerelease` | `bool` | `false` | Whether a plugin package without a version may load a pre-release as its latest version; dependencies follow their ranges, see [Dependency Resolution](#dependency-resolution) |
-| `VerifyReferences` | `bool` | `false` | Whether each plugin's assemblies are checked after loading and a plugin whose references do not resolve is rejected, see [Reference Verification](#reference-verification) |
+| `VerifyReferences` | `bool` | `false` | Whether each plugin's assemblies are checked before loading and a plugin whose references do not resolve is rejected, see [Reference Verification](#reference-verification) |
 
 ### HostDependencyResolver (`Namotion.NuGet.Plugins.Configuration`)
 

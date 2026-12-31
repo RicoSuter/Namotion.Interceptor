@@ -5,7 +5,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Display;
 using HomeBlaze.Storage.Pages;
 using Markdig.Syntax;
 using Namotion.Interceptor;
@@ -218,7 +220,7 @@ internal static class EmbeddedSubjectRedaction
         // Only the values that the subject vouches for as non-secret configuration are shown, as in the json block. A
         // subject that is no longer registered, such as one a reload detached, vouches for none.
         var visibleNames = subject?.GetConfigurationProperties()
-            .Where(property => property.GetConfigurationMetadata()?.IsSecret != true)
+            .Where(property => property.TryGetConfigurationMetadata()?.IsSecret != true)
             .Select(property => property.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -272,7 +274,7 @@ internal static class EmbeddedSubjectRedaction
         return RedactMembers(jsonObject, (string key, out object? value) =>
         {
             var property = properties.Find(candidate => candidate.Name.Equals(key, StringComparison.OrdinalIgnoreCase));
-            if (property is null || property.GetConfigurationMetadata()?.IsSecret == true)
+            if (property is null || property.TryGetConfigurationMetadata()?.IsSecret == true)
             {
                 value = null;
                 return false;
@@ -358,8 +360,7 @@ internal static class EmbeddedSubjectRedaction
 
     /// <summary>
     /// Hides the values of a plain object, which is no subject, whose key is no public property of its runtime type or
-    /// whose property is marked as a secret with <see cref="ConfigurationAttribute.IsSecret"/>, then the values below
-    /// the other properties.
+    /// whose property is a secret, see <see cref="SecretValueTypes.IsSecret"/>, then the values below the other properties.
     /// </summary>
     private static bool RedactPlainObject(JsonObject jsonObject, object value)
     {
@@ -368,7 +369,7 @@ internal static class EmbeddedSubjectRedaction
         {
             var property = Array.Find(properties, candidate =>
                 candidate.GetIndexParameters().Length == 0 && candidate.Name.Equals(key, StringComparison.OrdinalIgnoreCase));
-            if (property is null || property.GetCustomAttribute<ConfigurationAttribute>(true) is { IsSecret: true })
+            if (property is null || SecretValueTypes.IsSecret(property))
             {
                 propertyValue = null;
                 return false;
