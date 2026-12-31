@@ -106,7 +106,7 @@ internal sealed class FakeUpsd : IAsyncDisposable
         {
             await _acceptLoop;
         }
-        catch (Exception exception) when (exception is OperationCanceledException or SocketException or ObjectDisposedException)
+        catch (Exception exception) when (exception is OperationCanceledException or SocketException or InvalidOperationException)
         {
             // The listener was stopped.
         }

@@ -2,7 +2,7 @@ using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Controls;
 using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Inputs;
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components;
 using HomeBlaze.Host.Clients;
 using HomeBlaze.Host.Preferences;
 using HomeBlaze.Host.Services;
