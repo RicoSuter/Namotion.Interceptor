@@ -38,9 +38,10 @@ The package responsibilities are:
 | `HomeBlaze.History` | Recording glue: change queue to engine, move detection, JSON values |
 | `HomeBlaze.History.InMemory` | In-memory engine and subject |
 | `HomeBlaze.History.Sqlite` | SQLite engine and subject |
-| `HomeBlaze.History.Blazor` | Property history dialog |
+| `HomeBlaze.History.Components` | History chart widget and property history dialog |
+| `HomeBlaze.History.Components.Shared` | The chart that both draw, also for plugins |
 | `HomeBlaze.History.Mcp` | `get_property_history` MCP tool |
-| Store-specific `.Blazor` packages | Store configuration components |
+| Store-specific `.Components` packages | Store configuration components |
 
 `HomeBlaze.History.Abstractions` holds everything a consumer of history needs, so a plugin queries history without referencing an implementation package: it finds the stores with `GetHistoryStores`, checks a property with `HasHistory`, gets its path with `GetHistoryPath` and reads across the stores with `QueryHistoryAsync` and `GetValueAtAsync`. It references only `HomeBlaze.Abstractions`, for the state metadata and the path resolver. The store and query contracts themselves work on paths and values and use no graph type.
 

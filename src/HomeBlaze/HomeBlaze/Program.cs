@@ -3,22 +3,22 @@ using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Automation;
 using HomeBlaze.Components;
-using HomeBlaze.History.Blazor;
-using HomeBlaze.History.InMemory.Blazor;
+using HomeBlaze.History.Components;
+using HomeBlaze.History.InMemory.Components;
 using HomeBlaze.History.Mcp;
-using HomeBlaze.History.Sqlite.Blazor;
+using HomeBlaze.History.Sqlite.Components;
 using HomeBlaze.Host;
 using HomeBlaze.Host.Components.Diagnostics;
 using HomeBlaze.Samples;
 using HomeBlaze.OpcUa;
-using HomeBlaze.OpcUa.Blazor;
+using HomeBlaze.OpcUa.Components;
 using HomeBlaze.Plugins;
 using HomeBlaze.Plugins.StaticAssets;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Diagnostics;
 using HomeBlaze.Storage;
-using HomeBlaze.Storage.Blazor;
-using HomeBlaze.Storage.Blazor.Files;
+using HomeBlaze.Storage.Components;
+using HomeBlaze.Storage.Components.Files;
 using Namotion.Devices.Gpio;
 using Namotion.Devices.Gpio.HomeBlaze;
 using Namotion.Devices.MyStrom;
@@ -139,11 +139,11 @@ LogSkippedTypes(typeProvider.AddAssemblies(
     typeof(HostSystem).Assembly,                  // HomeBlaze.Services
     typeof(HostSystemPage).Assembly,              // HomeBlaze.Host
     typeof(FluentStorageContainer).Assembly,      // HomeBlaze.Storage
-    typeof(MarkdownFilePageComponent).Assembly,   // HomeBlaze.Storage.Blazor
+    typeof(MarkdownFilePageComponent).Assembly,   // HomeBlaze.Storage.Components
     typeof(Widget).Assembly,                      // HomeBlaze.Components
     typeof(Motor).Assembly,                       // HomeBlaze.Samples
     typeof(OpcUaServer).Assembly,                 // HomeBlaze.OpcUa
-    typeof(OpcUaServerEditComponent).Assembly,    // HomeBlaze.OpcUa.Blazor
+    typeof(OpcUaServerEditComponent).Assembly,    // HomeBlaze.OpcUa.Components
     typeof(GpioSubject).Assembly,
     typeof(GpioSubjectEditComponent).Assembly,
     typeof(HueBridge).Assembly,
@@ -169,12 +169,12 @@ LogSkippedTypes(typeProvider.AddAssemblies(
     typeof(EcowittGateway).Assembly,
     typeof(EcowittGatewayWidget).Assembly,
     typeof(HomeBlaze.History.InMemory.InMemoryHistoryStoreSubject).Assembly,   // HomeBlaze.History.InMemory
-    typeof(InMemoryHistoryStoreEditComponent).Assembly,                        // HomeBlaze.History.InMemory.Blazor
+    typeof(InMemoryHistoryStoreEditComponent).Assembly,                        // HomeBlaze.History.InMemory.Components
     typeof(HomeBlaze.History.Sqlite.SqliteHistoryStoreSubject).Assembly,       // HomeBlaze.History.Sqlite
-    typeof(SqliteHistoryStoreEditComponent).Assembly,                          // HomeBlaze.History.Sqlite.Blazor
-    typeof(HistoryChart).Assembly,                                             // HomeBlaze.History.Blazor
+    typeof(SqliteHistoryStoreEditComponent).Assembly,                          // HomeBlaze.History.Sqlite.Components
+    typeof(HistoryChart).Assembly,                                             // HomeBlaze.History.Components
     typeof(HomeBlaze.Installation.HomeBlazeInstallation).Assembly,             // HomeBlaze.Installation
-    typeof(HomeBlaze.Installation.Blazor.InstallationWidget).Assembly,         // HomeBlaze.Installation.Blazor
+    typeof(HomeBlaze.Installation.Components.InstallationWidget).Assembly,         // HomeBlaze.Installation.Components
     typeof(LuxtronikHeatPump).Assembly,                                        // Namotion.Devices.Luxtronik
     typeof(LuxtronikHeatPumpWidget).Assembly,                                  // Namotion.Devices.Luxtronik.HomeBlaze
     typeof(SonosSystem).Assembly,                                              // Namotion.Devices.Sonos
@@ -186,17 +186,17 @@ LogSkippedTypes(typeProvider.AddAssemblies(
     typeof(ZWaveHub).Assembly,                                                 // Namotion.Devices.ZWave
     typeof(ZWaveHubWidget).Assembly,                                           // Namotion.Devices.ZWave.HomeBlaze
     typeof(HomeBlaze.Automation.Automation).Assembly,                          // HomeBlaze.Automation
-    typeof(HomeBlaze.Automation.Blazor.AutomationPage).Assembly,               // HomeBlaze.Automation.Blazor
+    typeof(HomeBlaze.Automation.Components.AutomationPage).Assembly,               // HomeBlaze.Automation.Components
     typeof(HomeBlaze.Virtual.VirtualSubject).Assembly,                             // HomeBlaze.Virtual
-    typeof(HomeBlaze.Virtual.Blazor.VirtualSubjectEditComponent).Assembly,         // HomeBlaze.Virtual.Blazor
+    typeof(HomeBlaze.Virtual.Components.VirtualSubjectEditComponent).Assembly,         // HomeBlaze.Virtual.Components
     typeof(LlmAgent).Assembly,                                                     // HomeBlaze.AI
     typeof(HomeBlaze.AI.ClaudeCli.ClaudeCliProvider).Assembly,                     // HomeBlaze.AI.ClaudeCli
-    typeof(HomeBlaze.AI.ClaudeCli.Blazor.ClaudeCliProviderEditComponent).Assembly, // HomeBlaze.AI.ClaudeCli.Blazor
+    typeof(HomeBlaze.AI.ClaudeCli.Components.ClaudeCliProviderEditComponent).Assembly, // HomeBlaze.AI.ClaudeCli.Components
     typeof(HomeBlaze.AI.Anthropic.AnthropicProvider).Assembly,                     // HomeBlaze.AI.Anthropic
-    typeof(HomeBlaze.AI.Anthropic.Blazor.AnthropicProviderEditComponent).Assembly, // HomeBlaze.AI.Anthropic.Blazor
+    typeof(HomeBlaze.AI.Anthropic.Components.AnthropicProviderEditComponent).Assembly, // HomeBlaze.AI.Anthropic.Components
     typeof(HomeBlaze.AI.OpenAi.OpenAiProvider).Assembly,                           // HomeBlaze.AI.OpenAi
-    typeof(HomeBlaze.AI.OpenAi.Blazor.OpenAiProviderEditComponent).Assembly,       // HomeBlaze.AI.OpenAi.Blazor
-    typeof(HomeBlaze.AI.Blazor.AgentPage).Assembly,                                // HomeBlaze.AI.Blazor
+    typeof(HomeBlaze.AI.OpenAi.Components.OpenAiProviderEditComponent).Assembly,       // HomeBlaze.AI.OpenAi.Components
+    typeof(HomeBlaze.AI.Components.AgentPage).Assembly,                                // HomeBlaze.AI.Components
     typeof(NuGetPluginProvider).Assembly,                                          // HomeBlaze.Plugins
 ]));
 

@@ -49,6 +49,7 @@ Guides for building custom subjects, plugins, and UI components.
 - [Configurable Subjects](development/configurable-subject.md): Subject serialization and persistence
 - [Subject Discovery](development/subject-discovery.md): Finding devices on the network for the Discover page of the create dialog
 - [Notifications](development/notifications.md): Notification channel interface
+- [Working in a Fork](development/contributing.md): Build your own device with an agent, run it as a plugin and keep, share or contribute it
 - [Aspire](development/aspire.md): Development environment with Seq
 - [Testing the AI Agents](development/testing-ai-agents.md): Fakes and the opt-in integration tests of the AI agents
 
