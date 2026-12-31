@@ -71,6 +71,15 @@ internal static class TestPackageWriter
     }
 
     /// <summary>
+    /// Adds an assembly for <see cref="CurrentFramework"/> to a package that <c>Write</c> wrote.
+    /// </summary>
+    public static void AddAssembly(string feedDirectory, string packageName, string version, string assemblyPath)
+    {
+        using var archive = ZipFile.Open(Path.Combine(feedDirectory, $"{packageName}.{version}.nupkg"), ZipArchiveMode.Update);
+        archive.CreateEntryFromFile(assemblyPath, $"lib/{CurrentFramework}/{Path.GetFileName(assemblyPath)}");
+    }
+
+    /// <summary>
     /// Adds a file to a package that <c>Write</c> wrote.
     /// </summary>
     public static void AddFile(string feedDirectory, string packageName, string version, string entryName, string content)
