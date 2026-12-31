@@ -9,12 +9,13 @@ The Blazor components that show a subject, and what Markdown pages show of it. P
 
 ## Building Subject Components
 
-Subject components are Blazor components that visualize or edit subjects. There are three types:
+Subject components are Blazor components that visualize or edit subjects. There are four types:
 
 | Component Type | Interface | Purpose | Example |
 |----------------|-----------|---------|---------|
 | Widget | `ISubjectComponent` | Compact display, dashboard cards | `MotorWidgetComponent` |
-| Edit | `ISubjectEditComponent` | Configuration form | `MotorEditComponent` |
+| Edit | `ISubjectEditComponent` | Configuration form, see [Edit Components](creating-and-editing.md#edit-components) | `MotorEditComponent` |
+| Setup | `ISubjectEditComponent` | Form for the creation only, see [Setup Components](creating-and-editing.md#setup-components) | `WallboxChargerSetupComponent` |
 | Page | `ISubjectComponent` | Full page view | `MarkdownFilePageComponent` |
 
 ### Registration
@@ -52,7 +53,7 @@ Widgets are compact visual representations shown in dashboards and markdown page
     <MudText Typo="Typo.h6">@MotorSubject?.Name</MudText>
     <MudText>Speed: @MotorSubject?.CurrentSpeed RPM</MudText>
 
-    @if (IsEditing)
+    @if (IsEditing && MotorSubject is not null)
     {
         <!-- Inline editing when page is in edit mode -->
         <MudSlider T="int"
