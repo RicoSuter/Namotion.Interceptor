@@ -18,13 +18,6 @@ internal static class StorageFileRequestHandler
 
     private static readonly FileExtensionContentTypeProvider ContentTypes = new();
 
-    /// <summary>
-    /// Returns the route value of the path as a string without leading slashes, so that <c>//Demo/x.png</c> addresses the
-    /// same file as <c>Demo/x.png</c> and does not resolve as an absolute path of its own.
-    /// </summary>
-    public static string GetSubjectPath(object? routeValue) =>
-        (routeValue as string)?.TrimStart('/') ?? string.Empty;
-
     /// <summary>Answers the request with the content of <paramref name="subject"/>, as <see cref="StorageFileEndpointRouteBuilderExtensions.MapStorageFiles"/> describes.</summary>
     public static async Task HandleAsync(HttpContext context, IInterceptorSubject? subject)
     {
