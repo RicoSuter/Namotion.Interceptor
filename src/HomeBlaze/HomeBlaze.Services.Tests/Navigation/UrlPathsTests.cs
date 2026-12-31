@@ -44,4 +44,35 @@ public class UrlPathsTests : SubjectPathResolverTestBase
         // Assert
         Assert.Same(subject, resolved);
     }
+
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData("Demo/x.png", "Demo/x.png")]
+    [InlineData("//Demo/x.png", "Demo/x.png")]
+    [InlineData("100%25 #1/ü.png", "100%2525%20%231/%C3%BC.png")]
+    [InlineData("A%2FB%2fC/x.png", "A%2FB%2FC/x.png")]
+    public void WhenARouteValueIsEscaped_ThenOnlyItsSlashesStay(string? routeValue, string expected)
+    {
+        // Act
+        var path = UrlPaths.EscapeRouteValue(routeValue);
+
+        // Assert
+        Assert.Equal(expected, path);
+    }
+
+    [Theory]
+    [InlineData("Appearing %41 Folder", "Appearing %41 Folder")]
+    [InlineData("Folder%2FWith%2FSlashes", "Folder/With/Slashes")]
+    public void WhenARouteValueIsEscaped_ThenItResolvesToItsKey(string routeValue, string key)
+    {
+        // Arrange
+        var subject = new TestContainerWithChildren { Name = "Target" };
+        RootManager.Root = new TestContainerWithChildren(Context) { Children = new() { [key] = subject } };
+
+        // Act
+        var resolved = Resolver.ResolveSubject(UrlPaths.EscapeRouteValue(routeValue), PathStyle.Route, relativeTo: null, FixedPermissions.Unrestricted);
+
+        // Assert
+        Assert.Same(subject, resolved);
+    }
 }

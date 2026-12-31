@@ -15,7 +15,7 @@ using HomeBlaze.Services;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage;
 using HomeBlaze.Storage.Abstractions.Metadata;
-using HomeBlaze.Storage.Blazor.Tests;
+using HomeBlaze.Storage.Components.Tests;
 using HomeBlaze.Storage.Files;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;

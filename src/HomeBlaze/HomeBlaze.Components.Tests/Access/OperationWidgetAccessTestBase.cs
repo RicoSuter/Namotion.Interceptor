@@ -1,3 +1,5 @@
+using HomeBlaze.Components.Abstractions;
+using HomeBlaze.Components.Operations;
 using HomeBlaze.Services.Lifecycle;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -28,6 +30,7 @@ public abstract class OperationWidgetAccessTestBase : WidgetAccessTestBase
                 return IsDialogFailing ? throw new ObjectDisposedException("circuit") : true;
             });
         Services.AddSingleton(dialogs.Object);
+        Services.AddScoped<ISubjectOperationService, SubjectOperationService>();
     }
 
     /// <summary>Gets the message boxes the widgets showed.</summary>

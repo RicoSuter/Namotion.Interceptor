@@ -68,6 +68,10 @@ namespace HomeBlaze.Components.Abstractions
     {
         System.Threading.Tasks.Task<bool> EditAsync(Namotion.Interceptor.IInterceptorSubject subject, string title, System.Collections.Generic.IReadOnlyDictionary<string, object?>? editorParameters = null);
     }
+    public interface ISubjectOperationService
+    {
+        System.Threading.Tasks.Task<HomeBlaze.Authorization.Abstractions.PermittedOperationResult> InvokeAsync(Namotion.Interceptor.IInterceptorSubject subject, string methodName, object?[]? arguments, System.Threading.CancellationToken cancellationToken);
+    }
     public abstract class PermissionsComponentBase : Microsoft.AspNetCore.Components.ComponentBase, System.IDisposable
     {
         protected PermissionsComponentBase() { }

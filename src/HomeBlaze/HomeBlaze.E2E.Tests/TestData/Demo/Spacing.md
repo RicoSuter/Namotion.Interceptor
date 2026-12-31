@@ -138,7 +138,7 @@ Text before the code table.
 | Widget | Type name | What it does |
 |--------|-----------|--------------|
 | ExpansionPanels | `HomeBlaze.Components.ExpansionPanels` | Page content in panels that open and close |
-| HistoryChart | `HomeBlaze.History.Blazor.HistoryChart` | The recorded history of numbers as lines and of states as bands |
+| HistoryChart | `HomeBlaze.History.Components.HistoryChart` | The recorded history of numbers as lines and of states as bands |
 
 Text after the code table, with code that is wider than a phone: `Href="../Docs/administration/widgets/expansion-panels.md#behavior-and-limits"`.
 

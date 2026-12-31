@@ -5,7 +5,7 @@ using HomeBlaze.Host.Components.Layout;
 using HomeBlaze.Host.TimeZones;
 using HomeBlaze.Services.Clients;
 using HomeBlaze.Services;
-using HomeBlaze.Storage.Blazor.Tests;
+using HomeBlaze.Storage.Components.Tests;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;

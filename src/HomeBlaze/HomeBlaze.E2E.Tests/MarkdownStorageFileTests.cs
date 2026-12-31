@@ -127,6 +127,32 @@ public class MarkdownStorageFileTests
         Assert.Equal($"{_fixture.ServerAddress}{PageRoute}", page.Url);
     }
 
+    [Fact]
+    public async Task WhenFileNameLooksEscaped_ThenItIsServed()
+    {
+        // Arrange
+        var page = await _fixture.CreatePageAsync();
+        var name = $"100%25 {Guid.NewGuid():N}.txt";
+        var path = _fixture.GetDemoPagePath(name);
+        try
+        {
+            await File.WriteAllTextAsync(path, "content");
+            await _fixture.ReconcileStorageAsync();
+
+            // Act
+            var response = await page.APIRequest.GetAsync($"{_fixture.ServerAddress}files/Demo/{Uri.EscapeDataString(name)}");
+
+            // Assert
+            Assert.Equal(200, response.Status);
+            Assert.Equal("content", await response.TextAsync());
+        }
+        finally
+        {
+            File.Delete(path);
+            await _fixture.ReconcileStorageAsync();
+        }
+    }
+
     [Theory]
     [InlineData("files/Demo/StorageFiles.md")]
     [InlineData("files/History")]

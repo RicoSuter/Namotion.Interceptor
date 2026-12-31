@@ -2,7 +2,7 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="HomeBlaze.Storage.Tests" />
-        <InternalsVisibleTo Include="HomeBlaze.Storage.Blazor.Tests" />
+        <InternalsVisibleTo Include="HomeBlaze.Storage.Components.Tests" />
         <InternalsVisibleTo Include="HomeBlaze.E2E.Tests" />
     </ItemGroup>
 

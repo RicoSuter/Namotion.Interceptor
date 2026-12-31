@@ -7,7 +7,7 @@ using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
-using HomeBlaze.Storage.Blazor.Tests;
+using HomeBlaze.Storage.Components.Tests;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

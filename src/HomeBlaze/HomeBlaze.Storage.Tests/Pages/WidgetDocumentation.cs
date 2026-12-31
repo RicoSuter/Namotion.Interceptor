@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Reflection;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Components;
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components;
 
 namespace HomeBlaze.Storage.Tests.Pages;
 
