@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <Description>Generates the Matter protocol types of Namotion.Matter from the matter.js data model</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="DataModel\matterjs-model.json" LogicalName="DataModel/matterjs-model.json" />
+    <EmbeddedResource Include="overrides.json" LogicalName="DataModel/overrides.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

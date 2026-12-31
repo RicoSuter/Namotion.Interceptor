@@ -30,6 +30,7 @@
         <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
         <ProjectReference Include="..\Namotion.Matter\Namotion.Matter.csproj" />
         <ProjectReference Include="..\Namotion.Matter.Testing\Namotion.Matter.Testing.csproj" />
+        <ProjectReference Include="..\Namotion.Matter.Generator\Namotion.Matter.Generator.csproj" />
     </ItemGroup>
 
 </Project>

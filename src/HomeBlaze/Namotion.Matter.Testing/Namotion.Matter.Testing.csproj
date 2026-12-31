@@ -2,6 +2,7 @@
 
     <PropertyGroup>
         <IsPackable>false</IsPackable>
+        <DefaultItemExcludes>$(DefaultItemExcludes);Integration/node/node_modules/**</DefaultItemExcludes>
         <!-- A helper library for test projects: it references xunit for IAsyncLifetime but holds no tests. -->
         <IsTestProject>false</IsTestProject>
     </PropertyGroup>
