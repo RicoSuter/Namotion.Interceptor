@@ -1,0 +1,265 @@
+using System.Reflection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Interceptor.Connectors;
+using Namotion.Interceptor.OpcUa.Client;
+using Namotion.Interceptor.OpcUa.Client.Connection;
+using Namotion.Interceptor.OpcUa.Tests.Integration.Testing;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Testing;
+using Namotion.Interceptor.Tracking;
+using Opc.Ua;
+using Opc.Ua.Client;
+using static Namotion.Interceptor.OpcUa.Tests.Client.ClientSourceTestFactory;
+
+namespace Namotion.Interceptor.OpcUa.Tests.Client;
+
+/// <summary>
+/// Subjects that are detached while the client loads them. The server has one person with an address below People.
+/// </summary>
+public class SubjectDetachDuringLoadTests
+{
+    private const string FirstNameNode = "Person.FirstName";
+    private const string NicknameNode = "Person.Nickname";
+    private const string AddressNode = "Person.Address";
+    private const string CityNode = "Person.Address.City";
+
+    [Fact]
+    public async Task WhenAnotherThreadDetachesASubjectDuringALoad_ThenNeitherWaitsForTheOther()
+    {
+        // Arrange
+        await using var client = new ConnectedClient();
+        var hold = client.HoldBrowse("People");
+        var load = client.LoadAsync();
+        await hold.Reached.WaitAsync(TestTimeouts.Default);
+
+        // Act: the load is held until the detach returned, which it needs the lifecycle lock for to assign People.
+        await Task.Run(() => client.Root.Sensor = null).WaitAsync(TestTimeouts.Default);
+        hold.Release();
+        await load.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Single(client.Root.People);
+        Assert.Equal(3, client.SessionManager.SubscriptionManager.MonitoredItemCount);
+    }
+
+    [Fact]
+    public async Task WhenALoadShrinksACollection_ThenItDoesNotWaitForItsOwnDetach()
+    {
+        // Arrange
+        await using var client = new ConnectedClient();
+        var person = new TestPerson();
+        client.Root.People = [person, new TestPerson()];
+
+        // Act
+        await client.LoadAsync().WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Same(person, Assert.Single(client.Root.People));
+        Assert.Equal(3, client.SessionManager.SubscriptionManager.MonitoredItemCount);
+    }
+
+    [Theory]
+    [InlineData(AddressNode, false)]
+    [InlineData(null, false)]
+    [InlineData(null, true)]
+    public async Task WhenASubjectIsDetachedDuringALoad_ThenNothingOfItStaysClaimedOrMonitoredOrPolled(
+        string? heldBrowse, bool isPolled)
+    {
+        // Arrange: held in a browse nothing is claimed yet, held in the creation of the subscription everything is
+        // claimed but nothing is tracked yet.
+        await using var client = new ConnectedClient();
+        client.Channel.MonitoredItemStatus = isPolled ? StatusCodes.BadNotSupported : StatusCodes.Good;
+        client.Root.People = [new TestPerson { Address = null }]; // The load creates the address.
+        var hold = heldBrowse is not null
+            ? client.HoldBrowse(heldBrowse)
+            : client.Hold(request => request is CreateSubscriptionRequest);
+        var load = client.LoadAsync();
+        await hold.Reached.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        await Task.Run(() => client.Root.People = []).WaitAsync(TestTimeouts.Default);
+        hold.Release();
+        await load.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        var readAfterWriteManager = client.SessionManager.ReadAfterWriteManager!;
+        foreach (var node in new[] { FirstNameNode, NicknameNode, CityNode })
+        {
+            readAfterWriteManager.OnPropertyWritten(new NodeId(node, 2));
+        }
+
+        Assert.Equal(0, client.Source.Ownership.Count);
+        Assert.Equal(0, client.SessionManager.SubscriptionManager.MonitoredItemCount);
+        Assert.Equal(0, client.SessionManager.PollingManager!.PollingItemCount);
+        Assert.Equal(0, readAfterWriteManager.PendingReadCount);
+    }
+
+    [Fact]
+    public async Task WhenASubjectIsDetachedAndAttachedAgainDuringALoad_ThenItIsMonitored()
+    {
+        // Arrange
+        await using var client = new ConnectedClient();
+        var person = new TestPerson();
+        var address = person.Address;
+        client.Root.People = [person];
+        var hold = client.HoldBrowse("Person");
+        var load = client.LoadAsync();
+        await hold.Reached.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        await Task.Run(() =>
+        {
+            client.Root.People = [];
+            client.Root.People = [person];
+        }).WaitAsync(TestTimeouts.Default);
+        hold.Release();
+        await load.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Same(address, person.Address);
+        Assert.Equal(
+            [new(person, "FirstName"), new(person, "Nickname"), new(address!, "City")],
+            client.Source.Ownership.Properties);
+        Assert.Equal(3, client.SessionManager.SubscriptionManager.MonitoredItemCount);
+    }
+
+    [Fact]
+    public async Task WhenTheSubjectOfTheClientItselfIsDetachedWhileSubscribing_ThenNothingStaysMonitored()
+    {
+        // Arrange: the person inherits its context, so it has no lifecycle once it is detached.
+        var parent = new TestRoot(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithLifecycle());
+        var person = new TestPerson();
+        parent.People = [person];
+        await using var client = new ConnectedClient(person, ["Machine", "People", "People[0]"]);
+        var hold = client.Hold(request => request is CreateSubscriptionRequest);
+        var load = client.LoadAsync();
+        await hold.Reached.WaitAsync(TestTimeouts.Default);
+
+        // Act
+        await Task.Run(() => parent.People = []).WaitAsync(TestTimeouts.Default);
+        hold.Release();
+        await load.WaitAsync(TestTimeouts.Default);
+
+        // Assert
+        Assert.Equal(0, client.Source.Ownership.Count);
+        Assert.Equal(0, client.SessionManager.SubscriptionManager.MonitoredItemCount);
+    }
+
+    [Fact]
+    public async Task WhenABrowseFailsAndTheLoadIsRetried_ThenTheChildOfTheFailedLoadIsReused()
+    {
+        // Arrange
+        await using var client = new ConnectedClient();
+        client.Root.People = [new TestPerson { Address = null }];
+        client.Channel.BeforeResponseAsync = request =>
+            request is BrowseRequest browse && browse.NodesToBrowse[0].NodeId == new NodeId(AddressNode, 2)
+                ? Task.FromException(new ServiceResultException(StatusCodes.BadTimeout))
+                : Task.CompletedTask;
+        await Assert.ThrowsAsync<ServiceResultException>(client.LoadAsync);
+        var address = client.Root.People[0].Address;
+        client.Channel.BeforeResponseAsync = null;
+
+        // Act
+        await client.LoadAsync();
+
+        // Assert
+        Assert.NotNull(address);
+        Assert.Same(address, client.Root.People[0].Address);
+        Assert.Equal(3, client.SessionManager.SubscriptionManager.MonitoredItemCount);
+    }
+
+    /// <summary>
+    /// A source with a session that <see cref="Channel"/> answers.
+    /// </summary>
+    private sealed class ConnectedClient : IAsyncDisposable
+    {
+        public ConnectedClient(IInterceptorSubject? subject = null, string[]? rootPath = null)
+        {
+            var configuration = CreateConfiguration();
+            configuration.RootPath = rootPath ?? ["Machine"];
+            configuration.DefaultSamplingInterval = 0; // Registers the items for read-after-write.
+            configuration.TypeResolver = new StringTypeResolver();
+
+            Source = subject is null
+                ? CreateClientSource(configuration: configuration)
+                : new OpcUaSubjectClientSource(subject, configuration, NullLogger.Instance);
+            Channel = new FakeServerChannel(configuration.ResolvedTelemetryContext) { Browse = Browse };
+            SessionManager = new SessionManager(
+                Source, new SubjectPropertyWriter(Source, NullLogger.Instance), configuration,
+                Source.PollingMetrics, Source.ReadAfterWriteMetrics, NullLogger.Instance);
+            SessionManager.SetSession(Channel.CreateSession());
+            typeof(OpcUaSubjectClientSource)
+                .GetField("_sessionManager", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(Source, SessionManager);
+        }
+
+        public OpcUaSubjectClientSource Source { get; }
+
+        public SessionManager SessionManager { get; }
+
+        public FakeServerChannel Channel { get; }
+
+        public TestRoot Root => (TestRoot)Source.RootSubject;
+
+        public Task LoadAsync() => Task.Run(() =>
+            Source.LoadSubjectAndSubscribeAsync(SessionManager, SessionManager.CurrentSession!, CancellationToken.None));
+
+        public RequestHold HoldBrowse(string node) =>
+            Hold(request => request is BrowseRequest browse && browse.NodesToBrowse[0].NodeId == new NodeId(node, 2));
+
+        public RequestHold Hold(Func<IServiceRequest, bool> isHeld)
+        {
+            var hold = new RequestHold();
+            Channel.BeforeResponseAsync = request => isHeld(request) ? hold.WaitAsync() : Task.CompletedTask;
+            return hold;
+        }
+
+        // Disposes the session manager as well.
+        public ValueTask DisposeAsync() => Source.DisposeAsync();
+
+        private static ReferenceDescriptionCollection Browse(NodeId nodeId) => nodeId.Identifier switch
+        {
+            Objects.ObjectsFolder => [CreateReference("Machine", "Machine", NodeClass.Object)],
+            "Machine" => [CreateReference("People", "People", NodeClass.Object)],
+            "People" => [CreateReference("People[0]", "Person", NodeClass.Object)],
+            "Person" =>
+            [
+                CreateReference("FirstName", FirstNameNode, NodeClass.Variable),
+                CreateReference("Nickname", NicknameNode, NodeClass.Variable), // Not in the model, so it is added.
+                CreateReference("Address", AddressNode, NodeClass.Object)
+            ],
+            AddressNode => [CreateReference("City", CityNode, NodeClass.Variable)],
+            _ => []
+        };
+
+        private static ReferenceDescription CreateReference(string browseName, string nodeId, NodeClass nodeClass) => new()
+        {
+            NodeId = new NodeId(nodeId, 2),
+            BrowseName = new QualifiedName(browseName, 2),
+            NodeClass = nodeClass
+        };
+    }
+
+    private sealed class RequestHold
+    {
+        private readonly TaskCompletionSource _reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Reached => _reached.Task;
+
+        public Task WaitAsync()
+        {
+            _reached.TrySetResult();
+            return _released.Task;
+        }
+
+        public void Release() => _released.TrySetResult();
+    }
+
+    private sealed class StringTypeResolver() : OpcUaTypeResolver(NullLogger<OpcUaTypeResolver>.Instance)
+    {
+        public override Task<Type?> TryGetTypeForNodeAsync(
+            ISession session, ReferenceDescription reference, CancellationToken cancellationToken) =>
+            Task.FromResult<Type?>(typeof(string));
+    }
+}

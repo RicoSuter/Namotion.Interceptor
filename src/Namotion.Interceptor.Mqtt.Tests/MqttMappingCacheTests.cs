@@ -13,6 +13,7 @@ using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Attributes;
 using Namotion.Interceptor.Registry.Paths;
+using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
@@ -665,16 +666,12 @@ public class MqttMappingCacheTests
         await using var server = CreateServer(subject, CreateMapper());
         var comment = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(MqttCacheTestRoot.Comment))!.Reference;
 
-        // Warm up: the JIT and the provider's per-type caches are one-time costs.
-        for (var warmup = 0; warmup < 100; warmup++)
-        {
-            server.IsPropertyIncluded(comment);
-        }
+        // The first call fills the provider's per-type caches.
+        server.IsPropertyIncluded(comment);
 
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var included = server.IsPropertyIncluded(comment);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var included = true;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => included = server.IsPropertyIncluded(comment));
 
         // Assert
         Assert.False(included);
@@ -689,16 +686,12 @@ public class MqttMappingCacheTests
         await using var server = CreateServer(subject, CreateMapper());
         var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(MqttCacheTestRoot.Name))!;
 
-        // Warm up: the JIT and the provider's per-type caches are one-time costs.
-        for (var warmup = 0; warmup < 100; warmup++)
-        {
-            server.TryGetTopicForProperty(property.Reference);
-        }
+        // The first call fills the provider's per-type caches.
+        server.TryGetTopicForProperty(property.Reference);
 
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var topic = server.TryGetTopicForProperty(property.Reference).Topic;
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        string? topic = null;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => topic = server.TryGetTopicForProperty(property.Reference).Topic);
 
         // Assert
         Assert.Equal("name", topic);
@@ -1090,16 +1083,12 @@ public class MqttMappingCacheTests
         await using var client = CreateClient(subject, CreateMapper());
         var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(MqttCacheTestRoot.Name))!;
 
-        // Warm up: the JIT and the provider's per-type caches are one-time costs.
-        for (var warmup = 0; warmup < 100; warmup++)
-        {
-            client.TryGetTopicForProperty(property.Reference);
-        }
+        // The first call fills the provider's per-type caches.
+        client.TryGetTopicForProperty(property.Reference);
 
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var topic = client.TryGetTopicForProperty(property.Reference).Topic;
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        string? topic = null;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => topic = client.TryGetTopicForProperty(property.Reference).Topic);
 
         // Assert
         Assert.Equal("name", topic);

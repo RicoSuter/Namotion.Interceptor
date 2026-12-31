@@ -14,8 +14,13 @@ public class IntegralParityTests
     private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
 
     private static HistoryQuery Integral(double fromHour, double toHour, HistoryPoint? carrySeed = null) =>
-        new("/a/Power", Base.AddHours(fromHour), Base.AddHours(toHour), Hour,
-            HistoryAggregations.Integral, MaxPoints: 1000, CarrySeed: carrySeed);
+        new("/a/Power", Base.AddHours(fromHour), Base.AddHours(toHour))
+        {
+            Bucket = Hour,
+            Aggregation = HistoryAggregations.Integral,
+            MaxPoints = 1000,
+            CarrySeed = carrySeed
+        };
 
     private static TimeSpan[] KnownDurations(HistorySeries series) =>
         series.Points.Select(point => Assert.IsType<HistoryIntegralPoint>(point).KnownDuration).ToArray();
@@ -196,9 +201,12 @@ public class IntegralParityTests
         await store.FlushAsync();
 
         // Act
-        var series = store.Query(new HistoryQuery(
-            "/a/Power", day, day.AddHours(23), HistoryBucket.Calendar(HistoryCalendarUnit.Day, zurich),
-            HistoryAggregations.Integral, MaxPoints: 1000));
+        var series = store.Query(new HistoryQuery("/a/Power", day, day.AddHours(23))
+        {
+            Bucket = HistoryBucket.Calendar(HistoryCalendarUnit.Day, zurich),
+            Aggregation = HistoryAggregations.Integral,
+            MaxPoints = 1000
+        });
 
         // Assert
         ParityAssert.NumbersEqual([23_000d], series);
@@ -216,8 +224,12 @@ public class IntegralParityTests
 
         // Act & Assert
         Assert.Throws<HistoryAggregationNotSupportedException>(() =>
-            store.Query(new HistoryQuery("/a/Note", Base, Base.AddHours(1), Hour,
-                HistoryAggregations.Integral, MaxPoints: 1000)));
+            store.Query(new HistoryQuery("/a/Note", Base, Base.AddHours(1))
+            {
+                Bucket = Hour,
+                Aggregation = HistoryAggregations.Integral,
+                MaxPoints = 1000
+            }));
     }
 
     [Fact]
@@ -240,7 +252,7 @@ public class IntegralParityTests
 
             // Act
             var series = await new IHistoryStore[] { live, persistent }.QueryHistoryAsync(
-                new HistoryQuery("/a/Power", Base, now, Hour, HistoryAggregations.Integral, MaxPoints: 1000),
+                new HistoryQuery("/a/Power", Base, now) { Bucket = Hour, Aggregation = HistoryAggregations.Integral, MaxPoints = 1000 },
                 CancellationToken.None);
 
             // Assert - 1000 W for the second half hour; 1000 W then 3000 W; 3000 W held into the live half hour.

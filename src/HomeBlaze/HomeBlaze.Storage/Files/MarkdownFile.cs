@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
@@ -90,6 +91,12 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     private IReadOnlyDictionary<int, IInterceptorSubject> _blockSubjects => _parseResult.BlockSubjects;
     private IReadOnlyDictionary<string, IInterceptorSubject> _namedSubjects => _parseResult.NamedSubjects;
 
+    /// <summary>
+    /// The full names of the types that blocks need which the last parse showed as errors because the type is not loaded. The
+    /// storage parses the page again once one of them is loaded.
+    /// </summary>
+    internal IReadOnlySet<string> UnresolvedSubjectTypeNames => _parseResult.UnresolvedTypeNames;
+
     public IStorageContainer Storage { get; }
     public string FullPath { get; }
     public string Name { get; }
@@ -121,11 +128,10 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     public partial string? Content { get; private set; }
 
     /// <summary>
-    /// Child subjects parsed from markdown content.
-    /// Contains HtmlSegments, RenderExpressions, and the subjects created by blocks.
+    /// The parsed content: the subjects created by blocks as children, and the text and expressions around them in its items.
     /// </summary>
     [InlinePaths]
-    public partial IDictionary<string, IInterceptorSubject> Children { get; private set; }
+    public partial MarkdownContent Children { get; private set; }
 
     /// <summary>
     /// File size in bytes.
@@ -247,8 +253,8 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     IInterceptorSubject? IPathScope.TryGetNamedSubject(string name)
     {
         // The name table is not a tracked property, so a derived value that looks a name up would never be
-        // computed again when a reload replaces the subject behind the name. Children is tracked and is a
-        // new dictionary after every parse, so this read makes such a value depend on the parse. Do not
+        // computed again when a reload replaces the subject behind the name. Children is tracked and is
+        // new content after every parse, so this read makes such a value depend on the parse. Do not
         // remove it, although its result is not used.
         _ = Children;
 
@@ -278,7 +284,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
     /// </summary>
     /// <param name="includeSourcePaths">When true, each resolved value is followed by the absolute path of its
     /// property in parentheses, for example "21.5 (/Devices/Kitchen/Temperature)". Null is treated as false.</param>
-    [Query(Title = "Read Evaluated Content", Description = "Returns the markdown content with {{ path }} expressions evaluated against the current object graph. With includeSourcePaths set to true, each value is followed by the absolute path of its property in parentheses, which get_property reads when the property is exposed as state", Icon = "Preview")]
+    [Query(Title = "Read Evaluated Content", Description = "Returns the markdown content with {{ path }} expressions evaluated against the current object graph. With includeSourcePaths set to true, each value is followed by the absolute path of its property in parentheses, which get_property reads when the property is exposed as state. The value of a CalculatedValue has no path, because only its page can read it", Icon = "Preview")]
     public string? ReadEvaluatedContent(bool? includeSourcePaths = null) =>
         _parser.RenderContent(ReadRawContent(), this, includeSourcePaths == true);
 
@@ -1295,7 +1301,7 @@ public partial class MarkdownFile : IStorageFile, ITitleProvider, IIconProvider,
         {
             Page = write.Page,
             BlockSubjects = write.BlockSubjects,
-            TextBlocks = MarkdownParseResult.NoTextBlocks
+            TextBlocks = FrozenDictionary<HtmlSegment, MarkdownTextBlock>.Empty
         };
         if (!ReferenceEquals(Interlocked.CompareExchange(ref _parseResult, published, snapshot), snapshot))
         {

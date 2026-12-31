@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Expressions;
@@ -44,7 +45,7 @@ public static class VirtualExpression
     /// configuration property, which only the configuration of its subject sets.
     /// </summary>
     public static bool CanBind(RegisteredSubjectProperty property) =>
-        property.IsDisplayable() && property.HasPublicSetter && !property.CanContainSubjects && !property.IsConfigurationProperty();
+        property.IsExpressionReadable() && property.HasPublicSetter && !property.CanContainSubjects && !property.IsConfigurationProperty();
 
     /// <summary>
     /// Resolves the readable property a path leads to: a property of <paramref name="scope"/> for a name without
@@ -63,7 +64,7 @@ public static class VirtualExpression
         try
         {
             var subject = separator < 0 ? scope : resolver.ResolveSubject(path[..(separator + 1)], PathStyle.Canonical, scope);
-            return subject?.TryGetRegisteredSubject()?.TryGetProperty(name) is { } property && property.IsDisplayable() ? property : null;
+            return subject?.TryGetRegisteredSubject()?.TryGetProperty(name) is { } property && property.IsExpressionReadable() ? property : null;
         }
         catch (Exception)
         {

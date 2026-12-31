@@ -6,11 +6,13 @@ namespace HomeBlaze.Virtual.Tests;
 
 public class VirtualExpressionTests
 {
-    [Fact]
-    public void WhenAnExpressionHasAPipe_ThenItIsRejected()
+    [Theory]
+    [InlineData("Power | raw")]
+    [InlineData("Power | unit:Watt")]
+    public void WhenAnExpressionHasAPipe_ThenItIsRejected(string text)
     {
         // Act
-        var isParsed = VirtualExpression.TryParse("Power | raw", out _, out var error);
+        var isParsed = VirtualExpression.TryParse(text, out _, out var error);
 
         // Assert
         Assert.False(isParsed);
@@ -47,6 +49,20 @@ public class VirtualExpressionTests
 
         // Assert
         Assert.Equal(9m, property?.GetValue());
+    }
+
+    [Fact]
+    public void WhenAValueDoesNotPublishItsChanges_ThenNoPropertyIsFound()
+    {
+        // Arrange
+        var graph = new VirtualTestGraph();
+        graph.Add("Total", new TestUnpublishedValue());
+
+        // Act
+        var property = VirtualExpression.ResolveProperty(graph.Resolver, "/Total/Value", graph.Root);
+
+        // Assert
+        Assert.Null(property);
     }
 
     [Theory]
@@ -93,19 +109,21 @@ public class VirtualExpressionTests
         Assert.True(evaluations > evaluationsBefore);
     }
 
-    [Fact]
-    public void WhenAnExpressionIsEvaluated_ThenItComputesWithTheValuesOfItsPaths()
+    [Theory]
+    [InlineData("/Meter/Power * 2", 42)]
+    [InlineData("round(/Meter/Power / 2)", 11)]
+    public void WhenAnExpressionIsEvaluated_ThenItComputesWithTheValuesOfItsPaths(string text, int expected)
     {
         // Arrange
         var graph = new VirtualTestGraph();
         graph.Add("Meter", new TestMeter { Power = 21 });
-        Assert.True(VirtualExpression.TryParse("/Meter/Power * 2", out var expression, out _));
+        Assert.True(VirtualExpression.TryParse(text, out var expression, out _));
 
         // Act
         var value = VirtualExpression.Evaluate(expression, graph.Resolver, graph.Root);
 
         // Assert
-        Assert.Equal(42m, value.Value);
+        Assert.Equal((decimal)expected, value.Value);
     }
 
     [Theory]

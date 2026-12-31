@@ -60,15 +60,23 @@ public sealed class SqliteHistoryStoreCoreConcurrencyTests : IDisposable
 
         await core.FlushAsync(CancellationToken.None);
 
-        var rawAQuery = new HistoryQuery("/a/Value", weekA, weekA.AddSeconds(sampleCount), MaxPoints: 10_000);
-        var rawBQuery = new HistoryQuery("/b/Value", weekB, weekB.AddSeconds(sampleCount), MaxPoints: 10_000);
+        var rawAQuery = new HistoryQuery("/a/Value", weekA, weekA.AddSeconds(sampleCount)) { MaxPoints = 10_000 };
+        var rawBQuery = new HistoryQuery("/b/Value", weekB, weekB.AddSeconds(sampleCount)) { MaxPoints = 10_000 };
 
-        var bucketedAQuery = new HistoryQuery("/a/Value", weekA, weekA.AddSeconds(sampleCount), Bucket,
-            HistoryAggregations.Count, MaxPoints: 10_000);
+        var bucketedAQuery = new HistoryQuery("/a/Value", weekA, weekA.AddSeconds(sampleCount))
+        {
+            Bucket = Bucket,
+            Aggregation = HistoryAggregations.Count,
+            MaxPoints = 10_000
+        };
 
         // A TWA query whose range spans both weekly partitions, forcing the merged event scan.
-        var twaSpanningQuery = new HistoryQuery("/a/Value", weekA, weekB.AddSeconds(sampleCount),
-            TimeSpan.FromDays(1), HistoryAggregations.TimeWeightedAverage, MaxPoints: 10_000);
+        var twaSpanningQuery = new HistoryQuery("/a/Value", weekA, weekB.AddSeconds(sampleCount))
+        {
+            Bucket = TimeSpan.FromDays(1),
+            Aggregation = HistoryAggregations.TimeWeightedAverage,
+            MaxPoints = 10_000
+        };
 
         // Act - run a large mix of concurrent operations. Reads dominate; a couple of tasks flush
         // (no-op, since nothing is pending) and one sweeps, all touching the shared connections.

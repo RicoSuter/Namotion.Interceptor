@@ -25,6 +25,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Namotion.Interceptor.Expressions\Namotion.Interceptor.Expressions.csproj" />
+        <ProjectReference Include="..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
     </ItemGroup>
 
 </Project>
