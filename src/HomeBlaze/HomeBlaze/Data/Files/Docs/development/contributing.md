@@ -60,11 +60,20 @@ To share the library without contributing it, give others the packages of both p
 
 ## Contribute It
 
-A device that others can use is welcome in HomeBlaze:
+An integration is welcome in HomeBlaze when:
+
+- Others can use it: it is for a product that is sold or a service that is open to the public, and not for one home.
+- It ran as a plugin with the real device or service for a few weeks.
+- It uses the official API where one covers the need. With an unofficial API, the documentation page says so at the top and names what can break. It does not read the data from web pages.
+- You intend to maintain it, because the maintainers of HomeBlaze often do not have the device and cannot test a fix.
+
+An integration that does not fit can still be [shared as a plugin](#share-it-as-a-plugin). For fixes, features and changes of the API see [Contributing](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/CONTRIBUTING.md).
+
+Open an issue that names the device or service and the API it uses. After an OK:
 
 1. Create a branch from `upstream/master` that contains only the library with its tests and its documentation page.
 2. Include the [registration](#run-it-from-source) in HomeBlaze, and remove the version from the projects.
 3. Remove everything that belongs to your installation, as for [sharing](#share-it-as-a-plugin), also from the test data.
-4. Open a pull request and fill in its template. When the library needs a change in the API for plugins, propose that change as well.
+4. Open a pull request and fill in its template. When the library needs a change in the API for plugins, propose it in the issue first.
 
 Once a version with the library is released, remove the plugin from `Plugins.json` when you update to it. The configuration files of your devices keep working, because the names of the types stay the same.
