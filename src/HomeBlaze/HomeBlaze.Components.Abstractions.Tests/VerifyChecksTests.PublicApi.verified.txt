@@ -20,6 +20,10 @@ namespace HomeBlaze.Components.Abstractions.Attributes
 }
 namespace HomeBlaze.Components.Abstractions.Expressions
 {
+    public static class DurationFormat
+    {
+        public static string Format(System.TimeSpan duration) { }
+    }
     public sealed class ExpressionPreview : System.IEquatable<HomeBlaze.Components.Abstractions.Expressions.ExpressionPreview>
     {
         public ExpressionPreview(bool? Result, object? Value, string? Text) { }
@@ -56,6 +60,20 @@ namespace HomeBlaze.Components.Abstractions
     public interface ISubjectEditService
     {
         System.Threading.Tasks.Task<bool> EditAsync(Namotion.Interceptor.IInterceptorSubject subject, string title, System.Collections.Generic.IReadOnlyDictionary<string, object?>? editorParameters = null);
+    }
+}
+namespace HomeBlaze.Components.Abstractions.Navigation
+{
+    public static class BrowserUrls
+    {
+        public const string Root = "/browser";
+        public static string Create(System.Collections.Generic.IEnumerable<string> segments) { }
+        public static string FromRoutePath(string routePath) { }
+    }
+    public static class UrlPaths
+    {
+        public static string EscapeRouteValue(string? routeValue) { }
+        public static string? GetEscapedPathBelow(string baseRelativeUrl, string prefix) { }
     }
 }
 namespace HomeBlaze.Components.Abstractions.Pages
