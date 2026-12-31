@@ -19,8 +19,9 @@ public class ThirdPartyNoticesTests
             .Where(line => line.StartsWith("- ", StringComparison.Ordinal))
             .Select(line => line[2..]);
 
-        // Assert, after an update of the packages change src/HomeBlaze/HomeBlaze/Licenses/THIRD-PARTY-NOTICES.txt
-        Assert.Equal(shippedPackages.Order(StringComparer.Ordinal), namedPackages.Order(StringComparer.Ordinal));
+        // Assert, after an update of the packages change src/HomeBlaze/HomeBlaze/Licenses/THIRD-PARTY-NOTICES.txt.
+        // More can be named, because a newer SDK leaves out a package whose version its framework already contains.
+        Assert.Empty(shippedPackages.Except(namedPackages));
     }
 
     private static string GetPath(params ReadOnlySpan<string> path) => Path.Combine([AppContext.BaseDirectory, .. path]);
