@@ -68,6 +68,7 @@
     <Project Path="HomeBlaze/HomeBlaze.Abstractions/HomeBlaze.Abstractions.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Abstractions.Tests/HomeBlaze.Abstractions.Tests.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Components.Abstractions/HomeBlaze.Components.Abstractions.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.Components.Abstractions.Tests/HomeBlaze.Components.Abstractions.Tests.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Components.Tests/HomeBlaze.Components.Tests.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.Storage.Abstractions/HomeBlaze.Storage.Abstractions.csproj" />
   </Folder>

@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Abstractions;
-using HomeBlaze.Services;
+using HomeBlaze.Abstractions.Metadata;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 
@@ -11,7 +11,7 @@ public class StateAttributeOpcUaPathProvider : PathProviderBase
     public override bool TryGetPropertySegment(RegisteredSubjectProperty property, [NotNullWhen(true)] out string? segment)
     {
         // Nothing outside of a page can follow such a value, and its type object would let it pass as one that holds a subject.
-        if (property.GetStateMetadata() is { PublishesChanges: false })
+        if (property.TryGetStateMetadata() is { PublishesChanges: false })
         {
             segment = null;
             return false;

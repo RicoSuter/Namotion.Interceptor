@@ -1,7 +1,9 @@
 {
   "order": [
     "building-subjects.md",
+    "building-subjects",
     "configurable-subject.md",
+    "subject-discovery.md",
     "notifications.md",
     "aspire.md",
     "testing-ai-agents.md"

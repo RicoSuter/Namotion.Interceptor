@@ -1,4 +1,4 @@
-using HomeBlaze.Services;
+using HomeBlaze.Abstractions.Metadata;
 using Namotion.Interceptor.Mcp.Abstractions;
 using Namotion.Interceptor.Registry.Abstractions;
 
