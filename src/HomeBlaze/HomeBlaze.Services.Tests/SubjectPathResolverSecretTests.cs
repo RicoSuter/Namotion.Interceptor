@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services.Lifecycle;
 using HomeBlaze.Services.Tests.Attributes;
 using Namotion.Interceptor;
@@ -11,74 +12,71 @@ namespace HomeBlaze.Services.Tests;
 public class SubjectPathResolverSecretTests
 {
     [Fact]
-    public void WhenResolvingASecretConfigurationPropertyForDisplay_ThenNothingIsResolved()
+    public void WhenResolvingASecretConfigurationPropertyForAnExpression_ThenNothingIsResolved()
     {
         // Arrange
         var (resolver, _) = CreateResolver();
 
         // Act
-        var property = resolver.ResolveProperty("/SecretKey", PathStyle.Canonical).AsDisplayable();
+        var property = resolver.ResolveProperty("/SecretKey", PathStyle.Canonical);
         var value = resolver.ResolveValue("/SecretKey", PathStyle.Canonical);
 
         // Assert
-        Assert.Null(property);
+        Assert.False(property!.IsExpressionReadable());
         Assert.Null(value);
-        Assert.NotNull(resolver.ResolveProperty("/SecretKey", PathStyle.Canonical));
     }
 
     [Fact]
-    public void WhenResolvingANonSecretConfigurationPropertyForDisplay_ThenItsValueIsResolved()
+    public void WhenResolvingANonSecretConfigurationPropertyForAnExpression_ThenItsValueIsResolved()
     {
         // Arrange
         var (resolver, _) = CreateResolver();
 
         // Act
-        var property = resolver.ResolveProperty("/PublicConfig", PathStyle.Canonical).AsDisplayable();
+        var property = resolver.ResolveProperty("/PublicConfig", PathStyle.Canonical);
         var value = resolver.ResolveValue("PublicConfig", PathStyle.Canonical);
 
         // Assert
-        Assert.Equal("PublicConfig", property?.Name);
+        Assert.True(property!.IsExpressionReadable());
         Assert.Equal("visible", value);
     }
 
     [Fact]
-    public void WhenResolvingAPropertyExcludedFromExpressionsForDisplay_ThenNothingIsResolved()
+    public void WhenResolvingAPropertyExcludedFromExpressionsForAnExpression_ThenNothingIsResolved()
     {
         // Arrange
         var (resolver, root) = CreateResolver();
         root.RawSource = "Password=s3cr3t";
 
         // Act
-        var property = resolver.ResolveProperty("/RawSource", PathStyle.Canonical).AsDisplayable();
+        var property = resolver.ResolveProperty("/RawSource", PathStyle.Canonical);
         var scopedValue = resolver.ResolveScopedValue("RawSource", PathStyle.Canonical, root);
 
         // Assert
-        Assert.Null(property);
+        Assert.False(property!.IsExpressionReadable());
         Assert.Null(scopedValue);
         Assert.Null(resolver.ResolveValue("RawSource", PathStyle.Canonical));
-        Assert.NotNull(resolver.ResolveProperty("/RawSource", PathStyle.Canonical));
     }
 
     [Fact]
-    public void WhenResolvingAPlainOrADerivedPropertyForDisplay_ThenOnlyTheDerivedOneIsResolved()
+    public void WhenResolvingAPlainOrADerivedPropertyForAnExpression_ThenOnlyTheDerivedOneIsResolved()
     {
         // Arrange
         var (resolver, _) = CreateResolver();
 
         // Act
-        var plain = resolver.ResolveProperty("/PlainText", PathStyle.Canonical).AsDisplayable();
+        var plain = resolver.ResolveProperty("/PlainText", PathStyle.Canonical);
         var derived = resolver.ResolveValue("/DerivedText", PathStyle.Canonical);
 
         // Assert
-        Assert.Null(plain);
-        Assert.NotNull(resolver.ResolveProperty("/PlainText", PathStyle.Canonical));
+        Assert.False(plain!.IsExpressionReadable());
         Assert.Equal("visible!", derived);
     }
 
     [Theory]
     [InlineData("/StateText", "visible state")]
     [InlineData("/InterfaceStateText", "visible interface state")]
-    public void WhenResolvingAPlainPropertyWithStateForDisplay_ThenItsValueIsResolved(string path, string expected)
+    public void WhenResolvingAPlainPropertyWithStateForAnExpression_ThenItsValueIsResolved(string path, string expected)
     {
         // Arrange
         var (resolver, root) = CreateResolver();

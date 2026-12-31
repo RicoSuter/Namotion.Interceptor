@@ -7,7 +7,7 @@ navTitle: Automations
 
 An automation is a subject that runs rules. A rule starts when one of its triggers fires, checks an optional condition, and then runs its actions in order: it calls operations of devices and services, writes properties, or changes the named state of its automation. Named states let a few rules form a small workflow, such as a washing machine that is idle or running. Automations run inside HomeBlaze without an AI model, and they keep their state across restarts.
 
-This page is the operator guide. The syntax of expressions is the one of [page expressions](pages.md#live-expressions), and why device readings start empty is explained in [Building Subjects](../development/building-subjects.md#readings-are-null-until-observed). How the automation stores, batches and limits its work is collected in [Operational details](#operational-details).
+This page is the operator guide. The syntax of expressions is the one of [page expressions](pages.md#live-expressions), and why device readings start empty is explained in [Building Subjects](../development/building-subjects/properties.md#readings-are-null-until-observed). How the automation stores, batches and limits its work is collected in [Operational details](#operational-details).
 
 ---
 
@@ -202,7 +202,7 @@ The actions under **Then, in this order** run one after the other:
 
 | Action | What it does |
 |---|---|
-| **Call operation** | Calls an operation of a subject, such as `/Living/Blinds/Close`, and waits until it completes, at most one minute. Operations that require confirmation by a person or [a user interface](../development/building-subjects.md#operations) are refused, queries are no operations, and a disabled operation fails. |
+| **Call operation** | Calls an operation of a subject, such as `/Living/Blinds/Close`, and waits until it completes, at most one minute. Operations that require confirmation by a person or [a user interface](../development/building-subjects/operations-and-events.md#operations) are refused, queries are no operations, and a disabled operation fails. |
 | **Set property** | Writes a property that is writable and is no configuration. |
 | **Change state** | Changes the state of this automation. A change to the current state does nothing. |
 

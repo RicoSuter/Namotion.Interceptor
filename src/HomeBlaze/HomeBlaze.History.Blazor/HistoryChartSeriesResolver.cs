@@ -95,7 +95,7 @@ internal static partial class HistoryChartSeriesResolver
         {
             var (path, label, color, aggregation, negate) = configurations[index];
             var property = ResolveProperty(resolver, series[index], path);
-            var metadata = property?.GetStateMetadata();
+            var metadata = property?.TryGetStateMetadata();
             var hasHistory = property?.HasHistory() ?? false;
             var kind =
                 property is null ? HistoryChartSeriesKind.Missing :
@@ -372,7 +372,7 @@ internal static partial class HistoryChartSeriesResolver
     /// <summary>
     /// Chooses the aggregation of a series: for a line the <paramref name="requested"/> one when the history dialog
     /// offers it for the property, otherwise the first that the dialog offers, which is the time-weighted average when
-    /// a store supports it and the last value for a counter; the last value for a raw query, so those share one batch,
+    /// a store supports it and the last value for a counter; the last value for a raw query,
     /// and for a band, which is always queried raw.
     /// </summary>
     public static string ChooseAggregation(
@@ -562,7 +562,7 @@ internal static partial class HistoryChartSeriesResolver
 
         try
         {
-            return resolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, series);
+            return resolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, series);
         }
         catch
         {

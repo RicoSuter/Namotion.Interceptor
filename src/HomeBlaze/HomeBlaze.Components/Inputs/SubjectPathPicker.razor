@@ -503,7 +503,7 @@
     }
 
     private bool IsOfferedState(RegisteredSubjectProperty property) =>
-        property.GetStateMetadata() is { } state && (state.PublishesChanges || LocalSubjects is not null);
+        property.TryGetStateMetadata() is { } state && (state.PublishesChanges || LocalSubjects is not null);
 
     private bool HasExpandableProperties(IInterceptorSubject subject)
     {
@@ -619,14 +619,14 @@
                     var key = Value[..slashIndex];
                     if (LocalSubjects.TryGetValue(key, out var local))
                     {
-                        value = PathResolver.ResolveRenderablePropertyFrom(Value[(slashIndex + 1)..], PathStyle.Canonical, local)?.GetValue();
+                        value = PathResolver.ResolveReadableProperty(Value[(slashIndex + 1)..], PathStyle.Canonical, local)?.GetValue();
                     }
                 }
             }
 
             // Then try absolute/root resolution (e.g., "/Demo/Conveyor/Temperature")
             value ??= LocalSubjects is not null && PathResolver.ResolveSubject("/", PathStyle.Canonical) is { } root
-                ? PathResolver.ResolveRenderablePropertyFrom(Value, PathStyle.Canonical, root)?.GetValue()
+                ? PathResolver.ResolveReadableProperty(Value, PathStyle.Canonical, root)?.GetValue()
                 : PathResolver.ResolveValue(Value, PathStyle.Canonical);
 
             // A secret property resolves to no value; a value whose text can show a secret, such as a record with a

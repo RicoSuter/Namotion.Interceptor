@@ -21,6 +21,7 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
     private readonly ConfigurableSubjectSerializer _serializer;
     private readonly IInterceptorSubjectContext _context;
     private readonly ILogger<RootManager>? _logger;
+    private readonly StartupGate? _startupGate;
 
     // Continuations run off the loading thread so a UI waiter cannot resume inline inside the load.
     private readonly TaskCompletionSource<IInterceptorSubject> _rootLoaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -28,6 +29,9 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
     // Serializes the writes of the root configuration file. Two at once would both open the file, and the one that
     // serialized the earlier state could write last.
     private readonly SemaphoreSlim _writeLock = new(1, 1);
+
+    // The values of the file that the root did not take, set before the root is.
+    private IReadOnlyCollection<SkippedConfigurationProperty> _skippedProperties = [];
 
     /// <summary>
     /// The root subject loaded from configuration.
@@ -62,6 +66,7 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
         _serializer = serializer;
         _context = context;
         _logger = logger;
+        _startupGate = context.TryGetService<StartupGate>();
 
         ConfigurationPath = HomeBlazePaths.GetRootConfigurationPath(configuration);
         DataDirectory = Path.GetDirectoryName(ConfigurationPath)!;
@@ -101,16 +106,21 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
         try
         {
             _rootLoaded.TrySetResult(await LoadAsync(stoppingToken));
+
+            // After the graph is attached, so the hosted starts it queued already defer the gate.
+            _startupGate?.CompleteRootLoad();
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        catch (OperationCanceledException exception) when (stoppingToken.IsCancellationRequested)
         {
             // Cancelled rather than faulted, so a waiting UI treats a normal shutdown as one.
             _rootLoaded.TrySetCanceled(stoppingToken);
+            _startupGate?.FailRootLoad(exception);
             throw;
         }
         catch (Exception exception)
         {
             _rootLoaded.TrySetException(exception);
+            _startupGate?.FailRootLoad(exception);
             throw;
         }
     }
@@ -144,6 +154,7 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
 
         using var startup = _context.DeferHostedServiceStarts();
         var skipped = new List<SkippedConfigurationProperty>();
+        _skippedProperties = skipped;
 
         // All IConfigurable implementations are also IInterceptorSubject (via [InterceptorSubject] attribute)
         Root = _serializer.Deserialize(json, created: null, skipped.Add) as IInterceptorSubject ??
@@ -151,7 +162,7 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
         if (skipped.Count > 0)
         {
             _logger?.LogWarning(
-                "The root configuration has issues that saving it would lose; correct them in the file and restart HomeBlaze: {Issues}",
+                "The root configuration has values that could not be applied. Each stays in the file until its property is changed; correct them in the file and restart HomeBlaze: {Issues}",
                 ConfigurableSubjectSerializer.DescribeSkippedProperties(skipped));
         }
 
@@ -222,8 +233,9 @@ public class RootManager : BackgroundService, IConfigurationWriter, IDataDirecto
         {
             _logger?.LogInformation("Saving root configuration to: {Path}", ConfigurationPath);
 
-            var json = _serializer.Serialize(root);
+            var json = _serializer.Serialize(root, _skippedProperties, out var keptProperties);
             await File.WriteAllTextAsync(ConfigurationPath, json, cancellationToken);
+            _skippedProperties = keptProperties;
 
             _logger?.LogInformation("Root configuration saved successfully");
         }

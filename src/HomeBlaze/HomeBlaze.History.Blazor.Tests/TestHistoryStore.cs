@@ -58,7 +58,7 @@ internal sealed class TestHistoryStore : IHistoryStore
 
     public Task<HistorySeries> QueryAsync(HistoryQuery query, CancellationToken cancellationToken)
     {
-        // The merger fans a batch out concurrently.
+        // The chart queries its series concurrently.
         lock (_receivedQueries)
         {
             _receivedQueries.Add(query);

@@ -5,7 +5,7 @@
 
 @inject SubjectComponentRegistry ComponentRegistry
 @inject SubjectPathResolver PathResolver
-@inject IDialogService DialogService
+@inject ISubjectEditService SubjectEditService
 @inject IJSRuntime JSRuntime
 
 @* The widget below tracks its own reads, so a parent that renders again with the same parameters, as a page does for a change of an expression, renders neither this wrapper nor the widget. *@
@@ -622,7 +622,7 @@
         }
 
         var title = SubjectNames.TryGetTitle(Subject, _labelProperty);
-        await SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, Subject, SubjectEditDialog.GetTitle(null, title));
+        await SubjectEditService.EditAsync(Subject, SubjectEditDialog.GetTitle(null, title));
     }
 
     // The edit replaced the element that had the focus, such as the moved block or the button of its bar, which leaves the

@@ -91,6 +91,7 @@ public class AgentOperationAccessTests
         var typeProvider = new TypeProvider();
         typeProvider.AddTypes(types);
         var services = new ServiceCollection()
+            .AddSingleton(typeProvider)
             .AddSingleton(new SubjectTypeRegistry(typeProvider))
             .AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance)
             .AddSingleton<IInterceptorSubjectContext>(context)

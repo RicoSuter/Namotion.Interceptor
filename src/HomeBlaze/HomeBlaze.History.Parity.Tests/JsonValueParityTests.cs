@@ -22,8 +22,11 @@ public class JsonValueParityTests
         await store.FlushAsync();
 
         // Act
-        var series = store.Query(new HistoryQuery(
-            "/a/Location", Base, Base.AddSeconds(10), Bucket: null, Aggregation: HistoryAggregations.Last, MaxPoints: 1000));
+        var series = store.Query(new HistoryQuery("/a/Location", Base, Base.AddSeconds(10))
+        {
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 1000
+        });
 
         // Assert
         Assert.Equal(2, series.Points.Length);
@@ -45,8 +48,12 @@ public class JsonValueParityTests
         await store.FlushAsync();
 
         // Act
-        var series = store.Query(new HistoryQuery(
-            "/a/Location", Base, Base.AddSeconds(10), TimeSpan.FromSeconds(10), aggregation, MaxPoints: 1000));
+        var series = store.Query(new HistoryQuery("/a/Location", Base, Base.AddSeconds(10))
+        {
+            Bucket = TimeSpan.FromSeconds(10),
+            Aggregation = aggregation,
+            MaxPoints = 1000
+        });
 
         // Assert
         var point = Assert.Single(series.Points);
@@ -76,8 +83,12 @@ public class JsonValueParityTests
         await store.FlushAsync();
 
         // Act
-        var series = store.Query(new HistoryQuery(
-            "/a/Location", Base, Base.AddSeconds(10), TimeSpan.FromSeconds(10), HistoryAggregations.Count, MaxPoints: 1000));
+        var series = store.Query(new HistoryQuery("/a/Location", Base, Base.AddSeconds(10))
+        {
+            Bucket = TimeSpan.FromSeconds(10),
+            Aggregation = HistoryAggregations.Count,
+            MaxPoints = 1000
+        });
 
         // Assert
         var point = Assert.Single(series.Points);
@@ -95,8 +106,12 @@ public class JsonValueParityTests
 
         // Act & Assert
         Assert.Throws<HistoryAggregationNotSupportedException>(() =>
-            store.Query(new HistoryQuery("/a/Location", Base, Base.AddSeconds(10), TimeSpan.FromSeconds(10),
-                HistoryAggregations.SampleAverage, MaxPoints: 1000)));
+            store.Query(new HistoryQuery("/a/Location", Base, Base.AddSeconds(10))
+            {
+                Bucket = TimeSpan.FromSeconds(10),
+                Aggregation = HistoryAggregations.SampleAverage,
+                MaxPoints = 1000
+            }));
     }
 
     [Theory]
@@ -110,8 +125,11 @@ public class JsonValueParityTests
         await store.FlushAsync();
 
         // Act
-        var series = store.Query(new HistoryQuery(
-            "/a/Location", Base, Base.AddSeconds(10), Bucket: null, Aggregation: HistoryAggregations.Last, MaxPoints: 1000));
+        var series = store.Query(new HistoryQuery("/a/Location", Base, Base.AddSeconds(10))
+        {
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 1000
+        });
 
         // Assert
         var point = Assert.Single(series.Points);
