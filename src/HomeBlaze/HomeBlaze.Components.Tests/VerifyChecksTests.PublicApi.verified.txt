@@ -2220,4 +2220,9 @@ namespace HomeBlaze.Components.Operations
         Failed = 2,
         Denied = 3,
     }
+    public sealed class SubjectOperationService : HomeBlaze.Components.Abstractions.ISubjectOperationService
+    {
+        public SubjectOperationService(MudBlazor.IDialogService dialogService, System.IServiceProvider serviceProvider, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions) { }
+        public System.Threading.Tasks.Task<HomeBlaze.Authorization.Abstractions.PermittedOperationResult> InvokeAsync(Namotion.Interceptor.IInterceptorSubject subject, string methodName, object?[]? arguments, System.Threading.CancellationToken cancellationToken) { }
+    }
 }

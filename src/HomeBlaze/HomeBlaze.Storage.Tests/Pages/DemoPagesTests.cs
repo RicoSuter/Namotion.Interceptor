@@ -3,7 +3,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components;
 using HomeBlaze.Samples;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;

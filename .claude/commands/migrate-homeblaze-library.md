@@ -169,11 +169,11 @@ These are critical conventions the implementation MUST follow:
 2. **Service extension** -- `{Name}ServiceCollectionExtensions.cs` using `AddHostedSubject` pattern
 3. **V2 UI project** -- `src/HomeBlaze/Namotion.Devices.{Name}.HomeBlaze/` with Blazor components:
    - `.csproj` (Razor SDK, references device project + `HomeBlaze.Components.Abstractions`, MudBlazor)
-   - `_Imports.razor` (standard usings: `Microsoft.AspNetCore.Components`, `MudBlazor`, device namespace, `HomeBlaze.Authorization.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Components.Abstractions.Attributes`)
+   - `_Imports.razor` (standard usings: `Microsoft.AspNetCore.Components`, `MudBlazor`, device namespace, `HomeBlaze.Authorization.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Components.Abstractions.Access`, `HomeBlaze.Components.Abstractions.Attributes`)
    - Widget component (`{SubjectName}Widget.razor`): implements `ISubjectComponent` with a compact display. It needs no base class and follows the access rules of building-subjects.md, each explained there:
      - Operations: `RequiresConfirmation` and `RequiresAdministration`, and no confirmation for a safety action, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/operations-and-events.md#operations`
-     - Widgets run operations by name through `OperationInvoker` and disable the control with `CanInvoke` and `AccessDeniedTexts.Tooltip`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
-     - Property writes check `CanWrite` and go through `PropertyWriter`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
+     - Widgets run operations by name through `ISubjectOperationService` and disable the control with `CanInvoke` and `AccessDeniedTexts.Tooltip`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
+     - Property writes check `CanWrite`, and a changed configuration goes through an operation of the subject, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
      - Widgets check every value they show with `CanRead`, `Read`, `TryRead`, `ReadSubjects` or `TryReadSubjects`, and a hidden value never looks like another value, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
      - Queries that show other members take `[FromServices] IUserPermissions`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
      - `[Browsable(false)]` is no access control, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/operations-and-events.md#operations`

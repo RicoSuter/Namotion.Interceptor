@@ -1,9 +1,7 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(FritzBoxWlan))]
 @implements ISubjectComponent
-@using global::HomeBlaze.Components.Operations
 @inject IUserPermissions Permissions
-@inject IServiceProvider ServiceProvider
-@inject IDialogService DialogService
+@inject ISubjectOperationService OperationService
 
 @if (Subject is FritzBoxWlan wlan)
 {
@@ -79,7 +77,7 @@
         _errorMessage = null;
         try
         {
-            await OperationInvoker.InvokeAsync(DialogService, ServiceProvider, Permissions, guest, GetSwitchMethod(isOn), null, CancellationToken.None);
+            await OperationService.InvokeAsync(guest, GetSwitchMethod(isOn), null, CancellationToken.None);
         }
         catch (Exception exception)
         {

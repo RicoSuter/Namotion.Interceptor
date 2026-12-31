@@ -140,6 +140,8 @@ MyModule/
 +-- MyModule.HomeBlaze/          # Blazor components for subjects
 ```
 
+The names of the projects of HomeBlaze itself are described in [Project Structure](../../architecture/project-structure.md#naming).
+
 ### Subject Project (No UI)
 
 The subject project should only depend on `Namotion.Interceptor` and the abstraction packages it needs, such as `HomeBlaze.Abstractions` (see [Abstraction Libraries](modeling.md#abstraction-libraries)):

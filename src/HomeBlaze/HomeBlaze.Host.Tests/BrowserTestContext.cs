@@ -10,7 +10,7 @@ using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
-using HomeBlaze.Storage.Blazor.Files;
+using HomeBlaze.Storage.Components.Files;
 using HomeBlaze.Storage.Metadata;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;

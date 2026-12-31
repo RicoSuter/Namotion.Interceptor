@@ -427,3 +427,7 @@ Integrations expose subjects through .NET host frameworks. They reuse the tracki
 | **Namotion.Interceptor.Hosting** | Hosted service lifecycle management | [Hosting](docs/hosting.md) |
 
 For more examples, see the `Samples` directory in the solution.
+
+## Contributing
+
+See [Contributing](CONTRIBUTING.md) for what can go straight into a pull request and what starts with an issue.

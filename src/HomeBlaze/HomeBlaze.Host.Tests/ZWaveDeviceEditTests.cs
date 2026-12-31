@@ -4,6 +4,7 @@ using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Editors;
+using HomeBlaze.Components.Operations;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
@@ -45,6 +46,7 @@ public sealed class ZWaveDeviceEditTests : WidgetAccessTestBase
         Services.AddSingleton(pathResolver);
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(ZWaveDeviceEditComponent).Assembly)));
         Services.AddScoped<ISubjectEditService, SubjectEditService>();
+        Services.AddScoped<ISubjectOperationService, SubjectOperationService>();
 
         // A stick of another network, so that the device configuration cannot be changed.
         _hub = new ZWaveHub(NullLogger<ZWaveHub>.Instance, NullLoggerFactory.Instance)

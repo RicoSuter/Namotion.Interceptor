@@ -1,6 +1,5 @@
 using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
-using HomeBlaze.Components.Operations;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
 using MudBlazor;
@@ -17,10 +16,7 @@ public abstract class SonosWidgetBase : ComponentBase, ISubjectComponent
     protected IUserPermissions Permissions { get; set; } = null!;
 
     [Inject]
-    private IServiceProvider ServiceProvider { get; set; } = null!;
-
-    [Inject]
-    private IDialogService DialogService { get; set; } = null!;
+    private ISubjectOperationService OperationService { get; set; } = null!;
 
     [Inject]
     private ILogger<SonosWidgetBase> Logger { get; set; } = null!;
@@ -48,7 +44,7 @@ public abstract class SonosWidgetBase : ComponentBase, ISubjectComponent
         try
         {
             // Navigating away must not abort a command the speaker has already started.
-            await OperationInvoker.InvokeAsync(DialogService, ServiceProvider, Permissions, subject, methodName, parameters, CancellationToken.None);
+            await OperationService.InvokeAsync(subject, methodName, parameters, CancellationToken.None);
         }
         catch (Exception exception)
         {

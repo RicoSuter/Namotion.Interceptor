@@ -5,25 +5,28 @@ using HomeBlaze.Abstractions.Attributes;
 namespace HomeBlaze.Host.Tests.Access.Guard;
 
 /// <summary>
-/// Scans the sources of the adapter libraries, the Blazor libraries, the components, the host, the application and the
-/// samples: a component runs an operation or query through <c>UserPermissionsExtensions</c> or <c>OperationInvoker</c>, which
+/// Scans the sources of the adapter libraries, the component libraries, the host, the application and the
+/// samples: a component runs an operation or query through <c>UserPermissionsExtensions</c>, <c>ISubjectOperationService</c> or <c>OperationInvoker</c>, which
 /// check the viewer, never by calling or binding the method itself. Edit and setup components are left out, as only the configuration dialog hosts them. The scan goes by
 /// the method names of the referenced libraries, so a call of a method of the same name on something other than a subject is listed in
 /// <see cref="AllowedCalls"/> by the path of its file below the source directory and the method name.
 /// </summary>
 public partial class WidgetOperationGuardTests
 {
+    // The libraries with components, see the names in project-structure.md.
+    private static readonly string[] ScannedProjectSuffixes = [".HomeBlaze", ".Components", ".Components.Shared"];
+
     private static readonly (string RelativePath, string MethodName)[] AllowedCalls =
     [
         // The source editor component, not a subject.
-        ("HomeBlaze.Storage.Blazor/Files/MarkdownTextDialog.razor", "CreateAsync"),
+        ("HomeBlaze.Storage.Components/Files/MarkdownTextDialog.razor", "CreateAsync"),
 
         // The memory editor of an agent and the structure editor of a page, not subjects, which check the viewer themselves.
-        ("HomeBlaze.AI.Blazor/AgentMemoryTab.razor", "DeleteAsync"),
+        ("HomeBlaze.AI.Components/AgentMemoryTab.razor", "DeleteAsync"),
         ("HomeBlaze.Components/SubjectComponent.razor", "DeleteAsync"),
 
         // The service that opens the edit dialog, not an operation. The dialog refuses to save what the viewer may not administer.
-        ("HomeBlaze.Automation.Blazor/AutomationPage.razor", "EditAsync"),
+        ("HomeBlaze.Automation.Components/AutomationPage.razor", "EditAsync"),
         ("HomeBlaze.Components/SubjectComponent.razor", "EditAsync"),
         ("HomeBlaze.Components/Components/CanvasLayoutWidget.razor", "EditAsync"),
         ("HomeBlaze.Components/Components/GridLayoutWidget.razor", "EditAsync"),
@@ -167,9 +170,8 @@ public partial class WidgetOperationGuardTests
         foreach (var project in Directory.EnumerateDirectories(sourceDirectory))
         {
             var name = Path.GetFileName(project);
-            var isScanned = name.EndsWith(".HomeBlaze", StringComparison.Ordinal) ||
-                            name is "HomeBlaze" or "HomeBlaze.Host" or "HomeBlaze.Components" or "HomeBlaze.Samples" ||
-                            (name.StartsWith("HomeBlaze.", StringComparison.Ordinal) && name.EndsWith(".Blazor", StringComparison.Ordinal));
+            var isScanned = name is "HomeBlaze" or "HomeBlaze.Host" or "HomeBlaze.Samples" ||
+                            ScannedProjectSuffixes.Any(suffix => name.EndsWith(suffix, StringComparison.Ordinal));
             if (!isScanned)
             {
                 continue;
