@@ -4,9 +4,8 @@
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @inject IUserPermissions Permissions
-@inject IServiceProvider ServiceProvider
+@inject ISubjectOperationService OperationService
 @using global::HomeBlaze.Components.Abstractions.Access
-@using global::HomeBlaze.Components.Operations
 @using Namotion.ZWave.DeviceDatabase
 
 <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4">
@@ -148,7 +147,7 @@
     }
 
     // Saves through the device's edit operation, which writes its hub's configuration, so the edit panel persists nothing.
-    // A refusal or failure, which the invoker has shown, is thrown as well, so that the panel keeps the dialog open instead
+    // A refusal or failure, which the service has shown, is thrown as well, so that the panel keeps the dialog open instead
     // of saying that the configuration was saved, and does not report it a second time.
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
@@ -157,8 +156,8 @@
             return;
         }
 
-        var invocation = await OperationInvoker.InvokeAsync(
-            DialogService, ServiceProvider, Permissions, Device, nameof(ZWaveDevice.UpdateConfigurationAsync), [_name, _isHidden], cancellationToken);
+        var invocation = await OperationService.InvokeAsync(
+            Device, nameof(ZWaveDevice.UpdateConfigurationAsync), [_name, _isHidden], cancellationToken);
         if (invocation.Outcome != PermittedOperationOutcome.Completed)
         {
             throw new ReportedSaveFailureException("The device could not be saved.", invocation.Exception);
@@ -222,10 +221,10 @@
             // A handler renders on its own only at its first await, which was the confirmation.
             StateHasChanged();
 
-            // Confirmed above, so the invoker asks nothing. It shows a refusal in any case, but no failure once the dialog was
+            // Confirmed above, so nothing is asked here. The service shows a refusal in any case, but no failure once the dialog was
             // closed while the device was asleep or the request ran.
-            var invocation = await OperationInvoker.InvokeAsync(
-                DialogService, ServiceProvider, Permissions, device, nameof(ZWaveDevice.SetConfigurationParameterAsync), [number, value, size], _disposeCancellation.Token);
+            var invocation = await OperationService.InvokeAsync(
+                device, nameof(ZWaveDevice.SetConfigurationParameterAsync), [number, value, size], _disposeCancellation.Token);
             if (invocation.Outcome == PermittedOperationOutcome.Completed)
             {
                 Snackbar.Add($"Parameter {number} set.", Severity.Info);

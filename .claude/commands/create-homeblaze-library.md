@@ -115,11 +115,11 @@ These are critical conventions the implementation MUST follow:
 2. **Service extension** — `{Name}ServiceCollectionExtensions.cs` using `AddHostedSubject` pattern
 3. **UI project** — `src/HomeBlaze/Namotion.Devices.{Name}.HomeBlaze/` with Blazor components:
    - `.csproj` (Razor SDK, references subject project + `HomeBlaze.Components.Abstractions`, MudBlazor)
-   - `_Imports.razor` (standard usings: `Microsoft.AspNetCore.Components`, `MudBlazor`, subject namespace, `HomeBlaze.Authorization.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Components.Abstractions.Attributes`)
+   - `_Imports.razor` (standard usings: `Microsoft.AspNetCore.Components`, `MudBlazor`, subject namespace, `HomeBlaze.Authorization.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Components.Abstractions.Access`, `HomeBlaze.Components.Abstractions.Attributes`)
    - Widget component (`{SubjectName}Widget.razor`): implements `ISubjectComponent` with a compact display. It needs no base class and follows the access rules of building-subjects.md, each explained there:
      - Operations: `RequiresConfirmation` and `RequiresAdministration`, and no confirmation for a safety action, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/operations-and-events.md#operations`
-     - Widgets run operations by name through `OperationInvoker` and disable the control with `CanInvoke` and `AccessDeniedTexts.Tooltip`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
-     - Property writes check `CanWrite` and go through `PropertyWriter`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
+     - Widgets run operations by name through `ISubjectOperationService` and disable the control with `CanInvoke` and `AccessDeniedTexts.Tooltip`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
+     - Property writes check `CanWrite`, and a changed configuration goes through an operation of the subject, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
      - Widgets check every value they show with `CanRead`, `Read`, `TryRead`, `ReadSubjects` or `TryReadSubjects`, and a hidden value never looks like another value, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
      - Queries that show other members take `[FromServices] IUserPermissions`, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/widgets.md#permissions`
      - `[Browsable(false)]` is no access control, see `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/operations-and-events.md#operations`
@@ -131,7 +131,7 @@ These are critical conventions the implementation MUST follow:
 4. **Documentation** — `src/HomeBlaze/HomeBlaze/Data/Files/Docs/devices/{Name}.md` for devices, or the appropriate `Docs/` subfolder for other subject types
 5. **JSON config** — `src/HomeBlaze/HomeBlaze/Data/Files/Devices/{Name}.json` for devices, or the appropriate `Data/Files/` subfolder for other subject types
 6. **Solution integration** — add all projects to `src/Namotion.Interceptor.slnx`
-7. **HomeBlaze registration** — add project references to `src/HomeBlaze/HomeBlaze/HomeBlaze.csproj` and register assemblies in `src/HomeBlaze/HomeBlaze/Program.cs` (both the subject assembly and the `.HomeBlaze` UI assembly in the list passed to `TypeProvider.AddAssemblies`)
+7. **HomeBlaze registration** (in a fork it serves to run and debug from source, while the installation loads the library as a plugin, see `development/contributing.md` of the HomeBlaze docs) — add project references to `src/HomeBlaze/HomeBlaze/HomeBlaze.csproj` and register assemblies in `src/HomeBlaze/HomeBlaze/Program.cs` (both the subject assembly and the `.HomeBlaze` UI assembly in the list passed to `TypeProvider.AddAssemblies`)
 8. **Tests**: `src/HomeBlaze/Namotion.Devices.{Name}.Tests/`. Every device library needs them, see [Test Project](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/example.md#test-project) in the guide
 9. **New interfaces** (if needed) — added to `src/HomeBlaze/HomeBlaze.Abstractions/`
 

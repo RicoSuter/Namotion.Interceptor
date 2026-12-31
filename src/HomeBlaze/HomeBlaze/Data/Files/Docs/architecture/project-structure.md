@@ -28,7 +28,7 @@ Arrows point from user to used (consumer -> dependency):
           +-------------+-------------+
           |                           |
           v                           v
-  HomeBlaze.Storage.Blazor      HomeBlaze.Host.Services
+  HomeBlaze.Storage.Components  HomeBlaze.Host.Services
           |                           |
           +-----------+---------------+
                       |
@@ -53,6 +53,26 @@ Storage.Abs.   Components.Abs.   Abstractions
 
 `HomeBlaze.Components.Abstractions` uses `HomeBlaze.Authorization.Abstractions` for `PermissionsComponentBase`, and `HomeBlaze.Authorization.Abstractions` uses `HomeBlaze.Abstractions`. `HomeBlaze.Authorization.Abstractions` never references `HomeBlaze.Components.Abstractions`.
 
+## Naming
+
+The end of a name says what a project holds and who may reference it.
+
+| Name | Holds | Referenced by |
+|------|-------|---------------|
+| `HomeBlaze.<Area>` | Subjects, services and logic, no UI | HomeBlaze only |
+| `HomeBlaze.<Area>.Abstractions` | Interfaces, attributes and small helpers | HomeBlaze and plugins |
+| `HomeBlaze.<Area>.Components` | The UI of the area | HomeBlaze only |
+| `HomeBlaze.<Area>.Components.Shared` | UI of the area that others reuse | HomeBlaze and plugins |
+| `Namotion.Devices.<Name>` | The subjects of a device or protocol, no UI | Any .NET application |
+| `Namotion.Devices.<Name>.HomeBlaze` | The UI of these subjects in HomeBlaze | HomeBlaze |
+| `Namotion.Services.<Name>`, `Namotion.Services.<Name>.HomeBlaze` | The same for an online service, such as Pushover | As for a device |
+
+The `<Area>` is left out for what belongs to no area, such as `HomeBlaze.Abstractions` and `HomeBlaze.Components`. `HomeBlaze.Host`, the application host, and `HomeBlaze.Samples` hold UI too.
+
+A device library works without HomeBlaze: it references only the abstractions projects it needs, and everything that needs HomeBlaze itself is in its `.HomeBlaze` project, which references `HomeBlaze.Components.Abstractions` and the shared component libraries it uses. A plugin follows the same two rules, whatever its name.
+
+What plugins may rely on is described in [Versioning and Compatibility](design/versioning.md#abstractions-layering-implemented).
+
 ## Project Overview
 
 | Project | SDK | Purpose |
@@ -64,8 +84,9 @@ Storage.Abs.   Components.Abs.   Abstractions
 | `HomeBlaze.Services` | Microsoft.NET.Sdk | Backend domain services (no UI) |
 | `HomeBlaze.Host.Services` | Microsoft.NET.Sdk | UI-agnostic services (no MudBlazor) |
 | `HomeBlaze.Storage` | Microsoft.NET.Sdk | File storage domain logic (no UI) |
-| `HomeBlaze.Components` | Microsoft.NET.Sdk.Razor | Shared UI components |
-| `HomeBlaze.Storage.Blazor` | Microsoft.NET.Sdk.Razor | Storage UI (Monaco editor, icons) |
+| `HomeBlaze.Components` | Microsoft.NET.Sdk.Razor | UI components that the projects of HomeBlaze share |
+| `HomeBlaze.History.Components.Shared` | Microsoft.NET.Sdk.Razor | The history chart, also for plugins |
+| `HomeBlaze.Storage.Components` | Microsoft.NET.Sdk.Razor | Storage UI (Monaco editor, icons) |
 | `HomeBlaze.Host` | Microsoft.NET.Sdk.Razor | Blazor application host (MudBlazor) |
 | `HomeBlaze.Plugins` | Microsoft.NET.Sdk | Runtime NuGet plugin loading integration |
 | `HomeBlaze` | Microsoft.NET.Sdk.Web | Minimal host (Program.cs only) |
@@ -136,6 +157,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 - `SubjectComponentType` - Component type enum (Page, Edit, Widget)
 - Navigation types (`NavigationLocation`, `AppBarAlignment`)
 - `ISubjectEditService` - Opens the edit dialog of a subject
+- `ISubjectOperationService` - Runs an operation of a subject for the viewer
 - `IPropertyHistoryViewer` - Opens the history of a property
 - `AccessDeniedTexts` - Texts of a control the viewer may not use
 - `PermissionsComponentBase` - A component outside a widget host that injects the permissions of the viewer and renders again when they change
@@ -222,7 +244,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 
 ---
 
-### HomeBlaze.Storage.Blazor
+### HomeBlaze.Storage.Components
 
 **Purpose**: UI components for file storage.
 
@@ -241,7 +263,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 
 ### HomeBlaze.Components
 
-**Purpose**: Shared UI components.
+**Purpose**: UI components that the projects of HomeBlaze share. Plugins do not reference it.
 
 **Features**:
 - **Widgets and Layouts**: The widgets and layouts that pages place
@@ -249,9 +271,23 @@ Storage.Abs.   Components.Abs.   Abstractions
 - **Inputs**: The expression field, the subject path picker and `MarkdownField`, the Markdown source beside a live preview, in the namespace `HomeBlaze.Components.Inputs`
 - **Metadata**: `MetadataSummary`, `MetadataEditDialog`, `MetadataSummaryDialog`, `MetadataTagFilterDialog` and `MetadataEditing`, in the namespace `HomeBlaze.Components.Metadata`
 
-**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Services`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.Components.Abstractions`, `MudBlazor`
+**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Services`, `HomeBlaze.Authorization`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.Components.Abstractions`, `MudBlazor`
 
 **Use when**: Building MudBlazor based UI that several HomeBlaze libraries share.
+
+---
+
+### HomeBlaze.History.Components.Shared
+
+**Purpose**: The history chart for HomeBlaze and plugins.
+
+**Features**:
+- **`HistoryChartView`**: Draws a `HistoryChartData`: numbers as lines, areas or bars (`HistoryChartLine`) and states as bands (`HistoryChartBand`). It queries nothing, so the caller decides where the points come from
+- **Colors**: The chart colors the states of its bands. `HistoryChartPalette` has the line colors
+
+**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.History.Abstractions`, `MudBlazor`, and `HomeBlaze.Services` internally
+
+**Use when**: A page or widget draws values over time.
 
 ---
 
@@ -267,7 +303,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 - **Layout**: Standard application layout
 - **Browser Preferences**: Settings a browser remembers across reloads (navigation drawer, property row layout, display time zone), one `homeblaze.<key>` cookie each, read during the prerender so the first paint is already right (`BrowserPreferences`)
 
-**Dependencies**: `HomeBlaze.Host.Services`, `HomeBlaze.Storage.Blazor`, `MudBlazor`
+**Dependencies**: `HomeBlaze.Host.Services`, `HomeBlaze.Storage.Components`, `MudBlazor`
 
 **Use when**: Building Blazor applications.
 

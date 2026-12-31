@@ -8,11 +8,11 @@ status: Implemented
 
 ## Overview
 
-Plugins and the host must be independently upgradeable. This is achieved through focused abstractions packages, snapshots of their public API and a check of the references of each plugin when it is loaded.
+Plugins and the host must be independently upgradeable. This is achieved through focused packages that are made for plugins, snapshots of their public API and a check of the references of each plugin when it is loaded.
 
 ## Abstractions Layering [Implemented]
 
-Plugins depend on abstractions packages, never on implementation packages. The host provides implementations at runtime.
+Plugins depend on abstractions packages (`*.Abstractions`) and, for UI, on shared component libraries (`*.Components.Shared`), never on other packages of HomeBlaze. The host provides implementations at runtime. How the projects are named is described in [Project Structure](../project-structure.md#naming).
 
 ```
 Namotion.Interceptor                    <- stable core (interception, attributes,
@@ -26,6 +26,8 @@ HomeBlaze.Components.Abstractions       <- UI component contracts
 
 HomeBlaze.Storage.Abstractions          <- document/storage contracts
 
+HomeBlaze.Authorization.Abstractions    <- what the viewer may see and do
+
 As domains stabilize, extract focused packages:
   HomeBlaze.History.Abstractions        <- IHistoryStore, history queries across stores
   HomeBlaze.Sensors.Abstractions        <- ITemperatureSensor, IHumiditySensor
@@ -33,9 +35,16 @@ As domains stabilize, extract focused packages:
   MyCompany.Industrial.Abstractions     <- third-party domain abstractions
 ```
 
-New capabilities are added as new interfaces, not changes to existing ones. A plugin that does not implement a new interface simply does not provide that capability.
+New capabilities are added as new interfaces, not changes to existing ones. A plugin that does not implement a new interface simply does not provide that capability. Only an interface that the host alone implements, such as `ISubjectEditService`, can get a new member.
 
 An abstractions package holds contracts, the helpers that read them (the metadata, paths and history of properties, also paths relative to a page) and small helpers that device libraries share, such as `AtomicFile`. Formatting for display and editing belong to the host.
+
+A shared component library holds UI of one area that plugins reuse, such as the history chart in `HomeBlaze.History.Components.Shared`. It may use internal packages, but does not expose them:
+
+- No type of an internal package appears in its public API, which the snapshot shows.
+- Its reference to an internal project has `PrivateAssets="compile"`, so the internal types are not visible to a plugin that references the library.
+
+When a plugin needs something that is internal, it moves into an abstractions or shared package, or the API there is improved. A plugin does not copy it and does not reference the internal package. `ProjectReferenceTests` checks the references of the libraries in this repository.
 
 A new option of an existing record or class is an init property, and a new variant of a method is an overload. A further parameter of a constructor or method, also an optional one, breaks every compiled plugin that calls it.
 
@@ -47,7 +56,7 @@ The host provides its own version of every abstractions package, whatever versio
 
 ## Breaking Change Detection [Implemented]
 
-Tests compare the public API of `HomeBlaze.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Storage.Abstractions` and `HomeBlaze.History.Abstractions` with a snapshot (`VerifyChecksTests.PublicApi.verified.txt`), so every removal and signature change shows in the diff of a pull request, which lists it with its migration step.
+Tests compare the public API of `HomeBlaze.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.History.Abstractions`, `HomeBlaze.Authorization.Abstractions` and `HomeBlaze.History.Components.Shared` with a snapshot (`VerifyChecksTests.PublicApi.verified.txt`), so every removal and signature change shows in the diff of a pull request, which lists it with its migration step.
 
 ## Versioning Rules [Planned]
 
@@ -57,6 +66,7 @@ The rules once HomeBlaze packages are published with their own versions. Until t
 |---------|--------|
 | `Namotion.Interceptor` | Strict semver. Breaking changes extremely rare |
 | `HomeBlaze.*.Abstractions` | Strict semver. New interfaces in minor versions, existing stable within major |
+| `HomeBlaze.*.Components.Shared` | Strict semver. New components and parameters in minor versions |
 | `HomeBlaze` host | Can evolve faster. Internal changes do not affect plugins |
 | Wire protocol | Deferred. Version field in Hello/Welcome for future negotiation |
 
@@ -70,8 +80,9 @@ Requirements for the future design: rolling upgrades must be possible, `SubjectU
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| Plugin compatibility target | Abstraction packages, not implementation packages | Decouples plugin and host release cycles |
-| Abstractions packaging | Start focused, split by domain as boundaries stabilize | Three packages already exist; add more when domain contracts are clear |
+| Plugin compatibility target | Abstraction packages and shared component libraries, not implementation packages | Decouples plugin and host release cycles |
+| Abstractions packaging | Start focused, split by domain as boundaries stabilize | Five packages already exist; add more when domain contracts are clear |
+| Reusable UI | One shared library per area, extracted when a plugin needs it | A plugin references only the area it uses, and the rest of the UI can change freely |
 | Breaking change detection | Public API snapshots and a reference check at load | Shows breaks in review, and refuses a plugin that does not fit instead of failing later |
 | Interface evolution | New interfaces for new capabilities | Existing interfaces remain stable within a major version |
 

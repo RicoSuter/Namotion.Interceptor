@@ -114,7 +114,7 @@
    styles to. Every widget stands in the wrapper above, which scopes them instead. */
 
 /* Card: it has no outer margin, the page and the layout it stands in space it (see MarkdownFilePageComponent.razor.css of
-   HomeBlaze.Storage.Blazor and FlowLayoutWidget.razor.css, which also makes a card in a flow item as high as its row). */
+   HomeBlaze.Storage.Components and FlowLayoutWidget.razor.css, which also makes a card in a flow item as high as its row). */
 ::deep .card-widget > .mud-card-header.mud-card-header-padding,
 ::deep .card-widget > .mud-card-content.mud-card-content-padding,
 ::deep .card-widget > .mud-card-actions.mud-card-actions-padding {
@@ -248,7 +248,7 @@
    bar is drawn over the gap above the block that follows, with the button in the middle of the line. Only its button
    takes the pointer, and it is never drawn over a block, so that a click anywhere on a block selects it: the page keeps
    gaps of at least --block-gap between the blocks it edits inline and at the edges of their containers, 1rem or 1.5rem on a
-   touch screen, which the button fits into (see MarkdownFilePageComponent.razor.css of HomeBlaze.Storage.Blazor). The
+   touch screen, which the button fits into (see MarkdownFilePageComponent.razor.css of HomeBlaze.Storage.Components). The
    content of a value list row is the exception: its blocks stand in the row without gaps, and the buttons of its lines can
    be drawn over its value. */
 ::deep .block-insert-line {

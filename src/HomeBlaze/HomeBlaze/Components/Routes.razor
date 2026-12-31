@@ -1,6 +1,6 @@
 @* The gate renders the router only to a visitor who may use the app, and otherwise the frame of the layout with the dialog
    that signs them in. *@
-<HomeBlaze.Authentication.Blazor.Components.AccountGate ShellLayout="@typeof(MainLayout)">
+<HomeBlaze.Authentication.Components.AccountGate ShellLayout="@typeof(MainLayout)">
     @* Inside the interactive tree, so that its head content reaches the interactive HeadOutlet of App.razor, and inside the gate, so that
        a visitor who may not use the app does not learn which plugins are installed. *@
     <PluginStyleSheets />
@@ -16,4 +16,4 @@
             </LayoutView>
         </NotFound>
     </Router>
-</HomeBlaze.Authentication.Blazor.Components.AccountGate>
+</HomeBlaze.Authentication.Components.AccountGate>

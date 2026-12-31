@@ -1,6 +1,6 @@
 using Bunit;
 using HomeBlaze.Components.Tests.Access;
-using HomeBlaze.Installation.Blazor;
+using HomeBlaze.Installation.Components;
 using Xunit;
 
 namespace HomeBlaze.Installation.Tests.Widgets;

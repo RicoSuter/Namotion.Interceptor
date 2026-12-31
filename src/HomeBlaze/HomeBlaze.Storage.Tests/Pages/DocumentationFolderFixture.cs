@@ -2,7 +2,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Messaging;
