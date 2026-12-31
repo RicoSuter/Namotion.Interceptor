@@ -183,13 +183,17 @@ public class RtspConnectionTeardownTests
         var timeProvider = new TestClock();
         await using var server = CreateServer(stopsReadingAfter: "PLAY");
         await using var connection = await server.OpenAsync(timeProvider: timeProvider);
-        var reading = connection.ReadToFailureAsync();
 
-        // Act, only for the keep-alive, because the limit for sending is one of the socket and passes in real time
-        timeProvider.Advance(TimeSpan.FromSeconds(2));
+        // Act, for several keep-alives, because Windows takes the first one whole, however large it is, and only the next one
+        // blocks. The limit for sending is one of the socket and passes in real time.
+        for (var keepAlive = 0; keepAlive < 3; keepAlive++)
+        {
+            await connection.ReadFramesAsync(5);
+            timeProvider.Advance(TimeSpan.FromSeconds(2));
+        }
 
         // Assert
-        var failure = await reading.WaitAsync(TestTimeouts.Default);
+        var failure = await connection.ReadToFailureAsync();
         Assert.Equal(server.GetMessage("did not answer."), failure.Message);
         server.DiscardUnread();
         await AsyncTestHelpers.WaitUntilAsync(() => server.OpenConnectionCount == 0);
