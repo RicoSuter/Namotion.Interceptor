@@ -12,7 +12,7 @@ matterjs-server needs host networking for IPv6 link-local addresses and mDNS. It
 sudo install -d -m 700 -o 1000 -g 1000 /srv/matter
 docker run -d --name matterjs-server --restart=unless-stopped --network=host \
   -v /srv/matter:/data \
-  ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7 \
+  ghcr.io/matter-js/matterjs-server:1.6.2@sha256:586a52ccca1f6818f852751c0df6668a5111fc25384bb24478a27b566b994dbb \
   --listen-address /data/matter.sock
 ```
 

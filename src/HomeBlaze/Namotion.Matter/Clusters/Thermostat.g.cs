@@ -273,38 +273,6 @@ public static class Thermostat
         HeatPumpInverter = 4,
     }
 
-    public sealed class AttributeStatusStruct : IMatterPayload
-    {
-        public required uint AttributeId { get; init; }
-
-        public required byte StatusCode { get; init; }
-
-        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
-        public static AttributeStatusStruct Read(MatterValue value) => new()
-        {
-            AttributeId = MatterFields.Required(value, 0, "attributeId").GetUInt32(),
-            StatusCode = MatterFields.Required(value, 1, "statusCode").GetByte(),
-        };
-
-        public void Write(IMatterValueWriter writer)
-        {
-            writer.WriteStartStruct();
-            writer.WriteFieldName(0, "attributeId");
-            writer.WriteUInt64(AttributeId);
-            writer.WriteFieldName(1, "statusCode");
-            writer.WriteUInt64(StatusCode);
-            writer.WriteEndStruct();
-        }
-
-        public override string ToString()
-        {
-            var text = new System.Text.StringBuilder("{");
-            MatterText.AppendField(text, "AttributeId", AttributeId);
-            MatterText.AppendField(text, "StatusCode", StatusCode);
-            return text.Append('}').ToString();
-        }
-    }
-
     public enum ControlSequenceOfOperationEnum
     {
         CoolingOnly = 0,
@@ -501,13 +469,6 @@ public static class Thermostat
         LocalTemperature = 1u << 0,
         OutdoorTemperature = 1u << 1,
         Occupancy = 1u << 2,
-    }
-
-    public enum RequestTypeEnum
-    {
-        BeginWrite = 0,
-        CommitWrite = 1,
-        RollbackWrite = 2,
     }
 
     [Flags]
@@ -1001,7 +962,7 @@ public static class Thermostat
     {
         public required byte StatusCode { get; init; }
 
-        public required IReadOnlyList<AttributeStatusStruct> AttributeStatus { get; init; }
+        public required IReadOnlyList<Globals.AtomicAttributeStatusStruct> AttributeStatus { get; init; }
 
         public ushort? Timeout { get; init; }
 
@@ -1009,7 +970,7 @@ public static class Thermostat
         public static AtomicResponse Read(MatterValue value) => new()
         {
             StatusCode = MatterFields.Required(value, 0, "statusCode").GetByte(),
-            AttributeStatus = MatterFields.Required(value, 1, "attributeStatus").GetList(AttributeStatusStruct.Read),
+            AttributeStatus = MatterFields.Required(value, 1, "attributeStatus").GetList(Globals.AtomicAttributeStatusStruct.Read),
             Timeout = MatterFields.Optional(value, 2, "timeout") is { IsNull: false } field2 ? field2.GetUInt16() : null,
         };
 
@@ -1026,7 +987,7 @@ public static class Thermostat
     /// <summary>The payload of the AtomicRequest command.</summary>
     public sealed class AtomicRequest : IMatterPayload
     {
-        public required RequestTypeEnum RequestType { get; init; }
+        public required Globals.AtomicRequestTypeEnum RequestType { get; init; }
 
         public required IReadOnlyList<uint> AttributeRequests { get; init; }
 
