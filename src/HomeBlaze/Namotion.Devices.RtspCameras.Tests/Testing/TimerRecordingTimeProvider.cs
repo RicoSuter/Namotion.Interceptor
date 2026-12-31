@@ -1,11 +1,10 @@
 using System.Collections.Concurrent;
-using Microsoft.Extensions.Time.Testing;
 using Namotion.Interceptor.Testing;
 
 namespace Namotion.Devices.RtspCameras.Tests.Testing;
 
 /// <summary>A fake clock that a test advances only once the timer it expects exists.</summary>
-internal sealed class TimerRecordingTimeProvider : FakeTimeProvider
+internal sealed class TimerRecordingTimeProvider : TestClock
 {
     private readonly ConcurrentQueue<TimeSpan> _dueTimes = new();
 

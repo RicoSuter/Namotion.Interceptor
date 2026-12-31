@@ -1,5 +1,4 @@
 using System.Text;
-using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.RtspCameras.Tests.Testing;
 using Namotion.Interceptor.Testing;
 
@@ -117,7 +116,7 @@ public class RtspConnectionTeardownTests
     public async Task WhenCameraDoesNotAnswerKeepAlive_ThenSessionStillEndsAtOnce()
     {
         // Arrange
-        var timeProvider = new FakeTimeProvider();
+        var timeProvider = new TestClock();
         await using var server = new TestRtspServer
         {
             SessionTimeoutSeconds = 5,
@@ -163,7 +162,7 @@ public class RtspConnectionTeardownTests
     public async Task WhenCameraDoesNotReadWhileOpening_ThenOpeningEndsAfterTenSeconds()
     {
         // Arrange
-        var timeProvider = new FakeTimeProvider();
+        var timeProvider = new TestClock();
         await using var server = CreateServer(stopsReadingAfter: "DESCRIBE");
         var opening = Assert.ThrowsAsync<CameraException>(() => server.OpenAsync(timeProvider: timeProvider));
         await AsyncTestHelpers.WaitUntilAsync(() => server.ReceivedRequests.Count == 1);
@@ -183,7 +182,7 @@ public class RtspConnectionTeardownTests
         // Arrange
         await using var server = CreateServer(stopsReadingAfter: "DESCRIBE");
         using var cancellation = new CancellationTokenSource();
-        var opening = server.OpenAsync(timeProvider: new FakeTimeProvider(), cancellationToken: cancellation.Token);
+        var opening = server.OpenAsync(timeProvider: new TestClock(), cancellationToken: cancellation.Token);
         await AsyncTestHelpers.WaitUntilAsync(() => server.ReceivedRequests.Count == 1);
 
         // Act

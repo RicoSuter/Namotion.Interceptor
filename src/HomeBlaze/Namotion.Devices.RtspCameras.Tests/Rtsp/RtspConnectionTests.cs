@@ -447,7 +447,7 @@ public class RtspConnectionTests
     {
         // Arrange
         await using var server = new TestRtspServer();
-        await using var connection = await server.OpenAsync(timeProvider: new FakeTimeProvider());
+        await using var connection = await server.OpenAsync(timeProvider: new TestClock());
         await connection.ReadFramesAsync(1);
 
         // Act
@@ -462,7 +462,7 @@ public class RtspConnectionTests
     public async Task WhenCameraNeverAnswers_ThenOpeningEndsAfterTenSeconds()
     {
         // Arrange
-        var timeProvider = new FakeTimeProvider();
+        var timeProvider = new TestClock();
         await using var server = new TestRtspServer { Path = PrivatePath, AnswerInstead = _ => [] };
 
         // Act
@@ -483,7 +483,7 @@ public class RtspConnectionTests
     public async Task WhenCameraGoesSilent_ThenReadingEndsAfterTenSeconds(bool hasSentVideo)
     {
         // Arrange
-        var timeProvider = new FakeTimeProvider();
+        var timeProvider = new TestClock();
         await using var server = new TestRtspServer { Path = PrivatePath, PlayInstead = hasSentVideo ? [TestRtspServer.CreatePacket([0x65, 0x81, 2], 1)] : [] };
         await using var connection = await server.OpenAsync(timeProvider: timeProvider);
 
@@ -505,7 +505,7 @@ public class RtspConnectionTests
     public async Task WhenVideoPlays_ThenKeepAliveIsSentBeforeHalfOfTheSessionTimeout(int timeoutSeconds)
     {
         // Arrange
-        var timeProvider = new FakeTimeProvider();
+        var timeProvider = new TestClock();
         await using var server = new TestRtspServer { SessionTimeoutSeconds = timeoutSeconds };
         await using var connection = await server.OpenAsync(timeProvider: timeProvider);
 
@@ -521,7 +521,7 @@ public class RtspConnectionTests
     public async Task WhenCameraWantsNewLoginDuringPlay_ThenKeepAliveIsRepeatedWithIt()
     {
         // Arrange
-        var timeProvider = new FakeTimeProvider();
+        var timeProvider = new TestClock();
         await using var server = CreateServer(TestRtspServer.DigestChallenge);
         await using var connection = await server.OpenAsync(timeProvider: timeProvider);
         server.Challenges = ["Digest realm=\"Camera\", nonce=\"changed\""];
@@ -538,7 +538,7 @@ public class RtspConnectionTests
     public async Task WhenPasswordChangesDuringPlay_ThenVideoContinuesWithoutFurtherKeepAlive()
     {
         // Arrange
-        var timeProvider = new FakeTimeProvider();
+        var timeProvider = new TestClock();
         await using var server = CreateServer(TestRtspServer.DigestChallenge);
         await using var connection = await server.OpenAsync(timeProvider: timeProvider);
         server.Password = "changed";
@@ -559,7 +559,7 @@ public class RtspConnectionTests
     public async Task WhenKeepAliveWasRefused_ThenLoginIsNotSentAgainAtDisposal()
     {
         // Arrange
-        var timeProvider = new FakeTimeProvider();
+        var timeProvider = new TestClock();
         await using var server = CreateServer(TestRtspServer.DigestChallenge);
         await using var connection = await server.OpenAsync(timeProvider: timeProvider);
         server.Password = "changed";
@@ -578,7 +578,7 @@ public class RtspConnectionTests
     public async Task WhenKeepAliveIsAnsweredWithError_ThenVideoAndKeepAliveContinue()
     {
         // Arrange
-        var timeProvider = new FakeTimeProvider();
+        var timeProvider = new TestClock();
         var sequence = 3; // DESCRIBE, SETUP and PLAY come before
         await using var server = new TestRtspServer
         {
@@ -603,7 +603,7 @@ public class RtspConnectionTests
     public async Task WhenCameraDoesNotAnswerKeepAlive_ThenNextOneIsNotLater(int timeoutSeconds, int intervalSeconds)
     {
         // Arrange
-        var timeProvider = new FakeTimeProvider();
+        var timeProvider = new TestClock();
         await using var server = new TestRtspServer
         {
             SessionTimeoutSeconds = timeoutSeconds,
