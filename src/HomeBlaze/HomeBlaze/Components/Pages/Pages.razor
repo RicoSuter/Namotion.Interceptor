@@ -7,8 +7,10 @@
 @using HomeBlaze.Components.Abstractions.TimeZones
 @using HomeBlaze.Components.Editors
 @using HomeBlaze.Services.Components
+@using HomeBlaze.Services.Navigation
 @using HomeBlaze.Storage.Abstractions
 @using HomeBlaze.Storage.Blazor
+@using HomeBlaze.Storage.Files
 @using Microsoft.AspNetCore.Components.Sections
 @using Microsoft.JSInterop
 @using Namotion.Interceptor.Blazor
@@ -20,6 +22,7 @@
 
 @inject SubjectComponentRegistry ComponentRegistry
 @inject SubjectPathResolver PathResolver
+@inject NavigationManager NavigationManager
 @inject HotKeys HotKeys
 @inject IJSRuntime JsRuntime
 @inject PageEditModeChoice EditModeChoice
@@ -31,6 +34,7 @@
 
 @* The text of the page editor is lost when the page or the mode changes, so a change asks first. *@
 <NavigationLock OnBeforeInternalNavigation="OnBeforeInternalNavigationAsync" ConfirmExternalNavigation="_isPageEditorDirty" />
+<PathsChangeListener OnPathsChanged="OnPathsChanged" />
 
 @if (_subject == null)
 {
@@ -73,7 +77,7 @@ else
                                     <CascadingValue Value="@((ISubjectRevealTarget)this)" IsFixed="true">
                                         <SubjectComponent @key="_componentKey"
                                                           Subject="@_subject"
-                                                          Type="SubjectComponentType.Page"/>
+                                                          Type="@ViewComponentType"/>
                                     </CascadingValue>
                                 </CascadingValue>
                             </div>
@@ -129,7 +133,7 @@ else
                 <CascadingValue Value="@((ISubjectRevealTarget)this)" Name="@ISubjectRevealTarget.SourceEditorName" IsFixed="true">
                     <SubjectComponent @key="_componentKey"
                                       Subject="@_subject"
-                                      Type="SubjectComponentType.Page"/>
+                                      Type="@ViewComponentType"/>
                 </CascadingValue>
             </div>
         }
@@ -382,7 +386,8 @@ else
         _subject = null;
         _title = "";
 
-        var path = Path;
+        // Escaped, see UrlPaths.GetEscapedPathBelow.
+        var path = UrlPaths.GetEscapedPathBelow(NavigationManager.ToBaseRelativePath(NavigationManager.Uri), "pages");
         if (string.IsNullOrEmpty(path) || Root is null)
             return;
 
@@ -394,8 +399,37 @@ else
         }
     }
 
+    // A storage replaces a subject at the same path, such as a placeholder once its type is loaded, and a subject can
+    // appear after the page loaded, so the page follows what its path resolves to now.
+    private void OnPathsChanged()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        var previousSubject = _subject;
+        var previousTitle = _title;
+        LoadSubject();
+        if (!ReferenceEquals(previousSubject, _subject))
+        {
+            // A new key, so that the page components do not carry state over from the replaced subject.
+            _componentKey++;
+            SetEditMode(GetStartMode());
+            StateHasChanged();
+        }
+        else if (previousTitle != _title)
+        {
+            StateHasChanged();
+        }
+    }
+
     private static string GetTitle(IInterceptorSubject subject)
         => (subject as ITitleProvider)?.Title ?? subject.GetType().Name;
+
+    // A placeholder has no page component, because one would put it into the navigation.
+    private SubjectComponentType ViewComponentType =>
+        _subject is UnknownSubject ? SubjectComponentType.Widget : SubjectComponentType.Page;
 
     private bool CanEdit() =>
         _subject != null &&

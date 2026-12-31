@@ -1,11 +1,13 @@
 using Bunit;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Tests.Models;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using MudBlazor.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Tracking.Recorder;
@@ -34,6 +36,7 @@ public class SubjectComponentNamePropertiesTests : IAsyncLifetime
         _context.Services.AddMudServices();
         _context.Services.AddSingleton<IUserPermissions>(FixedPermissions.Unrestricted);
         _context.Services.AddSingleton(new SubjectComponentRegistry(typeProvider));
+        _context.Services.AddSingleton(Mock.Of<ISubjectEditService>());
         _context.Services.AddSingleton(new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null));
         var scope = ReadPropertyRecorder.Start();
 

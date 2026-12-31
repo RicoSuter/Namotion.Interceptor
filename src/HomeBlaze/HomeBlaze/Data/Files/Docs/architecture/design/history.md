@@ -34,15 +34,15 @@ The package responsibilities are:
 
 | Package | Responsibility |
 |---|---|
-| `HomeBlaze.History.Abstractions` | Store and recorder interfaces, query and result records, aggregations, column routing, bucket alignment, move-chain resolution |
-| `HomeBlaze.History` | Cross-store query planner and merger, recording glue, graph eligibility |
+| `HomeBlaze.History.Abstractions` | Store and recorder interfaces, query and result records, aggregations, column routing, bucket alignment, move-chain resolution, which properties have history and under which path, cross-store query planner and merger |
+| `HomeBlaze.History` | Recording glue: change queue to engine, move detection, JSON values |
 | `HomeBlaze.History.InMemory` | In-memory engine and subject |
 | `HomeBlaze.History.Sqlite` | SQLite engine and subject |
 | `HomeBlaze.History.Blazor` | Property history dialog |
 | `HomeBlaze.History.Mcp` | `get_property_history` MCP tool |
 | Store-specific `.Blazor` packages | Store configuration components |
 
-`HomeBlaze.History.Abstractions` has no project references at all. That is enforced by its own csproj and, indirectly, by its test project, which references nothing else either. Everything that needs the object graph, meaning `HasHistory` and the recording glue, lives one layer up in `HomeBlaze.History`.
+`HomeBlaze.History.Abstractions` holds everything a consumer of history needs, so a plugin queries history without referencing an implementation package: it finds the stores with `GetHistoryStores`, checks a property with `HasHistory`, gets its path with `GetHistoryPath` and reads across the stores with `QueryHistoryAsync` and `GetValueAtAsync`. It references only `HomeBlaze.Abstractions`, for the state metadata and the path resolver. The store and query contracts themselves work on paths and values and use no graph type.
 
 The MCP tool ships with the history packages rather than with `HomeBlaze.AI`, so installing history brings its tool along and the AI package does not reference the history stack. The host composes the two by registering the provider with `AddHomeBlazeMcpToolProvider`, which adds it to every HomeBlaze tool configuration.
 
@@ -89,14 +89,13 @@ public readonly record struct HistoryBucket
     public static implicit operator HistoryBucket(TimeSpan size);
 }
 
-public record HistoryQuery(
-    string PropertyPath,
-    DateTimeOffset From,
-    DateTimeOffset To,
-    HistoryBucket? Bucket = null,
-    string Aggregation = HistoryAggregations.Last,
-    int MaxPoints = 10_000,
-    HistoryPoint? CarrySeed = null);
+public record HistoryQuery(string PropertyPath, DateTimeOffset From, DateTimeOffset To)
+{
+    public HistoryBucket? Bucket { get; init; }
+    public string Aggregation { get; init; } = HistoryAggregations.Last;
+    public int MaxPoints { get; init; } = 10_000;
+    public HistoryPoint? CarrySeed { get; init; }
+}
 
 public record HistorySeries(
     string PropertyPath,
@@ -105,7 +104,7 @@ public record HistorySeries(
     ImmutableArray<HistoryCoverage> CoverageRanges);
 ```
 
-Queries require a non-empty path and aggregation, `From < To`, an optional bucket that is either a positive fixed size or a defined calendar unit, and a positive `MaxPoints`. Every entry point validates these invariants and honors cancellation.
+Queries require a non-empty path and aggregation, `From < To`, an optional bucket that is either a positive fixed size or a defined calendar unit, and a positive `MaxPoints`. The options are init properties, so compiled plugins still load when one is added. A compiled store ignores an option it does not know, so an option that changes the result needs a check like `SupportedAggregations`. A store that wraps another one copies the query with `with`, which keeps every option. Every entry point validates these invariants and honors cancellation.
 
 `IsRecording` says whether the coverage of a store can still grow, which is the default. It is false for a finished import and for a store that was started disabled, has failed or has stopped. Whoever needs a complete history up to a time waits only for the stores that record.
 

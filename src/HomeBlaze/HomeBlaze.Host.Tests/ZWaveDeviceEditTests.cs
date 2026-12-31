@@ -44,6 +44,7 @@ public sealed class ZWaveDeviceEditTests : WidgetAccessTestBase
         Services.AddSingleton(_rootManager);
         Services.AddSingleton(pathResolver);
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(ZWaveDeviceEditComponent).Assembly)));
+        Services.AddScoped<ISubjectEditService, SubjectEditService>();
 
         // A stick of another network, so that the device configuration cannot be changed.
         _hub = new ZWaveHub(NullLogger<ZWaveHub>.Instance, NullLoggerFactory.Instance)

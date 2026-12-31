@@ -1,6 +1,8 @@
 using Bunit;
 using HomeBlaze.Automation.Blazor.Tests.Testing;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
+using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
@@ -25,6 +27,7 @@ public sealed class AutomationPageAccessTests : WidgetAccessTestBase
         Services.AddSingleton(TimeProvider.System);
         Services.AddSingleton(new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null));
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider()));
+        Services.AddScoped<ISubjectEditService, SubjectEditService>();
 
         _rule = new AutomationRule { Name = "Retract blinds" };
         SetRunProperty(_rule, nameof(AutomationRule.RunCount), 1L);

@@ -77,7 +77,6 @@ public partial class WidgetReadGuardTests
         ["HomeBlaze.Services.SubjectPathResolver"] = "Resolves the paths of widgets only through members the viewer may read.",
         ["HomeBlaze.Services.SubjectPathResolverScopeExtensions"] = "Finds the names of the page for the path resolution, which checks the result.",
         ["HomeBlaze.Components.ValueReader"] = "Resolves a path and reads its value with the permissions of the viewer.",
-        ["HomeBlaze.Services.SubjectRegistryExtensions"] = "Reads the declaration of a property, such as its title and unit, not its value.",
         ["HomeBlaze.Services.RegisteredSubjectMethodExtensions"] = "Reads the declaration of an operation, and whether it is enabled, which the user interface shows for every operation that it shows.",
         ["HomeBlaze.Components.Controls.PropertyWriter"] = "Writes only what the viewer may write, and shows nothing.",
         ["HomeBlaze.Components.ConfigurationPersistenceExtensions"] = "Saves a change that was checked, and shows nothing.",

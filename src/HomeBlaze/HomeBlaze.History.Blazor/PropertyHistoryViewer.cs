@@ -1,7 +1,7 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
-using HomeBlaze.Components;
-using HomeBlaze.History;
+using HomeBlaze.Components.Abstractions;
+using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services;
 using MudBlazor;
 using Namotion.Interceptor;

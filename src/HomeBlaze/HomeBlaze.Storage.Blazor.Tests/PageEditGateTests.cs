@@ -1,7 +1,9 @@
 using Bunit;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Access;
 using HomeBlaze.Components.Abstractions.TimeZones;
+using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
@@ -264,5 +266,6 @@ public sealed class PageEditGateTests : WidgetAccessTestBase
         Services.AddSingleton(graph.Services.GetRequiredService<SubjectFactory>());
         Services.AddSingleton(graph.Services.GetRequiredService<TypeProvider>());
         Services.AddSingleton(new SubjectComponentRegistry(graph.Services.GetRequiredService<TypeProvider>()));
+        Services.AddScoped<ISubjectEditService, SubjectEditService>();
     }
 }

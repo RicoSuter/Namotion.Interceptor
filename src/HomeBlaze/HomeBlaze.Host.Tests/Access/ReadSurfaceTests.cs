@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Bunit;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Metadata;
 using HomeBlaze.History.Abstractions;

@@ -17,8 +17,10 @@ public sealed class SharedHostPackageReleaseTests : IDisposable
     private readonly string _feedDirectory = CreateDirectory();
     private readonly string _cacheDirectory = CreateDirectory();
 
-    [Fact]
-    public async Task WhenAPluginFailsReferenceVerification_ThenALaterPluginLoadsAnotherVersionOfItsSharedPackage()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenAPluginFailsReferenceVerification_ThenALaterPluginLoadsAnotherVersionOfItsSharedPackage(bool isLaterPluginOnTheSameLoader)
     {
         // Arrange
         WriteSharedPackages(FirstPackageName);
@@ -27,11 +29,12 @@ public sealed class SharedHostPackageReleaseTests : IDisposable
         TestPackageWriter.Write(_feedDirectory, "SharedReleaseCorruptPlugin", "1.0.0", corruptAssemblyPath, (FirstPackageName, "[1.0.0, 2.0.0)"));
         TestPackageWriter.Write(_feedDirectory, "SharedReleaseLaterPlugin", "1.0.0", null, (FirstPackageName, "[2.0.0, )"));
         using var loader = new NuGetPluginLoader(CreateOptions(_cacheDirectory, verifyReferences: true));
+        using var otherLoader = new NuGetPluginLoader(CreateOptions(_cacheDirectory, verifyReferences: true));
         var firstResult = await loader.LoadAsync("SharedReleaseCorruptPlugin");
         Assert.Equal("SharedReleaseCorruptPlugin", Assert.Single(firstResult.Failures).PackageName);
 
         // Act
-        var result = await loader.LoadAsync("SharedReleaseLaterPlugin");
+        var result = await (isLaterPluginOnTheSameLoader ? loader : otherLoader).LoadAsync("SharedReleaseLaterPlugin");
 
         // Assert
         result.AssertSuccess();

@@ -178,16 +178,16 @@ public class EmbeddedSubjectRedactionTests
     }
 
     [Fact]
-    public void WhenAPlainObjectHasKeysThatAreNoPropertiesOfIt_ThenTheyAreHidden()
+    public void WhenAPlainObjectHasKeysThatAreNoPropertiesOfItOrExcluded_ThenTheyAreHidden()
     {
         // Arrange
         var context = SubjectContextFactory.Create(new ServiceCollection());
-        var host = new PlainOptionsHost(context) { Options = new PlainOptions { Endpoint = "https://example.com" } };
+        var host = new PlainOptionsHost(context) { Options = new PlainOptions { Endpoint = "https://example.com", AccessKey = "access-secret" } };
         var source = $$"""
             :: {{typeof(PlainOptionsHost).FullName}}#host
             ```json
             {
-              "Options": { "Endpoint": "https://example.com", "ApiKey": "api-secret", "Nested": { "Token": "nested-secret" } },
+              "Options": { "Endpoint": "https://example.com", "AccessKey": "access-secret", "ApiKey": "api-secret", "Nested": { "Token": "nested-secret" } },
               "Missing": { "Value": "missing-secret" }
             }
             ```
@@ -199,6 +199,7 @@ public class EmbeddedSubjectRedactionTests
             MarkdownPageParser.Parse(source), new Dictionary<int, IInterceptorSubject> { [0] = host }, NoLayoutBlocks, out _);
 
         // Assert
+        Assert.DoesNotContain("access-secret", result);
         Assert.DoesNotContain("api-secret", result);
         Assert.DoesNotContain("nested-secret", result);
         Assert.DoesNotContain("missing-secret", result);
@@ -313,4 +314,7 @@ public partial class PlainOptionsHost : IConfigurable
 public sealed class PlainOptions
 {
     public string? Endpoint { get; set; }
+
+    [ExcludeFromExpressions]
+    public string? AccessKey { get; set; }
 }

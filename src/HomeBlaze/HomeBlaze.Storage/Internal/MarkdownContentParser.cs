@@ -1,7 +1,9 @@
 using System.Buffers;
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Text;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Storage.Abstractions;
@@ -281,7 +283,7 @@ public sealed partial class MarkdownContentParser
     /// <see cref="MarkdownSegmentBuilder.FindExpressions"/> finds with its resolved value as the page shows it: also
     /// one in the front matter or in an invalid block, which the page itself does not evaluate; an expression in the
     /// arguments of a block is left as written, because the widget evaluates it. An expression with an error, and one inside markdown code, is kept as written, and everything
-    /// else stays as written. Only a property that a render may show is shown (<see cref="SubjectRegistryExtensions.IsRenderable"/>),
+    /// else stays as written. Only a property that a render may show is shown (<see cref="PropertyMetadataExtensions.IsReadable"/>),
     /// and only one that <paramref name="permissions"/> allow to read, with its source path.
     /// Uses the same resolution semantics as <see cref="RenderExpression"/> (in the scope of the markdown file).
     /// </summary>
@@ -335,7 +337,7 @@ public sealed partial class MarkdownContentParser
         if (!includeSourcePaths ||
             expression.SinglePath is not { } path ||
             _pathResolver.ResolveReadableProperty(path, parent, permissions) is not { } property ||
-            !property.IsDisplayable() || // The reader of the path is not a page.
+            !property.IsExpressionReadable() || // The reader of the path is not a page.
             GetAbsolutePath(property) is not { } sourcePath)
         {
             return valueText;
@@ -386,7 +388,12 @@ public sealed partial class MarkdownContentParser
         try
         {
             var children = await BuildChildrenAsync(segments, existingChildren, state, cancellationToken);
-            return new MarkdownParseResult(children, page, state.BlockSubjects, state.NamedSubjects) { TextBlocks = state.TextBlocks };
+            LogUnresolvedTypes(parent, state.UnresolvedTypeNames);
+            return new MarkdownParseResult(children, page, state.BlockSubjects, state.NamedSubjects)
+            {
+                TextBlocks = state.TextBlocks,
+                UnresolvedTypeNames = state.UnresolvedTypeNames ?? (IReadOnlySet<string>)FrozenSet<string>.Empty
+            };
         }
         catch
         {
@@ -509,8 +516,9 @@ public sealed partial class MarkdownContentParser
         var type = FindType(head.Name);
         if (type is null)
         {
+            state.AddUnresolvedTypeName(head.Name);
             return (null, null, new BlockError(
-                block.Line, $"Unknown type '{head.Name}'. Use the full type name including the namespace."));
+                block.Line, $"Unknown type '{head.Name}'. Use the full type name including the namespace, and check that its plugin has loaded."));
         }
 
         if (!typeof(IConfigurable).IsAssignableFrom(type))
@@ -581,13 +589,36 @@ public sealed partial class MarkdownContentParser
     }
 
     /// <summary>Gets the type that a widget block names with its full name, or null when there is none.</summary>
-    internal Type? FindType(string fullName) => _typeProvider.Types.FirstOrDefault(candidate => candidate.FullName == fullName);
+    internal Type? FindType(string fullName) => _typeProvider.TryGetType(fullName, out var type) ? type : null;
+
+    // A type that a plugin adds later is expected to be missing while plugins load, so it only warns once startup has
+    // completed; the storage warns then about the pages that still miss types. Logged once per type and page.
+    private void LogUnresolvedTypes(MarkdownFile parent, HashSet<string>? unresolvedTypeNames)
+    {
+        if (_logger is null || unresolvedTypeNames is null)
+        {
+            return;
+        }
+
+        // The page is not attached yet while its storage loads it, the storage is.
+        var isStartupCompleted = parent.Storage is not IInterceptorSubject storage || storage.Context.IsStartupCompleted();
+        foreach (var typeName in unresolvedTypeNames)
+        {
+            if (!parent.UnresolvedSubjectTypeNames.Contains(typeName))
+            {
+                _logger.Log(
+                    isStartupCompleted ? LogLevel.Warning : LogLevel.Information,
+                    "The blocks that need the type {Type} on the page {Path} are shown as errors because the type is not loaded. They appear once the type is loaded.",
+                    typeName, parent.FullPath);
+            }
+        }
+    }
 
     /// <summary>
     /// Gets whether the path resolves to a subject from <paramref name="from"/> the way a page resolves it for a viewer
     /// with <paramref name="permissions"/>, and they may read the subject; a hidden subject counts as missing. A
     /// relative path is checked through the members of the path it spells, also for a subject that another, readable
-    /// path leads to, see <see cref="SubjectPathResolverScopeExtensions.ResolveScopedSubject"/>.
+    /// path leads to, see <see cref="HomeBlaze.Services.SubjectPathResolverScopeExtensions.ResolveScopedSubject"/>.
     /// </summary>
     internal bool ResolvesToSubject(string path, IInterceptorSubject from, IUserPermissions permissions)
     {
@@ -817,6 +848,11 @@ public sealed partial class MarkdownContentParser
         public void AddCreated(IInterceptorSubject subject) => _created.Add(subject);
 
         public void AddErrorBox() => ErrorBoxCount++;
+
+        /// <summary>The full names of the types of blocks that are not loaded, or null when there is none.</summary>
+        public HashSet<string>? UnresolvedTypeNames { get; private set; }
+
+        public void AddUnresolvedTypeName(string typeName) => (UnresolvedTypeNames ??= new HashSet<string>(StringComparer.Ordinal)).Add(typeName);
 
         /// <summary>The subjects that this parse applied configuration to.</summary>
         public IReadOnlyList<IInterceptorSubject> AppliedSubjects => _appliedSubjects ?? [];

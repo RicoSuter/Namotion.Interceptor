@@ -2,9 +2,11 @@ using Bunit;
 using HomeBlaze.Abstractions.Devices.Locks;
 using HomeBlaze.Abstractions.Sensors;
 using HomeBlaze.Authorization;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Controls;
+using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -68,6 +70,7 @@ public sealed class WidgetTestGraph : IAsyncDisposable
         bunit.Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
         bunit.Services.AddSingleton(TimeProvider.System);
         bunit.Services.AddScoped<PropertyWriter>();
+        bunit.Services.AddScoped<ISubjectEditService, SubjectEditService>();
     }
 
     public IInterceptorSubjectContext Context { get; }
