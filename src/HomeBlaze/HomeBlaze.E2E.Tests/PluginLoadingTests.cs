@@ -1,4 +1,6 @@
 using HomeBlaze.E2E.Tests.Infrastructure;
+using HomeBlaze.Plugins.StaticAssets;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 
 namespace HomeBlaze.E2E.Tests;
@@ -117,6 +119,43 @@ public class PluginLoadingTests
         await Assertions.Expect(page.Locator(
                 "head link[rel=stylesheet][href^='_content/MyCompany.SamplePlugin1.HomeBlaze/'][href$='.bundle.scp.css']"))
             .ToHaveCountAsync(1, new() { Timeout = ElementVisibilityTimeout });
+    }
+
+    [Fact]
+    public async Task WhenAPluginIsRegisteredAfterThePageLoaded_ThenItsStyleSheetIsLinkedWithoutAReload()
+    {
+        // Arrange
+        var packageName = $"E2E.LateStyles{Guid.NewGuid():N}";
+        var packageDirectory = Directory.CreateTempSubdirectory("homeblaze-e2e-late-styles-");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(packageDirectory.FullName, "staticwebassets"));
+            File.WriteAllText(Path.Combine(packageDirectory.FullName, "staticwebassets", $"{packageName}.bundle.scp.css"), "");
+            var staticAssets = _fixture.ServerServices.GetRequiredService<PluginStaticAssets>();
+            var page = await _fixture.CreatePageAsync();
+            await page.GotoAsync(_fixture.ServerAddress);
+            await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
+            await page.WaitUntilInteractiveAsync();
+            var link = page.Locator($"head link[rel=stylesheet][href='_content/{packageName}/{packageName}.bundle.scp.css']");
+
+            // Act
+            var handle = staticAssets.Add(packageName, packageDirectory.FullName);
+            try
+            {
+                await Assertions.Expect(link).ToHaveCountAsync(1, new() { Timeout = ElementVisibilityTimeout });
+            }
+            finally
+            {
+                handle.Dispose();
+            }
+
+            // Assert
+            await Assertions.Expect(link).ToHaveCountAsync(0, new() { Timeout = ElementVisibilityTimeout });
+        }
+        finally
+        {
+            packageDirectory.Delete(recursive: true);
+        }
     }
 
     private async Task OpenPluginWidgetPageAsync(IPage page)
