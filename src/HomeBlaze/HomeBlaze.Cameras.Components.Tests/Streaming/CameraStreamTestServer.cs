@@ -15,16 +15,19 @@ using Namotion.Interceptor.Tracking.Parent;
 
 namespace HomeBlaze.Cameras.Components.Tests.Streaming;
 
-/// <summary>A web server on the loopback interface with the endpoint, for the video of one subject at the path "Video".</summary>
+/// <summary>A web server on the loopback interface with the endpoint, for the video of one subject at the path "Video" and in the rooms.</summary>
 internal sealed class CameraStreamTestServer : IAsyncDisposable
 {
+    /// <summary>The key of the same subject in the rooms, with what looks like an escaped character.</summary>
+    public const string SpecialKey = "50%25 #1?ä";
+
     private readonly RecordingLogger _logger = new();
     private readonly WebApplication _application;
 
     private CameraStreamTestServer(IInterceptorSubject video, CameraStreamHandler handler, HttpProtocols protocols)
     {
         var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithParents().WithLifecycle();
-        var home = new TestHome(context) { Video = video, Garage = new TestHome() };
+        var home = new TestHome(context) { Video = video, Garage = new TestHome(), Rooms = new() { [SpecialKey] = video } };
 
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, listen => listen.Protocols = protocols));

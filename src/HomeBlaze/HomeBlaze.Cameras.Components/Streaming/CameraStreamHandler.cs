@@ -4,6 +4,7 @@ using System.Text;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Cameras.Abstractions.Video;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Navigation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -69,8 +70,7 @@ internal sealed class CameraStreamHandler
     // Only for a request of the same origin, because it reads properties of the subjects on the path.
     private static IInterceptorSubject? ResolveSubject(HttpContext context)
     {
-        // Without leading slashes, so that the path does not resolve as an absolute path of its own.
-        var path = (context.Request.RouteValues["path"] as string)?.TrimStart('/') ?? string.Empty;
+        var path = UrlPaths.EscapeRouteValue(context.Request.RouteValues["path"] as string);
         return context.RequestServices.GetRequiredService<SubjectPathResolver>().ResolveSubject(path, PathStyle.Route);
     }
 

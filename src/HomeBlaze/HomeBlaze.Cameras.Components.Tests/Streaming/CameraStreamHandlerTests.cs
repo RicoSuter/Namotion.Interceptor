@@ -108,6 +108,20 @@ public class CameraStreamHandlerTests
         Assert.Equal(expected, client.Socket.HttpStatusCode);
     }
 
+    [Fact]
+    public async Task WhenPathHasEscapedCharacters_ThenTheyAreDecodedOnce()
+    {
+        // Arrange
+        await using var server = await CameraStreamTestServer.StartAsync(new TestVideoProvider());
+        using var client = new CameraStreamTestClient(server, $"Rooms/{Uri.EscapeDataString(CameraStreamTestServer.SpecialKey)}");
+
+        // Act
+        await client.ConnectAsync();
+
+        // Assert
+        Assert.Equal(WebSocketState.Open, client.Socket.State);
+    }
+
     [Theory]
     [InlineData("http://home.example", "home.example")]
     [InlineData("https://home.example", "HOME.example")]
