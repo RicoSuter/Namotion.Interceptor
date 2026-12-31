@@ -1,11 +1,8 @@
-using System.ComponentModel;
-using HomeBlaze.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services;
 using Namotion.Interceptor.Expressions;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Pages;
-using Namotion.Interceptor.Attributes;
 
 namespace HomeBlaze.Storage.Internal;
 
@@ -13,9 +10,7 @@ namespace HomeBlaze.Storage.Internal;
 /// Shows the value of an expression in the text of a page. A path with a / prefix resolves from the root. Every other path
 /// resolves from the page, and its first segment can be the name of a block on that page.
 /// </summary>
-[InterceptorSubject]
-[Browsable(false)]
-public partial class RenderExpression : ITitleProvider
+public sealed class RenderExpression
 {
     private readonly SubjectPathResolver _pathResolver;
     private readonly ParsedExpression? _expression;
@@ -27,8 +22,6 @@ public partial class RenderExpression : ITitleProvider
     public string? Error { get; }
 
     public MarkdownFile Parent { get; }
-
-    public string? Title => null;
 
     public RenderExpression(string text, MarkdownFile parent, SubjectPathResolver pathResolver)
     {
@@ -44,14 +37,15 @@ public partial class RenderExpression : ITitleProvider
     /// what it reads is recorded and a change of it renders again.
     /// </summary>
     /// <param name="timeZone">The time zone of the viewer for dates, or null for the time zone of the server.</param>
-    public string GetText(ITimeZoneDisplay? timeZone)
+    /// <param name="values">The values that the render has read so far, or null to read every value again.</param>
+    public string GetText(ITimeZoneDisplay? timeZone, MarkdownPathValues? values = null)
     {
         if (_expression is null)
         {
             return string.Empty;
         }
 
-        var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone);
+        var context = new MarkdownExpressionContext(_pathResolver, Parent, timeZone, values);
         return context.ToText(_expression.Evaluate(ref context));
     }
 }

@@ -21,9 +21,11 @@ public class RawAndStructuralParityTests
         await store.FlushAsync();
 
         // Act
-        var series = store.Query(new HistoryQuery(
-            "/a/Value", Base.AddSeconds(-1), Base.AddSeconds(10), Bucket: null,
-            Aggregation: HistoryAggregations.Last, MaxPoints: 3));
+        var series = store.Query(new HistoryQuery("/a/Value", Base.AddSeconds(-1), Base.AddSeconds(10))
+        {
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 3
+        });
 
         // Assert
         Assert.True(series.IsTruncated);
@@ -41,9 +43,12 @@ public class RawAndStructuralParityTests
         await store.FlushAsync();
 
         // Act
-        var series = store.Query(new HistoryQuery(
-            "/a/Value", Base, Base.AddSeconds(20), TimeSpan.FromSeconds(10),
-            HistoryAggregations.First, MaxPoints: 1000));
+        var series = store.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(20))
+        {
+            Bucket = TimeSpan.FromSeconds(10),
+            Aggregation = HistoryAggregations.First,
+            MaxPoints = 1000
+        });
 
         // Assert
         Assert.Equal(new[] { Base, Base.AddSeconds(10) },
@@ -64,8 +69,11 @@ public class RawAndStructuralParityTests
         await store.FlushAsync();
 
         // Act - querying the new path must surface the pre-move sample via chain resolution.
-        var series = store.Query(new HistoryQuery(
-            "/b/Value", Base, Base.AddSeconds(10), Bucket: null, Aggregation: HistoryAggregations.Last, MaxPoints: 1000));
+        var series = store.Query(new HistoryQuery("/b/Value", Base, Base.AddSeconds(10))
+        {
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 1000
+        });
 
         // Assert
         ParityAssert.NumbersEqual(new double?[] { 10d, 20d }, series);
@@ -87,8 +95,11 @@ public class RawAndStructuralParityTests
         await store.FlushAsync();
 
         // Act
-        var series = store.Query(new HistoryQuery(
-            "/a/Value", Base, Base.AddSeconds(15), Bucket: null, Aggregation: HistoryAggregations.Last, MaxPoints: 1000));
+        var series = store.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(15))
+        {
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 1000
+        });
 
         // Assert
         ParityAssert.NumbersEqual(new double?[] { 10d, 20d, 30d }, series);
@@ -109,8 +120,11 @@ public class RawAndStructuralParityTests
         await store.FlushAsync();
 
         // Act
-        var series = store.Query(new HistoryQuery(
-            "/a/Note", Base, Base.AddSeconds(10), Bucket: null, Aggregation: HistoryAggregations.Last, MaxPoints: 1000));
+        var series = store.Query(new HistoryQuery("/a/Note", Base, Base.AddSeconds(10))
+        {
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 1000
+        });
 
         // Assert - the timeline keeps the point; its JSON is the oversize placeholder, not the raw string.
         var point = Assert.Single(series.Points);
@@ -130,8 +144,12 @@ public class RawAndStructuralParityTests
 
         // Act & Assert
         Assert.Throws<HistoryAggregationNotSupportedException>(() =>
-            store.Query(new HistoryQuery("/a/Note", Base, Base.AddSeconds(10), TimeSpan.FromSeconds(10),
-                HistoryAggregations.SampleAverage, MaxPoints: 1000)));
+            store.Query(new HistoryQuery("/a/Note", Base, Base.AddSeconds(10))
+            {
+                Bucket = TimeSpan.FromSeconds(10),
+                Aggregation = HistoryAggregations.SampleAverage,
+                MaxPoints = 1000
+            }));
     }
 
     [Theory]
@@ -145,8 +163,12 @@ public class RawAndStructuralParityTests
         await store.FlushAsync();
 
         // Act
-        var point = store.Query(new HistoryQuery("/a/Counter", Base, Base.AddSeconds(10), TimeSpan.FromSeconds(10),
-            HistoryAggregations.Maximum, MaxPoints: 1000)).Points.Single();
+        var point = store.Query(new HistoryQuery("/a/Counter", Base, Base.AddSeconds(10))
+        {
+            Bucket = TimeSpan.FromSeconds(10),
+            Aggregation = HistoryAggregations.Maximum,
+            MaxPoints = 1000
+        }).Points.Single();
 
         // Assert - the overflow value round-trips exactly within rounding at this magnitude (precision 0).
         Assert.Equal((double)overflow, point.Number!.Value, 0);

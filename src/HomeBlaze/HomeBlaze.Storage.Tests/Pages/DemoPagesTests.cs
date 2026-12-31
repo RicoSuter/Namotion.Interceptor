@@ -2,7 +2,7 @@ using System.Reflection;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Components;
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components;
 using HomeBlaze.Samples;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
@@ -85,7 +85,7 @@ public class DemoPagesTests
         Assert.Single(FindInTab<ExpansionPanels>(widgets.Tabs[4]));
         var dashboard = Assert.Single(FindInTab<TabLayout>(widgets.Tabs[5]));
         Assert.Equal(["Devices", "Grid and Canvas", "On This Page"], dashboard.Tabs.Select(tab => tab.Title));
-        Assert.Equal(5, PageErrorBoxes.Flatten(page.Children.Values).OfType<TabLayout>().Count());
+        Assert.Equal(5, PageErrorBoxes.Flatten(page.Children.Items).OfType<TabLayout>().Count());
 
         // Tabs three levels deep: the tab of the devices holds a tab layout, and its tab of the fans holds another one.
         var devices = Assert.Single(FindInTab<TabLayout>(dashboard.Tabs[0]));
@@ -117,7 +117,7 @@ public class DemoPagesTests
         var page = await AddDemoPageAsync(fixture, "Dashboard.md");
 
         // Assert
-        var subjects = PageErrorBoxes.Flatten(page.Children.Values).ToList();
+        var subjects = PageErrorBoxes.Flatten(page.Children.Items).ToList();
         var map = Assert.IsType<ValueMap>(((IPathScope)page).TryGetNamedSubject("motorstate"));
         Assert.Equal(Enum.GetNames<MotorStatus>(), map.Cases.Select(valueCase => valueCase.Value));
 
@@ -159,7 +159,7 @@ public class DemoPagesTests
         var page = await AddDemoPageAsync(fixture, "Dashboard.md");
 
         // Assert
-        var subjects = PageErrorBoxes.Flatten(page.Children.Values).ToList();
+        var subjects = PageErrorBoxes.Flatten(page.Children.Items).ToList();
         var shownTypes = subjects.Select(subject => subject.GetType()).ToHashSet();
         Assert.Contains(widgetTypes, type => type.Name == nameof(Responsive));
         Assert.Empty(widgetTypes.Where(type => !shownTypes.Contains(type)).Select(type => type.Name));
@@ -183,7 +183,7 @@ public class DemoPagesTests
         var page = await AddDemoPageAsync(fixture, "Dashboard.md");
 
         // Assert: development runs against the checked-in files, which a control that saves would change.
-        var subjects = PageErrorBoxes.Flatten(page.Children.Values).ToList();
+        var subjects = PageErrorBoxes.Flatten(page.Children.Items).ToList();
         var writtenPaths = subjects.OfType<Switch>().Select(control => control.Path)
             .Concat(subjects.OfType<Slider>().Select(control => control.Path))
             .Concat(subjects.OfType<Select>().Select(control => control.Path))
@@ -219,7 +219,7 @@ public class DemoPagesTests
         var itemLine = FindBlockLine("Errors.md", "Short Card") - 1;
         string[] expectedMessages =
         [
-            "Unknown type 'HomeBlaze.Components.Crad'. Use the full type name including the namespace.",
+            "Unknown type 'HomeBlaze.Components.Crad'. Use the full type name including the namespace, and check that its plugin has loaded.",
             "The type 'HomeBlaze.Storage.Files.MarkdownFile' cannot be used as a block because it does not implement IConfigurable.",
             "'Card' is not a type name. A slot block is only allowed directly inside a widget block.",
             "Card has no configuration property 'Titel'. Available: AspectRatio, Color, Elevation, Height, Href, Icon, IconColor, Image, Outlined, Subtitle, TextColor, Title.",
@@ -283,7 +283,7 @@ public class DemoPagesTests
         // One colon too few: the motor is beside the card and not in it.
         var outerCard = Assert.IsType<MarkdownFragment>(cards["Outer Card"].Content);
         Assert.Equal("\n<p>The body of the card.</p>\n", MarkdownPageFixture.Html(outerCard.Children));
-        Assert.All(outerCard.Children.Values, child => Assert.IsType<HtmlSegment>(child));
+        Assert.All(outerCard.Children.Items, child => Assert.IsType<HtmlSegment>(child));
         Assert.Equal("Short Motor", Assert.IsType<Motor>(page.Children["shortmotor"]).Name);
 
         // A forgotten closing line: the text for the page is in the card, up to the head line of the next card.

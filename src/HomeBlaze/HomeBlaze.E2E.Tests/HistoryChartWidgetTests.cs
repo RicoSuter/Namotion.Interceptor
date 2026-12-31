@@ -3,9 +3,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.E2E.Tests.Models;
-using HomeBlaze.History;
 using HomeBlaze.History.Abstractions;
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components;
+using HomeBlaze.History.Components.Shared;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Files;
@@ -23,7 +23,7 @@ namespace HomeBlaze.E2E.Tests;
 /// </summary>
 /// <remarks>
 /// The query, the bands, the units and the refresh window are covered by the unit tests of
-/// HomeBlaze.History.Blazor. What only a browser shows is that the block finds its widget, that the
+/// HomeBlaze.History.Components. What only a browser shows is that the block finds its widget, that the
 /// widget reaches the history store of the host after its first interactive render, and how it lays out
 /// what it got.
 /// </remarks>
@@ -97,7 +97,7 @@ public class HistoryChartWidgetTests
 
                 if (lookup is null || lookup.IsCompleted)
                 {
-                    lookup = registry.GetValueAtAsync(path, DateTimeOffset.UtcNow, CancellationToken.None);
+                    lookup = registry.GetHistoryStores().GetValueAtAsync(path, DateTimeOffset.UtcNow, CancellationToken.None);
                 }
 
                 return false;
@@ -781,8 +781,8 @@ public class HistoryChartWidgetTests
                 if (query is null || query.IsCompleted)
                 {
                     var now = DateTimeOffset.UtcNow;
-                    query = registry.KnownSubjects.Keys.OfType<IHistoryStore>().ToArray().QueryHistoryAsync(
-                        new HistoryQuery(path, now.AddMinutes(-2), now, bucket, HistoryAggregations.Integral),
+                    query = registry.GetHistoryStores().ToArray().QueryHistoryAsync(
+                        new HistoryQuery(path, now.AddMinutes(-2), now) { Bucket = bucket, Aggregation = HistoryAggregations.Integral },
                         CancellationToken.None);
                 }
 
@@ -917,6 +917,61 @@ public class HistoryChartWidgetTests
         // Assert
         Assert.InRange(edges[2], edges[0] - 1, edges[0] + 1);
         Assert.Equal(edges[4], edges[3]);
+    }
+
+    [Fact]
+    public async Task WhenABarChartHasMoreLabelsThanFit_ThenItsShownLabelsKeepTheirGapAndEndInsideTheBox()
+    {
+        // Arrange
+        var page = await OpenBarsPageAsync();
+        var widget = GetChart(page, "Hourly energy");
+        await Assertions.Expect(widget.GetByTestId("history-chart-view")).ToHaveAttributeAsync("data-plot-ready", "", new() { Timeout = Timeout });
+
+        // Act - the labels are measured at several widths, because only some of them leave the newest label too close to the
+        // one before it. Returns the width, the number of shown labels, the least gap between two of them, the gap before
+        // the newest one, and how far that one ends before the edge of the box.
+        var measurements = await widget.EvaluateAsync<double[][]>(
+            """
+            async (widget, timeout) => {
+                const lines = widget.querySelector('[data-testid=history-chart-lines]');
+                const start = performance.now();
+                const results = [];
+                for (let width = 320; width <= 960; width += 80) {
+                    widget.style.width = `${width}px`;
+                    let chart;
+                    do {
+                        if (performance.now() - start > timeout) {
+                            throw new Error(`The chart was not drawn at a width of ${width} pixels.`);
+                        }
+
+                        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                        chart = lines.querySelector('svg');
+                    } while (Math.abs(chart.viewBox.baseVal.width - parseFloat(getComputedStyle(chart).width)) > 1);
+
+                    const labels = [...chart.querySelectorAll('.mud-charts-xaxis text')];
+                    const shown = labels
+                        .filter(label => getComputedStyle(label).visibility === 'visible')
+                        .map(label => label.getBoundingClientRect());
+                    const gaps = shown.slice(1).map((label, index) => label.left - shown[index].right);
+                    const newest = labels[labels.length - 1].getBoundingClientRect();
+                    results.push([width, shown.length, Math.min(...gaps.slice(0, -1), width), gaps.at(-1) ?? 0, lines.getBoundingClientRect().right - newest.right]);
+                }
+
+                return results;
+            }
+            """,
+            Timeout);
+
+        // Assert - the script of the chart keeps 8 pixels between two labels and 4 before the newest one, which it moves back
+        // inside the box, less the rounding of their measured widths.
+        Assert.All(measurements, measurement =>
+        {
+            var text = $"{measurement[0]} px wide: {measurement[1]} labels, least gap {measurement[2]:F1}, last gap {measurement[3]:F1}, end {measurement[4]:F1}";
+            Assert.True(measurement[1] >= 2, text);
+            Assert.True(measurement[2] >= 7, text);
+            Assert.True(measurement[3] >= 3, text);
+            Assert.True(measurement[4] >= -1, text);
+        });
     }
 
     [Fact]

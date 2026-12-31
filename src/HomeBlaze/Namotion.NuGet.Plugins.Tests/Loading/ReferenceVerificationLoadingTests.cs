@@ -148,7 +148,7 @@ public class ReferenceVerificationLoadingTests : IClassFixture<ReferenceVerifica
 
         var hostDependency = Assert.Single(plugin.Dependencies, dependency => dependency.PackageName == HostPackageName);
         Assert.Equal(NuGetDependencyClassification.Host, hostDependency.Classification);
-        Assert.Null(hostDependency.PackageDirectory);
+        Assert.True(HoldsNuspec(hostDependency.PackageDirectory, HostPackageName));
 
         static bool HoldsNuspec(string? directory, string packageName) =>
             directory is not null && Directory.EnumerateFiles(directory, "*.nuspec").Any(file =>

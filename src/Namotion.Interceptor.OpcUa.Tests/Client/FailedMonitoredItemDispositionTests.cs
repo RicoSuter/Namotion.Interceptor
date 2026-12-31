@@ -17,6 +17,7 @@ public class FailedMonitoredItemDispositionTests
     [InlineData(StatusCodes.BadOutOfService, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
     [InlineData(StatusCodes.BadTooManyMonitoredItems, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
     [InlineData(StatusCodes.BadTimeout, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
+    [InlineData(StatusCodes.BadNodeIdUnknown, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
     // Subscription-unsupported nodes: poll when enabled, drop when not (retrying cannot help).
     [InlineData(StatusCodes.BadNotSupported, true, nameof(FailedMonitoredItemDisposition.FallbackToPolling))]
     [InlineData(StatusCodes.BadMonitoredItemFilterUnsupported, true, nameof(FailedMonitoredItemDisposition.FallbackToPolling))]
@@ -28,7 +29,6 @@ public class FailedMonitoredItemDispositionTests
     [InlineData(StatusCodes.BadNotReadable, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
     [InlineData(StatusCodes.BadNotImplemented, true, nameof(FailedMonitoredItemDisposition.KeepForRetry))]
     // Permanent design-time errors: dropping is correct, retrying never succeeds.
-    [InlineData(StatusCodes.BadNodeIdUnknown, true, nameof(FailedMonitoredItemDisposition.Drop))]
     [InlineData(StatusCodes.BadAttributeIdInvalid, true, nameof(FailedMonitoredItemDisposition.Drop))]
     [InlineData(StatusCodes.BadIndexRangeInvalid, true, nameof(FailedMonitoredItemDisposition.Drop))]
     // Bound to the SecureChannel's MessageSecurityMode: only a new channel can change it, and

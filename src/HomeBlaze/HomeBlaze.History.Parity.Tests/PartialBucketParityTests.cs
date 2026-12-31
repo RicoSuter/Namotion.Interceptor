@@ -14,8 +14,13 @@ public class PartialBucketParityTests
 
     private static HistoryQuery Query(
         string aggregation, int toSecond = 20, HistoryPoint? carrySeed = null, int maxPoints = 1000) =>
-        new("/a/Value", Base, Base.AddSeconds(toSecond), TimeSpan.FromSeconds(10), aggregation, MaxPoints: maxPoints,
-            CarrySeed: carrySeed);
+        new("/a/Value", Base, Base.AddSeconds(toSecond))
+        {
+            Bucket = TimeSpan.FromSeconds(10),
+            Aggregation = aggregation,
+            MaxPoints = maxPoints,
+            CarrySeed = carrySeed
+        };
 
     private static async Task<IParityStore> CreateAsync(ParityStoreFactory factory, params (int Second, double? Value)[] samples)
     {

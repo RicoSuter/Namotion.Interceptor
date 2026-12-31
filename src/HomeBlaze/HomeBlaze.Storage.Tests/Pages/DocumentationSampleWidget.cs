@@ -1,4 +1,4 @@
-// The widget that the documentation builds in "A Complete Widget" (Docs/development/building-subjects.md).
+// The widget that the documentation builds in "A Complete Widget" (Docs/development/building-subjects/content-slots.md).
 // It is compiled here so that the documentation shows code that builds, and so that the page samples
 // which use it are loaded by DocumentationSamplesTests. That test compares everything from the first
 // using directive on with the documentation, so change both together.
