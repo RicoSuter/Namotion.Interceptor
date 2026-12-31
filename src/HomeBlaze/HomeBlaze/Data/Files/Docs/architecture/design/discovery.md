@@ -30,7 +30,7 @@ The device libraries implement the subject discoveries; what each one finds and 
 
 The API and the rules for implementers are in [Writing a Subject Discovery](../../development/subject-discovery.md). The design decisions behind it:
 
-- A subject discovery only reads the network and creates no subject. `SubjectFactory.CreateSubject` attaches a subject to the root context, where a hosted subject starts at once, so a subject is created only once the user picks a result.
+- A subject discovery only reads the network and creates no subject. `SubjectFactory.CreateSubject` attaches a subject with a context constructor to the root context, where a hosted subject starts at once, so a subject is created only once the user picks a result.
 - The scan, not the subject discovery, decides whether a device is already added: it asks each result's `Matches` about the existing subjects of the type, and reports the first match as `DiscoveredSubject.ExistingSubject`. The framework prescribes no identity property, so each type keeps its own rule.
 - Matching uses what a subject already has, its configuration and what the running subject read from the device. No identity is persisted for discovery, so none can go stale when the user edits a host address or a device is replaced, and a scan sends no requests to running subjects. The cost is that a device that moved shows as new while its subject does not hold its identity; the device pages say when.
 - A row is something the user creates. What comes with it, such as the speakers of a household or the repeaters of a mesh, is listed in `IncludedItems`, shown under the row and never created or picked on its own.

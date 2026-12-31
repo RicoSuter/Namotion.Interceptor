@@ -754,6 +754,27 @@ public class SubjectSetupDialogTests
     }
 
     [Fact]
+    public async Task WhenATypeWithInjectedServicesAndNoEditComponentIsPicked_ThenItsPropertiesAreShownAndItIsNotAttached()
+    {
+        // Arrange
+        var registry = _fixture.ServerServices.GetRequiredService<IInterceptorSubjectContext>().GetService<ISubjectRegistry>();
+        var existingStorages = registry.KnownSubjects.Keys.OfType<FluentStorageContainer>().ToHashSet();
+        var page = await _fixture.CreatePageAsync();
+        await OpenDialogAsync(page);
+
+        // Act
+        await PickTypeAsync(page, "fluentstoragecontainer");
+
+        // Assert
+        await Assertions.Expect(Dialog(page).GetByLabel("ConnectionString")).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+        await Assertions.Expect(Dialog(page).GetByLabel("ReconcileIntervalSeconds")).ToHaveValueAsync("300");
+        await Assertions.Expect(CreateButton(page)).ToBeEnabledAsync(new() { Timeout = ElementVisibilityTimeout });
+
+        // A storage that is attached starts and connects, here with the settings of its constructor.
+        Assert.DoesNotContain(registry.KnownSubjects.Keys.OfType<FluentStorageContainer>(), storage => !existingStorages.Contains(storage));
+    }
+
+    [Fact]
     public async Task WhenAnotherTypeIsPickedAfterGoingBack_ThenAnEditedNameIsKeptAndAClearedNameIsSuggestedAgain()
     {
         // Arrange
