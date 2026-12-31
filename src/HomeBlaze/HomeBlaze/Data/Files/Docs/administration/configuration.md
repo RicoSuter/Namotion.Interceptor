@@ -42,13 +42,17 @@ The shared HTTP clients of HomeBlaze give up connecting after 10 seconds, so an 
 
 ## AllowedHosts
 
-Restricts which `Host` header values the server will accept. `*` allows any host.
+Restricts which `Host` header values the server will accept. `*` allows any host and is the default.
+
+List the names and IP addresses that you open HomeBlaze with, separated by semicolons and without a port. A web page on the internet can point its own name at HomeBlaze in your network (DNS rebinding), and the browser that shows the page could then control HomeBlaze. With a list, HomeBlaze refuses the unknown name.
 
 ```json
 {
-  "AllowedHosts": "*"
+  "AllowedHosts": "192.168.1.50;homeblaze.local;localhost"
 }
 ```
+
+In a container, set the environment variable `AllowedHosts` to the same value. Any other name or address gets the error 400, also from MCP clients, a reverse proxy and health probes, so add the ones they use.
 
 ---
 
