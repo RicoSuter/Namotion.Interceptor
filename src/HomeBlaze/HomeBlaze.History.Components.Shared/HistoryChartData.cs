@@ -8,7 +8,7 @@ namespace HomeBlaze.History.Components.Shared;
 /// </summary>
 /// <remarks>
 /// The view throws an <see cref="ArgumentException"/> for a window that ends before it starts, points that are not in time
-/// order, bars that break a rule of <see cref="IsBars"/>, and bands whose segments do not fill the window.
+/// order or not in the window, bars that break a rule of <see cref="IsBars"/>, and bands whose segments do not fill the window.
 /// </remarks>
 /// <param name="From">The start of the window.</param>
 /// <param name="To">The end of the window.</param>
@@ -34,28 +34,6 @@ public sealed record HistoryChartData(DateTimeOffset From, DateTimeOffset To)
     /// </summary>
     public bool IsBars { get; init; }
 
-    /// <summary>Gets whether there is nothing to draw: no band and no line with a number.</summary>
-    public bool IsEmpty
-    {
-        get
-        {
-            if (Bands.Count > 0)
-            {
-                return false;
-            }
-
-            for (var index = 0; index < Lines.Count; index++)
-            {
-                if (Lines[index].HasNumber)
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-    }
-
     /// <summary>Throws when the chart cannot draw the data as it is meant.</summary>
     /// <exception cref="ArgumentException">The data breaks a rule that the remarks of this type list.</exception>
     internal void Validate()
@@ -70,9 +48,11 @@ public sealed record HistoryChartData(DateTimeOffset From, DateTimeOffset To)
             throw new ArgumentException($"Bars need a {nameof(Bucket)}.");
         }
 
+        // The first bucket can start before the window.
+        var earliest = Bucket is { } bucket ? BucketAlignment.Start(From, bucket) : From;
         for (var index = 0; index < Lines.Count; index++)
         {
-            ValidateLine(Lines[index]);
+            ValidateLine(Lines[index], earliest);
         }
 
         for (var index = 0; index < Bands.Count; index++)
@@ -81,7 +61,7 @@ public sealed record HistoryChartData(DateTimeOffset From, DateTimeOffset To)
         }
     }
 
-    private void ValidateLine(HistoryChartLine line)
+    private void ValidateLine(HistoryChartLine line, DateTimeOffset earliest)
     {
         if (IsBars && line.Unit != Lines[0].Unit)
         {
@@ -96,6 +76,12 @@ public sealed record HistoryChartData(DateTimeOffset From, DateTimeOffset To)
             if (timestamp < previous)
             {
                 throw new ArgumentException($"The points of line '{line.Label}' must be in time order: {timestamp:O} is after {previous:O}.");
+            }
+
+            // A point outside would stretch the time axis beyond the window.
+            if (timestamp < earliest || timestamp > To)
+            {
+                throw new ArgumentException($"The points of line '{line.Label}' must be in the window from {From:O} to {To:O}: one is at {timestamp:O}.");
             }
 
             if (IsBars)

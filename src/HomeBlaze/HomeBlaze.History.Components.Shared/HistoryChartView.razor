@@ -2,9 +2,11 @@
 @using HomeBlaze.History.Abstractions
 @using HomeBlaze.Components.Abstractions.TimeZones
 @using HomeBlaze.Services.Display
+@using MudBlazor
 @using MudBlazor.Charts
 @using MudBlazor.Services
 @using Microsoft.JSInterop
+@using Microsoft.AspNetCore.Components.Web
 @using Microsoft.AspNetCore.Components.Rendering
 @inject ITimeZoneDisplay TimeZone
 @inject IResizeObserverFactory ResizeObserverFactory
@@ -583,7 +585,7 @@
         _shouldRender = false;
 
         // The lines are drawn in a new element whenever they reappear, so the observed element follows the rendered one.
-        ElementReference? lines = Data is { IsEmpty: false } && _chartSeries is not null ? _linesBox : null;
+        ElementReference? lines = _chartSeries is not null ? _linesBox : null;
         if (lines?.Id != _observedLines?.Id && !_isDisposed)
         {
             _resizeObserver ??= CreateResizeObserver();
@@ -781,8 +783,9 @@
         for (var lineIndex = 0; lineIndex < data.Lines.Count; lineIndex++)
         {
             var line = data.Lines[lineIndex];
-            isPercent &= line.IsPercent || !line.HasNumber;
-            foreach (var run in HistoryChartRuns.Split(line.Points, data.Bucket, data.To))
+            var runs = HistoryChartRuns.Split(line.Points, data.Bucket, data.To);
+            isPercent &= line.IsPercent || runs.Count == 0;
+            foreach (var run in runs)
             {
                 var points = new List<(DateTime, double)>(run.Count);
                 for (var index = 0; index < run.Count; index++)
@@ -852,7 +855,7 @@
             var line = data.Lines[lineIndex];
             var values = new double[starts.Count];
 
-            // Both are ascending, so one pass finds the bucket of every point. A bar outside the drawn buckets is left out.
+            // Both are ascending, so one pass finds the bucket of every point. A bar older than the drawn buckets is left out.
             var startIndex = 0;
             foreach (var point in line.Points)
             {

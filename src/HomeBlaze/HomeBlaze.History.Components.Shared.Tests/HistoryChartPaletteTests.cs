@@ -11,7 +11,7 @@ public class HistoryChartPaletteTests
 
     private static HistoryStateSegment Segment(
         double fromMinutes, double toMinutes, string? label, bool isUnknown = false) =>
-        new(At(fromMinutes), At(toMinutes), label, isUnknown);
+        new(At(fromMinutes), At(toMinutes), label) { IsUnknown = isUnknown };
 
     [Fact]
     public void WhenBooleanLabelsAreColored_ThenThePinnedPairTakesNoPaletteSlot()

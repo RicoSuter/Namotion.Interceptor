@@ -1,12 +1,13 @@
 namespace HomeBlaze.History.Components.Shared;
 
-/// <summary>
-/// One constant-value run of a discrete property's history. <see cref="IsUnknown"/> means the value
-/// of the span is not known: no store vouches for it, or no sample of its coverage session precedes
-/// it. A null <see cref="Label"/> on a known span means the value was recorded as absent.
-/// </summary>
-public readonly record struct HistoryStateSegment(
-    DateTimeOffset Start, DateTimeOffset End, string? Label, bool IsUnknown)
+/// <summary>A span of a <see cref="HistoryChartBand"/> with one state.</summary>
+/// <param name="Start">The start of the span.</param>
+/// <param name="End">The end of the span, where the next one starts.</param>
+/// <param name="Label">The state, or null when the value was recorded as absent.</param>
+public readonly record struct HistoryStateSegment(DateTimeOffset Start, DateTimeOffset End, string? Label)
 {
+    /// <summary>Gets whether the state is not known, for example because nothing was recorded. The label is ignored then.</summary>
+    public bool IsUnknown { get; init; }
+
     public TimeSpan Duration => End - Start;
 }

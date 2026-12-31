@@ -1,3 +1,4 @@
+using System.Globalization;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.History.Abstractions;
 
@@ -74,6 +75,36 @@ public class HistoryChartDataTests
         Assert.Null(exception);
     }
 
+    [Theory]
+    [InlineData(false, -1, "2026-06-01T00:30:00Z")]
+    [InlineData(false, 121, "2026-06-01T00:00:00Z")]
+    [InlineData(true, -60, "2026-06-01T00:30:00Z")]
+    [InlineData(true, 180, "2026-06-01T00:00:00Z")]
+    public void WhenAPointIsOutsideTheWindow_ThenTheErrorNamesTheLine(bool isBars, int minute, string from)
+    {
+        // Arrange
+        var data = CreateData(isBars, minute) with { From = DateTimeOffset.Parse(from, CultureInfo.InvariantCulture) };
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(data.Validate);
+        Assert.Contains("'Import' must be in the window", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenTheFirstBucketStartsBeforeTheWindow_ThenItsPointIsValid(bool isBars)
+    {
+        // Arrange
+        var data = CreateData(isBars, 0, 60) with { From = From.AddMinutes(30) };
+
+        // Act
+        var exception = Record.Exception(data.Validate);
+
+        // Assert
+        Assert.Null(exception);
+    }
+
     [Fact]
     public void WhenTheWindowEndsBeforeItStarts_ThenItIsAnArgumentError()
     {
@@ -106,6 +137,7 @@ public class HistoryChartDataTests
     [InlineData(0, 50, 60, 120)]
     [InlineData(0, 70, 60, 120)]
     [InlineData(0, 60, 60, 110)]
+    [InlineData(0, -10, -10, 120)]
     public void WhenTheSegmentsOfABandDoNotFillTheWindow_ThenTheErrorNamesTheBand(
         int firstStart, int firstEnd, int secondStart, int secondEnd)
     {
@@ -146,5 +178,5 @@ public class HistoryChartDataTests
     private static HistoryChartLine Line(string label, StateUnit unit) => new(label, "#2979FF", []) { Unit = unit };
 
     private static HistoryStateSegment Segment(int startMinutes, int endMinutes, string? label, bool isUnknown = false) =>
-        new(From.AddMinutes(startMinutes), From.AddMinutes(endMinutes), label, isUnknown);
+        new(From.AddMinutes(startMinutes), From.AddMinutes(endMinutes), label) { IsUnknown = isUnknown };
 }

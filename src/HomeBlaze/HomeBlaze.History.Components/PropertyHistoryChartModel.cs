@@ -10,7 +10,7 @@ namespace HomeBlaze.History.Components;
 
 /// <summary>
 /// Pure presentation logic for history charts (the property history dialog and the history chart widget):
-/// range presets, auto bucket selection, aggregation gating, state segments and gap-run splitting. No
+/// range presets, auto bucket selection, aggregation gating, state segments and partial totals. No
 /// MudBlazor or graph dependency, so it is fully unit-testable.
 /// </summary>
 public static class PropertyHistoryChartModel
@@ -676,7 +676,7 @@ public static class PropertyHistoryChartModel
 
             // A held point whose value is null was recorded as absent, which is known and not a gap.
             var label = held is not null ? format(held) : null;
-            segments.Add(new HistoryStateSegment(start, end, label, IsUnknown: held is null));
+            segments.Add(new HistoryStateSegment(start, end, label) { IsUnknown = held is null });
         }
 
         return Coalesce(segments);

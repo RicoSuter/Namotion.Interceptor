@@ -148,22 +148,38 @@ The subject project should only depend on `Namotion.Interceptor` and the abstrac
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-  </PropertyGroup>
   <ItemGroup>
-    <!-- Core interception - required -->
-    <ProjectReference Include="..\Namotion.Interceptor\Namotion.Interceptor.csproj" />
-    <ProjectReference Include="..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj"
+    <!-- For BackgroundService and the Add... extension -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Core interception -->
+    <ProjectReference Include="..\..\Namotion.Interceptor\Namotion.Interceptor.csproj" />
+    <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-
-    <!-- HomeBlaze integration - for [Configuration], [State], ITitleProvider, etc. -->
+    <!-- For [PropertyAttribute], and for AddHostedSubject -->
+    <ProjectReference Include="..\..\Namotion.Interceptor.Registry\Namotion.Interceptor.Registry.csproj" />
+    <ProjectReference Include="..\..\Namotion.Interceptor.Hosting\Namotion.Interceptor.Hosting.csproj" />
+    <!-- HomeBlaze integration: [Configuration], [State], ITitleProvider, etc. -->
     <ProjectReference Include="..\HomeBlaze.Abstractions\HomeBlaze.Abstractions.csproj" />
-
-    <!-- Optional: For BackgroundService base class -->
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.*" />
   </ItemGroup>
 </Project>
+```
+
+The paths are those of a project in `src/HomeBlaze`. The target framework and the package versions are set for the whole repository.
+
+The `Add...` extension registers a subject in any .NET host, which also starts it:
+
+```csharp
+public static class MotorServiceCollectionExtensions
+{
+    public static IServiceCollection AddMotor(
+        this IServiceCollection services,
+        Action<Motor>? configure = null,
+        Func<IServiceProvider, IInterceptorSubjectContext?>? contextResolver = null)
+        => services.AddHostedSubject(configure, contextResolver);
+}
 ```
 
 **Why separate?**
@@ -178,31 +194,20 @@ Create a separate project for Blazor components that visualize or edit your subj
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk.Razor">
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-  </PropertyGroup>
   <ItemGroup>
-    <!-- Reference your subject project -->
+    <PackageReference Include="MudBlazor" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Your subject project -->
     <ProjectReference Include="..\MyModule\MyModule.csproj" />
-
     <!-- Contracts of the HomeBlaze UI -->
     <ProjectReference Include="..\HomeBlaze.Components.Abstractions\HomeBlaze.Components.Abstractions.csproj" />
   </ItemGroup>
 </Project>
 ```
 
-### Example: Sample Plugin Structure
-
-```
-MyCompany.SamplePlugin1/                    # Subject implementation
-    SampleDevice1.cs                        # [InterceptorSubject] class
-
-MyCompany.SamplePlugin1.HomeBlaze/          # UI components (optional)
-    SampleDevice1Widget.razor               # Widget
-    SampleDevice1EditComponent.razor        # Custom editor
-```
-
-`MyCompany.SamplePlugin1` has no Blazor dependencies and runs in any .NET application. `MyCompany.SamplePlugin1.HomeBlaze` adds its UI in HomeBlaze.
+Components such as `SubjectPathField` are in `HomeBlaze.Components`, which only the UI projects of HomeBlaze itself reference. A small complete pair of projects is in [Sample Plugins](../../architecture/design/plugins.md#sample-plugins).
 
 ## JSON Configuration File
 
@@ -211,13 +216,13 @@ Subjects are configured via JSON files. The Motor would be saved as:
 ```json
 {
   "$type": "HomeBlaze.Samples.Motor",
-  "Name": "Pump Motor",
-  "TargetSpeed": 1500,
-  "SimulationInterval": "00:00:01"
+  "name": "Pump Motor",
+  "targetSpeed": 1500,
+  "simulationInterval": "00:00:01"
 }
 ```
 
-Only `[Configuration]` properties are persisted. The `$type` field enables polymorphic deserialization.
+Only `[Configuration]` properties are persisted, with their names in camelCase. The loader ignores any other key, also one in another case. `$type` names the type to create. See [Configurable Subject Serialization](../configurable-subject.md).
 
 ## Test Project
 
