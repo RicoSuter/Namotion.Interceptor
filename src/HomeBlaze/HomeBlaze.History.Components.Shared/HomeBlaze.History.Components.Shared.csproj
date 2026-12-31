@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="HomeBlaze.History.Components.Shared.Tests" />
+        <InternalsVisibleTo Include="HomeBlaze.History.Components.Tests" />
+        <InternalsVisibleTo Include="HomeBlaze.E2E.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\HomeBlaze.Abstractions\HomeBlaze.Abstractions.csproj" />
+        <ProjectReference Include="..\HomeBlaze.Components.Abstractions\HomeBlaze.Components.Abstractions.csproj" />
+        <ProjectReference Include="..\HomeBlaze.History.Abstractions\HomeBlaze.History.Abstractions.csproj" />
+        <!-- Internal: PrivateAssets keeps its types out of reach of a plugin that references this library. -->
+        <ProjectReference Include="..\HomeBlaze.Services\HomeBlaze.Services.csproj" PrivateAssets="compile" />
+        <PackageReference Include="MudBlazor" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
+    </ItemGroup>
+
+</Project>

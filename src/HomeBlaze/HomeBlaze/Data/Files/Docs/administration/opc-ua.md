@@ -42,9 +42,11 @@ The client prefers an unsecured endpoint and uses a secured one only when the se
 | `BufferTimeMs` | int | 8 | Time window in milliseconds to batch changes before they are published |
 | `IsEnabled` | bool | true | Start with HomeBlaze; **Start** and **Stop** set it |
 
+The server builds its address space once, when it starts, and does not follow subjects attached later. So a start waits until HomeBlaze has finished starting up and the storages have loaded their files, at most five minutes; after that it starts anyway, logs a warning, and subjects that were still loading are missing. A **Start** before startup has finished also waits that long. To include subjects added later, stop and start the server, which rebuilds the address space.
+
 | State | Description |
 |-------|-------------|
-| `Status`, `StatusMessage` | Service status, and the error when the server could not be set up, such as a path that does not resolve. A failed start, such as a server certificate that cannot be loaded, is retried, and `StatusMessage` shows its error until the server accepts connections |
+| `Status`, `StatusMessage` | Service status, and the error when the server could not be set up, such as a path that does not resolve. While a start waits for startup, `Status` is `Starting` and `StatusMessage` is "Waiting for startup to complete". A failed start, such as a server certificate that cannot be loaded, is retried, and `StatusMessage` shows its error until the server accepts connections |
 | `IsAcceptingConnections` | Whether the server accepts client connections; empty while it is not running or has not reported yet. `IsServerRunning` and the green icon require it |
 | `IncomingChangesPerSecond`, `OutgoingChangesPerSecond`, `ActiveSessionCount` | Statistics |
 

@@ -1,6 +1,7 @@
 using HomeBlaze.Services.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Namotion.Interceptor.Testing;
 using Xunit;
 
 namespace HomeBlaze.Services.Tests.Diagnostics;
@@ -45,9 +46,8 @@ public class RecentLogLoggerProviderTests
         logger.Log(LogLevel.Information, default, 1, null, formatter);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        logger.Log(LogLevel.Information, default, 1, null, formatter);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(
+            () => logger.Log(LogLevel.Information, default, 1, null, formatter));
 
         // Assert
         Assert.Equal(0, formatterCalls);

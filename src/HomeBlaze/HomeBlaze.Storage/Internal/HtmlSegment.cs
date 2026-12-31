@@ -8,6 +8,7 @@ namespace HomeBlaze.Storage.Internal;
 /// <summary>
 /// Represents a raw HTML segment within a MarkdownFile. A viewed page renders it directly, without a component wrapper, to
 /// allow split HTML tags; in edit mode a segment that starts a block of text renders that block in a wrapper of its own.
+/// It is a subject so that the page editor can select it, but it never gets into the object graph, see <see cref="MarkdownContent"/>.
 /// </summary>
 [InterceptorSubject]
 [Browsable(false)]
@@ -38,13 +39,6 @@ public partial class HtmlSegment
     /// <summary>Gets whether a block starts after the last part of <see cref="Blocks"/>.</summary>
     internal bool EndsWithBlock { get; }
 
-    /// <summary>
-    /// Gets the complete block that ends with the first part of <see cref="Blocks"/> and starts in a segment before it, joined
-    /// from the parts of the segments in between, or null when the first part ends no such block. Set by the parser, which
-    /// knows the segments before.
-    /// </summary>
-    internal string? JoinedBlock { get; set; }
-
     public HtmlSegment(
         string html, ImmutableArray<int> blockStarts = default, HtmlSegmentStart start = HtmlSegmentStart.None, string? kind = null)
     {
@@ -74,6 +68,41 @@ public partial class HtmlSegment
         }
 
         Blocks = blocks.ToImmutable();
+    }
+
+    /// <summary>Gets whether a segment created with these arguments would be equal, without creating one.</summary>
+    internal bool HasSameContent(string html, ImmutableArray<int> blockStarts, HtmlSegmentStart start, string? kind)
+    {
+        if (Start != start || Kind != kind)
+        {
+            return false;
+        }
+
+        if (blockStarts.IsDefaultOrEmpty)
+        {
+            return !StartsWithBlock && !EndsWithBlock && Blocks.Length == 1 && Blocks[0] == html;
+        }
+
+        if (StartsWithBlock != (blockStarts[0] == 0) || EndsWithBlock != (blockStarts[^1] == html.Length))
+        {
+            return false;
+        }
+
+        var block = 0;
+        var partStart = 0;
+        for (var index = 0; index <= blockStarts.Length; index++)
+        {
+            var end = index < blockStarts.Length ? blockStarts[index] : html.Length;
+            if (end > partStart &&
+                (block == Blocks.Length || !html.AsSpan(partStart, end - partStart).SequenceEqual(Blocks[block++])))
+            {
+                return false;
+            }
+
+            partStart = end;
+        }
+
+        return block == Blocks.Length;
     }
 }
 

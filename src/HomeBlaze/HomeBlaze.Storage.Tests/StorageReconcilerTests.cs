@@ -420,7 +420,6 @@ public class StorageReconcilerTests : StorageTestBase
     [InlineData("{")]
     [InlineData("")]
     [InlineData("""{ "name": "Pump" }""")]
-    [InlineData("""{ "$type": "Unknown.Type", "name": "Pump" }""")]
     public async Task WhenJsonFileBecomesValidSubject_ThenSubjectReplacesTheJsonFile(string contentBefore)
     {
         // Arrange
@@ -434,6 +433,23 @@ public class StorageReconcilerTests : StorageTestBase
 
         // Assert
         Assert.IsType<JsonFile>(Assert.Single(childrenBefore, child => child.Key == "Motor.json").Value);
+        Assert.Equal(["Motor"], storage.Children.Keys);
+        Assert.Equal("Pump", Assert.IsType<Samples.Motor>(storage.Children["Motor"]).Name);
+    }
+
+    [Fact]
+    public async Task WhenPlaceholderBecomesValidSubject_ThenSubjectReplacesThePlaceholderUnderItsKey()
+    {
+        // Arrange
+        WriteFile("Motor.json", """{ "$type": "Unknown.Type", "name": "Pump" }""");
+        var storage = await ConnectAsync();
+        Assert.IsType<UnknownSubject>(storage.Children["Motor"]);
+        WriteFile("Motor.json", SerializeMotor("Pump"));
+
+        // Act
+        await storage.ReconcileAsync();
+
+        // Assert
         Assert.Equal(["Motor"], storage.Children.Keys);
         Assert.Equal("Pump", Assert.IsType<Samples.Motor>(storage.Children["Motor"]).Name);
     }
@@ -1591,7 +1607,6 @@ public class StorageReconcilerTests : StorageTestBase
         var changes = recorder.Changes;
         Assert.Equal(2, changes.Count(change => change is { Subject: CallbackSubject, IsContextAttach: true }));
         Assert.Contains(changes, change => ReferenceEquals(change.Subject, page.Children["second"]) && !change.IsContextAttach);
-        Assert.Contains(changes, change => change.Subject is HtmlSegment);
         Assert.All(changes, change => Assert.True(change.IsFlowSuppressed, $"{change.Subject.GetType().Name}, context attach: {change.IsContextAttach}"));
     }
 
@@ -1629,7 +1644,7 @@ public class StorageReconcilerTests : StorageTestBase
         Assert.Same(panel, page.Children["panel"]);
         Assert.Same(content, panel.Content);
         Assert.Empty(panel.Rows);
-        Assert.Equal(["addedToContent"], content.Children.Keys.Where(key => !key.StartsWith("Html_", StringComparison.Ordinal)));
+        Assert.Equal(["addedToContent"], content.Children.Keys);
 
         var changes = recorder.Changes;
         Assert.Equal(4, changes.Count(change => change is { Subject: CallbackSubject, IsContextAttach: true }));
@@ -2033,7 +2048,7 @@ public class StorageReconcilerTests : StorageTestBase
 
         public void HandleLifecycleChange(SubjectLifecycleChange change)
         {
-            if (change.Subject is Samples.Motor or MarkdownFile or CallbackSubject or HtmlSegment or MarkdownFragment or TestPanel or TestRow)
+            if (change.Subject is Samples.Motor or MarkdownFile or CallbackSubject or MarkdownFragment or TestPanel or TestRow)
             {
                 lock (_changes)
                 {

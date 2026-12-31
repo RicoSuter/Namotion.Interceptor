@@ -74,7 +74,7 @@ This gives `Solar/Pv/Power`, `Solar/Pv/Share` and the attribute `Solar/Pv/Power@
 
 ## Paths
 
-Expressions use the syntax of [page expressions](pages.md#live-expressions) without pipes and variables, with arithmetic, `??` for a fallback and `min` and `max`, as in `max(0, Power) + (./Battery ?? 0)`. See also [Conditions](pages.md#conditions) and the [expression reference](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/docs/expressions.md).
+Expressions use the syntax of [page expressions](pages.md#live-expressions) without pipes and variables, with arithmetic, `??` for a fallback and the functions `min`, `max` and `round`, as in `max(0, Power) + (./Battery ?? 0)` or `round(Power / 1000, 1)`. See also [Conditions](pages.md#conditions) and the [expression reference](https://github.com/RicoSuter/Namotion.Interceptor/blob/master/docs/expressions.md).
 
 | Path | Means |
 |---|---|
@@ -84,7 +84,7 @@ Expressions use the syntax of [page expressions](pages.md#live-expressions) with
 | Starting with `/` | From the root |
 
 - **A bare word after a comparison operator is text**, as in page expressions, so compare with a property of the same subject as `./Limit`. Put spaces around `/` when dividing, as in `Power / Limit`.
-- **Some values cannot be read**: a secret, a property excluded from expressions, and a value whose type holds a secret member, such as a record with a secret property. They are no value.
+- **Some values cannot be read**: a secret, a property excluded from expressions, and a value whose type holds a secret member, such as a record with a secret property. They are no value. Neither is a [CalculatedValue](widgets/calculated-value.md) of a page, which is only calculated while a page shows it: write its calculation here and let the page read the virtual property.
 - **A property that appears later**, such as one of a device that loads later or one added at run time, is picked up automatically.
 
 ## State and helpers

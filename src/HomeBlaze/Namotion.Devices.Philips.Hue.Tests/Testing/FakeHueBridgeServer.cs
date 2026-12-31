@@ -30,9 +30,11 @@ internal sealed class FakeHueBridgeServer : IAsyncDisposable
     public ConcurrentQueue<(string Path, string? AppKey)> Requests { get; } = new();
 
     /// <summary>
-    /// Starts a server that answers the config resource with <paramref name="answerConfig"/> and everything else with 404.
+    /// Starts a server that answers the config resource with <paramref name="answerConfig"/> and everything else with
+    /// <paramref name="answerOther"/>, or with 404 when there is none.
     /// </summary>
-    public static async Task<FakeHueBridgeServer> StartAsync(Func<HttpResponse, Task> answerConfig)
+    public static async Task<FakeHueBridgeServer> StartAsync(
+        Func<HttpResponse, Task> answerConfig, Func<HttpContext, Task>? answerOther = null)
     {
         var certificate = CreateCertificate();
         var builder = WebApplication.CreateSlimBuilder();
@@ -49,6 +51,10 @@ internal sealed class FakeHueBridgeServer : IAsyncDisposable
             if (path == "/api/config")
             {
                 await answerConfig(context.Response);
+            }
+            else if (answerOther is not null)
+            {
+                await answerOther(context);
             }
             else
             {

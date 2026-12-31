@@ -29,12 +29,10 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
 
     /// <summary>Binds the value of a property, or the subject it references.</summary>
     public static ValueBinding FromProperty(RegisteredSubjectProperty property) =>
-        property.IsSubjectReference
-            ? new ValueBinding(property, null, property.GetValue() as IInterceptorSubject)
-            : new ValueBinding(property, property.GetValue(), property.Subject);
+        FromValue(property, property.GetValue());
 
     /// <summary>
-    /// Binds the path of a widget: the value of the property it ends at, or the subject it leads to when it ends at no
+    /// Binds the path of a widget for its render: the value of the property it ends at, or the subject it leads to when it ends at no
     /// property, such as the name of a block or an entry of a collection. A path that is null, empty, malformed or leads
     /// nowhere gives an empty binding.
     /// </summary>
@@ -47,7 +45,7 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
 
         try
         {
-            if (resolver.ResolveScopedDisplayableProperty(path, PathStyle.Canonical, from) is { } property)
+            if (resolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, from) is { } property)
             {
                 return FromProperty(property);
             }
@@ -79,8 +77,12 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
             return new ValueBinding(null, result.IsText ? null : result.Value, null);
         }
 
-        return property.IsSubjectReference
-            ? new ValueBinding(property, null, result.Value as IInterceptorSubject)
-            : new ValueBinding(property, result.Value, property.Subject);
+        return FromValue(property, result.Value);
     }
+
+    // The type object counts as a reference to a subject, but a property of that type can hold a value of any type as well.
+    private static ValueBinding FromValue(RegisteredSubjectProperty property, object? value) =>
+        property.IsSubjectReference && (property.Type != typeof(object) || value is IInterceptorSubject)
+            ? new ValueBinding(property, null, value as IInterceptorSubject)
+            : new ValueBinding(property, value, property.Subject);
 }

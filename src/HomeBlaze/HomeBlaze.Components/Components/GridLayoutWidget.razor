@@ -6,7 +6,7 @@
 
 @inject IDialogService DialogService
 @inject SubjectFactory SubjectFactory
-@inject SubjectComponentRegistry ComponentRegistry
+@inject ISubjectEditService SubjectEditService
 @inject RootManager RootManager
 @inject ISnackbar Snackbar
 
@@ -207,7 +207,7 @@ else
     private async Task EditCell(GridCell cell)
     {
         var title = cell.Child is { } child ? SubjectNames.TryGetContentTitle(child) : null;
-        await SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, cell, SubjectEditDialog.GetTitle("Cell", title));
+        await SubjectEditService.EditAsync(cell, SubjectEditDialog.GetTitle("Cell", title));
     }
 
     private async Task DeleteCell(GridCell cell)

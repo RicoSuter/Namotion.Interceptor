@@ -24,9 +24,7 @@ public class FirstChanceExceptionLoggerTests
         var exception = ThrowFromSiteA(firstChanceLogger);
 
         // Act
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        firstChanceLogger.Log(exception);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => firstChanceLogger.Log(exception));
         logger.MinimumLevel = LogLevel.Debug;
         ThrowFromSiteA(firstChanceLogger);
         await WaitForEntryCountAsync(logger, 1);
