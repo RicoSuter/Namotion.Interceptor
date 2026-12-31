@@ -1,0 +1,5 @@
+{
+  "$type": "Namotion.Devices.Matter.MatterController",
+  "serverUrl": "unix:///data/Matter/Server/matter.sock",
+  "retryInterval": "00:00:30"
+}

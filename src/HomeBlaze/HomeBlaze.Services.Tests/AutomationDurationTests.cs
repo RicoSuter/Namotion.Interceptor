@@ -1,4 +1,4 @@
-namespace HomeBlaze.Automation.Tests;
+namespace HomeBlaze.Services.Tests;
 
 public class AutomationDurationTests
 {

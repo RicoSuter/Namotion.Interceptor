@@ -7,6 +7,14 @@
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace HomeBlaze.Services
 {
+    public static class AutomationDuration
+    {
+        public static System.TimeSpan Maximum { get; }
+        public static string Format(System.TimeSpan duration) { }
+        public static bool IsWithinMaximum(System.TimeSpan duration) { }
+        public static bool TryParse(string? text, out System.TimeSpan duration) { }
+        public static bool TryParseUnlimited(string? text, out System.TimeSpan duration) { }
+    }
     public static class BrowsableExtensions
     {
         public static bool IsBrowsable(this Namotion.Interceptor.IInterceptorSubject subject) { }
@@ -101,6 +109,8 @@ namespace HomeBlaze.Services
     }
     public static class ParameterConverter
     {
+        public static string? GetInputHint(System.Type targetType) { }
+        public static string GetInvalidInputMessage(string? input, System.Type targetType) { }
         public static System.Collections.Generic.IReadOnlyList<HomeBlaze.Services.ObjectParameterMember> GetObjectMembers(System.Type type) { }
         public static bool IsJsonObject(System.Type type) { }
         public static bool IsSupported(System.Type type) { }

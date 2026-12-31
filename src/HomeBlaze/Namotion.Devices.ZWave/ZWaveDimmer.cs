@@ -24,6 +24,7 @@ public partial class ZWaveDimmer : ZWaveComponent, ISwitchDevice, IBrightnessCon
     public partial bool? IsOn { get; internal set; }
 
     /// <inheritdoc />
+    /// <remarks>Null until the dimmer reported a level above 0, and while its level is not known.</remarks>
     [State]
     public partial decimal? Brightness { get; internal set; }
 
@@ -49,17 +50,37 @@ public partial class ZWaveDimmer : ZWaveComponent, ISwitchDevice, IBrightnessCon
     [Operation(Title = "Turn Off", Icon = "PowerOff", Position = 2)]
     public Task TurnOffAsync(CancellationToken cancellationToken) => SetLevelAsync(0, cancellationToken);
 
-    /// <summary>Sets the brightness; 0 turns the dimmer off, and any brightness above 0 is at least level 1.</summary>
+    /// <summary>
+    /// Sets the brightness; 0 turns the dimmer off and keeps <see cref="Brightness"/> at the last level, and any brightness
+    /// above 0 is at least level 1.
+    /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The brightness is outside 0 to 1.</exception>
     /// <inheritdoc cref="ZWaveSwitch.TurnOnAsync" path="/exception"/>
     [Operation(Title = "Set Brightness", Icon = "BrightnessMedium", Position = 3)]
     public Task SetBrightnessAsync([OperationParameter(Unit = StateUnit.Percent)] decimal brightness, CancellationToken cancellationToken) =>
         SetLevelAsync(ZWaveValueConversion.BrightnessToLevel(brightness), cancellationToken);
 
+    /// <summary>
+    /// Applies a reported level: 0 is off and keeps <see cref="Brightness"/> at the last level above 0, which turning on
+    /// restores; a level that is not known clears both.
+    /// </summary>
     internal void Apply(byte? level, DateTimeOffset timestamp)
     {
-        Brightness = level is { } brightnessLevel ? ZWaveValueConversion.LevelToBrightness(brightnessLevel) : null;
-        IsOn = level is { } onLevel ? onLevel > 0 : null;
+        switch (level)
+        {
+            case null:
+                Brightness = null;
+                IsOn = null;
+                break;
+            case 0:
+                IsOn = false;
+                break;
+            case { } onLevel:
+                Brightness = ZWaveValueConversion.LevelToBrightness(onLevel);
+                IsOn = true;
+                break;
+        }
+
         LastUpdated = timestamp;
     }
 

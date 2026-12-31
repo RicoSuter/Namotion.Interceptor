@@ -45,7 +45,7 @@ public class HueLightbulbNormalizationTests
     }
 
     [Fact]
-    public void WhenMirekIsAtMin_ThenTemperatureIs0()
+    public void WhenMirekIsAtMin_ThenTemperatureIs1ForCool()
     {
         // Arrange
         var lightbulb = TestHelpers.CreateLightbulb(
@@ -56,11 +56,11 @@ public class HueLightbulbNormalizationTests
         var temperature = lightbulb.ColorTemperature;
 
         // Assert
-        Assert.Equal(0m, temperature);
+        Assert.Equal(1m, temperature);
     }
 
     [Fact]
-    public void WhenMirekIsAtMax_ThenTemperatureIs1()
+    public void WhenMirekIsAtMax_ThenTemperatureIs0ForWarm()
     {
         // Arrange
         var lightbulb = TestHelpers.CreateLightbulb(
@@ -71,7 +71,7 @@ public class HueLightbulbNormalizationTests
         var temperature = lightbulb.ColorTemperature;
 
         // Assert
-        Assert.Equal(1m, temperature);
+        Assert.Equal(0m, temperature);
     }
 
     [Fact]
@@ -88,6 +88,40 @@ public class HueLightbulbNormalizationTests
 
         // Assert
         Assert.Equal(0.5m, temperature);
+    }
+
+    [Theory]
+    [InlineData(0, 500)] // warm
+    [InlineData(1, 153)] // cool
+    [InlineData(0.5, 327)] // 326.5 rounded
+    [InlineData(-1, 500)] // clamped
+    [InlineData(2, 153)] // clamped
+    public void WhenColorTemperatureIsConvertedToMirek_ThenZeroIsTheWarmestMirek(double colorTemperature, int expectedMirek)
+    {
+        // Arrange
+        var schema = new HueApi.Models.MirekSchema { MirekMinimum = 153, MirekMaximum = 500 };
+
+        // Act
+        var mirek = HueColorTemperature.ToMirek((decimal)colorTemperature, schema);
+
+        // Assert
+        Assert.Equal(expectedMirek, mirek);
+    }
+
+    [Theory]
+    [InlineData(153)]
+    [InlineData(327)]
+    [InlineData(500)]
+    public void WhenMirekIsConvertedBackAndForth_ThenItIsKept(int mirek)
+    {
+        // Arrange
+        var schema = new HueApi.Models.MirekSchema { MirekMinimum = 153, MirekMaximum = 500 };
+
+        // Act
+        var roundTrip = HueColorTemperature.ToMirek(HueColorTemperature.FromMirek(mirek, schema)!.Value, schema);
+
+        // Assert
+        Assert.Equal(mirek, roundTrip);
     }
 
     [Fact]

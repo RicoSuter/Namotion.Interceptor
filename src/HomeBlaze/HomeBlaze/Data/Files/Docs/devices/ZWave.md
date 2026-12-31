@@ -219,7 +219,7 @@ When a device has endpoints, the device itself (endpoint 0) gets components only
 
 ### Dimmers (`Dimmers`, `ZWaveDimmer`)
 
-`ISwitchDevice`, `IBrightnessController` and `IBrightnessState`, from Multilevel Switch on devices that are no motor control. `Brightness` is the level divided by 99, and `IsOn` is a level above 0. Turning on restores the last level, and brightness 0 turns the dimmer off. A device of the multilevel switch class without Multilevel Switch gets a dimmer from Basic.
+`ISwitchDevice`, `IBrightnessController` and `IBrightnessState`, from Multilevel Switch on devices that are no motor control. `IsOn` is a level above 0, and `Brightness` is the level divided by 99, which it keeps while the dimmer is off: it is the level the dimmer turns on at, and unknown until the dimmer reported a level above 0. Turning on restores the last level, and brightness 0 turns the dimmer off. A device of the multilevel switch class without Multilevel Switch gets a dimmer from Basic.
 
 ### Roller Shutters (`RollerShutters`, `ZWaveRollerShutter`)
 

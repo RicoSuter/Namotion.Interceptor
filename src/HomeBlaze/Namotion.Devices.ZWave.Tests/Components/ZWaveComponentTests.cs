@@ -39,20 +39,47 @@ public class ZWaveComponentTests
         Assert.Equal("Switch", component.Title);
     }
 
-    [Theory]
-    [InlineData((byte)50, 0.5051, true)]
-    [InlineData((byte)0, 0, false)]
-    public void WhenADimmerGetsALevel_ThenBrightnessAndIsOnFollowIt(byte level, decimal brightness, bool isOn)
+    [Fact]
+    public void WhenADimmerGetsALevelAboveZero_ThenBrightnessFollowsItAndItIsOn()
     {
         // Arrange
         var component = new ZWaveDimmer(TestDevices.CreateDevice(), new(ZWaveComponentKind.Dimmer, 0), ZWaveCommandClassId.SwitchMultilevel);
 
         // Act
-        component.Apply(level, Timestamp);
+        component.Apply(50, Timestamp);
 
         // Assert
-        Assert.Equal(brightness, component.Brightness);
-        Assert.Equal(isOn, component.IsOn);
+        Assert.Equal(0.5051m, component.Brightness);
+        Assert.True(component.IsOn);
+    }
+
+    [Fact]
+    public void WhenADimmerTurnsOff_ThenBrightnessKeepsTheLevelItTurnsOnAt()
+    {
+        // Arrange
+        var component = new ZWaveDimmer(TestDevices.CreateDevice(), new(ZWaveComponentKind.Dimmer, 0), ZWaveCommandClassId.SwitchMultilevel);
+        component.Apply(50, Timestamp);
+
+        // Act
+        component.Apply(0, Timestamp);
+
+        // Assert
+        Assert.Equal(0.5051m, component.Brightness);
+        Assert.False(component.IsOn);
+    }
+
+    [Fact]
+    public void WhenADimmerIsOffWithoutAnEarlierLevel_ThenBrightnessIsNull()
+    {
+        // Arrange
+        var component = new ZWaveDimmer(TestDevices.CreateDevice(), new(ZWaveComponentKind.Dimmer, 0), ZWaveCommandClassId.SwitchMultilevel);
+
+        // Act
+        component.Apply(0, Timestamp);
+
+        // Assert
+        Assert.Null(component.Brightness);
+        Assert.False(component.IsOn);
     }
 
     [Fact]

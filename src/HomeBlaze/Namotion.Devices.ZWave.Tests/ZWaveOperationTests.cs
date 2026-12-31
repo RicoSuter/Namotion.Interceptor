@@ -57,7 +57,7 @@ public class ZWaveOperationTests
 
         // Assert
         Assert.False(isOnAfterConnect);
-        Assert.Equal(0m, brightnessAfterConnect);
+        Assert.Null(brightnessAfterConnect);
         Assert.Equal(ZWaveCommandClassId.Basic, component.Source);
         Assert.Equal(0xFF, Assert.IsType<BasicSet>(turnOn).Value);
         var commands = GetCommands(simulator, 21);
@@ -67,7 +67,7 @@ public class ZWaveOperationTests
     }
 
     [Fact]
-    public async Task WhenADimmerIsTurnedOnAndItsBrightnessIsSetToZero_ThenMultilevelSwitchSetsTheLastLevelAndZero()
+    public async Task WhenADimmerIsTurnedOnAndItsBrightnessIsSetToZero_ThenMultilevelSwitchSetsTheLastLevelAndZeroAndTheBrightnessStays()
     {
         // Arrange
         var simulator = new SimulatedController(TestNodes.Dimmer(22));
@@ -79,6 +79,7 @@ public class ZWaveOperationTests
         await component.TurnOnAsync(CancellationToken.None).WaitAsync(TestTimeouts.Default);
         var turnOn = GetCommands(simulator, 22)[^2];
         await AsyncTestHelpers.WaitUntilAsync(() => component.IsOn == true);
+        var brightnessWhileOn = component.Brightness;
         await component.SetBrightnessAsync(0m, CancellationToken.None).WaitAsync(TestTimeouts.Default);
 
         // Assert
@@ -87,7 +88,9 @@ public class ZWaveOperationTests
         var commands = GetCommands(simulator, 22);
         Assert.Equal(0, Assert.IsType<SwitchMultilevelSet>(commands[^2]).Value);
         Assert.IsType<SwitchMultilevelGet>(commands[^1]);
-        await AsyncTestHelpers.WaitUntilAsync(() => component.IsOn == false && component.Brightness == 0m);
+        await AsyncTestHelpers.WaitUntilAsync(() => component.IsOn == false);
+        Assert.NotNull(brightnessWhileOn);
+        Assert.Equal(brightnessWhileOn, component.Brightness);
     }
 
     [Fact]

@@ -51,7 +51,7 @@ Every timeout must be positive and at most 4294967294 milliseconds (about 49.7 d
 
 A connection is not reopened. When it is lost, also when the server announces its shutdown, `Events` completes with the error and every pending and later request fails with a `WebSocketException` whose `InnerException` is that error. Connect again and call `StartListeningAsync` for the current state. After `DisposeAsync`, `Events` completes without an error and requests throw `ObjectDisposedException`.
 
-`StartListeningAsync` returns every commissioned node with all attribute values, keyed by `AttributePath` (`endpoint/cluster/attribute`), and the parent of each endpoint in `EndpointParents`. The server subscribes to every node, so the snapshot plus the events always hold the current values; there is no explicit read. It can be called once per connection: a second call throws `InvalidOperationException`. A call that fails, for example with a `TimeoutException`, an `OperationCanceledException` or a `MatterException`, closes the connection, because the server may still send the snapshot and then events that must not be applied without it: `Events` completes with the error that closed the connection, as described above, so connect again. Events arrive in order on a single-reader channel. The channel is unbounded, so keep reading it:
+`StartListeningAsync` returns every commissioned node with all attribute values, keyed by `AttributePath` (`endpoint/cluster/attribute`), and the parent of each endpoint whose parent the server knows in `EndpointParents`. A node without `endpoint_parents`, which every server with schema version 14 or newer sends, cannot be read: an event with it is skipped like any event that cannot be read, and a snapshot with it fails `StartListeningAsync`. The server subscribes to every node, so the snapshot plus the events always hold the current values; there is no explicit read. It can be called once per connection: a second call throws `InvalidOperationException`. A call that fails, for example with a `TimeoutException`, an `OperationCanceledException` or a `MatterException`, closes the connection, because the server may still send the snapshot and then events that must not be applied without it: `Events` completes with the error that closed the connection, as described above, so connect again. Events arrive in order on a single-reader channel. The channel is unbounded, so keep reading it:
 
 | Event | Meaning |
 |---|---|
@@ -61,6 +61,8 @@ A connection is not reopened. When it is lost, also when the server announces it
 | `MatterAttributeUpdatedEvent` | An attribute value changed; a null value also means the attribute was removed |
 | `MatterNodeEventReceivedEvent` | A node reported a Matter event, such as a button press; `TimestampType` (`DeviceUptime`, `Epoch` or `ServerTime`) names the clock of `Timestamp` |
 | `MatterServerInfoUpdatedEvent` | Credentials or other server information changed |
+
+`RefreshNodeAsync(nodeId)` delivers a node's current attributes as a `MatterNodeUpdatedEvent` in `Events`, so a consumer applies it like any other event. It is for where the server does not resend unchanged attributes, such as a bridged device that becomes reachable again. It throws `InvalidOperationException` until `StartListeningAsync` has completed, because a node delivered before the snapshot would be followed by the older snapshot.
 
 Node IDs of groups (0xFFFFFFFFFFFF0000 and above) are not supported: a method taking a node ID throws `ArgumentOutOfRangeException` for one.
 
@@ -154,7 +156,7 @@ No usable .NET implementation of Matter exists: MatterDotNet is AGPL-3.0 and ina
 
 ### Ordered delivery of the snapshot and the events
 
-Events enter one channel in the order their frames arrive, and the consumer applies them one by one after the `StartListeningAsync` snapshot. The server sends the snapshot before any event, so the buffered events follow it. This is correct because attribute events carry absolute values: an event sent after the snapshot was taken is either already contained in it, so applying it again changes nothing, or newer. It only holds for the first snapshot of a connection, which is why `StartListeningAsync` runs once and a call that fails closes the connection: a second snapshot could be older than events already buffered.
+Events enter one channel in the order their frames arrive, and the consumer applies them one by one after the `StartListeningAsync` snapshot. The server sends the snapshot before any event, so the buffered events follow it. This is correct because attribute events carry absolute values: an event sent after the snapshot was taken is either already contained in it, so applying it again changes nothing, or newer. It only holds for the first snapshot of a connection, which is why `StartListeningAsync` runs once and a call that fails closes the connection: a second snapshot could be older than events already buffered. A node that `RefreshNodeAsync` delivers does not break this: its response bypasses the server's event queue, but the server builds queued attribute updates and node snapshots only when it sends them, so a frame that arrives after such a node never carries an older value.
 
 ### No reflection
 
