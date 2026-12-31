@@ -32,7 +32,8 @@ public class PropertyAttributeInitializer : IPropertyLifecycleHandler
 
     /// <summary>
     /// Describes a subject that is not in the registry, with the same State and Configuration registry attributes that
-    /// it gets on attach. The subject is not attached, so a hosted service does not start.
+    /// it gets on attach. The attributes are added to the subject's own properties, where a later attach keeps them. The
+    /// subject is not attached, so a hosted service does not start.
     /// </summary>
     /// <remarks>
     /// The registry does not know the result and creates its own once the subject is attached. Use the registered
