@@ -319,10 +319,9 @@ public sealed partial class MarkdownContentParser
         return fragment;
     }
 
-    private static bool HasSameChildren(
-        IDictionary<string, IInterceptorSubject> first, IDictionary<string, IInterceptorSubject> second) =>
-        first.Count == second.Count &&
-        first.Zip(second, static (a, b) => a.Key == b.Key && ReferenceEquals(a.Value, b.Value)).All(static isSame => isSame);
+    // The keys as well: a subject that is carried over by its block (see ReusableSubjects) can get another key at the same place.
+    private static bool HasSameChildren(MarkdownContent first, MarkdownContent second) =>
+        first.Items.SequenceEqual(second.Items, ReferenceEqualityComparer.Instance) && first.Keys.SequenceEqual(second.Keys);
 
     // A block with a name takes the value that the block of that name created before, wherever it is in the slot
     // now. A block without a name takes the next value that no name created, so those are reused by position

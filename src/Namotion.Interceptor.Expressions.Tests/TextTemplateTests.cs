@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Namotion.Interceptor.Expressions;
+using Namotion.Interceptor.Testing;
 
 namespace Namotion.Interceptor.Expressions.Tests;
 
@@ -88,13 +89,7 @@ public class TextTemplateTests
         template.Render(ref context);
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var iteration = 0; iteration < 100; iteration++)
-        {
-            template.Render(ref context);
-        }
-
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => template.Render(ref context));
 
         // Assert
         Assert.Equal(0, allocated);

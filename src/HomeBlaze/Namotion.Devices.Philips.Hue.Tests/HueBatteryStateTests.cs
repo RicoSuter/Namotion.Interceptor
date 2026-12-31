@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions.Devices.Energy;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services;
 using HueApi.Models;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,7 +55,7 @@ public class HueBatteryStateTests
         var property = buttonDevice.TryGetRegisteredSubject()!.TryGetProperty(nameof(HueButtonDevice.IsBatteryLow))!;
 
         // Assert
-        var metadata = property.GetStateMetadata();
+        var metadata = property.TryGetStateMetadata();
         Assert.True(property.Reference.Metadata.IsDerived);
         Assert.NotNull(metadata);
         Assert.True(metadata.IsDiscrete);

@@ -7,6 +7,9 @@
     <ItemGroup>
         <InternalsVisibleTo Include="HomeBlaze.Components.Tests" />
         <InternalsVisibleTo Include="HomeBlaze.Services.Tests" />
+        <InternalsVisibleTo Include="HomeBlaze.OpcUa.Tests" />
+        <InternalsVisibleTo Include="HomeBlaze.Plugins.Tests" />
+        <InternalsVisibleTo Include="HomeBlaze.Storage.Tests" />
     </ItemGroup>
 
     <ItemGroup>

@@ -1,4 +1,4 @@
-using HomeBlaze.AI.OpenAi.Blazor;
+using HomeBlaze.AI.OpenAi.Components;
 using Xunit;
 
 namespace HomeBlaze.AI.OpenAi.Tests;

@@ -133,13 +133,22 @@ internal sealed class CoalesceNode(ExpressionNode left, ExpressionNode right) : 
 internal enum ExpressionFunction
 {
     Minimum,
-    Maximum
+    Maximum,
+    Round
 }
 
-/// <summary>A call of a built-in function with two or more arguments.</summary>
+/// <summary>A call of <c>min</c> or <c>max</c> with two or more arguments.</summary>
 internal sealed class FunctionNode(ExpressionFunction function, ImmutableArray<ExpressionNode> arguments) : ExpressionNode
 {
     public ExpressionFunction Function { get; } = function;
 
     public ImmutableArray<ExpressionNode> Arguments { get; } = arguments;
+}
+
+/// <summary>A call of <c>round</c>, whose number of decimals is known at parsing.</summary>
+internal sealed class RoundNode(ExpressionNode operand, int digits) : ExpressionNode
+{
+    public ExpressionNode Operand { get; } = operand;
+
+    public int Digits { get; } = digits;
 }

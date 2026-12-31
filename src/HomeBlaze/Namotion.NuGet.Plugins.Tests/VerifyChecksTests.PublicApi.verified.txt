@@ -54,6 +54,7 @@ namespace Namotion.NuGet.Plugins.Loading
         public string PackageName { get; }
         public string PackageVersion { get; }
         public System.Text.Json.JsonElement? PluginManifest { get; }
+        public System.Collections.Generic.IReadOnlyList<System.Reflection.Assembly> SharedAssemblies { get; }
         public void Dispose() { }
         public System.Collections.Generic.IEnumerable<System.Type> GetTypes(System.Func<System.Type, bool> predicate) { }
         public System.Collections.Generic.IEnumerable<System.Type> GetTypes<T>() { }

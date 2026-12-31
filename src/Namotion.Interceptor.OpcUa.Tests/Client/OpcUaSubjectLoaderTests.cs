@@ -7,7 +7,6 @@ using Namotion.Interceptor.OpcUa.Client;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Lifecycle;
 using Opc.Ua;
 using Opc.Ua.Client;
 
@@ -16,6 +15,7 @@ namespace Namotion.Interceptor.OpcUa.Tests.Client;
 public class OpcUaSubjectLoaderTests
 {
     private readonly OpcUaClientConfiguration _baseConfiguration;
+    private readonly IInterceptorSubjectContext _context = InterceptorSubjectContext.Create().WithRegistry().WithLifecycle();
 
     public OpcUaSubjectLoaderTests()
     {
@@ -225,8 +225,7 @@ public class OpcUaSubjectLoaderTests
             DefaultNamespaceUri = _baseConfiguration.DefaultNamespaceUri
         };
 
-        var context = InterceptorSubjectContext.Create().WithRegistry().WithLifecycle();
-        var subject = new DynamicSubject(context);
+        var subject = new DynamicSubject(_context);
         var source = new OpcUaSubjectClientSource(subject, config, NullLogger<OpcUaSubjectClientSource>.Instance);
         var loader = new OpcUaSubjectLoader(
             subject,
@@ -237,13 +236,7 @@ public class OpcUaSubjectLoaderTests
         return (loader, source.Ownership);
     }
 
-    private IInterceptorSubject CreateTestSubject()
-    {
-        var context = InterceptorSubjectContext.Create().WithRegistry();
-        var subject = new DynamicSubject(context);
-        new LifecycleInterceptor().AttachSubjectToContext(subject);
-        return subject;
-    }
+    private IInterceptorSubject CreateTestSubject() => new DynamicSubject(_context);
 
     private static ReferenceDescription CreateTestReferenceDescription(string name, NodeId nodeId)
     {

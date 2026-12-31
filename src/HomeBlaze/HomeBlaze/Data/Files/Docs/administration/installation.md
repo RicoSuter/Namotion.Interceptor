@@ -108,7 +108,7 @@ MCP clients connect to `http://<host>:8080/mcp` using the MCP Streamable HTTP tr
 
 ### Security
 
-HomeBlaze has no login. Keep it on a trusted network or put it behind a reverse proxy that authenticates users and supports WebSockets. The container runs as root so it can write the data folder and access GPIO devices. The lines for USB serial sticks let it reach more of the host, see [Hardware and discovery](#hardware-and-discovery).
+HomeBlaze has no login. Keep it on a trusted network or put it behind a reverse proxy that authenticates users and supports WebSockets. Set [AllowedHosts](configuration.md#allowedhosts) to the names and addresses you open it with, so that a web page on the internet cannot control it by pointing its own name at it. The container runs as root so it can write the data folder and access GPIO devices. The lines for USB serial sticks let it reach more of the host, see [Hardware and discovery](#hardware-and-discovery).
 
 ### Raspberry Pi
 

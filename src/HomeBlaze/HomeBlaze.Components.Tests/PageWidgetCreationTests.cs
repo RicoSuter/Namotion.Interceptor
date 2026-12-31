@@ -39,6 +39,7 @@ public class PageWidgetCreationTests
     [InlineData(typeof(Gauge), "Gauge")]
     [InlineData(typeof(SubjectTable), "Subject table")]
     [InlineData(typeof(Responsive), "Responsive")]
+    [InlineData(typeof(CalculatedValue), "Calculated value")]
     public void WhenWidgetIsDescribed_ThenItIsInTheDashboardGroupWithAnIconOfItsOwn(Type type, string expectedDisplayName)
     {
         // Arrange

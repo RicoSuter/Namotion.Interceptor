@@ -63,12 +63,10 @@ public class HostSystemTests
             HostProcess.CountDirectoryEntries(manyEntries);
 
             // Act
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            var fewCount = HostProcess.CountDirectoryEntries(fewEntries);
-            var fewAllocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            before = GC.GetAllocatedBytesForCurrentThread();
-            var manyCount = HostProcess.CountDirectoryEntries(manyEntries);
-            var manyAllocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            var fewCount = 0;
+            var manyCount = 0;
+            var fewAllocated = AllocationTestHelpers.MeasureAllocatedBytes(() => fewCount = HostProcess.CountDirectoryEntries(fewEntries), iterations: 1);
+            var manyAllocated = AllocationTestHelpers.MeasureAllocatedBytes(() => manyCount = HostProcess.CountDirectoryEntries(manyEntries), iterations: 1);
 
             // Assert - a string per entry would add tens of kilobytes for the larger directory.
             Assert.Equal(10, fewCount);
