@@ -123,7 +123,7 @@ public class InMemoryHistoryStoreCoreRawTests
         }
 
         // Act - budget of 2 keeps the two newest, ascending
-        var series = core.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(100), MaxPoints: 2));
+        var series = core.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(100)) { MaxPoints = 2 });
 
         // Assert
         Assert.True(series.IsTruncated);
@@ -255,13 +255,12 @@ public class InMemoryHistoryStoreCoreRawTests
         clock = Base.AddSeconds(30);
 
         // Act
-        var series = core.Query(new HistoryQuery(
-            "/quiet/Value",
-            Base,
-            clock,
-            TimeSpan.FromSeconds(10),
-            HistoryAggregations.Last,
-            MaxPoints: 10));
+        var series = core.Query(new HistoryQuery("/quiet/Value", Base, clock)
+        {
+            Bucket = TimeSpan.FromSeconds(10),
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 10
+        });
 
         // Assert
         Assert.Equal(

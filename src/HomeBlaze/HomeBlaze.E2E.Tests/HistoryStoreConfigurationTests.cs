@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.History.InMemory;
 
 namespace HomeBlaze.E2E.Tests;
@@ -19,7 +20,8 @@ public class HistoryStoreConfigurationTests
     public void WhenTheFastestMotorStepsForTheMaximumAge_ThenAValueThatDidNotChangeSinceIsStillInTheHistory()
     {
         // Arrange
-        var testData = Path.Combine(AppContext.BaseDirectory, "TestData");
+        // The source, not the host's copy, which the host factory overwrites while a host of another test starts.
+        var testData = TestDataSource.DirectoryPath;
         using var configuration = JsonDocument.Parse(File.ReadAllText(Path.Combine(testData, "History.json")));
         var maximumAge = TimeSpan.FromSeconds(configuration.RootElement.GetProperty("maxAgeSeconds").GetInt32());
         var fastestInterval = Directory.EnumerateFiles(testData, "*", SearchOption.AllDirectories)

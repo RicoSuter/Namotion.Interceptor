@@ -45,7 +45,7 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
 
         try
         {
-            if (resolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, from) is { } property)
+            if (resolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, from) is { } property)
             {
                 return FromProperty(property);
             }

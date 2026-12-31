@@ -19,11 +19,11 @@ public class StateAttributeOpcUaPathProviderTests
         var root = CreateRoot();
 
         // Act
-        var isExposed = _provider.TryGetPropertySegment(GetProperty(root, nameof(TestRoot.Temperature)), out var segment);
+        var isExposed = _provider.TryGetPropertySegment(GetProperty(root, nameof(ExposureTestRoot.Temperature)), out var segment);
 
         // Assert
         Assert.True(isExposed);
-        Assert.Equal(nameof(TestRoot.Temperature), segment);
+        Assert.Equal(nameof(ExposureTestRoot.Temperature), segment);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public class StateAttributeOpcUaPathProviderTests
         var root = CreateRoot();
 
         // Act
-        var isExposed = _provider.TryGetPropertySegment(GetProperty(root, nameof(TestRoot.Plain)), out var segment);
+        var isExposed = _provider.TryGetPropertySegment(GetProperty(root, nameof(ExposureTestRoot.Plain)), out var segment);
 
         // Assert
         Assert.False(isExposed);
@@ -47,11 +47,11 @@ public class StateAttributeOpcUaPathProviderTests
         var root = CreateRoot();
 
         // Act
-        var isExposed = _provider.TryGetPropertySegment(GetProperty(root, nameof(TestRoot.Children)), out var segment);
+        var isExposed = _provider.TryGetPropertySegment(GetProperty(root, nameof(ExposureTestRoot.Children)), out var segment);
 
         // Assert
         Assert.True(isExposed);
-        Assert.Equal(nameof(TestRoot.Children), segment);
+        Assert.Equal(nameof(ExposureTestRoot.Children), segment);
     }
 
     [Fact]
@@ -79,8 +79,8 @@ public class StateAttributeOpcUaPathProviderTests
     }
 
     [Theory]
-    [InlineData(nameof(TestRoot.Authorization))]
-    [InlineData(nameof(TestRoot.Roles))]
+    [InlineData(nameof(ExposureTestRoot.Authorization))]
+    [InlineData(nameof(ExposureTestRoot.Roles))]
     public void WhenPropertyTypeHoldsHiddenSubjects_ThenHasNoSegment(string propertyName)
     {
         // Arrange
@@ -148,11 +148,11 @@ public class StateAttributeOpcUaPathProviderTests
         Assert.DoesNotContain(nameof(PartlyPublishedThing.Unpublished), includedProperties);
     }
 
-    private static TestRoot CreateRoot()
+    private static ExposureTestRoot CreateRoot()
     {
         var context = TestContext.Create();
         var authorization = new HomeBlaze.Authorization.Authorization();
-        var root = new TestRoot(context)
+        var root = new ExposureTestRoot(context)
         {
             Temperature = 21.5,
             Authorization = authorization,
