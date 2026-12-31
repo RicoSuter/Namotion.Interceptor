@@ -1797,12 +1797,11 @@ namespace HomeBlaze.Components.Dialogs
         [Microsoft.AspNetCore.Components.Parameter]
         public Namotion.Interceptor.IInterceptorSubject? Subject { get; set; }
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
-        public MudBlazor.MaxWidth GetPreferredDialogSize() { }
     }
     public sealed class SubjectEditService : HomeBlaze.Components.Abstractions.ISubjectEditService
     {
         public SubjectEditService(MudBlazor.IDialogService dialogService, HomeBlaze.Services.Components.SubjectComponentRegistry componentRegistry) { }
-        public System.Threading.Tasks.Task<bool> EditAsync(Namotion.Interceptor.IInterceptorSubject subject, string? title = null, System.Collections.Generic.IReadOnlyDictionary<string, object?>? editorParameters = null) { }
+        public System.Threading.Tasks.Task<bool> EditAsync(Namotion.Interceptor.IInterceptorSubject subject, string title, System.Collections.Generic.IReadOnlyDictionary<string, object?>? editorParameters = null) { }
     }
     public sealed class SubjectNameOptions : System.IEquatable<HomeBlaze.Components.Dialogs.SubjectNameOptions>
     {

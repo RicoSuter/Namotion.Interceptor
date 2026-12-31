@@ -18,7 +18,6 @@ namespace HomeBlaze.History.Components.Shared
         public HomeBlaze.History.Abstractions.HistoryBucket? Bucket { get; init; }
         public System.DateTimeOffset From { get; init; }
         public bool IsBars { get; init; }
-        public bool IsEmpty { get; }
         public System.Collections.Generic.IReadOnlyList<HomeBlaze.History.Components.Shared.HistoryChartLine> Lines { get; init; }
         public System.DateTimeOffset To { get; init; }
         public static int MaximumBarCount { get; }
@@ -95,16 +94,11 @@ namespace HomeBlaze.History.Components.Shared
     }
     public readonly struct HistoryStateSegment : System.IEquatable<HomeBlaze.History.Components.Shared.HistoryStateSegment>
     {
-        public HistoryStateSegment(System.DateTimeOffset Start, System.DateTimeOffset End, string? Label, bool IsUnknown) { }
+        public HistoryStateSegment(System.DateTimeOffset Start, System.DateTimeOffset End, string? Label) { }
         public System.TimeSpan Duration { get; }
         public System.DateTimeOffset End { get; init; }
         public bool IsUnknown { get; init; }
         public string? Label { get; init; }
         public System.DateTimeOffset Start { get; init; }
-    }
-    public class _Imports
-    {
-        public _Imports() { }
-        protected void Execute() { }
     }
 }

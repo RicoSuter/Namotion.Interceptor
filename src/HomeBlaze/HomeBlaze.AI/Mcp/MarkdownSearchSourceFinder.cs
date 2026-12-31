@@ -1,5 +1,5 @@
-using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Metadata;

@@ -9,12 +9,13 @@ The Blazor components that show a subject, and what Markdown pages show of it. P
 
 ## Building Subject Components
 
-Subject components are Blazor components that visualize or edit subjects. There are three types:
+Subject components are Blazor components that visualize or edit subjects. There are four types:
 
 | Component Type | Interface | Purpose | Example |
 |----------------|-----------|---------|---------|
 | Widget | `ISubjectComponent` | Compact display, dashboard cards | `MotorWidgetComponent` |
-| Edit | `ISubjectEditComponent` | Configuration form | `MotorEditComponent` |
+| Edit | `ISubjectEditComponent` | Configuration form, see [Edit Components](creating-and-editing.md#edit-components) | `MotorEditComponent` |
+| Setup | `ISubjectEditComponent` | Form for the creation only, see [Setup Components](creating-and-editing.md#setup-components) | `WallboxChargerSetupComponent` |
 | Page | `ISubjectComponent` | Full page view | `MarkdownFilePageComponent` |
 
 ### Registration
@@ -52,7 +53,7 @@ Widgets are compact visual representations shown in dashboards and markdown page
     <MudText Typo="Typo.h6">@MotorSubject?.Name</MudText>
     <MudText>Speed: @MotorSubject?.CurrentSpeed RPM</MudText>
 
-    @if (IsEditing)
+    @if (IsEditing && MotorSubject is not null)
     {
         <!-- Inline editing when page is in edit mode -->
         <MudSlider T="int"
@@ -271,8 +272,8 @@ A widget or page draws values over time with `HistoryChartView` from `HomeBlaze.
             [
                 new HistoryChartBand("Pump",
                 [
-                    new HistoryStateSegment(from, startedAt, "Off", IsUnknown: false),
-                    new HistoryStateSegment(startedAt, to, "On", IsUnknown: false)
+                    new HistoryStateSegment(from, startedAt, "Off"),
+                    new HistoryStateSegment(startedAt, to, "On")
                 ])
             ]
         };
@@ -282,6 +283,7 @@ A widget or page draws values over time with `HistoryChartView` from `HomeBlaze.
 
 - The chart draws again only for another instance of `HistoryChartData`, so create one when the values change and not in the markup.
 - A line takes the points as a history query returns them. A point without a number is a gap. Set `Bucket` when the points are buckets, so that the chart knows how long a single one lasts.
+- The chart draws no legend for lines: their names appear only in the tooltips. Name several lines yourself in `LineLegend`, in the colors of the lines. Bands have a legend.
 - The segments of a band fill the window. A span without a known value is a segment with `IsUnknown`.
 - Bars (`IsBars`) need a `Bucket`, lines of the same unit and one point per bucket at its start.
-- The chart throws an `ArgumentException` for data that breaks these rules or is not in time order.
+- The chart throws an `ArgumentException` for data that breaks these rules, is not in time order or lies outside the window.

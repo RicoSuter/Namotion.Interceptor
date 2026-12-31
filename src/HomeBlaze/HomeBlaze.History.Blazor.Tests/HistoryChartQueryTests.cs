@@ -158,7 +158,6 @@ public class HistoryChartQueryTests
         var fan = result.Data.Lines[1];
         Assert.Equal("#123456", fan.Color);
         Assert.Single(fan.Points, point => point.Number is not null);
-        Assert.False(result.Data.IsEmpty);
         Assert.False(result.IsTruncated);
     }
 
@@ -425,7 +424,7 @@ public class HistoryChartQueryTests
     }
 
     [Fact]
-    public async Task WhenALineHasNoNumbers_ThenItHasNoRunsAndTheChartIsEmpty()
+    public async Task WhenALineHasNoNumbers_ThenItsPointsAreGaps()
     {
         // Arrange
         var store = CreateStore();
@@ -436,7 +435,6 @@ public class HistoryChartQueryTests
 
         // Assert
         Assert.DoesNotContain(Assert.Single(result.Data.Lines).Points, point => point.Number is not null);
-        Assert.True(result.Data.IsEmpty);
     }
 
     [Fact]

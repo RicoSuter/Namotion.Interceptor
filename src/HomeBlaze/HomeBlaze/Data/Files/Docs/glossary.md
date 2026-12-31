@@ -45,7 +45,7 @@ The `IInterceptorSubjectContext` that manages a subject's lifecycle, dependencie
 
 ## Attributes
 
-All attributes below are documented in full with examples in [Building Subjects](development/building-subjects.md).
+All attributes below are documented in full with examples in the topic pages of [Building Subjects](development/building-subjects.md).
 
 ### `[InterceptorSubject]`
 Marks a class as an interceptable subject. Class and tracked properties must be `partial`.

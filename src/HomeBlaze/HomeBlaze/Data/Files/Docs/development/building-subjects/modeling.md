@@ -107,6 +107,9 @@ public partial class Motor : ITitleProvider
 public partial class Motor : IIconProvider
 {
     public string? IconName => "Settings";  // Name of a Material filled icon, shown in navigation, browser, etc.
+
+    [Derived]
+    public string? IconColor => Status == MotorStatus.Error ? "Error" : null;  // "Success", "Warning", "Error" or "Default"
 }
 ```
 

@@ -55,7 +55,7 @@ namespace HomeBlaze.Components.Abstractions
     }
     public interface ISubjectEditService
     {
-        System.Threading.Tasks.Task<bool> EditAsync(Namotion.Interceptor.IInterceptorSubject subject, string? title = null, System.Collections.Generic.IReadOnlyDictionary<string, object?>? editorParameters = null);
+        System.Threading.Tasks.Task<bool> EditAsync(Namotion.Interceptor.IInterceptorSubject subject, string title, System.Collections.Generic.IReadOnlyDictionary<string, object?>? editorParameters = null);
     }
 }
 namespace HomeBlaze.Components.Abstractions.Pages

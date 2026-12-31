@@ -39,7 +39,7 @@ To try the plugin without an installation, [run HomeBlaze from source](../admini
 
 A library that is only for you can stay in the fork. When you update the installation, update the plugin with it:
 
-1. Fetch with `git fetch upstream --tags` and merge `upstream/master`, or the tag of the release you install, into the fork.
+1. Fetch with `git fetch upstream --tags` and merge the tag of the release you install into the fork, or `upstream/master` when you install an edge build.
 2. Build and run the tests. The compiler shows where the API for plugins changed, and the pull request of the change lists the migration step.
 3. Raise the version, pack again and install the new packages together with the update.
 

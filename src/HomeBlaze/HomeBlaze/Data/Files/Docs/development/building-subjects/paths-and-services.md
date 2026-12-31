@@ -9,7 +9,7 @@ How a subject runs, which services it takes and how it reaches other subjects. P
 
 ## Configuration Lifecycle
 
-Implement `IConfigurable` to react when configuration changes:
+A subject that is stored in a configuration file implements `IConfigurable`. Without it, the subject cannot be loaded or saved, and the create dialog does not offer it. `ApplyConfigurationAsync` is the place to react when the configuration changes, and does nothing otherwise:
 
 ```csharp
 public partial class Motor : IConfigurable
@@ -28,6 +28,28 @@ public partial class Motor : IConfigurable
     }
 }
 ```
+
+When a running instance cannot take over a new value, HomeBlaze creates a new instance instead, see [Updating in place or recreating](../configurable-subject.md#updating-in-place-or-recreating).
+
+## Saving Configuration from Code
+
+A value that the subject learns itself and that must survive a restart, such as a renewed token, is a `[Configuration]` property too. After changing it, write the configuration with the nearest `IConfigurationWriter` above the subject, which is in `HomeBlaze.Storage.Abstractions`:
+
+```csharp
+using HomeBlaze.Storage.Abstractions;
+using Namotion.Interceptor.Tracking.Parent;
+
+private async Task SaveConfigurationAsync(CancellationToken cancellationToken)
+{
+    var writer = this.TryGetFirstParent<IConfigurationWriter>();
+    if (writer is null || !await writer.WriteConfigurationAsync(this, cancellationToken))
+    {
+        _logger.LogWarning("The configuration was not saved and is lost on restart.");
+    }
+}
+```
+
+There is no writer when the subject runs in a plain .NET host, and the result is false when no stored configuration contains the subject.
 
 ## Background Services
 
@@ -71,22 +93,22 @@ public partial class Motor : BackgroundService
 
 Subjects can inject services via constructor. The system uses `ActivatorUtilities.CreateInstance` to resolve dependencies from the DI container. This also holds for a subject that is nested in the configuration of another subject, for example the child of a grid cell, and for a subject that a block on a markdown page creates.
 
-**Basic pattern** (HomeBlaze services only):
+**Basic pattern:**
 
 ```csharp
 [InterceptorSubject]
 public partial class Widget : IConfigurable
 {
     private readonly ISubjectPathResolver _pathResolver;
-    private readonly RootManager _rootManager;
+    private readonly ILogger<Widget> _logger;
 
     [Configuration]
     public partial string Path { get; set; }
 
-    public Widget(ISubjectPathResolver pathResolver, RootManager rootManager)
+    public Widget(ISubjectPathResolver pathResolver, ILogger<Widget> logger)
     {
         _pathResolver = pathResolver;
-        _rootManager = rootManager;
+        _logger = logger;
         Path = string.Empty;
     }
 
@@ -103,14 +125,14 @@ public partial class Widget : IConfigurable
 |---------|---------|
 | `ISubjectPathResolver` | Resolve subjects, properties and values from paths, also relative to a page, and get the paths of subjects |
 | `SubjectPathResolver` | The same in `HomeBlaze.Services`, with `PathsVersion` for a component that keeps what it resolved instead of resolving it in each render. Not for plugins without UI |
-| `RootManager` | Access root subject |
-| `SubjectTypeRegistry` | Resolve types by name |
-| `ConfigurableSubjectSerializer` | Serialize/deserialize subjects |
+| `RootManager` | Access root subject. In `HomeBlaze.Services`, not for device libraries |
+| `SubjectTypeRegistry` | Resolve types by name. In `HomeBlaze.Services`, not for device libraries |
+| `ConfigurableSubjectSerializer` | Serialize/deserialize subjects. In `HomeBlaze.Services`, not for device libraries |
 | `IHttpClientFactory` | HTTP client management |
+| `TimeProvider` | The current time and timers, which a test can advance |
 | `ILogger<T>` | Logging |
 | `IInterceptorSubjectContext` | Interceptor context for property tracking |
 | `IEventBus` | Subscribe to the events of all subjects, see [Publishing Events](operations-and-events.md#publishing-events) |
-| `IDataDirectoryProvider` | The data folder. Not a constructor parameter, it comes from `IInterceptorSubjectContext`, see [Data Folder](#data-folder) |
 
 ## Data Folder
 
@@ -197,7 +219,7 @@ public partial string? DevicePath { get; internal set; }
 
 ## SubjectPathField Component
 
-In an Edit component of your own, use the `SubjectPathField` component for a path. It provides a text input with a browse button that opens a tree picker dialog:
+In an Edit component of a project that references `HomeBlaze.Components`, use the `SubjectPathField` component for a path. A device library does not reference that project and gets the same field through [`[SubjectPath]`](#path-properties) and the generated properties editor. The component provides a text input with a browse button that opens a tree picker dialog:
 
 ```razor
 @using HomeBlaze.Components.Inputs
@@ -226,6 +248,7 @@ In an Edit component of your own, use the `SubjectPathField` component for a pat
 | `Placeholder` | `string` | `"Enter path or click to browse"` | Placeholder text |
 | `Variant` | `Variant` | `Variant.Text` | MudBlazor input variant |
 | `Required` | `bool` | `false` | Whether a `MudForm` reports the empty field as invalid |
+| `ErrorText` | `string?` | `null` | The message to show on the field as an error |
 | `LocalSubjects` | `IDictionary<string, IInterceptorSubject>?` | `null` | The blocks of the page that the path is for. When set, also when empty, the picker offers values that only a page can read |
 | `Class` | `string?` | `null` | CSS class for styling |
 | `IsPropertyVisible` | `Func<RegisteredSubjectProperty, bool>?` | `null` | Which properties the picker shows |

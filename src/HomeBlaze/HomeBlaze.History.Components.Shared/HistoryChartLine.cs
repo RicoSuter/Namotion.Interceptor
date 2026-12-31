@@ -4,10 +4,10 @@ using HomeBlaze.History.Abstractions;
 namespace HomeBlaze.History.Components.Shared;
 
 /// <summary>A number series.</summary>
-/// <param name="Label">The name of the series.</param>
+/// <param name="Label">The name of the series in the tooltips. The chart has no legend for lines, see <see cref="HistoryChartView.LineLegend"/>.</param>
 /// <param name="Color">The CSS color of the line, which the chart draws without a check: pass only a plain color such as "#E4572E", never a value from an untrusted source.</param>
 /// <param name="Points">
-/// The points in time order, as a history query returns them. A point without a finite
+/// The points of the window in time order, as a history query returns them. A point without a finite
 /// <see cref="HistoryPoint.Number"/> is a gap, where the chart interrupts the line.
 /// </param>
 public sealed record HistoryChartLine(string Label, string Color, IReadOnlyList<HistoryPoint> Points)
@@ -26,28 +26,11 @@ public sealed record HistoryChartLine(string Label, string Color, IReadOnlyList<
 
     /// <summary>
     /// Gets the recorded share, below 1, of each bucket by its start that is drawn although it was recorded only partly, or
-    /// null when there is none.
+    /// null when there is none. The tooltips of bars name it.
     /// </summary>
     public IReadOnlyDictionary<DateTimeOffset, double>? PartialShares { get; init; }
 
     internal bool IsPercent => Unit == StateUnit.Percent;
-
-    /// <summary>Gets whether a point has a number, so that there is something to draw.</summary>
-    internal bool HasNumber
-    {
-        get
-        {
-            for (var index = 0; index < Points.Count; index++)
-            {
-                if (TryGetNumber(Points[index], out _))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-    }
 
     /// <summary>Gets the number of a point, or false when the point is a gap.</summary>
     internal static bool TryGetNumber(HistoryPoint point, out double number)

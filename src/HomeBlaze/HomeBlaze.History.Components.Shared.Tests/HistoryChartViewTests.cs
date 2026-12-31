@@ -32,8 +32,8 @@ public class HistoryChartViewTests : IAsyncLifetime
         {
             Bands =
             [
-                new HistoryChartBand("First", [new(From, From.AddHours(1), "Running", false), new(From.AddHours(1), To, "Stopped", false)]),
-                new HistoryChartBand("Second", [new(From, From.AddHours(1), null, true), new(From.AddHours(1), To, "Running", false)])
+                new HistoryChartBand("First", [new(From, From.AddHours(1), "Running"), new(From.AddHours(1), To, "Stopped")]),
+                new HistoryChartBand("Second", [new(From, From.AddHours(1), null) { IsUnknown = true }, new(From.AddHours(1), To, "Stopped")])
             ]
         };
 
@@ -43,16 +43,15 @@ public class HistoryChartViewTests : IAsyncLifetime
         // Assert
         var bands = view.FindAll("[data-testid=history-chart-band]");
         Assert.Contains("#00B8A9 0%, #00B8A9 50%, #F6A609 50%", bands[0].GetAttribute("style"));
-        Assert.Contains("transparent 0%, transparent 50%, #00B8A9 50%", bands[1].GetAttribute("style"));
+        Assert.Contains("transparent 0%, transparent 50%, #F6A609 50%", bands[1].GetAttribute("style"));
         Assert.Equal(
-            ["Running, Stopped", "Running, No data"],
+            ["Running, Stopped", "Stopped, No data"],
             view.FindAll("[data-testid=history-chart-band-legend]").Select(legend => legend.GetAttribute("title")));
     }
 
     [Theory]
     [InlineData(30)]
     [InlineData(90)]
-    [InlineData(-30)]
     public void WhenABarIsNotAtTheStartOfABucket_ThenTheErrorNamesItsLine(int minutes)
     {
         // Arrange
@@ -65,16 +64,33 @@ public class HistoryChartViewTests : IAsyncLifetime
     }
 
     [Fact]
-    public void WhenABarIsBeforeTheWindow_ThenItIsLeftOut()
+    public void WhenABarHasNoFiniteNumber_ThenItsBucketIsEmptyAndTheOthersKeepTheirPlace()
     {
         // Arrange
-        var data = CreateBars(new HistoryPoint(From.AddHours(-1), 1.5, null), new HistoryPoint(From, 2.5, null));
+        ReportSize();
+        var data = CreateBars(new HistoryPoint(From, double.NaN, null), new HistoryPoint(From.AddHours(1), 2.5, null));
 
         // Act
-        var exception = Record.Exception(() => Render(data));
+        var view = Render(data);
 
         // Assert
-        Assert.Null(exception);
+        var series = Assert.Single(view.FindComponent<HistoryChartPlot>().Instance.ChartSeries!);
+        Assert.Equal([0, 2.5], series.Data.Values);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenNoPointHasAFiniteNumber_ThenTheChartSaysThatThereIsNoData(bool isBars)
+    {
+        // Arrange
+        var data = CreateBars(new HistoryPoint(From, double.NaN, null), new HistoryPoint(From.AddHours(1), null, null)) with { IsBars = isBars };
+
+        // Act
+        var view = Render(data);
+
+        // Assert
+        Assert.Single(view.FindAll("[data-testid=history-chart-empty]"));
     }
 
     [Theory]
@@ -83,10 +99,8 @@ public class HistoryChartViewTests : IAsyncLifetime
     [InlineData(double.PositiveInfinity)]
     public void WhenAPointHasNoFiniteNumber_ThenTheLineIsInterruptedThere(double? number)
     {
-        // Arrange: the view draws the plot once the browser has reported a size
-        _context.JSInterop
-            .Setup<BoundingClientRect[]>("mudResizeObserver.connect", _ => true)
-            .SetResult([new BoundingClientRect { Width = 600, Height = 200 }]);
+        // Arrange
+        ReportSize();
         HistoryPoint[] points =
         [
             new(From, 1, null),
@@ -104,6 +118,11 @@ public class HistoryChartViewTests : IAsyncLifetime
         var chart = view.FindComponent<HistoryChartPlot>();
         Assert.Equal(["Import", "Import"], chart.Instance.ChartSeries!.Skip(1).Select(series => series.Name));
     }
+
+    // The view draws the plot once the browser has reported a size.
+    private void ReportSize() => _context.JSInterop
+        .Setup<BoundingClientRect[]>("mudResizeObserver.connect", _ => true)
+        .SetResult([new BoundingClientRect { Width = 600, Height = 200 }]);
 
     private static HistoryChartData CreateBars(params HistoryPoint[] points) => new(From, To)
     {
