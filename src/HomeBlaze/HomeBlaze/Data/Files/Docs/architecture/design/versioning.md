@@ -42,7 +42,7 @@ A shared component library holds UI of one area that plugins reuse, such as the 
 - No type of an internal package appears in its public API, which the snapshot shows.
 - Its reference to an internal project has `PrivateAssets="compile"`, so the internal types are not visible to a plugin that references the library.
 
-When a plugin needs something that is internal, it moves into an abstractions or shared package, or the API there is improved. A plugin does not copy it and does not reference the internal package.
+When a plugin needs something that is internal, it moves into an abstractions or shared package, or the API there is improved. A plugin does not copy it and does not reference the internal package. `ProjectReferenceTests` checks the references of the libraries in this repository.
 
 A new option of an existing record or class is an init property, and a new variant of a method is an overload. A further parameter of a constructor or method, also an optional one, breaks every compiled plugin that calls it.
 
