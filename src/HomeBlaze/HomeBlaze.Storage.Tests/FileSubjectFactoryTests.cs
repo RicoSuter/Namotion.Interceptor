@@ -32,7 +32,7 @@ public class FileSubjectFactoryTests : IDisposable
             logger);
 
         // Act
-        var subject = factory.CreateFromJson(Mock.Of<IStorageContainer>(), "/Values.json", json);
+        var subject = factory.CreateFromJson(Mock.Of<IStorageContainer>(), "/Values.json", json, out _);
 
         // Assert
         Assert.IsType<JsonFile>(subject);
@@ -55,7 +55,7 @@ public class FileSubjectFactoryTests : IDisposable
         var json = $$"""{ "$type": "{{typeof(CallbackSubject).FullName}}", "name": [1] }""";
 
         // Act
-        var subject = factory.CreateFromJson(Mock.Of<IStorageContainer>(), "/Callback.json", json);
+        var subject = factory.CreateFromJson(Mock.Of<IStorageContainer>(), "/Callback.json", json, out _);
 
         // Assert
         Assert.IsType<CallbackSubject>(subject);
@@ -78,7 +78,7 @@ public class FileSubjectFactoryTests : IDisposable
         var serializer = new ConfigurableSubjectSerializer(typeProvider, serviceProvider);
         var factory = new FileSubjectFactory(new SubjectTypeRegistry(typeProvider), serializer, serviceProvider, logger: null);
         var json = $$"""{ "$type": "{{typeof(EmbeddedSecretDevice).FullName}}", "password": "$secret:{{key}}" }""";
-        var released = factory.CreateFromJson(Mock.Of<IStorageContainer>(), "/Gateway.json", json);
+        var released = factory.CreateFromJson(Mock.Of<IStorageContainer>(), "/Gateway.json", json, out _);
         var kept = Assert.IsType<EmbeddedSecretDevice>(serializer.Deserialize(json));
         kept.Password = "changed";
 

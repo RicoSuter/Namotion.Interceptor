@@ -1,3 +1,4 @@
+using HomeBlaze.Services;
 using HomeBlaze.Storage.Metadata;
 using Namotion.Interceptor;
 
@@ -49,6 +50,12 @@ internal sealed class StorageEntry
     /// checked against it; null for any other entry and while it is not known.
     /// </summary>
     public string? AppliedConfiguration { get; set; }
+
+    /// <summary>
+    /// The values of <see cref="AppliedConfiguration"/> that the subject did not take. A save keeps each in the file while
+    /// its property is unchanged.
+    /// </summary>
+    public IReadOnlyCollection<SkippedConfigurationProperty> SkippedProperties { get; set; } = [];
 
     /// <summary>
     /// The key in the parent folder that the entry holds or asked for. Null until the entry was first applied

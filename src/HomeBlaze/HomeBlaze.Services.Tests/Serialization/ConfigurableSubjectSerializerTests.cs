@@ -656,7 +656,7 @@ public class ConfigurableSubjectSerializerTests
         var json = """{ "label": "updated" }""";
 
         // Act
-        serializer.ReplaceConfiguration(subject, json, skipped: null);
+        serializer.ReplaceConfiguration(subject, json, previouslySkipped: [], skipped: _ => { });
 
         // Assert
         Assert.Equal("updated", subject.Label);
@@ -675,7 +675,7 @@ public class ConfigurableSubjectSerializerTests
         var json = """{ "label": "updated" }""";
 
         // Act
-        _serializer.ReplaceConfiguration(subject, json, skipped: null);
+        _serializer.ReplaceConfiguration(subject, json, previouslySkipped: [], skipped: _ => { });
 
         // Assert
         Assert.Equal("updated", subject.Label);
@@ -695,7 +695,7 @@ public class ConfigurableSubjectSerializerTests
         var json = """{ "name": "parent" }""";
 
         // Act
-        _serializer.ReplaceConfiguration(parent, json, skipped: null);
+        _serializer.ReplaceConfiguration(parent, json, previouslySkipped: [], skipped: _ => { });
 
         // Assert
         Assert.Null(parent.Child);

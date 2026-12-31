@@ -284,6 +284,21 @@ The `[State]` attribute marks runtime-only properties that are not persisted.
 
 A storage container stores one subject per JSON file, so a subject nested in that file's configuration through `[Configuration]` properties, such as a cell of a grid layout, is written by rewriting the whole file. A markdown page rewrites the block of the subject instead, see Write-back under [Markdown Pages](#markdown-pages-implemented). A writer returns `false` when it wrote nothing, because it stores no configuration that contains the subject or is not connected, and its caller has to report that instead of success. `RootManager` writes the root configuration file one save at a time, so two saves of the root at once neither fail on the open file nor let the earlier state overwrite the later one.
 
+### Values That a Subject Did Not Take
+
+A configuration property is skipped as a whole, and keeps its default or, when the file is read again, its value, when the value in the file cannot be applied: it needs a type that is not loaded, such as a grid with a widget of a plugin, the constructor of a nested subject throws, the setter of the property rejects it, or it does not convert. The other properties are set, `ApplyConfigurationAsync` runs, and the log names each skipped value.
+
+What a subject did not take from its file stays in the file. Every save writes a skipped value back as it was read, after the other properties, for as long as its property has the value it had after the file was read. When the property was changed since, the file can hold only one of the two values:
+
+- **A value that does not convert or that the setter rejects** is replaced by the change, which is how it is corrected in the UI.
+- **A value that needs a missing type, or whose constructor threw,** may still be applied later, so the save throws and writes nothing. The UI shows the message, and an operation that saves fails or logs it. That includes a change inside the property: while a widget that was added to a grid by hand cannot be created, no change of another cell of that grid can be saved. Reading the file again does not reset this.
+
+`Root.json` is kept the same way. It is read only at the start, so its skipped values can apply only after a restart. On a page, the block with a value that cannot be applied is an error, and its text stays as it is.
+
+The same holds when the subject is created, for a new file or after a restart: it is created without the skipped values, so a device whose password in the file is rejected starts without a password until the file is corrected. Only when the constructor of the file's own type throws does the file give no subject, and it is not written.
+
+A subject must not fill a configuration property on its own after its configuration was read, such as with a default child when it starts. That counts as a change of the property.
+
 ## HA and Multi-Instance Storage [Planned]
 
 For single-instance deployments, local filesystem storage is sufficient. For HA pairs and multi-instance topologies, both nodes need access to the same persistent files.
