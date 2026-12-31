@@ -66,7 +66,7 @@ public class WebTestingHostFactory<TProgram> : WebApplicationFactory<TProgram>
         builder.UseSetting("PluginConfigurationPath", Path.Combine(AppContext.BaseDirectory, "TestData", "Plugins.json"));
 
         // The types of the tests are added by a hosted service that starts before every other one, so that the root
-        // loads their files as subjects and not as placeholders.
+        // loads their files as subjects and not as placeholders that are upgraded later.
         builder.ConfigureServices(services => services.Insert(0, ServiceDescriptor.Singleton<IHostedService>(
             provider => new TestTypeRegistration(this, provider.GetRequiredService<TypeProvider>()))));
 

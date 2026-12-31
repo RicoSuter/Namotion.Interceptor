@@ -15,6 +15,8 @@ namespace HomeBlaze.Services
     {
         public const string TypeDiscriminatorPropertyName = "$type";
         public ConfigurableSubjectSerializer(HomeBlaze.Services.TypeProvider typeProvider, System.IServiceProvider serviceProvider) { }
+        public System.Collections.Generic.IReadOnlyCollection<HomeBlaze.Services.SkippedConfigurationProperty> ApplySkipped(Namotion.Interceptor.IInterceptorSubject subject, string json, System.Collections.Generic.IReadOnlyCollection<HomeBlaze.Services.SkippedConfigurationProperty> skipped, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
+        public bool CanApplySkipped(HomeBlaze.Services.SkippedConfigurationProperty property, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
         public bool CanDeserialize(string json, System.Type propertyType, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
         public HomeBlaze.Abstractions.IConfigurable? Deserialize(string json, HomeBlaze.Services.ConfigurationNaming naming = 0) { }
         public HomeBlaze.Abstractions.IConfigurable? Deserialize(string json, System.Action<Namotion.Interceptor.IInterceptorSubject>? created, HomeBlaze.Services.ConfigurationNaming naming = 0) { }

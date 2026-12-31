@@ -63,7 +63,7 @@ For the design rationale (pluggable backends, recovery behavior), see [Storage D
 | `.md` | `MarkdownFile` | Interactive page with expressions |
 | Other | `GenericFile` | Basic file representation |
 
-An `UnknownSubject` shows the reason with a warning icon and keeps its file unchanged. It is replaced by the real subject when its file is read again and the type can be created: when it is saved, changed on disk, or HomeBlaze restarts. See [Unknown Types](../architecture/design/storage.md#unknown-types) for details.
+An `UnknownSubject` shows the reason with a warning icon, keeps its file unchanged and is replaced by the real subject once the type can be created. See [Unknown Types](../architecture/design/storage.md#unknown-types) for details.
 
 ---
 
@@ -109,7 +109,7 @@ The `$type` property specifies the .NET class to instantiate. Properties marked 
 
 A value of the wrong type, such as `"targetSpeed": "fast"` for a number or a name that an option does not have, is skipped when the file is read: the subject keeps the default of that property, or the value it had when the file is read again, and takes the other properties. The log names the file and each value that was skipped. Saving the subject, for example after a change in the UI, keeps such a value in the file as it was read. It is replaced once you change that same property to another value and save. To set exactly the default, save another value first or correct the file. In the file, give each named value the type of its property, such as a number for `targetSpeed`, or remove it so that the property keeps its default. A file in the storage is read again on its own once it changes, right away with file watching and otherwise at the next periodic check. `Root.json` is read only at the start, so restart HomeBlaze after correcting it.
 
-A value that holds a subject whose type is not loaded, such as a grid with a widget of a plugin, or that cannot be created, for example because its port is in use, is kept in the same way. The subject shows the default of that property, such as an empty grid, or the value it had. When you change that same property, saving is refused with "Nothing was saved: 'cells' was changed, but the file has a value for it that needs types which are not available" or "that could not be created", because saving would lose that value. Undo your change of that property, edit the file, or remove the cause and restart HomeBlaze: the value of the file then replaces your change.
+A value that holds a subject whose type is not loaded, such as a grid with a widget of a plugin, or that cannot be created, for example because its port is in use, is kept in the same way, and applied once the type is loaded. The subject shows the default of that property, such as an empty grid, or the value it had. When you change that same property, saving is refused with "Nothing was saved: 'cells' was changed, but the file has a value for it that needs types which are not available" or "that could not be created", because saving would lose that value. Undo your change of that property, edit the file, make sure that the plugin has loaded, or remove the cause and restart HomeBlaze: the value of the file then replaces your change.
 
 A key at the top level of the file that names no property, such as a misspelled `enabeld`, is ignored.
 

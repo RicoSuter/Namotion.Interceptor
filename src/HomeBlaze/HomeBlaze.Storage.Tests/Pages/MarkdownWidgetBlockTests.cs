@@ -147,7 +147,7 @@ public class MarkdownWidgetBlockTests
     }
 
     [Theory]
-    [InlineData(":: Missing.Type\n::", "Unknown type 'Missing.Type'. Use the full type name including the namespace.")]
+    [InlineData(":: Missing.Type\n::", "Unknown type 'Missing.Type'. Use the full type name including the namespace, and check that its plugin has loaded.")]
     [InlineData(
         ":: HomeBlaze.Storage.Tests.Pages.TestPlain\n::",
         "The type 'HomeBlaze.Storage.Tests.Pages.TestPlain' cannot be used as a block because it does not implement IConfigurable.")]

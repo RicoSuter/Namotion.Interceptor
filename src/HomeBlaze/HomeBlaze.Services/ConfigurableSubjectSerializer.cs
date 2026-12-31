@@ -252,6 +252,44 @@ public class ConfigurableSubjectSerializer
         JsonSerializer.Serialize(subject.Properties[propertyName].GetValue?.Invoke(subject), propertyType, Options.GetDefault(naming));
 
     /// <summary>
+    /// Gets whether the types that are loaded now can make a difference for a skipped property: all types that its value
+    /// needs are loaded, and it was skipped for a missing type or a constructor that threw.
+    /// </summary>
+    public bool CanApplySkipped(SkippedConfigurationProperty property, ConfigurationNaming naming = ConfigurationNaming.JsonProperty) =>
+        property.UnknownTypeNames.Count > 0
+            ? UnknownTypeNames.Find(property.Json, property.PropertyType, Options.Get(naming)).Count == 0
+            : property.IsCreationFailed;
+
+    /// <summary>
+    /// Sets the skipped properties whose values can be applied now, see <see cref="CanApplySkipped"/>, also when they were
+    /// changed meanwhile, and no other property.
+    /// </summary>
+    /// <param name="subject">The subject that skipped the properties.</param>
+    /// <param name="json">The configuration that the values are in.</param>
+    /// <param name="skipped">The properties that were skipped.</param>
+    /// <param name="naming">The naming of the JSON.</param>
+    /// <returns>The properties that are still skipped.</returns>
+    public IReadOnlyCollection<SkippedConfigurationProperty> ApplySkipped(
+        IInterceptorSubject subject,
+        string json,
+        IReadOnlyCollection<SkippedConfigurationProperty> skipped,
+        ConfigurationNaming naming = ConfigurationNaming.JsonProperty)
+    {
+        var applicable = skipped
+            .Where(property => CanApplySkipped(property, naming))
+            .Select(property => property.PropertyName)
+            .ToHashSet();
+
+        var remaining = skipped.Where(property => !applicable.Contains(property.PropertyName)).ToList();
+        using var document = JsonDocument.Parse(json);
+
+        // A failure is that of a property that is still skipped, which has the exception.
+        _ = SetConfigurationProperties(
+            subject, GetProperties(subject).Where(property => applicable.Contains(property.Name)), document.RootElement, defaults: null, GetChanged(subject, skipped, naming), remaining.Add, naming);
+        return remaining;
+    }
+
+    /// <summary>
     /// Gets the configuration of a new subject of <paramref name="type"/> as
     /// <see cref="Serialize(IInterceptorSubject, ConfigurationNaming)"/> writes it, apart from a secret, which holds its
     /// value and not a reference: the values that <see cref="Deserialize(string, ConfigurationNaming)"/> gives a property

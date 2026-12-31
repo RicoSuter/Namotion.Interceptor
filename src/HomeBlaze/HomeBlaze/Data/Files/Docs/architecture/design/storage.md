@@ -80,6 +80,7 @@ The subject tree follows the storage through reconcile passes. A pass lists the 
 - Every `reconcileIntervalSeconds`, which covers changes that no event reported. It also runs when file watching is off.
 - 5 seconds after a pass that failed, or sooner when an event arrives. That happens at most three times in a row. After that the next event or the periodic pass tries again. The first pass is retried the same way, also when the caller of the connect cancelled it.
 - At once when the storage answers again after it refused a call of a pass, which is when the last call that was given up has returned. The refused pass did not reach the storage, so it is not one of the three retries, and no timer retries it. An answer that no refused pass waits for starts nothing. A pass whose own call hit the limit is retried like any other pass that failed, so a storage whose calls always outlast the limit gets that pass and its three retries and then waits for the next event or the periodic pass.
+- At once after `TypesChanged` reported added types. That pass also loads what the types make a difference for, see [Unknown Types](#unknown-types).
 - An event or a request that arrives while a pass runs leads to one more pass after it, never to a second pass next to it.
 
 | Setting | Default | Meaning |
@@ -279,6 +280,15 @@ An `UnknownSubject` shows a warning icon, the `$type` value and the reason, in t
 
 The configuration writer never writes the file of an `UnknownSubject`, so it stays as authored until the real subject takes over. Only plaintext secrets are still moved to the secret store when the type is loaded, as in any JSON file of a loaded type. Its raw JSON can be edited and the file deleted like any other file. Saving it, or changing it on disk, creates the subject from the file again, which yields the real subject when its type can now be created. When the file still gives a placeholder, the `UnknownSubject` keeps its instance and takes over the new type name and reason, so the tree does not change.
 
+When `TypeProvider` raises `TypesChanged` because types were added while HomeBlaze runs, each connected storage runs a pass (see [Following Changes in the Storage](#following-changes-in-the-storage)) that upgrades what the new types make a difference for, after it has looked at changed files:
+
+- An `UnknownSubject` with a type name is replaced by the real subject at the same path when its type can be created now. A placeholder with an empty type, from invalid JSON, only changes when its file changes.
+- A value that a subject skipped, see [Values That a Subject Did Not Take](#values-that-a-subject-did-not-take), is applied once all types it needs are loaded, and one whose constructor threw is tried again. The pass moves the plaintext secrets in the value to the secret store, sets that property and calls `ApplyConfigurationAsync`. It sets no other property, so unsaved changes and the subjects in the other properties stay. A change of the property itself that could not be saved is replaced by the value of the file.
+- A markdown page is parsed again when it has a block whose type is loaded now.
+- A file of an extension whose type is loaded now gets the subject of that type.
+
+A pass that fails is retried as any other, and the next pass then does the upgrade. A file that cannot be read during the upgrade, such as one that is in use, counts as such a failure: at most three retries, 5 seconds apart, and after them every further pass tries again. Until it can be read, each of these passes also reads the other placeholders again. The storage defers startup completion until the first of these passes has finished, so a subject that waits for startup sees the real subjects, see [Bootstrap Sequence](plugins.md#bootstrap-sequence). Once startup has completed, the log has one warning for each file that still misses a type.
+
 ### Subject Files vs Documents [Implemented]
 
 Files in storage become subjects in the knowledge graph through two different paths:
@@ -305,9 +315,9 @@ A configuration property is skipped as a whole, and keeps its default or, when t
 What a subject did not take from its file stays in the file. Every save writes a skipped value back as it was read, after the other properties, for as long as its property has the value it had after the file was read. When the property was changed since, the file can hold only one of the two values:
 
 - **A value that does not convert or that the setter rejects** is replaced by the change, which is how it is corrected in the UI.
-- **A value that needs a missing type, or whose constructor threw,** may still be applied later, so the save throws and writes nothing. The UI shows the message, and an operation that saves fails or logs it. That includes a change inside the property: while a widget that was added to a grid by hand cannot be created, no change of another cell of that grid can be saved. Reading the file again does not reset this.
+- **A value that needs a missing type, or whose constructor threw,** may still be applied later, so the save throws and writes nothing. The UI shows the message, and an operation that saves fails or logs it. That includes a change inside the property: while a widget that was added to a grid by hand cannot be created, no change of another cell of that grid can be saved. Reading the file again does not reset this. Added types do, because the value is applied then, see [Unknown Types](#unknown-types).
 
-`Root.json` is kept the same way. It is read only at the start, so its skipped values can apply only after a restart. On a page, the block with a value that cannot be applied is an error, and its text stays as it is.
+`Root.json` is kept the same way. It is read only at the start, so its skipped values can apply only after a restart, and a value of a plugin type never applies there. On a page, the block with a value that cannot be applied is an error, and its text stays as it is.
 
 The same holds when the subject is created, for a new file or after a restart: it is created without the skipped values, so a device whose password in the file is rejected starts without a password until the file is corrected. Only when the constructor of the file's own type throws does the file give an `UnknownSubject` instead, and it is not written.
 
