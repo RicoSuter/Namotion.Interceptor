@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Navigation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,7 +23,7 @@ public static class StorageFileEndpointRouteBuilderExtensions
     public static IEndpointConventionBuilder MapStorageFiles(this IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet(StorageFileRoute.Prefix + "/{**path}", static context =>
         {
-            var path = StorageFileRequestHandler.GetSubjectPath(context.Request.RouteValues["path"]);
+            var path = UrlPaths.EscapeRouteValue(context.Request.RouteValues["path"] as string);
             var subject = context.RequestServices.GetRequiredService<SubjectPathResolver>().ResolveSubject(path, PathStyle.Route);
             return StorageFileRequestHandler.HandleAsync(context, subject);
         });
