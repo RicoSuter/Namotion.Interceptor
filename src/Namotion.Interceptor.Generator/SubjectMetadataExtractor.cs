@@ -51,11 +51,6 @@ internal static class SubjectMetadataExtractor
             return new ExtractionResult(null, diagnostics);
         }
 
-        var allTypeDeclarations = typeSymbol.DeclaringSyntaxReferences
-            .Select(r => r.GetSyntax(cancellationToken))
-            .OfType<TypeDeclarationSyntax>()
-            .ToArray();
-
         var classProperties = ClassPropertyMetadataExtractor.DeduplicateByName(
             ClassPropertyMetadataExtractor.CollectProperties(typeSymbol, semanticModel, location, diagnostics, cancellationToken),
             typeSymbol.ToDisplayString(),
@@ -76,8 +71,8 @@ internal static class SubjectMetadataExtractor
 
         var methods = SubjectMethodMetadataExtractor.CollectMethods(typeSymbol, semanticModel, location, diagnostics, cancellationToken);
 
-        var (needsGeneratedParameterlessConstructor, hasOrWillHaveParameterlessConstructor,
-            parameterlessConstructorSetsRequiredMembers) = SubjectTypeShape.DetectConstructorState(typeSymbol, allTypeDeclarations);
+        var (needsGeneratedParameterlessConstructor, needsGeneratedContextConstructor,
+            parameterlessConstructorSetsRequiredMembers) = SubjectTypeShape.DetectConstructorState(typeSymbol);
 
         return new ExtractionResult(
             new SubjectMetadata(
@@ -88,7 +83,7 @@ internal static class SubjectMetadataExtractor
                 fullTypeName,
                 containingTypes,
                 needsGeneratedParameterlessConstructor,
-                hasOrWillHaveParameterlessConstructor,
+                needsGeneratedContextConstructor,
                 parameterlessConstructorSetsRequiredMembers,
                 baseClass,
                 properties,

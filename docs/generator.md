@@ -37,7 +37,7 @@ For each `[InterceptorSubject]` class, the generator creates a partial class imp
 
 ### Constructors
 
-If the class declares no constructor, the generator creates:
+If the class declares no instance constructor, the generator creates:
 
 ```csharp
 public Person() { }
@@ -48,7 +48,9 @@ public Person(IInterceptorSubjectContext context) : this()
 }
 ```
 
-If the first instance constructor the class declares is parameterless, only the context constructor is generated. If it has parameters, no constructor is generated at all, even when a parameterless constructor is declared after it; declare the parameterless constructor first to get the context constructor.
+If the class declares instance constructors, the generator only adds the public context constructor, and only when one of them is parameterless. Order does not matter: the parameterless constructor can be declared before or after the others, in any partial declaration of the class, with any accessibility (a `private Person() { }` still gets a public context constructor), or as a parameterless primary constructor.
+
+If every declared constructor takes parameters, including a primary constructor with parameters, nothing is generated and `new Person(context)` does not compile. Declare a parameterless constructor, which may be `private`, to get the context constructor. A context constructor the class declares itself is never generated a second time.
 
 ### Property Implementations
 

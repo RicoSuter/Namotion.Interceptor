@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -130,18 +131,22 @@ public class MqttSubjectServer : SubjectConnectorBase, IFaultInjectable, IAsyncD
     /// <inheritdoc />
     protected override async Task RunAsync(CancellationToken stoppingToken)
     {
-        var optionsBuilder = new MqttServerOptionsBuilder()
-            .WithDefaultEndpoint()
-            .WithDefaultEndpointPort(_configuration.BrokerPort)
-            .WithMaxPendingMessagesPerClient(_configuration.MaxPendingMessagesPerClient);
-
-        if (!string.IsNullOrEmpty(_configuration.BrokerHost))
+        // Thrown before the first await, so StartAsync itself fails instead of running a broker that
+        // can resolve no topic and silently publishes nothing.
+        if (_subject.TryGetRegisteredSubject() is null)
         {
-            var boundAddress = System.Net.IPAddress.Parse(_configuration.BrokerHost);
-            optionsBuilder.WithDefaultEndpointBoundIPAddress(boundAddress);
+            throw new InvalidOperationException(
+                "Cannot start MQTT server: the subject is not registered. Add WithRegistry() to the subject's context.");
         }
 
-        var options = optionsBuilder.Build();
+        var (boundAddress, boundV6Address) = _configuration.GetBoundAddresses();
+        var options = new MqttServerOptionsBuilder()
+            .WithDefaultEndpoint()
+            .WithDefaultEndpointPort(_configuration.BrokerPort)
+            .WithDefaultEndpointBoundIPAddress(boundAddress)
+            .WithDefaultEndpointBoundIPV6Address(boundV6Address)
+            .WithMaxPendingMessagesPerClient(_configuration.MaxPendingMessagesPerClient)
+            .Build();
         var server = new MqttServerFactory().CreateMqttServer(options);
         var lifecycleInterceptor = _context.TryGetLifecycleInterceptor();
         var shutdownCts = new CancellationTokenSource();
@@ -770,43 +775,49 @@ public class MqttSubjectServer : SubjectConnectorBase, IFaultInjectable, IAsyncD
             // This ensures consistent ordering of all values through the server.
             args.ProcessPublish = false;
 
+            object? value;
             try
             {
                 var payload = args.ApplicationMessage.Payload;
-                var value = _configuration.ValueConverter.Deserialize(payload, registeredProperty.Type);
-
-                var receivedTimestamp = DateTimeOffset.UtcNow;
-                var sourceTimestamp = MqttHelper.ExtractSourceTimestamp(
-                    args.ApplicationMessage.UserProperties,
-                    _configuration.SourceTimestampPropertyName,
-                    _configuration.SourceTimestampDeserializer) ?? receivedTimestamp;
-
-                if (shutdownToken.IsCancellationRequested ||
-                    args.CancellationToken.IsCancellationRequested ||
-                    !publishLease.TryAcquireCommit())
-                {
-                    return;
-                }
-
-                try
-                {
-                    if (ReferenceEquals(_mqttServer, server))
-                    {
-                        propertyReference.SetValueFromSource(
-                            _mqttClientSource,
-                            sourceTimestamp,
-                            receivedTimestamp,
-                            value);
-                    }
-                }
-                finally
-                {
-                    publishLease.ReleaseCommit();
-                }
+                value = _configuration.ValueConverter.Deserialize(payload, registeredProperty.Type);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to deserialize MQTT payload for topic {Topic}.", topic);
+                return;
+            }
+
+            var receivedTimestamp = DateTimeOffset.UtcNow;
+            var sourceTimestamp = MqttHelper.ExtractSourceTimestamp(
+                args.ApplicationMessage.UserProperties,
+                _configuration.SourceTimestampPropertyName,
+                _configuration.SourceTimestampDeserializer) ?? receivedTimestamp;
+
+            if (shutdownToken.IsCancellationRequested ||
+                args.CancellationToken.IsCancellationRequested ||
+                !publishLease.TryAcquireCommit())
+            {
+                return;
+            }
+
+            try
+            {
+                if (ReferenceEquals(_mqttServer, server))
+                {
+                    propertyReference.SetValueFromSource(
+                        _mqttClientSource,
+                        sourceTimestamp,
+                        receivedTimestamp,
+                        value);
+                }
+            }
+            catch (ValidationException ex)
+            {
+                _logger.LogWarning("Rejected value for topic {Topic}: {Reason}", topic, ex.Message.Trim());
+            }
+            finally
+            {
+                publishLease.ReleaseCommit();
             }
         }
         catch (Exception ex)

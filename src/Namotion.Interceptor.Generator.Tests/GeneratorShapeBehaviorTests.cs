@@ -159,6 +159,26 @@ public partial class RequiredMemberLeafSubject : RequiredMemberMiddleSubject
 
 #endregion
 
+#region Case CC: a parameterless constructor declared after a parameterized one
+
+[InterceptorSubject]
+public partial class LaterParameterlessConstructorSubject
+{
+    public LaterParameterlessConstructorSubject(string name)
+    {
+        Name = name;
+    }
+
+    public LaterParameterlessConstructorSubject()
+    {
+        Name = "default";
+    }
+
+    public partial string Name { get; set; }
+}
+
+#endregion
+
 public class GeneratorShapeBehaviorTests
 {
     [Fact]
@@ -475,5 +495,24 @@ public class GeneratorShapeBehaviorTests
         Assert.Equal("base-default", middleContextSubject.Id);
         Assert.Equal("base-default", leafSubject.Id);
         Assert.Equal("base-default", leafContextSubject.Id);
+    }
+
+    [Fact]
+    public void WhenParameterlessConstructorIsDeclaredLast_ThenTheContextConstructorChainsToIt()
+    {
+        // Arrange (case CC)
+        var writeInterceptor = new RecordingWriteInterceptor();
+        var context = InterceptorSubjectContext
+            .Create()
+            .WithService(() => writeInterceptor);
+
+        // Act
+        var subject = new LaterParameterlessConstructorSubject(context);
+        var initialName = subject.Name;
+        subject.Name = "changed";
+
+        // Assert
+        Assert.Equal("default", initialName);
+        Assert.Contains(writeInterceptor.Writes, write => write.PropertyName == "Name" && Equals(write.Value, "changed"));
     }
 }

@@ -1,4 +1,6 @@
 using System;
+using System.Net;
+using System.Net.Sockets;
 using MQTTnet.Protocol;
 using Namotion.Interceptor.Connectors.Mapping;
 using Namotion.Interceptor.Mqtt.Mapping;
@@ -17,8 +19,8 @@ public class MqttServerConfiguration
             new MqttAttributeMapper(MqttConstants.DefaultConnectorName));
 
     /// <summary>
-    /// Gets or sets the MQTT broker hostname or IP address to bind to.
-    /// Use "localhost" to bind to loopback only, or an IP address to bind to a specific interface.
+    /// Gets or sets the address the MQTT broker binds to: "localhost" to bind to the IPv4 and IPv6 loopback only,
+    /// or an IPv4 or IPv6 address to bind to that address only. Other host names are not supported.
     /// Default is null which binds to all interfaces.
     /// </summary>
     public string? BrokerHost { get; init; }
@@ -115,6 +117,8 @@ public class MqttServerConfiguration
             throw new ArgumentException("ValueConverter must be specified.", nameof(ValueConverter));
         }
 
+        GetBoundAddresses();
+
         if (BrokerPort is < 1 or > 65535)
         {
             throw new ArgumentException($"BrokerPort must be between 1 and 65535, got: {BrokerPort}", nameof(BrokerPort));
@@ -134,5 +138,34 @@ public class MqttServerConfiguration
         {
             throw new ArgumentException($"InitialStateDelay must be non-negative, got: {InitialStateDelay}", nameof(InitialStateDelay));
         }
+    }
+
+    /// <summary>
+    /// Resolves <see cref="BrokerHost"/> to the IPv4 and IPv6 addresses the broker listens on, where
+    /// <see cref="IPAddress.None"/> disables the listener of that address family.
+    /// </summary>
+    /// <exception cref="ArgumentException"><see cref="BrokerHost"/> is neither "localhost" nor an IP address.</exception>
+    internal (IPAddress InterNetworkAddress, IPAddress InterNetworkV6Address) GetBoundAddresses()
+    {
+        if (string.IsNullOrEmpty(BrokerHost))
+        {
+            return (IPAddress.Any, IPAddress.IPv6Any);
+        }
+
+        // MQTTnet disables the IPv6 listener for IPAddress.None too, not for IPAddress.IPv6None.
+        if (string.Equals(BrokerHost, "localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            return (IPAddress.Loopback, Socket.OSSupportsIPv6 ? IPAddress.IPv6Loopback : IPAddress.None);
+        }
+
+        if (!IPAddress.TryParse(BrokerHost, out var address))
+        {
+            throw new ArgumentException(
+                $"BrokerHost must be \"localhost\" or an IP address, got: {BrokerHost}", nameof(BrokerHost));
+        }
+
+        return address.AddressFamily == AddressFamily.InterNetworkV6
+            ? (IPAddress.None, address)
+            : (address, IPAddress.None);
     }
 }

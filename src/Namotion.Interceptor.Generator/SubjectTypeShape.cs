@@ -102,26 +102,36 @@ internal static class SubjectTypeShape
     }
 
     /// <summary>
-    /// Determines parameterless constructor generation, availability, and required-member attribute requirements.
+    /// Determines parameterless constructor generation, context constructor generation, and required-member attribute requirements.
     /// </summary>
-    public static (bool NeedsGeneratedParameterlessConstructor, bool HasOrWillHaveParameterlessConstructor, bool ParameterlessConstructorSetsRequiredMembers) DetectConstructorState(
-        INamedTypeSymbol typeSymbol,
-        TypeDeclarationSyntax[] allTypeDeclarations)
+    public static (bool NeedsGeneratedParameterlessConstructor, bool NeedsGeneratedContextConstructor, bool ParameterlessConstructorSetsRequiredMembers) DetectConstructorState(
+        INamedTypeSymbol typeSymbol)
     {
-        // Static constructors cannot satisfy emitted constructor chaining.
-        var firstConstructor = allTypeDeclarations
-            .SelectMany(c => c.Members)
-            .OfType<ConstructorDeclarationSyntax>()
-            .FirstOrDefault(constructor => !constructor.Modifiers.Any(modifier => modifier.IsKind(SyntaxKind.StaticKeyword)));
+        var hasDeclaredConstructor = false;
+        var hasParameterlessConstructor = false;
+        var hasContextConstructor = false;
+        foreach (var constructor in typeSymbol.InstanceConstructors)
+        {
+            if (constructor.IsImplicitlyDeclared)
+            {
+                continue;
+            }
 
-        // Chaining eligibility currently depends on the first declared instance constructor.
-        var needsGeneratedParameterlessConstructor = firstConstructor is null;
-        var hasOrWillHaveParameterlessConstructor = firstConstructor is null or { ParameterList.Parameters.Count: 0 };
+            hasDeclaredConstructor = true;
+            hasParameterlessConstructor |= constructor.Parameters.Length == 0;
+            // The fully qualified format omits the '?' annotation, which does not distinguish overloads.
+            hasContextConstructor |= constructor.Parameters.Length == 1 &&
+                constructor.Parameters[0].Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) == "global::" + KnownTypes.IInterceptorSubjectContext;
+        }
+
+        var needsGeneratedParameterlessConstructor = !hasDeclaredConstructor;
+        var needsGeneratedContextConstructor = !hasContextConstructor &&
+            (needsGeneratedParameterlessConstructor || hasParameterlessConstructor);
 
         return (
             needsGeneratedParameterlessConstructor,
-            hasOrWillHaveParameterlessConstructor,
-            hasOrWillHaveParameterlessConstructor && ChainedConstructorSetsRequiredMembers(typeSymbol));
+            needsGeneratedContextConstructor,
+            needsGeneratedContextConstructor && ChainedConstructorSetsRequiredMembers(typeSymbol));
     }
 
     /// <summary>

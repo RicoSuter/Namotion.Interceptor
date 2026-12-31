@@ -50,6 +50,8 @@ Console.WriteLine(sensor.Temperature); // Synchronized with broker
 sensor.Temperature = 25.5m;             // Published to broker
 ```
 
+The client and the server resolve topics through the registry, so the context needs `WithRegistry()`. Starting either without it throws an `InvalidOperationException`.
+
 ## Server Setup
 
 Host an embedded MQTT broker that publishes property changes with `AddMqttSubjectServer`. External MQTT clients can subscribe to receive updates when properties change.
@@ -144,7 +146,7 @@ builder.Services.AddMqttSubjectServer(
     subjectSelector: sp => sp.GetRequiredService<Device>(),
     configurationProvider: sp => new MqttServerConfiguration
     {
-        BrokerHost = "127.0.0.1", // Optional: bind to specific interface (default: all interfaces)
+        BrokerHost = "127.0.0.1", // Optional: "localhost" or an IP address to bind to (default: all interfaces)
         BrokerPort = 1883,
         Mapper = new MqttPathProviderMapper(new AttributeBasedPathProvider("mqtt", '/')),
 

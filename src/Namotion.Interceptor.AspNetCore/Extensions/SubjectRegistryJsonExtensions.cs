@@ -1,11 +1,13 @@
 ﻿using System;
 using System.Collections;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Attributes;
+using Namotion.Interceptor.Tracking;
 using Namotion.Interceptor.Tracking.Parent;
 
 namespace Namotion.Interceptor.AspNetCore.Extensions;
@@ -173,6 +175,14 @@ public static class SubjectRegistryJsonExtensions
             .ConvertName(property.Name) ?? property.Name;
     }
 
+    /// <summary>
+    /// Resolves a JSON path such as <c>tires[0].pressure</c> or <c>recipes[Espresso].waterAmount</c> to a property.
+    /// A bracketed segment addresses a collection item by its zero-based position or a dictionary entry by its key,
+    /// written as the key's invariant text without quotes.
+    /// </summary>
+    /// <param name="subject">The subject the path starts at.</param>
+    /// <param name="path">The JSON path.</param>
+    /// <returns>The subject owning the property and the property, or <c>(null, default)</c> if the path cannot be resolved.</returns>
     public static (IInterceptorSubject?, SubjectPropertyMetadata) FindPropertyFromJsonPath(this IInterceptorSubject subject, string path)
     {
         // TODO: Should return RegisteredSubjectProperty and use registry internally, also handle attributes
@@ -192,18 +202,15 @@ public static class SubjectRegistryJsonExtensions
                 if (nextSegment.Contains('['))
                 {
                     var arraySegments = nextSegment.Split('[', ']');
-                    var index = int.Parse(arraySegments[1]);
+                    var index = arraySegments[1];
                     nextSegment = arraySegments[0];
 
-                    if (subject.Properties.TryGetValue(nextSegment, out var property))
+                    if (subject.Properties.TryGetValue(nextSegment, out var property) &&
+                        property.GetValue?.Invoke(subject) is { } value &&
+                        FindChildSubject(value, index) is { } child)
                     {
-                        var collection = property.GetValue?.Invoke(subject) as IEnumerable;
-                        var child = collection?.OfType<IInterceptorSubject>().ElementAt(index);
-                        if (child is not null)
-                        {
-                            subject = child;
-                            continue;
-                        }
+                        subject = child;
+                        continue;
                     }
 
                     return (null, default);
@@ -230,6 +237,67 @@ public static class SubjectRegistryJsonExtensions
                 return (null, default);
             }
         }
+    }
+
+    private static IInterceptorSubject? FindChildSubject(object value, string index)
+    {
+        var keyType = SubjectLookup.GetDictionaryKeyType(value.GetType());
+        if (keyType == typeof(string))
+        {
+            return SubjectLookup.FindSubjectInDictionary(value, index);
+        }
+
+        if (keyType is not null)
+        {
+            return FindSubjectByKeyText(value, index);
+        }
+
+        if (value is IEnumerable collection and not string &&
+            int.TryParse(index, NumberStyles.None, CultureInfo.InvariantCulture, out var position))
+        {
+            return collection.OfType<IInterceptorSubject>().ElementAtOrDefault(position);
+        }
+
+        return null;
+    }
+
+    private static IInterceptorSubject? FindSubjectByKeyText(object dictionary, string keyText)
+    {
+        if (dictionary is IDictionary nonGenericDictionary)
+        {
+            foreach (DictionaryEntry entry in nonGenericDictionary)
+            {
+                if (entry.Value is IInterceptorSubject subject && FormatKey(entry.Key) == keyText)
+                {
+                    return subject;
+                }
+            }
+
+            return null;
+        }
+
+        if (dictionary is IEnumerable entries)
+        {
+            foreach (var entry in entries)
+            {
+                if (entry is not null &&
+                    SubjectLookup.TryGetSubjectFromKeyValuePair(entry, out var key, out var subject) &&
+                    key is not null &&
+                    FormatKey(key) == keyText)
+                {
+                    return subject;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static string? FormatKey(object key)
+    {
+        return key is IFormattable formattable
+            ? formattable.ToString(null, CultureInfo.InvariantCulture)
+            : key.ToString();
     }
 
     private static string ConvertToUpperCamelCase(string nextSegment)

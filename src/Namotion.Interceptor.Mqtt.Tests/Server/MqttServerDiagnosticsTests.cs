@@ -36,16 +36,16 @@ public class MqttServerDiagnosticsTests
     }
 
     [Fact]
-    public async Task WhenTheBindAddressCannotBeParsed_ThenTheFailureReachesTheServerDiagnostics()
+    public async Task WhenStartFailsInsideThePump_ThenTheFailureReachesTheServerDiagnostics()
     {
-        // Arrange: the address is parsed inside the pump, before the broker binds anything.
-        await using var server = CreateServer(new MqttServerConfiguration { BrokerHost = "not-an-ip-address" });
+        // Arrange: the missing registry is detected inside the pump, before the broker binds anything.
+        await using var server = CreateServer(new MqttServerConfiguration(), withRegistry: false);
 
         // Act
-        await Assert.ThrowsAsync<FormatException>(() => server.StartAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => server.StartAsync(CancellationToken.None));
 
         // Assert
-        Assert.IsType<FormatException>(server.Diagnostics.LastError);
+        Assert.IsType<InvalidOperationException>(server.Diagnostics.LastError);
         Assert.NotNull(server.Diagnostics.StartTime);
         Assert.False(server.Diagnostics.IsOperational);
     }
@@ -81,12 +81,16 @@ public class MqttServerDiagnosticsTests
         Assert.Null(server.Diagnostics.LastError);
     }
 
-    private static MqttSubjectServer CreateServer(MqttServerConfiguration configuration)
+    private static MqttSubjectServer CreateServer(MqttServerConfiguration configuration, bool withRegistry = true)
     {
         var context = InterceptorSubjectContext
             .Create()
-            .WithFullPropertyTracking()
-            .WithRegistry();
+            .WithFullPropertyTracking();
+
+        if (withRegistry)
+        {
+            context.WithRegistry();
+        }
 
         return new MqttSubjectServer(
             new DeliveryRuleTestRoot(context), configuration, NullLogger<MqttSubjectServer>.Instance);

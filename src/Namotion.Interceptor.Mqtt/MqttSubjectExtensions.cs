@@ -70,7 +70,7 @@ public static class MqttSubjectExtensions
     /// <param name="serviceCollection">The service collection.</param>
     /// <param name="connectorName">The name to filter [Path] attributes by (e.g., "mqtt").</param>
     /// <param name="brokerPort">The port to listen on. Default is 1883.</param>
-    /// <param name="brokerHost">Optional IP address to bind to. Default binds to all interfaces.</param>
+    /// <param name="brokerHost">Optional address to bind to: "localhost" or an IP address. Default binds to all interfaces.</param>
     /// <param name="topicPrefix">Optional topic prefix.</param>
     public static IServiceCollection AddMqttSubjectServer<TSubject>(
         this IServiceCollection serviceCollection,

@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -99,6 +100,21 @@ internal sealed class MqttSubjectClientSource : SubjectSourceBase, IFaultInjecta
     public override int WriteBatchSize => 0; // No server-imposed limit for MQTT
 
     /// <inheritdoc />
+    /// <exception cref="InvalidOperationException">The subject is not registered.</exception>
+    public override Task StartAsync(CancellationToken cancellationToken)
+    {
+        // Checked here because StartListeningAsync failures are retried forever, so a source that can
+        // resolve no topic would otherwise run silently subscribed to nothing.
+        if (_subject.TryGetRegisteredSubject() is null)
+        {
+            throw new InvalidOperationException(
+                "Cannot start MQTT client: the subject is not registered. Add WithRegistry() to the subject's context.");
+        }
+
+        return base.StartAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     protected override async Task<IAsyncDisposable?> StartListeningAsync(SubjectPropertyWriter propertyWriter, CancellationToken cancellationToken)
     {
         _propertyWriter = propertyWriter;
@@ -109,10 +125,14 @@ internal sealed class MqttSubjectClientSource : SubjectSourceBase, IFaultInjecta
         ConnectorCommitLease? transportOwnership = null;
         try
         {
+            // Claimed before connecting: the base class parks only writes to properties this source
+            // owns, so claiming after a connect that keeps failing drops every write made meanwhile.
+            var subscribeOptions = ClaimProperties(cancellationToken);
+
             (client, connectionMonitor, applicationMessageHandler, transportOwnership) =
                 await CreateMqttConnectionAsync(cancellationToken).ConfigureAwait(false);
             Metrics.MarkOperational();
-            await SubscribeToPropertiesAsync(cancellationToken).ConfigureAwait(false);
+            await SubscribeAsync(subscribeOptions, cancellationToken).ConfigureAwait(false);
 
             var clientForLifetime = client;
             var monitorForLifetime = connectionMonitor;
@@ -534,13 +554,22 @@ internal sealed class MqttSubjectClientSource : SubjectSourceBase, IFaultInjecta
         }
     }
 
-    private async Task SubscribeToPropertiesAsync(CancellationToken cancellationToken)
+    private Task SubscribeToPropertiesAsync(CancellationToken cancellationToken)
+    {
+        return SubscribeAsync(ClaimProperties(cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
+    /// Claims every mapped property and returns the topic filters of the claimed topics, or
+    /// <c>null</c> when there is nothing to subscribe. Idempotent: a re-claim of an owned property succeeds.
+    /// </summary>
+    private List<MqttTopicFilter>? ClaimProperties(CancellationToken cancellationToken)
     {
         var registeredSubject = _subject.TryGetRegisteredSubject();
         if (registeredSubject is null)
         {
             _logger.LogWarning("Subject is not registered. No MQTT subscriptions will be created.");
-            return;
+            return null;
         }
 
         // Read before the topics are computed, so that an entry computed during a change carries versions from before
@@ -556,12 +585,10 @@ internal sealed class MqttSubjectClientSource : SubjectSourceBase, IFaultInjecta
         if (properties.Count == 0)
         {
             _logger.LogWarning("No MQTT properties found to subscribe.");
-            return;
+            return null;
         }
 
-        var subscribeOptionsBuilder = _factory.CreateSubscribeOptionsBuilder();
-        var batchCount = 0;
-        var subscribedCount = 0;
+        var topicFilters = new List<MqttTopicFilter>(properties.Count);
 
         foreach (var property in properties)
         {
@@ -594,26 +621,35 @@ internal sealed class MqttSubjectClientSource : SubjectSourceBase, IFaultInjecta
             }
 
             var qos = mapping?.QualityOfService ?? _configuration.DefaultQualityOfService;
-            subscribeOptionsBuilder.WithTopicFilter(f => f
+            topicFilters.Add(new MqttTopicFilterBuilder()
                 .WithTopic(topic)
-                .WithQualityOfServiceLevel(qos));
-            batchCount++;
-            subscribedCount++;
-
-            if (batchCount == SubscriptionBatchSize)
-            {
-                await _client!.SubscribeAsync(subscribeOptionsBuilder.Build(), cancellationToken).ConfigureAwait(false);
-                subscribeOptionsBuilder = _factory.CreateSubscribeOptionsBuilder();
-                batchCount = 0;
-            }
+                .WithQualityOfServiceLevel(qos)
+                .Build());
         }
 
-        if (batchCount > 0)
+        return topicFilters.Count > 0 ? topicFilters : null;
+    }
+
+    private async Task SubscribeAsync(List<MqttTopicFilter>? topicFilters, CancellationToken cancellationToken)
+    {
+        if (topicFilters is null)
         {
+            return;
+        }
+
+        for (var start = 0; start < topicFilters.Count; start += SubscriptionBatchSize)
+        {
+            var subscribeOptionsBuilder = _factory.CreateSubscribeOptionsBuilder();
+            var end = Math.Min(start + SubscriptionBatchSize, topicFilters.Count);
+            for (var index = start; index < end; index++)
+            {
+                subscribeOptionsBuilder.WithTopicFilter(topicFilters[index]);
+            }
+
             await _client!.SubscribeAsync(subscribeOptionsBuilder.Build(), cancellationToken).ConfigureAwait(false);
         }
 
-        _logger.LogInformation("Subscribed to {Count} MQTT topics.", subscribedCount);
+        _logger.LogInformation("Subscribed to {Count} MQTT topics.", topicFilters.Count);
     }
 
     internal (string? Topic, MqttPropertyMapping? Mapping) TryGetTopicForProperty(PropertyReference propertyReference)
@@ -776,7 +812,7 @@ internal sealed class MqttSubjectClientSource : SubjectSourceBase, IFaultInjecta
             // Static delegate and value-tuple state keep the message hot path allocation-free. The
             // lease lock is not held while SetValueFromSource invokes interceptors or user code.
             propertyWriter.Write(
-                (propertyReference, value, source: this, client, transportOwnership, sourceTimestamp, receivedTimestamp),
+                (propertyReference, value, source: this, client, transportOwnership, sourceTimestamp, receivedTimestamp, topic),
                 static state =>
                 {
                     if (!state.transportOwnership.TryAcquireCommit())
@@ -794,6 +830,11 @@ internal sealed class MqttSubjectClientSource : SubjectSourceBase, IFaultInjecta
                                 state.receivedTimestamp,
                                 state.value);
                         }
+                    }
+                    catch (ValidationException exception)
+                    {
+                        state.source._logger.LogWarning(
+                            "Rejected value for topic {Topic}: {Reason}", state.topic, exception.Message.Trim());
                     }
                     finally
                     {

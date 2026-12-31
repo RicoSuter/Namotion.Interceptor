@@ -171,6 +171,63 @@ public partial class MqttServerLivenessTests
     }
 
     [Fact]
+    public async Task WhenBrokerHostIsLocalhost_ThenTheBrokerListensOnLoopback()
+    {
+        // Arrange
+        var brokerPort = GetFreeTcpPort();
+        await using var server = CreateServer(port: brokerPort, brokerHost: "localhost");
+
+        await server.StartAsync(CancellationToken.None);
+        try
+        {
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => server.Diagnostics.IsOperational == true,
+                message: "A broker bound to localhost should report operational once it is listening.");
+
+            // Act
+            using var client = new TcpClient(AddressFamily.InterNetwork);
+            await client.ConnectAsync(IPAddress.Loopback, brokerPort);
+
+            // Assert
+            Assert.True(client.Connected);
+        }
+        finally
+        {
+            await server.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task WhenBrokerHostIsAnIPv4Address_ThenTheBrokerDoesNotListenOnIPv6()
+    {
+        // Arrange
+        if (!Socket.OSSupportsIPv6)
+        {
+            return;
+        }
+
+        var brokerPort = GetFreeTcpPort();
+        await using var server = CreateServer(port: brokerPort, brokerHost: "127.0.0.1");
+
+        await server.StartAsync(CancellationToken.None);
+        try
+        {
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => server.Diagnostics.IsOperational == true,
+                message: "The broker should report operational once it is listening.");
+
+            // Act & Assert
+            using var client = new TcpClient(AddressFamily.InterNetworkV6);
+            await Assert.ThrowsAnyAsync<SocketException>(
+                () => client.ConnectAsync(IPAddress.IPv6Loopback, brokerPort));
+        }
+        finally
+        {
+            await server.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public async Task WhenStoppedAndStartedAgain_ThenEachRunReleasesItsBrokerLifecycleAndInitialStateWork()
     {
         // Arrange
@@ -864,6 +921,7 @@ public partial class MqttServerLivenessTests
         IReversePropertyMapper<MqttPropertyMapping, MqttLookupKey>? mapper = null,
         IMqttValueConverter? valueConverter = null,
         IWriteInterceptor? writeInterceptor = null,
+        string brokerHost = "127.0.0.1",
         ILogger<MqttSubjectServer>? logger = null)
     {
         var context = InterceptorSubjectContext
@@ -883,7 +941,7 @@ public partial class MqttServerLivenessTests
 
         var configuration = new MqttServerConfiguration
         {
-            BrokerHost = "127.0.0.1",
+            BrokerHost = brokerHost,
             BrokerPort = port ?? GetFreeTcpPort(),
             Mapper = mapper ?? new MqttCompositeMapper(
                 new MqttPathProviderMapper(new AttributeBasedPathProvider("mqtt", '/')),
