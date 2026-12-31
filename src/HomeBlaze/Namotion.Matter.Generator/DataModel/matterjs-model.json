@@ -1,5 +1,5 @@
 {
-  "modelVersion": "0.18.1",
+  "modelVersion": "0.18.2",
   "specification": "1.6.1",
   "globalAttributes": [
     {"id":65528,"name":"GeneratedCommandList","type":"list","entry":"command-id","conformance":"mandatory"},
@@ -11396,7 +11396,7 @@
           "conformance": "none",
           "fields": [
             {"id":0,"name":"StatusCode","type":"status","conformance":"mandatory"},
-            {"id":1,"name":"AttributeStatus","type":"list","entry":"AttributeStatusStruct","conformance":"mandatory"},
+            {"id":1,"name":"AttributeStatus","type":"list","entry":"AtomicAttributeStatusStruct","conformance":"mandatory"},
             {"id":2,"name":"Timeout","type":"uint16","conformance":"optional"}
           ]
         },
@@ -11408,7 +11408,7 @@
           "conformance": "mandatory",
           "conditional": true,
           "fields": [
-            {"id":0,"name":"RequestType","type":"RequestTypeEnum","conformance":"mandatory"},
+            {"id":0,"name":"RequestType","type":"AtomicRequestTypeEnum","conformance":"mandatory"},
             {"id":1,"name":"AttributeRequests","type":"list","entry":"attrib-id","conformance":"mandatory"},
             {"id":2,"name":"Timeout","type":"uint16","conformance":"optional"}
           ]
@@ -11575,11 +11575,6 @@
           ]
         },
         {
-          "name": "AttributeStatusStruct",
-          "kind": "struct",
-          "fields": [{"id":0,"name":"AttributeId","type":"attrib-id","conformance":"mandatory"},{"id":1,"name":"StatusCode","type":"status","conformance":"mandatory"}]
-        },
-        {
           "name": "ControlSequenceOfOperationEnum",
           "kind": "enum",
           "base": "enum8",
@@ -11678,16 +11673,6 @@
             {"from":0,"to":0,"name":"LocalTemperature","conformance":"mandatory"},
             {"from":1,"to":1,"name":"OutdoorTemperature","conformance":"mandatory","conditional":true},
             {"from":2,"to":2,"name":"Occupancy","conformance":"mandatory","conditional":true}
-          ]
-        },
-        {
-          "name": "RequestTypeEnum",
-          "kind": "enum",
-          "base": "enum8",
-          "items": [
-            {"value":0,"name":"BeginWrite","conformance":"none"},
-            {"value":1,"name":"CommitWrite","conformance":"none"},
-            {"value":2,"name":"RollbackWrite","conformance":"none"}
           ]
         },
         {
