@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Discovery;
 using HomeBlaze.Abstractions.Messaging;
 using HomeBlaze.Authorization.Abstractions;
@@ -47,6 +48,7 @@ public static class ServiceCollectionExtensions
         // The root accessor is deferred so constructing the resolver does not pull in RootManager,
         // which depends on the resolver.
         services.AddSingleton(sp => new SubjectPathResolver(context, () => sp.GetRequiredService<RootManager>().Root));
+        services.AddSingleton<ISubjectPathResolver>(sp => sp.GetRequiredService<SubjectPathResolver>());
         services.AddSingleton<DeveloperModeService>();
         services.AddSingleton(serviceProvider => new ClientCircuitService(
             serviceProvider.GetService<TimeProvider>() ?? TimeProvider.System,

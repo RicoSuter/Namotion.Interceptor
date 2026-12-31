@@ -221,7 +221,7 @@ public class DemoPagesTests
         var itemLine = FindBlockLine("Errors.md", "Short Card") - 1;
         string[] expectedMessages =
         [
-            "Unknown type 'HomeBlaze.Components.Crad'. Use the full type name including the namespace.",
+            "Unknown type 'HomeBlaze.Components.Crad'. Use the full type name including the namespace, and check that its plugin has loaded.",
             "The type 'HomeBlaze.Storage.Files.MarkdownFile' cannot be used as a block because it does not implement IConfigurable.",
             "'Card' is not a type name. A slot block is only allowed directly inside a widget block.",
             "Card has no configuration property 'Titel'. Available: AspectRatio, Color, Elevation, Height, Href, Icon, IconColor, Image, Outlined, Subtitle, TextColor, Title.",

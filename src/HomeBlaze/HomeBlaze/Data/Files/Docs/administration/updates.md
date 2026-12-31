@@ -80,4 +80,4 @@ If `Install update` stays disabled, check that:
 
 ## Update plugins
 
-A plugin update needs a restart. In a container, `Shut down` on the Installation subject stops HomeBlaze and the restart policy starts it again; see [Restart policy and plugins](installation.md#restart-policy-and-plugins). The steps are in [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin).
+Updating a loaded plugin needs a restart, while adding a new one does not. After an upgrade from a version with the plugin manager, the existing `Files/Plugins.json` shows as a placeholder and loads no plugins until its `$type` is changed, and a file named by the removed setting `PluginConfigurationPath` is ignored; follow [Upgrading from the Plugin Manager](../architecture/design/plugins.md#upgrading-from-the-plugin-manager). In a container, `Shut down` on the Installation subject stops HomeBlaze and the restart policy starts it again; see [Restart policy and plugins](installation.md#restart-policy-and-plugins). The steps are in [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin).

@@ -1,7 +1,7 @@
 @using HomeBlaze.Abstractions
 @using HomeBlaze.Abstractions.Attributes
+@using HomeBlaze.Abstractions.Metadata
 @using HomeBlaze.Authorization.Abstractions
-@using HomeBlaze.History
 @using HomeBlaze.History.Abstractions
 @using HomeBlaze.Services
 @using HomeBlaze.Services.Display
@@ -397,7 +397,7 @@
             return null;
         }
 
-        var metadata = property.GetStateMetadata();
+        var metadata = property.TryGetStateMetadata();
         var unit = metadata?.Unit ?? StateUnit.Default;
         var parameters = new DialogParameters<PropertyHistoryDialog>
         {

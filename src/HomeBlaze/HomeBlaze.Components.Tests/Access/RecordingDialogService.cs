@@ -4,7 +4,7 @@ using MudBlazor;
 namespace HomeBlaze.Components.Tests.Access;
 
 /// <summary>
-/// An <see cref="IDialogService"/> that counts the dialogs shown and renders none; create it with
+/// An <see cref="IDialogService"/> that counts the dialogs shown and renders none, as if each was canceled; create it with
 /// <see cref="Create"/>. Linked into the test projects that check who may open a dialog.
 /// </summary>
 public class RecordingDialogService : DispatchProxy
@@ -25,6 +25,13 @@ public class RecordingDialogService : DispatchProxy
         if (targetMethod.Name.StartsWith("Show", StringComparison.Ordinal))
         {
             ShowCount++;
+        }
+
+        if (returnType == typeof(Task<IDialogReference>))
+        {
+            var reference = new DialogReference(Guid.NewGuid(), (IDialogService)(object)this);
+            reference.Dismiss(DialogResult.Cancel());
+            return Task.FromResult<IDialogReference>(reference);
         }
 
         if (returnType == typeof(Task))

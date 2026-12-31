@@ -1,6 +1,8 @@
 using Bunit;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Controls;
+using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Tests.Models;
 using HomeBlaze.Samples;
 using HomeBlaze.Samples.Components;
@@ -25,6 +27,7 @@ public sealed class MotorWidgetAccessTests : WidgetAccessTestBase
         Services.AddScoped<PropertyWriter>();
         Services.AddSingleton(new SubjectPathResolver(_graph.Context, () => null));
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(Motor).Assembly)));
+        Services.AddScoped<ISubjectEditService, SubjectEditService>();
         _motor = new Motor(_graph.Context) { TargetSpeed = 1000 };
     }
 

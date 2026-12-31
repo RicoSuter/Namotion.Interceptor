@@ -197,8 +197,11 @@ public sealed class SqliteHistoryStorePartitionConnectionTests : IDisposable
         core.Record("/a/Value", Base.AddSeconds(1), 2d, typeof(double));
         now = Base.AddSeconds(10);
         await core.FlushAsync(CancellationToken.None);
-        var query = new HistoryQuery("/b/Value", Base.AddDays(-30), Base.AddSeconds(10),
-            HistoryBucket.Fixed(TimeSpan.FromDays(1)), HistoryAggregations.Maximum);
+        var query = new HistoryQuery("/b/Value", Base.AddDays(-30), Base.AddSeconds(10))
+        {
+            Bucket = HistoryBucket.Fixed(TimeSpan.FromDays(1)),
+            Aggregation = HistoryAggregations.Maximum
+        };
         core.Query(query);
         now += SqliteHistoryStore.IdlePartitionConnectionTimeout + TimeSpan.FromTicks(1);
         core.Record("/a/Value", now, 3d, typeof(double));
@@ -228,8 +231,11 @@ public sealed class SqliteHistoryStorePartitionConnectionTests : IDisposable
         core.Record("/a/Value", Base.AddSeconds(1), 1d, typeof(double));
         now = Base.AddSeconds(10);
         await core.FlushAsync(CancellationToken.None);
-        var query = new HistoryQuery("/b/Value", Base, Base.AddSeconds(30),
-            HistoryBucket.Fixed(TimeSpan.FromSeconds(30)), HistoryAggregations.Maximum);
+        var query = new HistoryQuery("/b/Value", Base, Base.AddSeconds(30))
+        {
+            Bucket = HistoryBucket.Fixed(TimeSpan.FromSeconds(30)),
+            Aggregation = HistoryAggregations.Maximum
+        };
         core.Query(query);
         core.Record("/b/Value", Base.AddSeconds(15), 9d, typeof(double));
         now = Base.AddSeconds(30);
@@ -254,8 +260,11 @@ public sealed class SqliteHistoryStorePartitionConnectionTests : IDisposable
         await core.FlushAsync(CancellationToken.None);
 
         // Act
-        var series = core.Query(new HistoryQuery("/new/Value", Base.AddDays(-14), Base.AddSeconds(10),
-            HistoryBucket.Fixed(TimeSpan.FromDays(28)), HistoryAggregations.Maximum));
+        var series = core.Query(new HistoryQuery("/new/Value", Base.AddDays(-14), Base.AddSeconds(10))
+        {
+            Bucket = HistoryBucket.Fixed(TimeSpan.FromDays(28)),
+            Aggregation = HistoryAggregations.Maximum
+        });
 
         // Assert
         Assert.Equal(6d, series.Points.Single(point => point.Number is not null).Number);
@@ -395,8 +404,11 @@ public sealed class SqliteHistoryStorePartitionConnectionTests : IDisposable
         // Act
         core.Dispose();
         var raw = core.Query(new HistoryQuery("/a/Value", Base, now));
-        var bucketed = core.Query(new HistoryQuery("/a/Value", Base, now,
-            HistoryBucket.Fixed(TimeSpan.FromSeconds(10)), HistoryAggregations.Maximum));
+        var bucketed = core.Query(new HistoryQuery("/a/Value", Base, now)
+        {
+            Bucket = HistoryBucket.Fixed(TimeSpan.FromSeconds(10)),
+            Aggregation = HistoryAggregations.Maximum
+        });
         var sample = core.GetSampleAtOrBefore("/a/Value", Base.AddSeconds(5));
         var reading = core.GetLastNumericSampleBefore("/a/Value", now);
         var coverage = core.CoverageRanges;

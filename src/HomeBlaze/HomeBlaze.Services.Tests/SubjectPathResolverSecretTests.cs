@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Lifecycle;
 using HomeBlaze.Services.Tests.Attributes;
@@ -12,81 +13,105 @@ namespace HomeBlaze.Services.Tests;
 public class SubjectPathResolverSecretTests
 {
     [Fact]
-    public void WhenResolvingASecretConfigurationPropertyForDisplay_ThenNothingIsResolved()
+    public void WhenResolvingASecretConfigurationPropertyForAnExpression_ThenNothingIsResolved()
     {
         // Arrange
-        var (resolver, root) = CreateResolver();
+        var (resolver, _) = CreateResolver();
 
         // Act
-        var property = resolver.ResolveScopedRenderableProperty("/SecretKey", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
-        var value = resolver.ResolveScopedValue("/SecretKey", root, FixedPermissions.Unrestricted);
+        var property = resolver.ResolveProperty("/SecretKey", PathStyle.Canonical);
+        var value = resolver.ResolveValue("/SecretKey", PathStyle.Canonical);
 
         // Assert
-        Assert.Null(property);
+        Assert.False(property!.IsExpressionReadable());
         Assert.Null(value);
-        Assert.NotNull(resolver.ResolveScopedProperty("/SecretKey", PathStyle.Canonical, root, FixedPermissions.Unrestricted));
     }
 
     [Fact]
-    public void WhenResolvingANonSecretConfigurationPropertyForDisplay_ThenItsValueIsResolved()
+    public void WhenResolvingANonSecretConfigurationPropertyForAnExpression_ThenItsValueIsResolved()
     {
         // Arrange
-        var (resolver, root) = CreateResolver();
+        var (resolver, _) = CreateResolver();
 
         // Act
-        var property = resolver.ResolveScopedRenderableProperty("/PublicConfig", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
-        var value = resolver.ResolveScopedValue("PublicConfig", root, FixedPermissions.Unrestricted);
+        var property = resolver.ResolveProperty("/PublicConfig", PathStyle.Canonical);
+        var value = resolver.ResolveValue("PublicConfig", PathStyle.Canonical);
 
         // Assert
-        Assert.Equal("PublicConfig", property?.Name);
+        Assert.True(property!.IsExpressionReadable());
         Assert.Equal("visible", value);
     }
 
     [Fact]
-    public void WhenResolvingAPropertyExcludedFromExpressionsForDisplay_ThenNothingIsResolved()
+    public void WhenResolvingAPropertyExcludedFromExpressionsForAnExpression_ThenNothingIsResolved()
     {
         // Arrange
         var (resolver, root) = CreateResolver();
         root.RawSource = "Password=s3cr3t";
 
         // Act
-        var property = resolver.ResolveScopedRenderableProperty("/RawSource", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
-        var scopedValue = resolver.ResolveScopedValue("RawSource", root, FixedPermissions.Unrestricted);
+        var property = resolver.ResolveProperty("/RawSource", PathStyle.Canonical);
+        var scopedValue = resolver.ResolveScopedValue("RawSource", PathStyle.Canonical, root);
 
         // Assert
-        Assert.Null(property);
+        Assert.False(property!.IsExpressionReadable());
         Assert.Null(scopedValue);
-        Assert.NotNull(resolver.ResolveScopedProperty("/RawSource", PathStyle.Canonical, root, FixedPermissions.Unrestricted));
+        Assert.Null(resolver.ResolveValue("RawSource", PathStyle.Canonical));
     }
 
     [Fact]
-    public void WhenResolvingAPlainOrADerivedPropertyForDisplay_ThenOnlyTheDerivedOneIsResolved()
+    public void WhenResolvingAPlainOrADerivedPropertyForAnExpression_ThenOnlyTheDerivedOneIsResolved()
     {
         // Arrange
-        var (resolver, root) = CreateResolver();
+        var (resolver, _) = CreateResolver();
 
         // Act
-        var plain = resolver.ResolveScopedRenderableProperty("/PlainText", PathStyle.Canonical, root, FixedPermissions.Unrestricted);
-        var derived = resolver.ResolveScopedValue("/DerivedText", root, FixedPermissions.Unrestricted);
+        var plain = resolver.ResolveProperty("/PlainText", PathStyle.Canonical);
+        var derived = resolver.ResolveValue("/DerivedText", PathStyle.Canonical);
 
         // Assert
-        Assert.Null(plain);
-        Assert.NotNull(resolver.ResolveScopedProperty("/PlainText", PathStyle.Canonical, root, FixedPermissions.Unrestricted));
+        Assert.False(plain!.IsExpressionReadable());
         Assert.Equal("visible!", derived);
     }
 
     [Theory]
     [InlineData("/StateText", "visible state")]
     [InlineData("/InterfaceStateText", "visible interface state")]
-    public void WhenResolvingAPlainPropertyWithStateForDisplay_ThenItsValueIsResolved(string path, string expected)
+    public void WhenResolvingAPlainPropertyWithStateForAnExpression_ThenItsValueIsResolved(string path, string expected)
     {
         // Arrange
         var (resolver, root) = CreateResolver();
 
         // Act
+        var value = resolver.ResolveValue(path, PathStyle.Canonical);
+        var scopedValue = resolver.ResolveScopedValue(path, PathStyle.Canonical, root);
+
+        // Assert
+        Assert.Equal(expected, value);
+        Assert.Equal(expected, scopedValue);
+    }
+
+    [Theory]
+    [InlineData("SecretKey", null)]
+    [InlineData("RawSource", null)]
+    [InlineData("PlainText", null)]
+    [InlineData("PublicConfig", "visible")]
+    [InlineData("DerivedText", "visible!")]
+    [InlineData("StateText", "visible state")]
+    public void WhenAPropertyIsResolvedForAViewerWithoutRestrictions_ThenOnlyAReadableOneIsResolved(string name, string? expected)
+    {
+        // Arrange
+        var (resolver, root) = CreateResolver();
+        root.RawSource = "Password=s3cr3t";
+        var path = "/" + name;
+
+        // Act
+        var property = resolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, root, FixedPermissions.Unrestricted);
         var value = resolver.ResolveScopedValue(path, root, FixedPermissions.Unrestricted);
 
         // Assert
+        Assert.NotNull(resolver.ResolveScopedProperty(path, PathStyle.Canonical, root, FixedPermissions.Unrestricted));
+        Assert.Equal(expected is not null, property is not null);
         Assert.Equal(expected, value);
     }
 

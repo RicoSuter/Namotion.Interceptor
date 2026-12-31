@@ -1,5 +1,5 @@
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Abstractions.Security;
-using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
 using HomeBlaze.Virtual.Model;
 using Microsoft.Extensions.Logging;

@@ -1,6 +1,8 @@
 using System.Reflection;
 using Bunit;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
+using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Host.Preferences;
 using HomeBlaze.Host.Services.Display;
@@ -32,6 +34,7 @@ public abstract class BrowserTestContext : WidgetAccessTestBase
         }
 
         Services.AddSingleton(new SubjectComponentRegistry(typeProvider));
+        Services.AddScoped<ISubjectEditService, SubjectEditService>();
         Services.AddSingleton<PropertyRowLayoutService>();
         Services.AddSingleton<MetadataLinkResolver>();
         Services.AddSingleton<IMetadataNotesFormat, MetadataNotesFormat>();

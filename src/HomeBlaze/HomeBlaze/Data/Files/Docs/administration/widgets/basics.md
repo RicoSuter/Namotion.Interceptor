@@ -106,7 +106,7 @@ The `Label` of a [ValueTile](value-tile.md), a [Gauge](gauge.md), a [Control](co
 `ValueList`, `ValueTile`, `Indicator`, `Progress`, `Gauge` and `SubjectTable` show values of properties, `ValueMap` says what text, color and icon a value gets, and `CalculatedValue` gives a calculation a name. The pages of these widgets refer to the rules in this section.
 
 - **The formatted value**: A value is shown in the [formatted form of an expression](../pages.md#pipes). A map can replace the text.
-- **Shown properties**: A widget shows the same properties as an expression. For a secret, the raw source of a page or a plain property without `[State]` it shows the dash of a [missing value](#missing-values), see [Properties Shown on Pages](../../development/building-subjects.md#properties-shown-on-pages).
+- **Shown properties**: A widget shows the same properties as an expression. For a secret, the raw source of a page or a plain property without `[State]` it shows the dash of a [missing value](#missing-values), see [Properties Shown on Pages](../../development/building-subjects/widgets.md#properties-shown-on-pages).
 - **Live**: A value changes on the page when the property changes.
 - **History**: A property whose values are recorded (see [Recording](../../architecture/design/history.md#recording)) opens its history in the history dialog on a click, as in the browser: the label of a `ValueList` row, of a `Gauge` and of a `ValueTile` box, and the whole of a `ValueTile` tile. The label looks like the text around it and is underlined under the mouse pointer. While the page is edited, a click selects the widget instead. Without a history store the dialog shows an empty history.
 
@@ -119,7 +119,7 @@ A value widget shows a dash in place of a value that is not set and for a path t
 A [Slider](slider.md), a [Gauge](gauge.md) and a [Progress](progress.md), and a [Control](control.md) that chooses a slider, show a number within a range. Each end of the range comes from the first of these that gives one:
 
 1. The `Minimum` or `Maximum` argument of the block.
-2. The attribute `Minimum` or `Maximum` of the property, when its value is a number and the [roles](../authorization.md) of the viewer allow to read it. A type declares them for its properties, see [Range Attributes](../../development/building-subjects.md#range-attributes).
+2. The attribute `Minimum` or `Maximum` of the property, when its value is a number and the [roles](../authorization.md) of the viewer allow to read it. A type declares them for its properties, see [Range Attributes](../../development/building-subjects/properties.md#range-attributes).
 3. For a property with the unit percent, 0 and 1.
 
 Rules for all ranges:

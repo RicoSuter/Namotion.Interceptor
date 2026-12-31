@@ -84,8 +84,8 @@ public class BluelinkOperationMetadataTests
         var registeredVehicle = vehicle.TryGetRegisteredSubject()!;
 
         // Act
-        var model = registeredVehicle.TryGetProperty(nameof(BluelinkVehicle.Model))?.GetStateMetadata();
-        var manufacturer = registeredVehicle.TryGetProperty(nameof(BluelinkVehicle.Manufacturer))?.GetStateMetadata();
+        var model = registeredVehicle.TryGetProperty(nameof(BluelinkVehicle.Model))?.TryGetStateMetadata();
+        var manufacturer = registeredVehicle.TryGetProperty(nameof(BluelinkVehicle.Manufacturer))?.TryGetStateMetadata();
 
         // Assert
         Assert.NotNull(model);

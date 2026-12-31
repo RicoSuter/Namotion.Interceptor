@@ -2,7 +2,7 @@ using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Tests.Access;
-using HomeBlaze.History;
+using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services.Metadata;
 using HomeBlaze.Storage.Abstractions.Metadata;
 using HomeBlaze.Storage.Internal;

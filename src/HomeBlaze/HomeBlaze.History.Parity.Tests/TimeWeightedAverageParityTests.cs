@@ -9,8 +9,13 @@ public class TimeWeightedAverageParityTests
     private static readonly TimeSpan Bucket = TimeSpan.FromSeconds(10);
 
     private static HistoryQuery Twa(int fromSecond, int toSecond, HistoryPoint? carrySeed = null) =>
-        new("/a/Value", Base.AddSeconds(fromSecond), Base.AddSeconds(toSecond), Bucket,
-            HistoryAggregations.TimeWeightedAverage, MaxPoints: 1000, CarrySeed: carrySeed);
+        new("/a/Value", Base.AddSeconds(fromSecond), Base.AddSeconds(toSecond))
+        {
+            Bucket = Bucket,
+            Aggregation = HistoryAggregations.TimeWeightedAverage,
+            MaxPoints = 1000,
+            CarrySeed = carrySeed
+        };
 
     [Theory]
     [MemberData(nameof(ParityStores.Stores), MemberType = typeof(ParityStores))]
@@ -75,9 +80,12 @@ public class TimeWeightedAverageParityTests
         await store.FlushAsync();
 
         // Act
-        var point = store.Query(new HistoryQuery(
-            "/a/Value", Base, Base.AddSeconds(10), TimeSpan.FromSeconds(10),
-            HistoryAggregations.Last, MaxPoints: 1000)).Points.Single();
+        var point = store.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(10))
+        {
+            Bucket = TimeSpan.FromSeconds(10),
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 1000
+        }).Points.Single();
 
         // Assert
         Assert.Equal(4d, point.Number!.Value, 6);
@@ -167,8 +175,12 @@ public class TimeWeightedAverageParityTests
         await store.FlushAsync();
 
         // Act
-        var point = store.Query(new HistoryQuery("/a/Value", from, to, bucket,
-            HistoryAggregations.TimeWeightedAverage, MaxPoints: 1000)).Points.Single();
+        var point = store.Query(new HistoryQuery("/a/Value", from, to)
+        {
+            Bucket = bucket,
+            Aggregation = HistoryAggregations.TimeWeightedAverage,
+            MaxPoints = 1000
+        }).Points.Single();
 
         // Assert
         Assert.Equal(70d / 3d, point.Number!.Value, 6);

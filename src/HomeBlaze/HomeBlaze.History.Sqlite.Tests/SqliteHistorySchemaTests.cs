@@ -397,8 +397,11 @@ public sealed class SqliteHistorySchemaTests : IDisposable
             .Single(file => Path.GetFileName(file) != "metadata.db");
         Assert.Equal((long)ValueColumn.Double, Scalar(partition, "SELECT value_column FROM paths;"));
 
-        var maximum = core.Query(new HistoryQuery(
-            "/a/Value", Base, Base.AddSeconds(30), TimeSpan.FromSeconds(30), HistoryAggregations.Maximum));
+        var maximum = core.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(30))
+        {
+            Bucket = TimeSpan.FromSeconds(30),
+            Aggregation = HistoryAggregations.Maximum
+        });
         Assert.Equal(new double?[] { 2.5 }, maximum.Points.Select(point => point.Number).ToArray());
     }
 
@@ -445,8 +448,11 @@ public sealed class SqliteHistorySchemaTests : IDisposable
         var partition = Directory.EnumerateFiles(_directory, "*.db")
             .Single(file => Path.GetFileName(file) != "metadata.db");
         Assert.Equal((long)ValueColumn.Json, Scalar(partition, "SELECT value_column FROM paths;"));
-        Assert.Throws<HistoryAggregationNotSupportedException>(() => core.Query(new HistoryQuery(
-            "/a/Value", Base, Base.AddSeconds(30), TimeSpan.FromSeconds(30), HistoryAggregations.Maximum)));
+        Assert.Throws<HistoryAggregationNotSupportedException>(() => core.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(30))
+        {
+            Bucket = TimeSpan.FromSeconds(30),
+            Aggregation = HistoryAggregations.Maximum
+        }));
     }
 
     [Fact]
@@ -465,8 +471,11 @@ public sealed class SqliteHistorySchemaTests : IDisposable
         var partition = Directory.EnumerateFiles(_directory, "*.db")
             .Single(file => Path.GetFileName(file) != "metadata.db");
         Assert.Equal((long)ValueColumn.Json, Scalar(partition, "SELECT value_column FROM paths;"));
-        Assert.Throws<HistoryAggregationNotSupportedException>(() => core.Query(new HistoryQuery(
-            "/a/Value", Base, Base.AddSeconds(30), TimeSpan.FromSeconds(30), HistoryAggregations.Maximum)));
+        Assert.Throws<HistoryAggregationNotSupportedException>(() => core.Query(new HistoryQuery("/a/Value", Base, Base.AddSeconds(30))
+        {
+            Bucket = TimeSpan.FromSeconds(30),
+            Aggregation = HistoryAggregations.Maximum
+        }));
     }
 
     [Fact]

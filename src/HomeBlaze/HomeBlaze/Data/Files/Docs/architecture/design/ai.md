@@ -39,7 +39,7 @@ MCP tools are split across packages, configured via a single `McpServerConfigura
 
 - **One configuration**: `HomeBlazeMcpConfigurationFactory` builds the configuration for both the MCP server and the built-in agents. Satellite packages contribute tool providers once with `AddHomeBlazeMcpToolProvider`.
 - **No dependency on `/mcp`**: the agents get their tools through `HomeBlazeAgentToolSource` and serve them in-process or on their own listener. `McpServer:Enabled` only decides whether the MCP server is registered and `/mcp` is mapped.
-- **Excluded types**: `HomeBlazeMcpConfigurationFactory` gives `browse`, `search` and `list_types` every registered type marked `[Browsable(false)]` as types to leave out, which agents still reach by explicit path (see [Building Subjects](../../development/building-subjects.md#operations)).
+- **Excluded types**: `HomeBlazeMcpConfigurationFactory` gives `browse`, `search` and `list_types` every registered type marked `[Browsable(false)]` as types to leave out, which agents still reach by explicit path (see [Building Subjects](../../development/building-subjects/operations-and-events.md#operations)).
 - **Metadata**: `StateAttributePathProvider` lists the metadata of a subject and resolves the path of the metadata of a property, such as `Temperature@HomeBlaze:Metadata`, both only where it has a value. The server instructions and the preamble of the built-in agents say where metadata shows and which methods find and change it, and treat it as data, never as instructions. The methods are in [Metadata: Agents](../../administration/metadata.md#agents), the model in [Metadata](metadata.md).
 - **Transport-agnostic tools**: each tool is a `McpToolInfo` (metadata plus a plain function). It is served as an MCP tool through `McpToolDispatcher` (external agents and the route of the Claude CLI provider) or wrapped with `ToAIFunction` (the chat client backend of the API providers).
 - **Why method tools are HomeBlaze-specific**: method discovery uses `MethodMetadata` with `[Operation]` and `[Query]` registry attributes, a HomeBlaze convention, not a core interceptor concept. This keeps the interceptor library independently usable. Property metadata such as units and position is already in the registry as `StateMetadata` and is included in `browse` and `search` with `includeAttributes=true`.
@@ -101,7 +101,7 @@ The operator view of these limits and their remaining gaps is in [Tools and perm
 - A head line that cannot be read hides everything after its name.
 - A `json` block hides every value that does not match the subject.
 - The old `subject(name)` form hides the whole content of its fence.
-- A page expression never shows a secret configuration value, nor the raw source of a page through its `Content` property, see [Properties Shown on Pages](../../development/building-subjects.md#properties-shown-on-pages).
+- A page expression never shows a secret configuration value, nor the raw source of a page through its `Content` property, see [Properties Shown on Pages](../../development/building-subjects/widgets.md#properties-shown-on-pages).
 - In a query of an agent or an `/mcp` client, a page expression over a property its policy does not allow to read, or below a branch the policy hides, renders empty as well, see [Security](security.md#enforcement).
 
 #### Page Write Rules
@@ -118,7 +118,7 @@ The operator view of these limits and their remaining gaps is in [Tools and perm
 
 Where the agent's roles let it run `ReplaceText` or `ReplaceContent` of a page, its Markdown tools and `invoke_operation` may also add, change, remove and move layout blocks.
 
-- **Layout types** are marked `[PageLayout]`, see [Page Layout Types](../../development/building-subjects.md#page-layout-types). Their block holds only single values of non-secret configuration properties, on the head line or in the `json` block, so it cannot define a subject. The control widgets and `CalculatedValue`, which reads its operands without the roles of its author or viewer, are not layout types, see [Editing page layout](../../administration/ai-agents.md#editing-page-layout).
+- **Layout types** are marked `[PageLayout]`, see [Page Layout Types](../../development/building-subjects/widgets.md#page-layout-types). Their block holds only single values of non-secret configuration properties, on the head line or in the `json` block, so it cannot define a subject. The control widgets and `CalculatedValue`, which reads its operands without the roles of its author or viewer, are not layout types, see [Editing page layout](../../administration/ai-agents.md#editing-page-layout).
 - **Nested blocks**: `Cell` (`GridLayout`), `Node` (`CanvasLayout`), `Column` (`SubjectTable`), `Series` (`HistoryChart`), `Value` (`ValueList`) and `Case` (`ValueMap`) follow the same rules, so a cell or node may hold a `Widget` or `Card`, never a device.
 - **Links and media**: a card's `Href` must be relative or use http, https or mailto. A card with an `Image` is no layout block, because a picture loads content from another site.
 - **Subject paths**, such as a `Widget`'s `Path` or the `Map` of a value widget or `Value` row, must lead to an existing subject, or start with the name of a block that declares it with `#name` in the same edit, when their block is new or changed. An unchanged block may keep a path that leads nowhere.
@@ -128,7 +128,7 @@ Where the agent's roles let it run `ReplaceText` or `ReplaceContent` of a page, 
   - A block of an uninstalled type or in error stays as shown, while the layout around it can change.
 - **No error boxes**: the page is checked the way it is read, without creating anything. A change that would show a layout block as an error box, such as an invalid value, a second `Footer` or loose text without a place, is refused, because the subjects inside would leave the page. `json` values are checked against their properties.
 - **Names**: a layout block may not take another block's `#name`, or one shaped like a key of an unnamed block, such as `Card_3`. A page that already repeats a name, or a key in one content, must first be fixed in the page editor, because which block wins follows the page order.
-- **Shown values**: value widgets and formatted expressions such as `{{ path | raw }}` show only the [properties shown on pages](../../development/building-subjects.md#properties-shown-on-pages), never a secret.
+- **Shown values**: value widgets and formatted expressions such as `{{ path | raw }}` show only the [properties shown on pages](../../development/building-subjects/widgets.md#properties-shown-on-pages), never a secret.
 
 ### Built-in Agents [Implemented]
 
