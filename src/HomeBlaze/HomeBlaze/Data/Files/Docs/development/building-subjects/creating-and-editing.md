@@ -75,8 +75,8 @@ On a property or a method, `[Category]` names a [category](properties.md#categor
 
 Where the new subject needs a name, the dialog asks for it on the configure page and suggests the class name, with a number appended when it is already used (`Motor`, `Motor2`). A name that already exists in the same place is rejected, and the messages name the field by its label ("This file name is already used").
 
-- In a storage folder the field is labelled "File name" and shows the suffix `.json`. The file name is part of the subject's path, and the path is its ID, so it should not be changed later.
-- In the markdown editor the field is labelled "Block name" and has no suffix. It becomes the `#name` of the new block, so it must also be a valid block name: it starts with a letter or `_` and contains only letters, digits, `_` and `-`.
+- In a storage folder the field is labeled "File name" and shows the suffix `.json`. The file name is part of the subject's path, and the path is its ID, so it should not be changed later.
+- In the markdown editor the field is labeled "Block name" and has no suffix. It becomes the `#name` of the new block, so it must also be a valid block name: it starts with a letter or `_` and contains only letters, digits, `_` and `-`.
 - The grid and canvas layouts ask for no name.
 
 ### Hiding a Type
@@ -101,61 +101,7 @@ public partial class GridCell : IConfigurable
 
 ## Edit Components
 
-Edit components provide configuration forms:
-
-```razor
-@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(Motor))]
-@implements ISubjectEditComponent
-
-<MudTextField @bind-Value="_name"
-              @bind-Value:after="OnFieldChanged"
-              Label="Name"
-              Required="true"
-              Immediate="true" />
-
-@code {
-    [Parameter]
-    public IInterceptorSubject? Subject { get; set; }
-
-    [Parameter]
-    public bool IsCreating { get; set; }
-
-    private Motor? MotorSubject => Subject as Motor;
-
-    private string _name = string.Empty;
-    private string _originalName = string.Empty;
-
-    public bool IsValid => !string.IsNullOrWhiteSpace(_name);
-    public bool IsDirty => _name != _originalName;
-
-    public event Action<bool>? IsValidChanged;
-    public event Action<bool>? IsDirtyChanged;
-
-    protected override void OnInitialized()
-    {
-        _name = MotorSubject?.Name ?? string.Empty;
-        _originalName = _name;
-    }
-
-    private void OnFieldChanged()
-    {
-        IsValidChanged?.Invoke(IsValid);
-        IsDirtyChanged?.Invoke(IsDirty);
-    }
-
-    public Task SaveAsync(CancellationToken cancellationToken)
-    {
-        if (MotorSubject != null && IsValid)
-        {
-            MotorSubject.Name = _name;
-            _originalName = _name;
-            IsDirtyChanged?.Invoke(false);
-        }
-
-        return Task.CompletedTask;
-    }
-}
-```
+An edit component is a configuration form of your own for one subject type, registered with `[SubjectComponent]` as described in [Registration](widgets.md#registration). The complete pattern, with local fields and dirty tracking, is shown [below](#edit-component-lifecycle-oninitialized-vs-onparametersset).
 
 **ISubjectEditComponent contract:**
 
@@ -169,6 +115,17 @@ Edit components provide configuration forms:
 | `SaveAsync` | Persist changes |
 
 A component raises `IsValidChanged` whenever `IsValid` changes. The remarks on `ISubjectEditComponent.IsValidChanged` describe what the dialogs and the page editor do with it. The handler of `@bind-Value:after` runs each time the bound value is committed, whichever way it changed (typing, pasting, autofill), which a key handler such as `OnKeyUp` does not cover. A text field commits its value when it loses focus, and with `Immediate="true"` on every keystroke.
+
+### Setup Components
+
+When creating a subject takes other steps than editing it, such as a login that lists the devices of an account, register a second component with `SubjectComponentType.Setup`:
+
+```razor
+@attribute [SubjectComponent(SubjectComponentType.Setup, typeof(WallboxCharger))]
+@implements ISubjectEditComponent
+```
+
+The contract is the same. The create dialog shows the Setup component, or the Edit component when the type has none, and the edit dialog always shows the Edit component.
 
 ## Edit Component Lifecycle: OnInitialized vs OnParametersSet
 
@@ -266,7 +223,7 @@ A component raises `IsValidChanged` whenever `IsValid` changes. The remarks on `
 }
 ```
 
-**For async initialization (e.g., file loading):**
+**For async initialization (e.g., file loading), shortened to what differs:**
 
 ```razor
 @implements ISubjectEditComponent

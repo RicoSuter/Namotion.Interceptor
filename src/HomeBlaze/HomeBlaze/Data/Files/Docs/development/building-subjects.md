@@ -61,7 +61,7 @@ Everything a device library can offer. Go through the list before you design one
 
 ### Properties
 
-- **Configuration properties**: settings that survive restarts, such as the host address or the poll interval. See [Configuration Properties](building-subjects/properties.md#configuration-properties).
+- **Configuration properties**: settings that survive restarts, such as the host address or the poll interval. Needed for everything the user sets. See [Configuration Properties](building-subjects/properties.md#configuration-properties).
 - **Secrets**: passwords, API keys and tokens, kept out of the configuration file. Needed when the device or service asks for a login. See [Secret Configuration](building-subjects/properties.md#secret-configuration).
 - **State properties and units**: the values the property panel shows, with their formatting and order. Every device needs them. See [State Properties](building-subjects/properties.md#state-properties).
 - **History**: state is recorded by default. Needed to switch a noisy value off with `IsHistorized = false` or to record a type of your own with `[Historizable]`. See [History: Recording](../architecture/design/history.md#recording).
@@ -86,32 +86,38 @@ Everything a device library can offer. Go through the list before you design one
 
 - **Status and connection state**: `IMonitoredService` (`Status`, `StatusMessage`) for a subject that runs, `IConnectionState` (`IsConnected`) for one that connects to something. See [Abstraction Libraries](building-subjects/modeling.md#abstraction-libraries).
 - **Background service**: a loop that polls or listens. Needed for every device that reports values on its own. See [Background Services](building-subjects/paths-and-services.md#background-services).
-- **Configuration lifecycle**: reacting to changed settings, for example by reconnecting. See [Configuration Lifecycle](building-subjects/paths-and-services.md#configuration-lifecycle).
-- **Constructor injection**: services such as `IHttpClientFactory` and `ILogger<T>`. See [Constructor Injection](building-subjects/paths-and-services.md#constructor-injection).
-- **Data folder**: a directory for files that the library keeps itself, such as a cache of known devices. See [Data Folder](building-subjects/paths-and-services.md#data-folder).
+- **Configuration lifecycle**: `IConfigurable`. Needed for every subject that is stored in a configuration file or that a user can create, also when `ApplyConfigurationAsync` has nothing to do. See [Configuration Lifecycle](building-subjects/paths-and-services.md#configuration-lifecycle).
+- **Recreating on change**: `[Configuration(RecreateOnChange = true)]`. Needed for a setting that a running instance cannot take over. See [Updating in place or recreating](configurable-subject.md#updating-in-place-or-recreating).
+- **Saving configuration from code**: needed when the subject itself learns something that must survive a restart, such as a new token or a pinned certificate. See [Saving Configuration from Code](building-subjects/paths-and-services.md#saving-configuration-from-code).
+- **Constructor injection**: services such as `IHttpClientFactory`, `ILogger<T>` and `TimeProvider`. Needed for every subject that logs, sends requests or measures time. See [Constructor Injection](building-subjects/paths-and-services.md#constructor-injection).
+- **Data folder**: a directory of the library. Needed when it keeps files itself, such as a cache of known devices. See [Data Folder](building-subjects/paths-and-services.md#data-folder).
 - **References to other subjects**: resolving a configured path. Needed when the subject reads or controls another one. See [Referencing Other Subjects](building-subjects/paths-and-services.md#referencing-other-subjects).
-- **Path properties**: a picker for a configured path, and a link to a subject in the property panel. See [Path Properties](building-subjects/paths-and-services.md#path-properties).
+- **Path properties**: a picker for a configured path, and a link to a subject in the property panel. Needed for every property that holds a path. See [Path Properties](building-subjects/paths-and-services.md#path-properties).
 
 ### Operations and events
 
 - **Operations and queries**: actions and requests for the UI, automations and agents. Needed for everything a device can be told to do. See [Operations](building-subjects/operations-and-events.md#operations).
 - **Confirmation and user interface requirements**: needed for actions that a person must decide on, such as unlocking or installing firmware, or that only a person can complete. See [Operations](building-subjects/operations-and-events.md#operations).
-- **Conditional operations**: disabling a button while the action does not apply. See [Conditional Operations](building-subjects/operations-and-events.md#conditional-operations-isenabled).
+- **Delete button**: `OperationPurpose.Delete`. Needed for an operation that removes the subject, such as unpairing a device. See [Operations](building-subjects/operations-and-events.md#operations).
+- **Parameter units**: `[OperationParameter(Unit = ...)]`. Needed for a parameter that has a unit, such as a percentage. See [Operations](building-subjects/operations-and-events.md#operations).
+- **Internal parts**: `[Browsable(false)]` keeps a method or a type out of the lists of the UI. Needed for a method that only agents call and for a subject that is an internal part of another one. See [Operations](building-subjects/operations-and-events.md#operations).
+- **Conditional operations**: disabling a button. Needed for an operation that does not always apply, such as stopping what does not run. See [Conditional Operations](building-subjects/operations-and-events.md#conditional-operations-isenabled).
 - **Services in operations**: an operation that needs a service of the caller, such as one that opens a dialog. See [Services as Operation Parameters](building-subjects/operations-and-events.md#services-as-operation-parameters).
 - **Methods for child subjects**: a hub that offers operations on its children without their classes declaring them. See [Methods for Child Subjects](building-subjects/operations-and-events.md#methods-for-child-subjects).
-- **Events**: discrete occurrences, such as a button press, as opposed to state. See [Publishing Events](building-subjects/operations-and-events.md#publishing-events).
+- **Events**: discrete occurrences as opposed to state. Needed when something happens that no property holds, such as a button press. See [Publishing Events](building-subjects/operations-and-events.md#publishing-events).
 - **Notifications**: a subject that sends messages to a person. Needed for a messaging service. See [Notifications](notifications.md).
 
 ### Adding and editing
 
-- **Create dialog**: name, description, group and icon of each type the user can add. See [Create Dialog](building-subjects/creating-and-editing.md#create-dialog).
+- **Create dialog**: name, description, group and icon of a type. Needed for every type the user can add. See [Create Dialog](building-subjects/creating-and-editing.md#create-dialog).
 - **Automatic discovery of devices**: the create dialog lists the devices found on the network. Needed when the device announces itself (mDNS, SSDP, UDP) or a vendor service lists it. See [Discovery of Devices on the Network](building-subjects/creating-and-editing.md#discovery-of-devices-on-the-network).
 - **Hidden types**: keeping child types out of the create dialog, or allowing one instance only. See [Hiding a Type](building-subjects/creating-and-editing.md#hiding-a-type).
-- **Edit and Setup components**: a configuration form of your own. Needed when the generated properties editor is not enough, for example to pair with a device. See [Edit Components](building-subjects/creating-and-editing.md#edit-components).
+- **Edit component**: a configuration form of your own. Needed when the generated properties editor is not enough. See [Edit Components](building-subjects/creating-and-editing.md#edit-components).
+- **Setup component**: a form for the creation only. Needed when creating takes other steps than editing, such as a login or pairing with a device. See [Setup Components](building-subjects/creating-and-editing.md#setup-components).
 
 ### Pages and UI
 
-- **Widget**: a compact view for Markdown pages and dashboards. See [Widget Components](building-subjects/widgets.md#widget-components).
+- **Widget**: a compact view for Markdown pages and dashboards. Needed for every device that a user puts on a page. See [Widget Components](building-subjects/widgets.md#widget-components).
 - **Page component**: a full-page view. Needed when the property panel and a widget cannot show the subject. See [Page Components](building-subjects/widgets.md#page-components).
 - **Editing on pages**: how a widget behaves while a page is edited. Needed for a widget that has controls or can show nothing. See [Editor Support](building-subjects/widgets.md#editor-support).
 - **Values shown on pages**: which properties expressions and value widgets show. Needed to keep a value that can hold secrets off pages. See [Properties Shown on Pages](building-subjects/widgets.md#properties-shown-on-pages).
@@ -140,7 +146,7 @@ Everything a device library can offer. Go through the list before you design one
 |-----------|---------|
 | `ITitleProvider` | Display name in navigation |
 | `IIconProvider` | Icon in navigation/browser |
-| `IConfigurable` | React to configuration changes |
+| `IConfigurable` | Stored in a configuration file, creatable by a user, and told about configuration changes |
 | `ISubjectDiscovery` | Find devices on the network for the create dialog, see [Writing a Subject Discovery](subject-discovery.md) |
 | `IMonitoredService` | Background service with status monitoring |
 | `IConnectionState` | Connection state tracking (IsConnected) |

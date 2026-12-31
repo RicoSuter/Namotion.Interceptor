@@ -9,7 +9,7 @@ How a subject declares its settings and readings, and how the property panel ord
 
 ## Configuration Properties
 
-Properties marked with `[Configuration]` are persisted to JSON:
+Properties marked with `[Configuration]` are persisted to JSON, in a subject that implements [`IConfigurable`](paths-and-services.md#configuration-lifecycle):
 
 ```csharp
 using HomeBlaze.Abstractions.Attributes;
