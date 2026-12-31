@@ -1,0 +1,137 @@
+﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace HomeBlaze.Components.Abstractions.Attributes
+{
+    [System.AttributeUsage(System.AttributeTargets.Class, AllowMultiple=true, Inherited=false)]
+    public class SubjectComponentAttribute : System.Attribute
+    {
+        public SubjectComponentAttribute(HomeBlaze.Components.Abstractions.Attributes.SubjectComponentType componentType, System.Type subjectType) { }
+        public HomeBlaze.Components.Abstractions.Attributes.SubjectComponentType ComponentType { get; }
+        public string? Name { get; set; }
+        public System.Type SubjectType { get; }
+    }
+    public enum SubjectComponentType
+    {
+        Page = 0,
+        Edit = 1,
+        Setup = 2,
+        Widget = 3,
+    }
+}
+namespace HomeBlaze.Components.Abstractions.Expressions
+{
+    public sealed class ExpressionPreview : System.IEquatable<HomeBlaze.Components.Abstractions.Expressions.ExpressionPreview>
+    {
+        public ExpressionPreview(bool? Result, object? Value, string? Text) { }
+        public bool? Result { get; init; }
+        public string? Text { get; init; }
+        public object? Value { get; init; }
+    }
+}
+namespace HomeBlaze.Components.Abstractions
+{
+    public interface IPropertyHistoryViewer
+    {
+        bool CanShow(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property);
+        System.Threading.Tasks.Task ShowAsync(Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, string displayName);
+    }
+    public interface ISubjectComponent
+    {
+        Namotion.Interceptor.IInterceptorSubject? Subject { get; set; }
+    }
+    public interface ISubjectDiscoveryComponent
+    {
+        HomeBlaze.Abstractions.Discovery.IDiscoveryResult? DiscoveryResult { get; set; }
+    }
+    public interface ISubjectEditComponent : HomeBlaze.Components.Abstractions.ISubjectComponent
+    {
+        bool IsCreating { get; set; }
+        bool IsDirty { get; }
+        bool IsValid { get; }
+        string PreferredDialogSize { get; }
+        Namotion.Interceptor.IInterceptorSubject? SavedSubject { get; }
+        event System.Action<bool>? IsDirtyChanged;
+        event System.Action<bool>? IsValidChanged;
+        System.Threading.Tasks.Task SaveAsync(System.Threading.CancellationToken cancellationToken);
+    }
+    public interface ISubjectEditService
+    {
+        System.Threading.Tasks.Task<bool> EditAsync(Namotion.Interceptor.IInterceptorSubject subject, string title, System.Collections.Generic.IReadOnlyDictionary<string, object?>? editorParameters = null);
+    }
+}
+namespace HomeBlaze.Components.Abstractions.Pages
+{
+    public enum AppBarAlignment
+    {
+        Left = 0,
+        Right = 1,
+        Menu = 2,
+    }
+    public interface IPage
+    {
+        HomeBlaze.Components.Abstractions.Pages.AppBarAlignment AppBarAlignment { get; }
+        string? NavigationIconName { get; }
+        string? NavigationTitle { get; }
+        HomeBlaze.Components.Abstractions.Pages.NavigationLocation PageLocation { get; }
+    }
+    public enum NavigationLocation
+    {
+        NavBar = 0,
+        AppBar = 1,
+    }
+}
+namespace HomeBlaze.Components.Abstractions.TimeZones
+{
+    public interface ITimeZoneDisplay
+    {
+        bool IsResolved { get; }
+        string Placeholder { get; }
+        HomeBlaze.Components.Abstractions.TimeZones.TimeZonePreference Preference { get; }
+        System.TimeZoneInfo? Zone { get; }
+        event System.Action? Changed;
+        string Format(System.DateTime value);
+        string Format(System.DateTimeOffset value);
+        void SetResolved(HomeBlaze.Components.Abstractions.TimeZones.TimeZonePreference preference, System.TimeZoneInfo zone);
+        System.DateTimeOffset ToUtc(System.DateTime wallClock);
+        System.DateTime ToZoned(System.DateTimeOffset value);
+    }
+    public static class TimeZoneCatalog
+    {
+        public static HomeBlaze.Components.Abstractions.TimeZones.TimeZoneOption? CreateOption(System.TimeZoneInfo zone) { }
+        public static System.Collections.Generic.IReadOnlyList<HomeBlaze.Components.Abstractions.TimeZones.TimeZoneOption> GetZones() { }
+    }
+    public sealed class TimeZoneDisplayService : HomeBlaze.Components.Abstractions.TimeZones.ITimeZoneDisplay
+    {
+        public TimeZoneDisplayService() { }
+        public bool IsResolved { get; }
+        public string Placeholder { get; }
+        public HomeBlaze.Components.Abstractions.TimeZones.TimeZonePreference Preference { get; }
+        public System.TimeZoneInfo? Zone { get; }
+        public event System.Action? Changed;
+        public string Format(System.DateTime value) { }
+        public string Format(System.DateTimeOffset value) { }
+        public void SetResolved(HomeBlaze.Components.Abstractions.TimeZones.TimeZonePreference preference, System.TimeZoneInfo zone) { }
+        public System.DateTimeOffset ToUtc(System.DateTime wallClock) { }
+        public System.DateTime ToZoned(System.DateTimeOffset value) { }
+    }
+    public readonly struct TimeZoneOption : System.IEquatable<HomeBlaze.Components.Abstractions.TimeZones.TimeZoneOption>
+    {
+        public TimeZoneOption(string Id, string DisplayName) { }
+        public string DisplayName { get; init; }
+        public string Id { get; init; }
+    }
+    public readonly struct TimeZonePreference : System.IEquatable<HomeBlaze.Components.Abstractions.TimeZones.TimeZonePreference>
+    {
+        public const string AutomaticToken = "Automatic";
+        public bool IsAutomatic { get; }
+        public string? ZoneId { get; }
+        public static HomeBlaze.Components.Abstractions.TimeZones.TimeZonePreference Automatic { get; }
+        public string ToCookieValue() { }
+        public static HomeBlaze.Components.Abstractions.TimeZones.TimeZonePreference FromCookieValue(string? value) { }
+        public static HomeBlaze.Components.Abstractions.TimeZones.TimeZonePreference Specific(string zoneId) { }
+    }
+    public static class TimeZoneResolver
+    {
+        public static System.TimeZoneInfo Resolve(string? zoneId) { }
+    }
+}

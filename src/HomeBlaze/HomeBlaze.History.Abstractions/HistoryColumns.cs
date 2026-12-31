@@ -46,8 +46,8 @@ public static class HistoryColumns
 
     /// <summary>
     /// Returns true if <paramref name="propertyType"/> is a scalar that history stores by its column (see
-    /// <see cref="GetValueColumnFor"/>). Whether a property is recorded is decided by <c>HistoryEligibility</c> in
-    /// <c>HomeBlaze.History</c>.
+    /// <see cref="GetValueColumnFor"/>). Whether a property is recorded is decided by
+    /// <see cref="HistoryEligibility.HasHistory"/>.
     /// </summary>
     public static bool IsRecordable(Type propertyType)
     {

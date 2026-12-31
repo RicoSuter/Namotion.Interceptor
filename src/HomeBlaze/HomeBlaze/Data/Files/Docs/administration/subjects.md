@@ -16,7 +16,7 @@ Subjects can be managed in two ways, and both produce the same result:
 **Via the Blazor UI:**
 - **Create subjects**: "Create" in the subject browser opens a dialog that lists the available types by group, with a search box. Picking a type shows its configuration form together with the file name of the new subject, "Back" returns to the list, and "Create" adds the subject
 - **Edit subjects**: Select any subject to view and edit its `[Configuration]` properties in the property panel. Changes are saved back to the JSON file automatically
-- **Inspect and operate subjects**: The property panel shows the child subjects of a subject, then its live values and operations, under headings where its type defines [categories](../development/building-subjects.md#categories). Values that are not set are listed in a "No value" line. Open panes follow a subject that is replaced, for example when its file is loaded again, and close when it is gone
+- **Inspect and operate subjects**: The property panel shows the child subjects of a subject, then its live values and operations, under headings where its type defines [categories](../development/building-subjects/properties.md#categories). Values that are not set are listed in a "No value" line. Open panes follow a subject that is replaced, for example when its file is loaded again, and close when it is gone
 - **Create and edit files**: New JSON and Markdown files can be created from the UI. Markdown files open in an integrated Monaco editor with live preview
 - **Manage folders**: Create, rename, and delete folders in the storage tree. A folder can be deleted only while it is empty, and the Delete button of its pane is disabled until then
 - **Delete subjects**: The Delete button of a pane appears only for subjects that something can delete: subjects stored in files, folders of a storage (enabled only while empty), plugins, and custom roles, see [Authorization](authorization.md). The root storage and the other subjects inside a file have none
@@ -59,9 +59,11 @@ For the design rationale (pluggable backends, recovery behavior), see [Storage D
 
 | Extension | Subject Type | Description |
 |-----------|--------------|-------------|
-| `.json` | Configured type or `JsonFile` | Subject defined by `$type` property |
+| `.json` | Configured type, `UnknownSubject` or `JsonFile` | Subject defined by its `$type` property, or JSON data |
 | `.md` | `MarkdownFile` | Interactive page with expressions |
 | Other | `GenericFile` | Basic file representation |
+
+An `UnknownSubject` shows the reason with a warning icon, keeps its file unchanged and is replaced by the real subject once the type can be created. See [Unknown Types](../architecture/design/storage.md#unknown-types) for details.
 
 ---
 
@@ -105,7 +107,9 @@ The `$type` property specifies the .NET class to instantiate. Properties marked 
 
 ### Values That Cannot Be Read
 
-A value of the wrong type, such as `"targetSpeed": "fast"` for a number or a name that an option does not have, is skipped when the file is read: the subject keeps the default of that property, or the value it had when the file is read again, and takes the other properties. The log names the file and each value that was skipped. Saving the subject, for example after a change in the UI, writes its configuration as it was loaded, so the value that could not be read is lost. Correct the file first: give each named value the type of its property, such as a number for `targetSpeed`, or remove it so that the property keeps its default. A file in the storage is read again on its own once it changes, right away with file watching and otherwise at the next periodic check. `Root.json` is read only at the start, so restart HomeBlaze after correcting it.
+A value of the wrong type, such as `"targetSpeed": "fast"` for a number or a name that an option does not have, is skipped when the file is read: the subject keeps the default of that property, or the value it had when the file is read again, and takes the other properties. The log names the file and each value that was skipped. Saving the subject, for example after a change in the UI, keeps such a value in the file as it was read. It is replaced once you change that same property to another value and save. To set exactly the default, save another value first or correct the file. In the file, give each named value the type of its property, such as a number for `targetSpeed`, or remove it so that the property keeps its default. A file in the storage is read again on its own once it changes, right away with file watching and otherwise at the next periodic check. `Root.json` is read only at the start, so restart HomeBlaze after correcting it.
+
+A value that holds a subject whose type is not loaded, such as a grid with a widget of a plugin, or that cannot be created, for example because its port is in use, is kept in the same way, and applied once the type is loaded. The subject shows the default of that property, such as an empty grid, or the value it had. When you change that same property, saving is refused with "Nothing was saved: 'cells' was changed, but the file has a value for it that needs types which are not available" or "that could not be created", because saving would lose that value. Undo your change of that property, edit the file, make sure that the plugin has loaded, or remove the cause and restart HomeBlaze: the value of the file then replaces your change.
 
 A key at the top level of the file that names no property, such as a misspelled `enabeld`, is ignored.
 

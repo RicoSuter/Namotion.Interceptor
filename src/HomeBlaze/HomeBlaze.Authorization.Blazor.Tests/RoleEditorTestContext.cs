@@ -1,5 +1,7 @@
 using Bunit;
 using HomeBlaze.Authorization.Tests;
+using HomeBlaze.Components.Abstractions;
+using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using Microsoft.AspNetCore.Components;
@@ -46,6 +48,7 @@ public abstract class RoleEditorTestContext : BunitContext, IAsyncLifetime
         typeProvider.AddTypes([typeof(Role), typeof(TestRoot), typeof(TestGenericDevice)]);
         Services.AddSingleton(new SubjectTypeCatalog(new SubjectTypeRegistry(typeProvider)));
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(RoleEditComponent).Assembly)));
+        Services.AddScoped<ISubjectEditService, SubjectEditService>();
 
         PopoverProvider = Render<MudPopoverProvider>();
     }

@@ -18,11 +18,11 @@ public class HiddenSubjectsOpcUaMapperTests
         var root = CreateRoot();
 
         // Act
-        var isMapped = _mapper.TryGetMapping(GetProperty(root, nameof(TestRoot.Temperature)), root, out var mapping);
+        var isMapped = _mapper.TryGetMapping(GetProperty(root, nameof(ExposureTestRoot.Temperature)), root, out var mapping);
 
         // Assert
         Assert.True(isMapped);
-        Assert.Equal(nameof(TestRoot.Temperature), mapping!.BrowseName);
+        Assert.Equal(nameof(ExposureTestRoot.Temperature), mapping!.BrowseName);
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public class HiddenSubjectsOpcUaMapperTests
     {
         // Arrange
         var root = CreateRoot();
-        var property = GetProperty(root, nameof(TestRoot.AttributedHidden));
+        var property = GetProperty(root, nameof(ExposureTestRoot.AttributedHidden));
 
         // Act
         var isMappedByAttributes = new OpcUaAttributeMapper().TryGetMapping(property, root, out _);
@@ -90,9 +90,9 @@ public class HiddenSubjectsOpcUaMapperTests
         Assert.False(isMappedByServer);
     }
 
-    private static TestRoot CreateRoot()
+    private static ExposureTestRoot CreateRoot()
     {
-        var root = new TestRoot(TestContext.Create())
+        var root = new ExposureTestRoot(TestContext.Create())
         {
             Temperature = 21.5,
             AttributedHidden = new AttributedHiddenTestSubject { Name = "Hidden" }

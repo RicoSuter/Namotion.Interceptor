@@ -21,6 +21,30 @@ public class NuGetPluginLoaderTests
     }
 
     [Fact]
+    public async Task WhenPluginsAreRequestedTwiceInAnyCasing_ThenTheCallThrowsAndNamesEachOfThemOnce()
+    {
+        // Arrange -- the canceled token stops the call at its first feed access, which the check must precede
+        using var loader = new NuGetPluginLoader(new NuGetPluginLoaderOptions());
+
+        // Act
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => loader.LoadPluginsAsync(
+            [
+                new NuGetPluginReference("First", "1.0.0"),
+                new NuGetPluginReference("Second", "1.0.0"),
+                new NuGetPluginReference("Third", "1.0.0"),
+                new NuGetPluginReference("First", "1.0.0"),
+                new NuGetPluginReference("third", "2.0.0"),
+                new NuGetPluginReference("THIRD")
+            ],
+            new CancellationToken(canceled: true)));
+
+        // Assert
+        Assert.StartsWith("A plugin can be requested only once per call, ignoring casing. Requested more than once: First, Third.", exception.Message);
+        Assert.Equal("plugins", exception.ParamName);
+        Assert.Empty(loader.LoadedPlugins);
+    }
+
+    [Fact]
     public async Task WhenUnloadingUnknownPlugin_ThenReturnsFalse()
     {
         // Arrange
