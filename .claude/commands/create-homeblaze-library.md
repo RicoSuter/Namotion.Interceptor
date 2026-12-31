@@ -123,7 +123,7 @@ These are critical conventions the implementation MUST follow:
 4. **Documentation** — `src/HomeBlaze/HomeBlaze/Data/Files/Docs/devices/{Name}.md` for devices, or the appropriate `Docs/` subfolder for other subject types
 5. **JSON config** — `src/HomeBlaze/HomeBlaze/Data/Files/Devices/{Name}.json` for devices, or the appropriate `Data/Files/` subfolder for other subject types
 6. **Solution integration** — add all projects to `src/Namotion.Interceptor.slnx`
-7. **HomeBlaze registration** — add project references to `src/HomeBlaze/HomeBlaze/HomeBlaze.csproj` and register assemblies in `src/HomeBlaze/HomeBlaze/Program.cs` (both the subject assembly and the `.HomeBlaze` UI assembly in the list passed to `TypeProvider.AddAssemblies`)
+7. **HomeBlaze registration** (in a fork it serves to run and debug from source, while the installation loads the library as a plugin, see `development/contributing.md` of the HomeBlaze docs) — add project references to `src/HomeBlaze/HomeBlaze/HomeBlaze.csproj` and register assemblies in `src/HomeBlaze/HomeBlaze/Program.cs` (both the subject assembly and the `.HomeBlaze` UI assembly in the list passed to `TypeProvider.AddAssemblies`)
 8. **Tests**: `src/HomeBlaze/Namotion.Devices.{Name}.Tests/`. Every device library needs them, see [Test Project](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/example.md#test-project) in the guide
 9. **New interfaces** (if needed) — added to `src/HomeBlaze/HomeBlaze.Abstractions/`
 

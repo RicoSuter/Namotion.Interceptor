@@ -565,7 +565,7 @@ public static partial class MarkdownSegmentBuilder
         }
     }
 
-    // The box, and not the table, scrolls sideways (see MarkdownFilePageComponent.razor.css of HomeBlaze.Storage.Blazor):
+    // The box, and not the table, scrolls sideways (see MarkdownFilePageComponent.razor.css of HomeBlaze.Storage.Components):
     // a table whose display is changed loses its table semantics in some browsers.
     private sealed class ScrollableTableRenderer : HtmlTableRenderer
     {
