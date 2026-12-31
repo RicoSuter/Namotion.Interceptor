@@ -24,6 +24,8 @@ A coding agent finds the rules of the repository on its own: [AGENTS.md](https:/
 - In Claude Code, `/create-homeblaze-library <name>` leads from the documentation of the device to the finished library with tests and a documentation page.
 - Ask any other agent to follow `.claude/commands/create-homeblaze-library.md`, which is plain text.
 
+Choose the name of the library before you start, because configuration files store the full names of its types. Use `Namotion.Devices.<Name>` for a library that you want to contribute, and a prefix of your own, such as `MyCompany.Devices.<Name>`, for one that you share yourself. Tell the agent when it is your own prefix.
+
 The agent goes through the [feature checklist](building-subjects.md#feature-checklist) with you. Without an agent, start with [Building Custom Subjects](building-subjects.md) and the [example](building-subjects/example.md).
 
 ## Run It from Source
