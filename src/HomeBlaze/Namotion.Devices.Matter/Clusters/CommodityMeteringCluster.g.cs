@@ -26,15 +26,19 @@ public partial class CommodityMeteringCluster : MatterCluster
     public override string Title => "Commodity metering";
 
     /// <summary>MeteredQuantity (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.MeteredQuantityStruct>? MeteredQuantity { get; internal set; }
 
     /// <summary>MeteredQuantityTimestamp (0x0001), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? MeteredQuantityTimestamp { get; internal set; }
 
     /// <summary>TariffUnit (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial global::Namotion.Matter.Clusters.Globals.TariffUnitEnum? TariffUnit { get; internal set; }
 
     /// <summary>MaximumMeteredQuantities (0x0003), or null when not reported.</summary>
+    [State]
     public partial ushort? MaximumMeteredQuantities { get; internal set; }
 
     /// <inheritdoc />

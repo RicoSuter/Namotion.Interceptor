@@ -26,6 +26,7 @@ public partial class WakeOnLanCluster : MatterCluster
     public override string Title => "Wake on LAN";
 
     /// <summary>MacAddress (0x0000), or null when not reported.</summary>
+    [State]
     public partial string? MacAddress { get; internal set; }
 
     /// <summary>LinkLocalAddress (0x0001), or null when not reported.</summary>

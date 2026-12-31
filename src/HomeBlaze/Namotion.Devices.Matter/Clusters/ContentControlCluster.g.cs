@@ -27,36 +27,47 @@ public partial class ContentControlCluster : MatterCluster, IObservable<ContentC
     public override string Title => "Content control";
 
     /// <summary>Enabled (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? Enabled { get; internal set; }
 
     /// <summary>OnDemandRatings (0x0001), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.RatingNameStruct>? OnDemandRatings { get; internal set; }
 
     /// <summary>OnDemandRatingThreshold (0x0002), or null when not reported.</summary>
+    [State]
     public partial string? OnDemandRatingThreshold { get; internal set; }
 
     /// <summary>ScheduledContentRatings (0x0003), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.RatingNameStruct>? ScheduledContentRatings { get; internal set; }
 
     /// <summary>ScheduledContentRatingThreshold (0x0004), or null when not reported.</summary>
+    [State]
     public partial string? ScheduledContentRatingThreshold { get; internal set; }
 
     /// <summary>ScreenDailyTime (0x0005), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? ScreenDailyTime { get; internal set; }
 
     /// <summary>RemainingScreenTime (0x0006), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? RemainingScreenTime { get; internal set; }
 
     /// <summary>BlockUnrated (0x0007), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? BlockUnrated { get; internal set; }
 
     /// <summary>BlockChannelList (0x0008), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.BlockChannelStruct>? BlockChannelList { get; internal set; }
 
     /// <summary>BlockApplicationList (0x0009), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.AppInfoStruct>? BlockApplicationList { get; internal set; }
 
     /// <summary>BlockContentTimeWindow (0x000A), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.TimeWindowStruct>? BlockContentTimeWindow { get; internal set; }
 
     /// <inheritdoc />

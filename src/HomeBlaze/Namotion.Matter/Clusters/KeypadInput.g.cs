@@ -164,5 +164,12 @@ public static class KeypadInput
         {
             Status = (StatusEnum)MatterFields.Required(value, 0, "status").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            return text.Append('}').ToString();
+        }
     }
 }

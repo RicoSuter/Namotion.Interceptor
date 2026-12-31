@@ -75,5 +75,16 @@ public static class Binding
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (Node is not null) MatterText.AppendField(text, "Node", Node);
+            if (Group is not null) MatterText.AppendField(text, "Group", Group);
+            if (Endpoint is not null) MatterText.AppendField(text, "Endpoint", Endpoint);
+            if (Cluster is not null) MatterText.AppendField(text, "Cluster", Cluster);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 }

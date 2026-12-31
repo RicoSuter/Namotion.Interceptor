@@ -116,6 +116,19 @@ public static class TlsClientManagement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "EndpointId", EndpointId);
+            MatterText.AppendField(text, "Hostname", Hostname);
+            MatterText.AppendField(text, "Port", Port);
+            MatterText.AppendField(text, "Caid", Caid);
+            MatterText.AppendField(text, "Ccdid", Ccdid);
+            MatterText.AppendField(text, "ReferenceCount", ReferenceCount);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ProvisionEndpoint command.</summary>
@@ -172,6 +185,13 @@ public static class TlsClientManagement
         {
             EndpointId = MatterFields.Required(value, 0, "endpointId").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "EndpointId", EndpointId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the FindEndpoint command.</summary>
@@ -198,6 +218,13 @@ public static class TlsClientManagement
         {
             Endpoint = TlsEndpointStruct.Read(MatterFields.Required(value, 0, "endpoint")),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Endpoint", Endpoint);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the RemoveEndpoint command.</summary>

@@ -138,6 +138,15 @@ public static class TimeSynchronization
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Offset", Offset);
+            MatterText.AppendField(text, "ValidStarting", ValidStarting);
+            MatterText.AppendField(text, "ValidUntil", ValidUntil);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class FabricScopedTrustedTimeSourceStruct : IMatterPayload
@@ -161,6 +170,14 @@ public static class TimeSynchronization
             writer.WriteFieldName(1, "endpoint");
             writer.WriteUInt64(Endpoint);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NodeId", NodeId);
+            MatterText.AppendField(text, "Endpoint", Endpoint);
+            return text.Append('}').ToString();
         }
     }
 
@@ -236,6 +253,15 @@ public static class TimeSynchronization
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Offset", Offset);
+            MatterText.AppendField(text, "ValidAt", ValidAt);
+            if (Name is not null) MatterText.AppendField(text, "Name", Name);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class TrustedTimeSourceStruct : IMatterPayload
@@ -264,6 +290,15 @@ public static class TimeSynchronization
             writer.WriteFieldName(2, "endpoint");
             writer.WriteUInt64(Endpoint);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            MatterText.AppendField(text, "NodeId", NodeId);
+            MatterText.AppendField(text, "Endpoint", Endpoint);
+            return text.Append('}').ToString();
         }
     }
 
@@ -337,6 +372,13 @@ public static class TimeSynchronization
         {
             DstOffsetRequired = MatterFields.Required(value, 0, "dstOffsetRequired").GetBoolean(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "DstOffsetRequired", DstOffsetRequired);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the SetDstOffset command.</summary>
@@ -384,6 +426,13 @@ public static class TimeSynchronization
         {
             DstOffsetActive = MatterFields.Required(value, 0, "dstOffsetActive").GetBoolean(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "DstOffsetActive", DstOffsetActive);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the TimeZoneStatus event.</summary>
@@ -399,5 +448,13 @@ public static class TimeSynchronization
             Offset = TimeSpan.FromSeconds(MatterFields.Required(value, 0, "offset").GetInt32()),
             Name = MatterFields.Optional(value, 1, "name") is { IsNull: false } field1 ? field1.GetString() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Offset", Offset);
+            if (Name is not null) MatterText.AppendField(text, "Name", Name);
+            return text.Append('}').ToString();
+        }
     }
 }

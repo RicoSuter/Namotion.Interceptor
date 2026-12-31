@@ -27,45 +27,59 @@ public partial class SmokeCoAlarmCluster : MatterCluster, IObservable<SmokeCoAla
     public override string Title => "Smoke CO alarm";
 
     /// <summary>ExpressedState (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ExpressedStateEnum? ExpressedState { get; internal set; }
 
     /// <summary>SmokeState (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmStateEnum? SmokeState { get; internal set; }
 
     /// <summary>CoState (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmStateEnum? CoState { get; internal set; }
 
     /// <summary>BatteryAlert (0x0003), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmStateEnum? BatteryAlert { get; internal set; }
 
     /// <summary>DeviceMuted (0x0004), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.MuteStateEnum? DeviceMuted { get; internal set; }
 
     /// <summary>TestInProgress (0x0005), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? TestInProgress { get; internal set; }
 
     /// <summary>HardwareFaultAlert (0x0006), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? HardwareFaultAlert { get; internal set; }
 
     /// <summary>EndOfServiceAlert (0x0007), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.EndOfServiceEnum? EndOfServiceAlert { get; internal set; }
 
     /// <summary>InterconnectSmokeAlarm (0x0008), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmStateEnum? InterconnectSmokeAlarm { get; internal set; }
 
     /// <summary>InterconnectCoAlarm (0x0009), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AlarmStateEnum? InterconnectCoAlarm { get; internal set; }
 
     /// <summary>ContaminationState (0x000A), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ContaminationStateEnum? ContaminationState { get; internal set; }
 
     /// <summary>SmokeSensitivityLevel (0x000B), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.SensitivityEnum? SmokeSensitivityLevel { get; internal set; }
 
     /// <summary>ExpiryDate (0x000C), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? ExpiryDate { get; internal set; }
 
     /// <summary>Unmounted (0x000D), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? Unmounted { get; internal set; }
 
     /// <inheritdoc />

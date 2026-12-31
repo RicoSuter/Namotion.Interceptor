@@ -27,12 +27,15 @@ public partial class ChimeCluster : MatterCluster, IObservable<ChimeChimeStarted
     public override string Title => "Chime";
 
     /// <summary>InstalledChimeSounds (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.ChimeSoundStruct>? InstalledChimeSounds { get; internal set; }
 
     /// <summary>SelectedChime (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? SelectedChime { get; internal set; }
 
     /// <summary>Enabled (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? Enabled { get; internal set; }
 
     /// <inheritdoc />

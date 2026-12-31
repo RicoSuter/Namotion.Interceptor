@@ -27,75 +27,92 @@ public partial class BasicInformationCluster : MatterCluster, IObservable<BasicI
     public override string Title => "Basic information";
 
     /// <summary>DataModelRevision (0x0000), or null when not reported.</summary>
+    [State]
     public partial ushort? DataModelRevision { get; internal set; }
 
     /// <summary>VendorName (0x0001), or null when not reported.</summary>
     public partial string? VendorName { get; internal set; }
 
     /// <summary>VendorId (0x0002), or null when not reported.</summary>
+    [State]
     public partial ushort? VendorId { get; internal set; }
 
     /// <summary>ProductName (0x0003), or null when not reported.</summary>
     public partial string? ProductName { get; internal set; }
 
     /// <summary>ProductId (0x0004), or null when not reported.</summary>
+    [State]
     public partial ushort? ProductId { get; internal set; }
 
     /// <summary>NodeLabel (0x0005), or null when not reported.</summary>
     public partial string? NodeLabel { get; internal set; }
 
     /// <summary>Location (0x0006), or null when not reported.</summary>
+    [State]
     public partial string? Location { get; internal set; }
 
     /// <summary>HardwareVersion (0x0007), or null when not reported.</summary>
+    [State]
     public partial ushort? HardwareVersion { get; internal set; }
 
     /// <summary>HardwareVersionString (0x0008), or null when not reported.</summary>
     public partial string? HardwareVersionString { get; internal set; }
 
     /// <summary>SoftwareVersion (0x0009), or null when not reported.</summary>
+    [State]
     public partial uint? SoftwareVersion { get; internal set; }
 
     /// <summary>SoftwareVersionString (0x000A), or null when not reported.</summary>
     public partial string? SoftwareVersionString { get; internal set; }
 
     /// <summary>ManufacturingDate (0x000B), or null when not reported.</summary>
+    [State]
     public partial string? ManufacturingDate { get; internal set; }
 
     /// <summary>PartNumber (0x000C), or null when not reported.</summary>
     public partial string? PartNumber { get; internal set; }
 
     /// <summary>ProductUrl (0x000D), or null when not reported.</summary>
+    [State]
     public partial string? ProductUrl { get; internal set; }
 
     /// <summary>ProductLabel (0x000E), or null when not reported.</summary>
+    [State]
     public partial string? ProductLabel { get; internal set; }
 
     /// <summary>SerialNumber (0x000F), or null when not reported.</summary>
     public partial string? SerialNumber { get; internal set; }
 
     /// <summary>LocalConfigDisabled (0x0010), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? LocalConfigDisabled { get; internal set; }
 
     /// <summary>Reachable (0x0011), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? Reachable { get; internal set; }
 
     /// <summary>UniqueId (0x0012), or null when not reported.</summary>
+    [State]
     public partial string? UniqueId { get; internal set; }
 
     /// <summary>CapabilityMinima (0x0013), or null when not reported.</summary>
+    [State]
     public partial Definition.CapabilityMinimaStruct? CapabilityMinima { get; internal set; }
 
     /// <summary>ProductAppearance (0x0014), or null when not reported.</summary>
+    [State]
     public partial Definition.ProductAppearanceStruct? ProductAppearance { get; internal set; }
 
     /// <summary>SpecificationVersion (0x0015), or null when not reported.</summary>
+    [State]
     public partial uint? SpecificationVersion { get; internal set; }
 
     /// <summary>MaxPathsPerInvoke (0x0016), or null when not reported.</summary>
+    [State]
     public partial ushort? MaxPathsPerInvoke { get; internal set; }
 
     /// <summary>ConfigurationVersion (0x0018), or null when not reported.</summary>
+    [State]
     public partial uint? ConfigurationVersion { get; internal set; }
 
     /// <inheritdoc />

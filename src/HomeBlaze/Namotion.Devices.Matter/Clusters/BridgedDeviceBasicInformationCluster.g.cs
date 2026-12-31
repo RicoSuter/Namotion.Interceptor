@@ -30,39 +30,46 @@ public partial class BridgedDeviceBasicInformationCluster : MatterCluster, IObse
     public partial string? VendorName { get; internal set; }
 
     /// <summary>VendorId (0x0002), or null when not reported.</summary>
+    [State]
     public partial ushort? VendorId { get; internal set; }
 
     /// <summary>ProductName (0x0003), or null when not reported.</summary>
     public partial string? ProductName { get; internal set; }
 
     /// <summary>ProductId (0x0004), or null when not reported.</summary>
+    [State]
     public partial ushort? ProductId { get; internal set; }
 
     /// <summary>NodeLabel (0x0005), or null when not reported.</summary>
     public partial string? NodeLabel { get; internal set; }
 
     /// <summary>HardwareVersion (0x0007), or null when not reported.</summary>
+    [State]
     public partial ushort? HardwareVersion { get; internal set; }
 
     /// <summary>HardwareVersionString (0x0008), or null when not reported.</summary>
     public partial string? HardwareVersionString { get; internal set; }
 
     /// <summary>SoftwareVersion (0x0009), or null when not reported.</summary>
+    [State]
     public partial uint? SoftwareVersion { get; internal set; }
 
     /// <summary>SoftwareVersionString (0x000A), or null when not reported.</summary>
     public partial string? SoftwareVersionString { get; internal set; }
 
     /// <summary>ManufacturingDate (0x000B), or null when not reported.</summary>
+    [State]
     public partial string? ManufacturingDate { get; internal set; }
 
     /// <summary>PartNumber (0x000C), or null when not reported.</summary>
     public partial string? PartNumber { get; internal set; }
 
     /// <summary>ProductUrl (0x000D), or null when not reported.</summary>
+    [State]
     public partial string? ProductUrl { get; internal set; }
 
     /// <summary>ProductLabel (0x000E), or null when not reported.</summary>
+    [State]
     public partial string? ProductLabel { get; internal set; }
 
     /// <summary>SerialNumber (0x000F), or null when not reported.</summary>
@@ -72,12 +79,15 @@ public partial class BridgedDeviceBasicInformationCluster : MatterCluster, IObse
     public partial bool? Reachable { get; internal set; }
 
     /// <summary>UniqueId (0x0012), or null when not reported.</summary>
+    [State]
     public partial string? UniqueId { get; internal set; }
 
     /// <summary>ProductAppearance (0x0014), or null when not reported.</summary>
+    [State]
     public partial global::Namotion.Matter.Clusters.BasicInformation.ProductAppearanceStruct? ProductAppearance { get; internal set; }
 
     /// <summary>ConfigurationVersion (0x0018), or null when not reported.</summary>
+    [State]
     public partial uint? ConfigurationVersion { get; internal set; }
 
     /// <inheritdoc />

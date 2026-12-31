@@ -26,6 +26,7 @@ public partial class AirQualityCluster : MatterCluster
     public override string Title => "Air quality";
 
     /// <summary>AirQuality (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.AirQualityEnum? AirQuality { get; internal set; }
 
     /// <inheritdoc />

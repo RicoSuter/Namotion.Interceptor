@@ -137,6 +137,19 @@ public static class Channel
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "MajorNumber", MajorNumber);
+            MatterText.AppendField(text, "MinorNumber", MinorNumber);
+            if (Name is not null) MatterText.AppendField(text, "Name", Name);
+            if (CallSign is not null) MatterText.AppendField(text, "CallSign", CallSign);
+            if (AffiliateCallSign is not null) MatterText.AppendField(text, "AffiliateCallSign", AffiliateCallSign);
+            if (Identifier is not null) MatterText.AppendField(text, "Identifier", Identifier);
+            if (Type is not null) MatterText.AppendField(text, "Type", Type);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class ChannelPagingStruct : IMatterPayload
@@ -182,6 +195,14 @@ public static class Channel
                 }
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (PreviousToken.IsPresent) MatterText.AppendField(text, "PreviousToken", PreviousToken.Value);
+            if (NextToken.IsPresent) MatterText.AppendField(text, "NextToken", NextToken.Value);
+            return text.Append('}').ToString();
         }
     }
 
@@ -231,6 +252,16 @@ public static class Channel
             writer.WriteUInt64((ulong)LineupInfoType);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "OperatorName", OperatorName);
+            if (LineupName is not null) MatterText.AppendField(text, "LineupName", LineupName);
+            if (PostalCode is not null) MatterText.AppendField(text, "PostalCode", PostalCode);
+            MatterText.AppendField(text, "LineupInfoType", LineupInfoType);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum LineupInfoTypeEnum
@@ -274,6 +305,15 @@ public static class Channel
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (Limit is not null) MatterText.AppendField(text, "Limit", Limit);
+            if (After is not null) MatterText.AppendField(text, "After", After);
+            if (Before is not null) MatterText.AppendField(text, "Before", Before);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class ProgramCastStruct : IMatterPayload
@@ -297,6 +337,14 @@ public static class Channel
             writer.WriteFieldName(1, "role");
             writer.WriteString(Role);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Name", Name);
+            MatterText.AppendField(text, "Role", Role);
+            return text.Append('}').ToString();
         }
     }
 
@@ -324,6 +372,14 @@ public static class Channel
                 writer.WriteString(field1);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Category", Category);
+            if (SubCategory is not null) MatterText.AppendField(text, "SubCategory", SubCategory);
+            return text.Append('}').ToString();
         }
     }
 
@@ -494,6 +550,31 @@ public static class Channel
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Identifier", Identifier);
+            MatterText.AppendField(text, "Channel", Channel);
+            MatterText.AppendField(text, "StartTime", StartTime);
+            MatterText.AppendField(text, "EndTime", EndTime);
+            MatterText.AppendField(text, "Title", Title);
+            if (Subtitle is not null) MatterText.AppendField(text, "Subtitle", Subtitle);
+            if (Description is not null) MatterText.AppendField(text, "Description", Description);
+            if (AudioLanguages is not null) MatterText.AppendField(text, "AudioLanguages", AudioLanguages);
+            if (Ratings is not null) MatterText.AppendField(text, "Ratings", Ratings);
+            if (ThumbnailUrl is not null) MatterText.AppendField(text, "ThumbnailUrl", ThumbnailUrl);
+            if (PosterArtUrl is not null) MatterText.AppendField(text, "PosterArtUrl", PosterArtUrl);
+            if (DvbiUrl is not null) MatterText.AppendField(text, "DvbiUrl", DvbiUrl);
+            if (ReleaseDate is not null) MatterText.AppendField(text, "ReleaseDate", ReleaseDate);
+            if (ParentalGuidanceText is not null) MatterText.AppendField(text, "ParentalGuidanceText", ParentalGuidanceText);
+            if (RecordingFlag is not null) MatterText.AppendField(text, "RecordingFlag", RecordingFlag);
+            if (SeriesInfo.IsPresent) MatterText.AppendField(text, "SeriesInfo", SeriesInfo.Value);
+            if (CategoryList is not null) MatterText.AppendField(text, "CategoryList", CategoryList);
+            if (CastList is not null) MatterText.AppendField(text, "CastList", CastList);
+            if (ExternalIdList is not null) MatterText.AppendField(text, "ExternalIdList", ExternalIdList);
+            return text.Append('}').ToString();
+        }
     }
 
     [Flags]
@@ -525,6 +606,14 @@ public static class Channel
             writer.WriteFieldName(1, "episode");
             writer.WriteString(Episode);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Season", Season);
+            MatterText.AppendField(text, "Episode", Episode);
+            return text.Append('}').ToString();
         }
     }
 
@@ -562,6 +651,14 @@ public static class Channel
             Status = (StatusEnum)MatterFields.Required(value, 0, "status").GetInt32(),
             Data = MatterFields.Optional(value, 1, "data") is { IsNull: false } field1 ? field1.GetString() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            if (Data is not null) MatterText.AppendField(text, "Data", Data);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ChangeChannelByNumber command.</summary>
@@ -678,6 +775,14 @@ public static class Channel
             Paging = ChannelPagingStruct.Read(MatterFields.Required(value, 0, "paging")),
             ProgramList = MatterFields.Required(value, 1, "programList").GetList(ProgramStruct.Read),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Paging", Paging);
+            MatterText.AppendField(text, "ProgramList", ProgramList);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the RecordProgram command.</summary>

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.Matter.Capabilities;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Devices.Matter.Devices;
 using Namotion.Matter;
@@ -14,7 +15,8 @@ internal static class MatterNodeReconciler
     /// <summary>
     /// Reconciles the clusters and devices of the node with the snapshot and applies its values: existing subjects are
     /// kept, missing ones are created and removed ones are dropped. A device whose device types or parent device changed
-    /// is replaced. While the node or a bridged device is unavailable, its readings are null.
+    /// is replaced, and the battery and meter follow their clusters. While the node or a bridged device is unavailable, its
+    /// readings are null.
     /// </summary>
     /// <exception cref="FormatException">The endpoint parents form a cycle; the subject is left unchanged.</exception>
     public static void Reconcile(MatterNode subject, NodeData node, bool isControllerConnected, ILogger logger)
@@ -31,7 +33,7 @@ internal static class MatterNodeReconciler
         {
             // Parents come first, so the parent device is already reconciled.
             var parent = devices.GetValueOrDefault(endpointDevice.ParentDevice);
-            var device = ReconcileDevice(subject, parent, endpointDevice, node);
+            var device = ReconcileDevice(subject, parent, endpointDevice, node, logger);
             devices[endpointDevice.Endpoint] = device;
             var previousClusters = device.Clusters;
             device.Clusters = Keep(previousClusters, ReconcileClusters(subject, endpointDevice.Endpoint, clusters[endpointDevice.Endpoint], previousClusters));
@@ -66,6 +68,7 @@ internal static class MatterNodeReconciler
         subject.Devices = Keep(subject.Devices, topLevelDevices);
         var previousEndpoints = subject.Endpoints;
         subject.SetEndpointIndex(devices);
+        MatterCapabilityReconciler.Reconcile(subject, devices, node, clusters.Keys, logger);
 
         CompleteRemoved(removedClusters, previousEndpoints, devices, logger);
     }
@@ -180,11 +183,11 @@ internal static class MatterNodeReconciler
     }
 
     /// <summary>Gets the existing device of an endpoint when its parent and device types are unchanged, else a new device.</summary>
-    private static MatterDevice ReconcileDevice(MatterNode subject, MatterDevice? parent, MatterEndpointDevice endpointDevice, NodeData node)
+    private static MatterDevice ReconcileDevice(MatterNode subject, MatterDevice? parent, MatterEndpointDevice endpointDevice, NodeData node, ILogger logger)
         => subject.FindDevice(endpointDevice.Endpoint) is { } existing &&
            ReferenceEquals(existing.ParentDevice, parent) && existing.DeviceTypes.SequenceEqual(endpointDevice.DeviceTypes)
             ? existing
-            : MatterDeviceFactory.Create(subject, parent, endpointDevice.Endpoint, endpointDevice.DeviceTypes, node.Attributes);
+            : MatterDeviceFactory.Create(subject, parent, endpointDevice.Endpoint, endpointDevice.DeviceTypes, node, logger);
 
     private static Dictionary<uint, MatterCluster> ReconcileClusters(
         MatterNode node, ushort endpoint, IReadOnlyList<uint> clusterIds, Dictionary<uint, MatterCluster> existing)

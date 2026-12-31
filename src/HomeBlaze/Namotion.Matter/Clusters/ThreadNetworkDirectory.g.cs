@@ -81,6 +81,16 @@ public static class ThreadNetworkDirectory
             writer.WriteUInt64(ActiveTimestamp);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ExtendedPanId", ExtendedPanId);
+            MatterText.AppendField(text, "NetworkName", NetworkName);
+            MatterText.AppendField(text, "Channel", Channel);
+            MatterText.AppendField(text, "ActiveTimestamp", ActiveTimestamp);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AddNetwork command.</summary>
@@ -135,5 +145,12 @@ public static class ThreadNetworkDirectory
         {
             OperationalDataset = MatterFields.Required(value, 0, "operationalDataset").GetBytes(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "OperationalDataset", OperationalDataset);
+            return text.Append('}').ToString();
+        }
     }
 }

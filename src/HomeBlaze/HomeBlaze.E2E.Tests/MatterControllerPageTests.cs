@@ -78,7 +78,7 @@ public class MatterControllerPageTests
     }
 
     [Fact]
-    public async Task WhenTheServerHasANode_ThenThePageListsItAndShowsItsRawValuesLive()
+    public async Task WhenTheServerHasANode_ThenThePageLinksItsDeviceToTheSubjectBrowserWhichShowsTheValuesLive()
     {
         // Arrange
         await using var server = await StartServerAsync([], MatterNodeBuilder.CreateLight().Build());
@@ -86,18 +86,23 @@ public class MatterControllerPageTests
         try
         {
             var page = await OpenReadyPageAsync(name);
+            await page.GetByTestId("matter-node-name").Filter(new() { HasText = "Test Product" }).ClickAsync();
+            await Assertions.Expect(page.GetByTestId("matter-node-open")).ToHaveAttributeAsync("href", $"/browser/{name}/Nodes/7");
+            var device = page.GetByTestId("matter-node-detail").GetByTestId("matter-device").First;
+            await Assertions.Expect(device).ToContainTextAsync("MatterOnOffLight");
 
             // Act
-            await page.GetByTestId("matter-node-name").Filter(new() { HasText = "Test Product" }).ClickAsync();
-            var device = page.GetByTestId("matter-node-detail").GetByTestId("matter-device").First;
-            await device.GetByTestId("matter-cluster").Filter(new() { HasText = "On/off" }).ClickAsync();
-            var onOff = page.Locator("[data-testid='matter-raw-value'][data-name='OnOff'] td").Nth(1);
-            await Assertions.Expect(onOff).ToHaveTextAsync("true");
+            await device.Locator(":scope > [data-testid='matter-device-header']").GetByTestId("matter-device-open").ClickAsync();
+            await _fixture.WaitForUrlAsync(page, url => url.EndsWith($"/browser/{name}/Nodes/7/Devices/1", StringComparison.Ordinal));
+            await page.WaitForFunctionAsync(SubjectBrowserPage.IsInteractive);
+            await LastPane(page).Locator(".subject-pane-child-name").GetByText("On/off", new() { Exact = true }).ClickAsync();
+            await _fixture.WaitForUrlAsync(page, url => url.EndsWith("/Devices/1/Clusters/6", StringComparison.Ordinal));
+            var onOff = GetPaneValue(page, "OnOff").GetByTestId("subject-pane-value-text");
+            await Assertions.Expect(onOff).ToHaveTextAsync("Yes");
             await server.SendEventAsync("attribute_updated", new JsonArray(7, "1/6/0", false));
 
             // Assert
-            await Assertions.Expect(onOff).ToHaveTextAsync("false");
-            await Assertions.Expect(device).ToContainTextAsync("MatterOnOffLight");
+            await Assertions.Expect(onOff).ToHaveTextAsync("No");
         }
         finally
         {
@@ -106,7 +111,7 @@ public class MatterControllerPageTests
     }
 
     [Fact]
-    public async Task WhenThePageIsPhoneWide_ThenTheNodeTableAndTheRawValuesFitWithoutBreakingNames()
+    public async Task WhenThePageIsPhoneWide_ThenTheNodeTableFitsWithoutScrolling()
     {
         // Arrange
         await using var server = await StartServerAsync([], MatterNodeBuilder.CreateLight().Build());
@@ -117,15 +122,10 @@ public class MatterControllerPageTests
 
             // Act
             await page.GetByTestId("matter-node-name").ClickAsync();
-            await page.GetByTestId("matter-node-detail").GetByTestId("matter-cluster").Filter(new() { HasText = "Basic information" }).ClickAsync();
 
             // Assert
-            var values = page.GetByTestId("matter-cluster-values");
-            await Assertions.Expect(values.Locator("[data-testid='matter-raw-value'][data-name='ProductName']")).ToBeVisibleAsync();
+            await Assertions.Expect(page.GetByTestId("matter-node-detail")).ToBeVisibleAsync();
             Assert.True(await FitsWithoutScrollingAsync(page.GetByTestId("matter-node-table")), "The node table scrolls.");
-            Assert.True(await FitsWithoutScrollingAsync(values), "The raw values scroll.");
-            var nameCell = values.Locator("[data-testid='matter-raw-value'][data-name='SpecificationVersion'] td").First;
-            Assert.Equal("nowrap", await nameCell.EvaluateAsync<string>("cell => getComputedStyle(cell).whiteSpace"));
         }
         finally
         {
@@ -498,6 +498,14 @@ public class MatterControllerPageTests
         server.Handler = request => handlers.GetValueOrDefault(request["command"]!.GetValue<string>())?.Invoke();
         return server;
     }
+
+    private static ILocator LastPane(IPage page) => page.Locator("#scrollContainer [data-testid='subject-pane']").Last;
+
+    // A value row of the last pane of the subject browser.
+    private static ILocator GetPaneValue(IPage page, string name)
+        => LastPane(page)
+            .GetByTestId("subject-pane-value")
+            .Filter(new() { Has = page.GetByTestId("subject-pane-value-name").GetByText(name, new() { Exact = true }) });
 
     private static Task<bool> FitsWithoutScrollingAsync(ILocator element)
         => element.Locator(".mud-table-container").EvaluateAsync<bool>("container => container.scrollWidth <= container.clientWidth");

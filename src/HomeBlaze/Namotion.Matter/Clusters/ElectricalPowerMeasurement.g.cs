@@ -111,6 +111,14 @@ public static class ElectricalPowerMeasurement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Order", Order);
+            MatterText.AppendField(text, "Measurement", Measurement);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class MeasurementRangeStruct : IMatterPayload
@@ -204,6 +212,23 @@ public static class ElectricalPowerMeasurement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "MeasurementType", MeasurementType);
+            MatterText.AppendField(text, "Min", Min);
+            MatterText.AppendField(text, "Max", Max);
+            if (StartTimestamp is not null) MatterText.AppendField(text, "StartTimestamp", StartTimestamp);
+            if (EndTimestamp is not null) MatterText.AppendField(text, "EndTimestamp", EndTimestamp);
+            if (MinTimestamp is not null) MatterText.AppendField(text, "MinTimestamp", MinTimestamp);
+            if (MaxTimestamp is not null) MatterText.AppendField(text, "MaxTimestamp", MaxTimestamp);
+            if (StartSystime is not null) MatterText.AppendField(text, "StartSystime", StartSystime);
+            if (EndSystime is not null) MatterText.AppendField(text, "EndSystime", EndSystime);
+            if (MinSystime is not null) MatterText.AppendField(text, "MinSystime", MinSystime);
+            if (MaxSystime is not null) MatterText.AppendField(text, "MaxSystime", MaxSystime);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum PowerModeEnum
@@ -223,5 +248,12 @@ public static class ElectricalPowerMeasurement
         {
             Ranges = MatterFields.Required(value, 0, "ranges").GetList(MeasurementRangeStruct.Read),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Ranges", Ranges);
+            return text.Append('}').ToString();
+        }
     }
 }

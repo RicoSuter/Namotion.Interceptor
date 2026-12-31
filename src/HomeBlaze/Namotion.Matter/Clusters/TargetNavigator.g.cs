@@ -77,6 +77,14 @@ public static class TargetNavigator
             writer.WriteString(Name);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Identifier", Identifier);
+            MatterText.AppendField(text, "Name", Name);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the NavigateTarget command.</summary>
@@ -113,6 +121,14 @@ public static class TargetNavigator
             Status = (StatusEnum)MatterFields.Required(value, 0, "status").GetInt32(),
             Data = MatterFields.Optional(value, 1, "data") is { IsNull: false } field1 ? field1.GetString() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            if (Data is not null) MatterText.AppendField(text, "Data", Data);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the TargetUpdated event.</summary>
@@ -131,5 +147,14 @@ public static class TargetNavigator
             CurrentTarget = MatterFields.Optional(value, 1, "currentTarget") is { IsNull: false } field1 ? field1.GetByte() : null,
             Data = MatterFields.Optional(value, 2, "data") is { IsNull: false } field2 ? field2.GetBytes() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (TargetList is not null) MatterText.AppendField(text, "TargetList", TargetList);
+            if (CurrentTarget is not null) MatterText.AppendField(text, "CurrentTarget", CurrentTarget);
+            if (Data is not null) MatterText.AppendField(text, "Data", Data);
+            return text.Append('}').ToString();
+        }
     }
 }

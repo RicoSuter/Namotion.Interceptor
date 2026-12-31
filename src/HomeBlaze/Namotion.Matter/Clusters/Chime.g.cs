@@ -69,6 +69,14 @@ public static class Chime
             writer.WriteString(Name);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ChimeId", ChimeId);
+            MatterText.AppendField(text, "Name", Name);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the PlayChimeSound command.</summary>
@@ -98,5 +106,12 @@ public static class Chime
         {
             ChimeId = MatterFields.Required(value, 0, "chimeId").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ChimeId", ChimeId);
+            return text.Append('}').ToString();
+        }
     }
 }

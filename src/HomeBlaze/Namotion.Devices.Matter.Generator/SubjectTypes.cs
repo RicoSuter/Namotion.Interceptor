@@ -45,6 +45,15 @@ public static class SubjectTypes
         _ => null
     };
 
+    /// <summary>Gets whether a command gets a method that takes its fields one by one: every mandatory field has a type the operation dialog can enter.</summary>
+    public static bool HasFieldByFieldForm(CommandDefinition command)
+        // An optional field of another type, such as the PIN code of a door lock command, is sent absent by that
+        // method; the method that takes the payload class sets it.
+        => command.Fields.All(field => field.IsOptional || IsSimple(field));
+
+    /// <summary>Gets whether a field has a parameter type, see <see cref="GetParameterTypeName"/>.</summary>
+    public static bool IsSimple(FieldDefinition field) => GetParameterTypeName(field.Type, static owner => owner) is not null;
+
     /// <summary>
     /// Gets the expression that converts the time or duration <paramref name="value"/> to its wire count as the payload
     /// writes it, throwing for a value the wire type cannot hold with <paramref name="parameter"/> as the parameter name,

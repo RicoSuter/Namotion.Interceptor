@@ -81,6 +81,15 @@ public static class ModeSelect
             MatterFields.WriteList(writer, SemanticTags);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Label", Label);
+            MatterText.AppendField(text, "Mode", Mode);
+            MatterText.AppendField(text, "SemanticTags", SemanticTags);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class SemanticTagStruct : IMatterPayload
@@ -104,6 +113,14 @@ public static class ModeSelect
             writer.WriteFieldName(1, "value");
             writer.WriteUInt64(Value);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "MfgCode", MfgCode);
+            MatterText.AppendField(text, "Value", Value);
+            return text.Append('}').ToString();
         }
     }
 

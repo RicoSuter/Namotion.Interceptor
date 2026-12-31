@@ -90,6 +90,13 @@ public static class AmbientContextSensing
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (AmbientContextSensed is not null) MatterText.AppendField(text, "AmbientContextSensed", AmbientContextSensed);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class HoldTimeLimitsStruct : IMatterPayload
@@ -128,6 +135,15 @@ public static class AmbientContextSensing
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (HoldTimeMin is not null) MatterText.AppendField(text, "HoldTimeMin", HoldTimeMin);
+            if (HoldTimeMax is not null) MatterText.AppendField(text, "HoldTimeMax", HoldTimeMax);
+            if (HoldTimeDefault is not null) MatterText.AppendField(text, "HoldTimeDefault", HoldTimeDefault);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class ObjectCountConfigStruct : IMatterPayload
@@ -157,6 +173,14 @@ public static class AmbientContextSensing
                 writer.WriteUInt64(field1);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (CountingObject is not null) MatterText.AppendField(text, "CountingObject", CountingObject);
+            if (ObjectCountThreshold is not null) MatterText.AppendField(text, "ObjectCountThreshold", ObjectCountThreshold);
+            return text.Append('}').ToString();
         }
     }
 
@@ -220,6 +244,18 @@ public static class AmbientContextSensing
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (StartTimestamp is not null) MatterText.AppendField(text, "StartTimestamp", StartTimestamp);
+            if (EndTimestamp is not null) MatterText.AppendField(text, "EndTimestamp", EndTimestamp);
+            if (AmbientContextType is not null) MatterText.AppendField(text, "AmbientContextType", AmbientContextType);
+            if (CrowdDetected is not null) MatterText.AppendField(text, "CrowdDetected", CrowdDetected);
+            if (CrowdCount is not null) MatterText.AppendField(text, "CrowdCount", CrowdCount);
+            if (Confidence is not null) MatterText.AppendField(text, "Confidence", Confidence);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AmbientContextDetectStarted event.</summary>
@@ -238,6 +274,15 @@ public static class AmbientContextSensing
             ObjectCountThresholdReached = MatterFields.Optional(value, 1, "objectCountThresholdReached") is { IsNull: false } field1 ? field1.GetBoolean() : null,
             ObjectCount = MatterFields.Optional(value, 2, "objectCount") is { IsNull: false } field2 ? field2.GetUInt16() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (AmbientContextDetected is not null) MatterText.AppendField(text, "AmbientContextDetected", AmbientContextDetected);
+            if (ObjectCountThresholdReached is not null) MatterText.AppendField(text, "ObjectCountThresholdReached", ObjectCountThresholdReached);
+            if (ObjectCount is not null) MatterText.AppendField(text, "ObjectCount", ObjectCount);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AmbientContextDetectEnded event.</summary>
@@ -253,5 +298,13 @@ public static class AmbientContextSensing
             EventStartTimePos = MatterFields.Optional(value, 0, "eventStartTimePos") is { IsNull: false } field0 ? field0.GetPosixMilliseconds() : null,
             EventStartTimeSys = MatterFields.Optional(value, 1, "eventStartTimeSys") is { IsNull: false } field1 ? field1.GetUInt64() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (EventStartTimePos is not null) MatterText.AppendField(text, "EventStartTimePos", EventStartTimePos);
+            if (EventStartTimeSys is not null) MatterText.AppendField(text, "EventStartTimeSys", EventStartTimeSys);
+            return text.Append('}').ToString();
+        }
     }
 }

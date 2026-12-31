@@ -54,5 +54,13 @@ public static class ResourceMonitoring
             writer.WriteString(ProductIdentifierValue);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ProductIdentifierType", ProductIdentifierType);
+            MatterText.AppendField(text, "ProductIdentifierValue", ProductIdentifierValue);
+            return text.Append('}').ToString();
+        }
     }
 }

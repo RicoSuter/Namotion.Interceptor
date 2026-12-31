@@ -138,6 +138,18 @@ public static class Actions
             writer.WriteUInt64((ulong)State);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ActionId", ActionId);
+            MatterText.AppendField(text, "Name", Name);
+            MatterText.AppendField(text, "Type", Type);
+            MatterText.AppendField(text, "EndpointListId", EndpointListId);
+            MatterText.AppendField(text, "SupportedCommands", SupportedCommands);
+            MatterText.AppendField(text, "State", State);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum ActionTypeEnum
@@ -204,6 +216,16 @@ public static class Actions
             }
             writer.WriteEndList();
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "EndpointListId", EndpointListId);
+            MatterText.AppendField(text, "Name", Name);
+            MatterText.AppendField(text, "Type", Type);
+            MatterText.AppendField(text, "Endpoints", Endpoints);
+            return text.Append('}').ToString();
         }
     }
 
@@ -502,6 +524,15 @@ public static class Actions
             InvokeId = MatterFields.Required(value, 1, "invokeId").GetUInt32(),
             NewState = (ActionStateEnum)MatterFields.Required(value, 2, "newState").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ActionId", ActionId);
+            MatterText.AppendField(text, "InvokeId", InvokeId);
+            MatterText.AppendField(text, "NewState", NewState);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ActionFailed event.</summary>
@@ -523,5 +554,15 @@ public static class Actions
             NewState = (ActionStateEnum)MatterFields.Required(value, 2, "newState").GetInt32(),
             Error = (ActionErrorEnum)MatterFields.Required(value, 3, "error").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ActionId", ActionId);
+            MatterText.AppendField(text, "InvokeId", InvokeId);
+            MatterText.AppendField(text, "NewState", NewState);
+            MatterText.AppendField(text, "Error", Error);
+            return text.Append('}').ToString();
+        }
     }
 }

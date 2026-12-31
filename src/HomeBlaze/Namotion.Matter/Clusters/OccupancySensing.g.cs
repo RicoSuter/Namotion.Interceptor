@@ -107,6 +107,15 @@ public static class OccupancySensing
             writer.WriteInt64(MatterTime.ToSeconds(HoldTimeDefault, 0, ushort.MaxValue));
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "HoldTimeMin", HoldTimeMin);
+            MatterText.AppendField(text, "HoldTimeMax", HoldTimeMax);
+            MatterText.AppendField(text, "HoldTimeDefault", HoldTimeDefault);
+            return text.Append('}').ToString();
+        }
     }
 
     [Flags]
@@ -141,5 +150,12 @@ public static class OccupancySensing
         {
             Occupancy = (OccupancyBitmap)MatterFields.Required(value, 0, "occupancy").GetUInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Occupancy", Occupancy);
+            return text.Append('}').ToString();
+        }
     }
 }

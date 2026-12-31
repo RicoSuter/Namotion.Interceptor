@@ -124,6 +124,17 @@ public static class CommissionerControl
             Iterations = MatterFields.Required(value, 3, "iterations").GetUInt32(),
             Salt = MatterFields.Required(value, 4, "salt").GetBytes(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CommissioningTimeout", CommissioningTimeout);
+            MatterText.AppendField(text, "PakePasscodeVerifier", PakePasscodeVerifier);
+            MatterText.AppendField(text, "Discriminator", Discriminator);
+            MatterText.AppendField(text, "Iterations", Iterations);
+            MatterText.AppendField(text, "Salt", Salt);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the CommissioningRequestResult event.</summary>
@@ -145,5 +156,15 @@ public static class CommissionerControl
             StatusCode = MatterFields.Required(value, 2, "statusCode").GetByte(),
             FabricIndex = MatterFields.Required(value, 254, "fabricIndex").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "RequestId", RequestId);
+            MatterText.AppendField(text, "ClientNodeId", ClientNodeId);
+            MatterText.AppendField(text, "StatusCode", StatusCode);
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 }

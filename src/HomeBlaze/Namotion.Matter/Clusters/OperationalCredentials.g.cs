@@ -147,6 +147,19 @@ public static class OperationalCredentials
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "RootPublicKey", RootPublicKey);
+            MatterText.AppendField(text, "VendorId", VendorId);
+            MatterText.AppendField(text, "FabricId", FabricId);
+            MatterText.AppendField(text, "NodeId", NodeId);
+            MatterText.AppendField(text, "Label", Label);
+            if (VidVerificationStatement is not null) MatterText.AppendField(text, "VidVerificationStatement", VidVerificationStatement);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class NocStruct : IMatterPayload
@@ -194,6 +207,16 @@ public static class OperationalCredentials
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Noc", Noc);
+            MatterText.AppendField(text, "Icac", Icac);
+            if (Vvsc is not null) MatterText.AppendField(text, "Vvsc", Vvsc);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum NodeOperationalCertStatusEnum
@@ -237,6 +260,14 @@ public static class OperationalCredentials
             AttestationElements = MatterFields.Required(value, 0, "attestationElements").GetBytes(),
             AttestationSignature = MatterFields.Required(value, 1, "attestationSignature").GetBytes(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AttestationElements", AttestationElements);
+            MatterText.AppendField(text, "AttestationSignature", AttestationSignature);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the CertificateChainRequest command.</summary>
@@ -263,6 +294,13 @@ public static class OperationalCredentials
         {
             Certificate = MatterFields.Required(value, 0, "certificate").GetBytes(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Certificate", Certificate);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the CsrRequest command.</summary>
@@ -299,6 +337,14 @@ public static class OperationalCredentials
             NocsrElements = MatterFields.Required(value, 0, "nocsrElements").GetBytes(),
             AttestationSignature = MatterFields.Required(value, 1, "attestationSignature").GetBytes(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NocsrElements", NocsrElements);
+            MatterText.AppendField(text, "AttestationSignature", AttestationSignature);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AddNoc command.</summary>
@@ -371,6 +417,15 @@ public static class OperationalCredentials
             FabricIndex = MatterFields.Optional(value, 1, "fabricIndex") is { IsNull: false } field1 ? field1.GetByte() : null,
             DebugText = MatterFields.Optional(value, 2, "debugText") is { IsNull: false } field2 ? field2.GetString() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "StatusCode", StatusCode);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            if (DebugText is not null) MatterText.AppendField(text, "DebugText", DebugText);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the UpdateFabricLabel command.</summary>
@@ -480,5 +535,14 @@ public static class OperationalCredentials
             FabricBindingVersion = MatterFields.Required(value, 1, "fabricBindingVersion").GetByte(),
             Signature = MatterFields.Required(value, 2, "signature").GetBytes(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            MatterText.AppendField(text, "FabricBindingVersion", FabricBindingVersion);
+            MatterText.AppendField(text, "Signature", Signature);
+            return text.Append('}').ToString();
+        }
     }
 }

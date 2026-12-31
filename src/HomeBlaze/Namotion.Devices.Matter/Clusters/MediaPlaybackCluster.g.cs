@@ -27,36 +27,47 @@ public partial class MediaPlaybackCluster : MatterCluster, IObservable<MediaPlay
     public override string Title => "Media playback";
 
     /// <summary>CurrentState (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.PlaybackStateEnum? CurrentState { get; internal set; }
 
     /// <summary>StartTime (0x0001), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? StartTime { get; internal set; }
 
     /// <summary>Duration (0x0002), or null when not reported.</summary>
+    [State]
     public partial ulong? Duration { get; internal set; }
 
     /// <summary>SampledPosition (0x0003), or null when not reported.</summary>
+    [State]
     public partial Definition.PlaybackPositionStruct? SampledPosition { get; internal set; }
 
     /// <summary>PlaybackSpeed (0x0004), or null when not reported.</summary>
+    [State]
     public partial float? PlaybackSpeed { get; internal set; }
 
     /// <summary>SeekRangeEnd (0x0005), or null when not reported.</summary>
+    [State]
     public partial ulong? SeekRangeEnd { get; internal set; }
 
     /// <summary>SeekRangeStart (0x0006), or null when not reported.</summary>
+    [State]
     public partial ulong? SeekRangeStart { get; internal set; }
 
     /// <summary>ActiveAudioTrack (0x0007), or null when not reported.</summary>
+    [State]
     public partial Definition.TrackStruct? ActiveAudioTrack { get; internal set; }
 
     /// <summary>AvailableAudioTracks (0x0008), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.TrackStruct>? AvailableAudioTracks { get; internal set; }
 
     /// <summary>ActiveTextTrack (0x0009), or null when not reported.</summary>
+    [State]
     public partial Definition.TrackStruct? ActiveTextTrack { get; internal set; }
 
     /// <summary>AvailableTextTracks (0x000A), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.TrackStruct>? AvailableTextTracks { get; internal set; }
 
     /// <inheritdoc />

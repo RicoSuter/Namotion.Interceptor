@@ -27,21 +27,27 @@ public partial class ClosureControlCluster : MatterCluster, IObservable<ClosureC
     public override string Title => "Closure control";
 
     /// <summary>CountdownTime (0x0000), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? CountdownTime { get; internal set; }
 
     /// <summary>MainState (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.MainStateEnum? MainState { get; internal set; }
 
     /// <summary>CurrentErrorList (0x0002), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.ClosureErrorEnum>? CurrentErrorList { get; internal set; }
 
     /// <summary>OverallCurrentState (0x0003), or null when not reported.</summary>
+    [State]
     public partial Definition.OverallCurrentStateStruct? OverallCurrentState { get; internal set; }
 
     /// <summary>OverallTargetState (0x0004), or null when not reported.</summary>
+    [State]
     public partial Definition.OverallTargetStateStruct? OverallTargetState { get; internal set; }
 
     /// <summary>LatchControlModes (0x0005), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.LatchControlModesBitmap? LatchControlModes { get; internal set; }
 
     /// <inheritdoc />

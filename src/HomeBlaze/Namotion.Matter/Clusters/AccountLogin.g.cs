@@ -69,6 +69,13 @@ public static class AccountLogin
         {
             SetupPin = MatterFields.Required(value, 0, "setupPin").GetString(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SetupPin", SetupPin);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the Login command.</summary>
@@ -123,5 +130,12 @@ public static class AccountLogin
         {
             Node = MatterFields.Optional(value, 0, "node") is { IsNull: false } field0 ? field0.GetUInt64() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (Node is not null) MatterText.AppendField(text, "Node", Node);
+            return text.Append('}').ToString();
+        }
     }
 }

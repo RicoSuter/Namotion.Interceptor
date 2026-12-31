@@ -26,9 +26,11 @@ public partial class PowerTopologyCluster : MatterCluster
     public override string Title => "Power topology";
 
     /// <summary>AvailableEndpoints (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<ushort>? AvailableEndpoints { get; internal set; }
 
     /// <summary>ActiveEndpoints (0x0001), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<ushort>? ActiveEndpoints { get; internal set; }
 
     /// <inheritdoc />

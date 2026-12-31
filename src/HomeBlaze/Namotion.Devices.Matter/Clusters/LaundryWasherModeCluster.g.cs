@@ -26,9 +26,11 @@ public partial class LaundryWasherModeCluster : MatterCluster
     public override string Title => "Laundry washer mode";
 
     /// <summary>SupportedModes (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.ModeOptionStruct>? SupportedModes { get; internal set; }
 
     /// <summary>CurrentMode (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? CurrentMode { get; internal set; }
 
     /// <inheritdoc />

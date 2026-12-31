@@ -27,111 +27,147 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
     public override string Title => "Door lock";
 
     /// <summary>LockState (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.LockStateEnum? LockState { get; internal set; }
 
     /// <summary>LockType (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.LockTypeEnum? LockType { get; internal set; }
 
     /// <summary>ActuatorEnabled (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? ActuatorEnabled { get; internal set; }
 
     /// <summary>DoorState (0x0003), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.DoorStateEnum? DoorState { get; internal set; }
 
     /// <summary>DoorOpenEvents (0x0004), or null when not reported.</summary>
+    [State(IsCumulative = true)]
     public partial uint? DoorOpenEvents { get; internal set; }
 
     /// <summary>DoorClosedEvents (0x0005), or null when not reported.</summary>
+    [State(IsCumulative = true)]
     public partial uint? DoorClosedEvents { get; internal set; }
 
     /// <summary>OpenPeriod (0x0006), or null when not reported.</summary>
+    [State]
     public partial ushort? OpenPeriod { get; internal set; }
 
     /// <summary>NumberOfTotalUsersSupported (0x0011), or null when not reported.</summary>
+    [State]
     public partial ushort? NumberOfTotalUsersSupported { get; internal set; }
 
     /// <summary>NumberOfPinUsersSupported (0x0012), or null when not reported.</summary>
+    [State]
     public partial ushort? NumberOfPinUsersSupported { get; internal set; }
 
     /// <summary>NumberOfRfidUsersSupported (0x0013), or null when not reported.</summary>
+    [State]
     public partial ushort? NumberOfRfidUsersSupported { get; internal set; }
 
     /// <summary>NumberOfWeekDaySchedulesSupportedPerUser (0x0014), or null when not reported.</summary>
+    [State]
     public partial byte? NumberOfWeekDaySchedulesSupportedPerUser { get; internal set; }
 
     /// <summary>NumberOfYearDaySchedulesSupportedPerUser (0x0015), or null when not reported.</summary>
+    [State]
     public partial byte? NumberOfYearDaySchedulesSupportedPerUser { get; internal set; }
 
     /// <summary>NumberOfHolidaySchedulesSupported (0x0016), or null when not reported.</summary>
+    [State]
     public partial byte? NumberOfHolidaySchedulesSupported { get; internal set; }
 
     /// <summary>MaxPinCodeLength (0x0017), or null when not reported.</summary>
+    [State]
     public partial byte? MaxPinCodeLength { get; internal set; }
 
     /// <summary>MinPinCodeLength (0x0018), or null when not reported.</summary>
+    [State]
     public partial byte? MinPinCodeLength { get; internal set; }
 
     /// <summary>MaxRfidCodeLength (0x0019), or null when not reported.</summary>
+    [State]
     public partial byte? MaxRfidCodeLength { get; internal set; }
 
     /// <summary>MinRfidCodeLength (0x001A), or null when not reported.</summary>
+    [State]
     public partial byte? MinRfidCodeLength { get; internal set; }
 
     /// <summary>CredentialRulesSupport (0x001B), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.CredentialRulesBitmap? CredentialRulesSupport { get; internal set; }
 
     /// <summary>NumberOfCredentialsSupportedPerUser (0x001C), or null when not reported.</summary>
+    [State]
     public partial byte? NumberOfCredentialsSupportedPerUser { get; internal set; }
 
     /// <summary>Language (0x0021), or null when not reported.</summary>
+    [State]
     public partial string? Language { get; internal set; }
 
     /// <summary>LedSettings (0x0022), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.LedSettingEnum? LedSettings { get; internal set; }
 
     /// <summary>AutoRelockTime (0x0023), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? AutoRelockTime { get; internal set; }
 
     /// <summary>SoundVolume (0x0024), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.SoundVolumeEnum? SoundVolume { get; internal set; }
 
     /// <summary>OperatingMode (0x0025), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.OperatingModeEnum? OperatingMode { get; internal set; }
 
     /// <summary>SupportedOperatingModes (0x0026), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.OperatingModesBitmap? SupportedOperatingModes { get; internal set; }
 
     /// <summary>DefaultConfigurationRegister (0x0027), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ConfigurationRegisterBitmap? DefaultConfigurationRegister { get; internal set; }
 
     /// <summary>EnableLocalProgramming (0x0028), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? EnableLocalProgramming { get; internal set; }
 
     /// <summary>EnableOneTouchLocking (0x0029), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? EnableOneTouchLocking { get; internal set; }
 
     /// <summary>EnableInsideStatusLed (0x002A), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? EnableInsideStatusLed { get; internal set; }
 
     /// <summary>EnablePrivacyModeButton (0x002B), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? EnablePrivacyModeButton { get; internal set; }
 
     /// <summary>LocalProgrammingFeatures (0x002C), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.LocalProgrammingFeaturesBitmap? LocalProgrammingFeatures { get; internal set; }
 
     /// <summary>WrongCodeEntryLimit (0x0030), or null when not reported.</summary>
+    [State]
     public partial byte? WrongCodeEntryLimit { get; internal set; }
 
     /// <summary>UserCodeTemporaryDisableTime (0x0031), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? UserCodeTemporaryDisableTime { get; internal set; }
 
     /// <summary>SendPinOverTheAir (0x0032), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? SendPinOverTheAir { get; internal set; }
 
     /// <summary>RequirePinForRemoteOperation (0x0033), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? RequirePinForRemoteOperation { get; internal set; }
 
     /// <summary>ExpiringUserTimeout (0x0035), or null when not reported.</summary>
+    [State]
     public partial ushort? ExpiringUserTimeout { get; internal set; }
 
     /// <summary>AliroReaderVerificationKey (0x0080), or null when not reported.</summary>
@@ -153,12 +189,15 @@ public partial class DoorLockCluster : MatterCluster, IObservable<DoorLockDoorLo
     public partial IReadOnlyList<byte[]>? AliroSupportedBleuwbProtocolVersions { get; internal set; }
 
     /// <summary>AliroBleAdvertisingVersion (0x0086), or null when not reported.</summary>
+    [State]
     public partial byte? AliroBleAdvertisingVersion { get; internal set; }
 
     /// <summary>NumberOfAliroCredentialIssuerKeysSupported (0x0087), or null when not reported.</summary>
+    [State]
     public partial ushort? NumberOfAliroCredentialIssuerKeysSupported { get; internal set; }
 
     /// <summary>NumberOfAliroEndpointKeysSupported (0x0088), or null when not reported.</summary>
+    [State]
     public partial ushort? NumberOfAliroEndpointKeysSupported { get; internal set; }
 
     /// <inheritdoc />

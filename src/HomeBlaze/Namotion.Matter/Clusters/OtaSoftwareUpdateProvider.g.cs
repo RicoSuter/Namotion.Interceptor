@@ -154,6 +154,20 @@ public static class OtaSoftwareUpdateProvider
             UserConsentNeeded = MatterFields.Optional(value, 6, "userConsentNeeded") is { IsNull: false } field6 ? field6.GetBoolean() : null,
             MetadataForRequestor = MatterFields.Optional(value, 7, "metadataForRequestor") is { IsNull: false } field7 ? field7.GetBytes() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            if (DelayedActionTime is not null) MatterText.AppendField(text, "DelayedActionTime", DelayedActionTime);
+            if (ImageUri is not null) MatterText.AppendField(text, "ImageUri", ImageUri);
+            if (SoftwareVersion is not null) MatterText.AppendField(text, "SoftwareVersion", SoftwareVersion);
+            if (SoftwareVersionString is not null) MatterText.AppendField(text, "SoftwareVersionString", SoftwareVersionString);
+            if (UpdateToken is not null) MatterText.AppendField(text, "UpdateToken", UpdateToken);
+            if (UserConsentNeeded is not null) MatterText.AppendField(text, "UserConsentNeeded", UserConsentNeeded);
+            if (MetadataForRequestor is not null) MatterText.AppendField(text, "MetadataForRequestor", MetadataForRequestor);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ApplyUpdateRequest command.</summary>
@@ -187,6 +201,14 @@ public static class OtaSoftwareUpdateProvider
             Action = (ApplyUpdateActionEnum)MatterFields.Required(value, 0, "action").GetInt32(),
             DelayedActionTime = MatterFields.Required(value, 1, "delayedActionTime").GetElapsedSeconds(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Action", Action);
+            MatterText.AppendField(text, "DelayedActionTime", DelayedActionTime);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the NotifyUpdateApplied command.</summary>

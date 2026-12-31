@@ -27,21 +27,27 @@ public partial class OvenCavityOperationalStateCluster : MatterCluster, IObserva
     public override string Title => "Oven cavity operational state";
 
     /// <summary>PhaseList (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<string>? PhaseList { get; internal set; }
 
     /// <summary>CurrentPhase (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? CurrentPhase { get; internal set; }
 
     /// <summary>CountdownTime (0x0002), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? CountdownTime { get; internal set; }
 
     /// <summary>OperationalStateList (0x0003), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<global::Namotion.Matter.Clusters.OperationalState.OperationalStateStruct>? OperationalStateList { get; internal set; }
 
     /// <summary>OperationalState (0x0004), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial global::Namotion.Matter.Clusters.OperationalState.OperationalStateEnum? OperationalState { get; internal set; }
 
     /// <summary>OperationalError (0x0005), or null when not reported.</summary>
+    [State]
     public partial global::Namotion.Matter.Clusters.OperationalState.ErrorStateStruct? OperationalError { get; internal set; }
 
     /// <inheritdoc />

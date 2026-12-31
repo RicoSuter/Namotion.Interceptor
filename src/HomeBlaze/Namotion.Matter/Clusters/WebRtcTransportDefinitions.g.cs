@@ -51,6 +51,15 @@ public static class WebRtcTransportDefinitions
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Candidate", Candidate);
+            MatterText.AppendField(text, "SdpMid", SdpMid);
+            MatterText.AppendField(text, "SdpmLineIndex", SdpmLineIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class IceServerStruct : IMatterPayload
@@ -98,6 +107,16 @@ public static class WebRtcTransportDefinitions
                 writer.WriteUInt64(field3);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Urls", Urls);
+            if (Username is not null) MatterText.AppendField(text, "Username", Username);
+            if (Credential is not null) MatterText.AppendField(text, "Credential", Credential);
+            if (Caid is not null) MatterText.AppendField(text, "Caid", Caid);
+            return text.Append('}').ToString();
         }
     }
 
@@ -220,6 +239,22 @@ public static class WebRtcTransportDefinitions
                 writer.WriteUInt64(field254);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Id", Id);
+            MatterText.AppendField(text, "PeerNodeId", PeerNodeId);
+            MatterText.AppendField(text, "PeerEndpointId", PeerEndpointId);
+            MatterText.AppendField(text, "StreamUsage", StreamUsage);
+            if (VideoStreamId.IsPresent) MatterText.AppendField(text, "VideoStreamId", VideoStreamId.Value);
+            if (AudioStreamId.IsPresent) MatterText.AppendField(text, "AudioStreamId", AudioStreamId.Value);
+            MatterText.AppendField(text, "MetadataEnabled", MetadataEnabled);
+            if (VideoStreams is not null) MatterText.AppendField(text, "VideoStreams", VideoStreams);
+            if (AudioStreams is not null) MatterText.AppendField(text, "AudioStreams", AudioStreams);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
         }
     }
 }

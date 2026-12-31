@@ -113,6 +113,14 @@ public static class GeneralCommissioning
             writer.WriteInt64(MatterTime.ToSeconds(MaxCumulativeFailsafeSeconds, 0, ushort.MaxValue));
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "FailSafeExpiryLengthSeconds", FailSafeExpiryLengthSeconds);
+            MatterText.AppendField(text, "MaxCumulativeFailsafeSeconds", MaxCumulativeFailsafeSeconds);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum CommissioningErrorEnum
@@ -172,6 +180,14 @@ public static class GeneralCommissioning
             ErrorCode = (CommissioningErrorEnum)MatterFields.Required(value, 0, "errorCode").GetInt32(),
             DebugText = MatterFields.Required(value, 1, "debugText").GetString(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ErrorCode", ErrorCode);
+            MatterText.AppendField(text, "DebugText", DebugText);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the SetRegulatoryConfig command.</summary>
@@ -209,6 +225,14 @@ public static class GeneralCommissioning
             ErrorCode = (CommissioningErrorEnum)MatterFields.Required(value, 0, "errorCode").GetInt32(),
             DebugText = MatterFields.Required(value, 1, "debugText").GetString(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ErrorCode", ErrorCode);
+            MatterText.AppendField(text, "DebugText", DebugText);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the CommissioningCompleteResponse command.</summary>
@@ -224,6 +248,14 @@ public static class GeneralCommissioning
             ErrorCode = (CommissioningErrorEnum)MatterFields.Required(value, 0, "errorCode").GetInt32(),
             DebugText = MatterFields.Required(value, 1, "debugText").GetString(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ErrorCode", ErrorCode);
+            MatterText.AppendField(text, "DebugText", DebugText);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the SetTcAcknowledgements command.</summary>
@@ -254,5 +286,12 @@ public static class GeneralCommissioning
         {
             ErrorCode = (CommissioningErrorEnum)MatterFields.Required(value, 0, "errorCode").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ErrorCode", ErrorCode);
+            return text.Append('}').ToString();
+        }
     }
 }

@@ -191,6 +191,16 @@ public static class ClosureControl
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (Position.IsPresent) MatterText.AppendField(text, "Position", Position.Value);
+            if (Latch.IsPresent) MatterText.AppendField(text, "Latch", Latch.Value);
+            if (Speed is not null) MatterText.AppendField(text, "Speed", Speed);
+            MatterText.AppendField(text, "SecureState", SecureState);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class OverallTargetStateStruct : IMatterPayload
@@ -245,6 +255,15 @@ public static class ClosureControl
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (Position.IsPresent) MatterText.AppendField(text, "Position", Position.Value);
+            if (Latch.IsPresent) MatterText.AppendField(text, "Latch", Latch.Value);
+            if (Speed is not null) MatterText.AppendField(text, "Speed", Speed);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum TargetPositionEnum
@@ -297,6 +316,13 @@ public static class ClosureControl
         {
             ErrorState = MatterFields.Required(value, 0, "errorState").GetList(static item => (ClosureErrorEnum)item.GetInt32()),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ErrorState", ErrorState);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the EngageStateChanged event.</summary>
@@ -309,6 +335,13 @@ public static class ClosureControl
         {
             EngageValue = MatterFields.Required(value, 0, "engageValue").GetBoolean(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "EngageValue", EngageValue);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the SecureStateChanged event.</summary>
@@ -321,5 +354,12 @@ public static class ClosureControl
         {
             SecureValue = MatterFields.Required(value, 0, "secureValue").GetBoolean(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SecureValue", SecureValue);
+            return text.Append('}').ToString();
+        }
     }
 }

@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.WindowCovering;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The WindowCovering cluster (0x0102) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The WindowCovering cluster (0x0102) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class WindowCoveringCluster : MatterCluster
 {
@@ -26,45 +26,57 @@ public partial class WindowCoveringCluster : MatterCluster
     public override string Title => "Window covering";
 
     /// <summary>Type (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.TypeEnum? Type { get; internal set; }
 
     /// <summary>NumberOfActuationsLift (0x0005), or null when not reported.</summary>
+    [State(IsCumulative = true)]
     public partial ushort? NumberOfActuationsLift { get; internal set; }
 
     /// <summary>NumberOfActuationsTilt (0x0006), or null when not reported.</summary>
+    [State(IsCumulative = true)]
     public partial ushort? NumberOfActuationsTilt { get; internal set; }
 
     /// <summary>ConfigStatus (0x0007), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ConfigStatusBitmap? ConfigStatus { get; internal set; }
 
-    /// <summary>CurrentPositionLiftPercentage (0x0008), or null when not reported.</summary>
-    public partial byte? CurrentPositionLiftPercentage { get; internal set; }
+    /// <summary>CurrentPositionLiftPercentage (0x0008) in the HomeBlaze unit Percent, or null when not reported.</summary>
+    public partial decimal? CurrentPositionLiftPercentage { get; internal set; }
 
-    /// <summary>CurrentPositionTiltPercentage (0x0009), or null when not reported.</summary>
-    public partial byte? CurrentPositionTiltPercentage { get; internal set; }
+    /// <summary>CurrentPositionTiltPercentage (0x0009) in the HomeBlaze unit Percent, or null when not reported.</summary>
+    public partial decimal? CurrentPositionTiltPercentage { get; internal set; }
 
     /// <summary>OperationalStatus (0x000A), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.OperationalStatusBitmap? OperationalStatus { get; internal set; }
 
-    /// <summary>TargetPositionLiftPercent100ths (0x000B), or null when not reported.</summary>
-    public partial ushort? TargetPositionLiftPercent100ths { get; internal set; }
+    /// <summary>TargetPositionLiftPercent100ths (0x000B) in the HomeBlaze unit Percent, or null when not reported.</summary>
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? TargetPositionLiftPercent100ths { get; internal set; }
 
-    /// <summary>TargetPositionTiltPercent100ths (0x000C), or null when not reported.</summary>
-    public partial ushort? TargetPositionTiltPercent100ths { get; internal set; }
+    /// <summary>TargetPositionTiltPercent100ths (0x000C) in the HomeBlaze unit Percent, or null when not reported.</summary>
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? TargetPositionTiltPercent100ths { get; internal set; }
 
     /// <summary>EndProductType (0x000D), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.EndProductTypeEnum? EndProductType { get; internal set; }
 
-    /// <summary>CurrentPositionLiftPercent100ths (0x000E), or null when not reported.</summary>
-    public partial ushort? CurrentPositionLiftPercent100ths { get; internal set; }
+    /// <summary>CurrentPositionLiftPercent100ths (0x000E) in the HomeBlaze unit Percent, or null when not reported.</summary>
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? CurrentPositionLiftPercent100ths { get; internal set; }
 
-    /// <summary>CurrentPositionTiltPercent100ths (0x000F), or null when not reported.</summary>
-    public partial ushort? CurrentPositionTiltPercent100ths { get; internal set; }
+    /// <summary>CurrentPositionTiltPercent100ths (0x000F) in the HomeBlaze unit Percent, or null when not reported.</summary>
+    [State(Unit = StateUnit.Percent)]
+    public partial decimal? CurrentPositionTiltPercent100ths { get; internal set; }
 
     /// <summary>Mode (0x0017), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ModeBitmap? Mode { get; internal set; }
 
     /// <summary>SafetyStatus (0x001A), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.SafetyStatusBitmap? SafetyStatus { get; internal set; }
 
     /// <inheritdoc />
@@ -104,28 +116,28 @@ public partial class WindowCoveringCluster : MatterCluster
                 ConfigStatus = value.IsNull ? null : (Definition.ConfigStatusBitmap)value.GetUInt32();
                 break;
             case 0x0008:
-                CurrentPositionLiftPercentage = value.IsNull ? null : value.GetByte();
+                CurrentPositionLiftPercentage = value.IsNull ? null : value.GetByte() / 100m;
                 break;
             case 0x0009:
-                CurrentPositionTiltPercentage = value.IsNull ? null : value.GetByte();
+                CurrentPositionTiltPercentage = value.IsNull ? null : value.GetByte() / 100m;
                 break;
             case 0x000A:
                 OperationalStatus = value.IsNull ? null : (Definition.OperationalStatusBitmap)value.GetUInt32();
                 break;
             case 0x000B:
-                TargetPositionLiftPercent100ths = value.IsNull ? null : value.GetUInt16();
+                TargetPositionLiftPercent100ths = value.IsNull ? null : value.GetUInt16() / 10000m;
                 break;
             case 0x000C:
-                TargetPositionTiltPercent100ths = value.IsNull ? null : value.GetUInt16();
+                TargetPositionTiltPercent100ths = value.IsNull ? null : value.GetUInt16() / 10000m;
                 break;
             case 0x000D:
                 EndProductType = value.IsNull ? null : (Definition.EndProductTypeEnum)value.GetInt32();
                 break;
             case 0x000E:
-                CurrentPositionLiftPercent100ths = value.IsNull ? null : value.GetUInt16();
+                CurrentPositionLiftPercent100ths = value.IsNull ? null : value.GetUInt16() / 10000m;
                 break;
             case 0x000F:
-                CurrentPositionTiltPercent100ths = value.IsNull ? null : value.GetUInt16();
+                CurrentPositionTiltPercent100ths = value.IsNull ? null : value.GetUInt16() / 10000m;
                 break;
             case 0x0017:
                 Mode = value.IsNull ? null : (Definition.ModeBitmap)value.GetUInt32();
@@ -156,13 +168,13 @@ public partial class WindowCoveringCluster : MatterCluster
 
     /// <summary>Invokes the GoToLiftPercentage command (0x0005).</summary>
     [Operation(Title = "Go to lift percentage")]
-    public Task GoToLiftPercentageAsync(int liftPercent100thsValue, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.GoToLiftPercentage, Definition.CommandNames.GoToLiftPercentage, new Definition.GoToLiftPercentageRequest { LiftPercent100thsValue = ToUInt16(liftPercent100thsValue, nameof(liftPercent100thsValue)) }, cancellationToken);
+    public Task GoToLiftPercentageAsync([OperationParameter(Unit = StateUnit.Percent)] decimal liftPercent100thsValue, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.GoToLiftPercentage, Definition.CommandNames.GoToLiftPercentage, new Definition.GoToLiftPercentageRequest { LiftPercent100thsValue = (ushort)MatterUnits.ToWire(liftPercent100thsValue, 10000m, ushort.MinValue, ushort.MaxValue, nameof(liftPercent100thsValue)) }, cancellationToken);
 
     /// <summary>Invokes the GoToTiltPercentage command (0x0008).</summary>
     [Operation(Title = "Go to tilt percentage")]
-    public Task GoToTiltPercentageAsync(int tiltPercent100thsValue, CancellationToken cancellationToken = default)
-        => InvokeAsync(Definition.Commands.GoToTiltPercentage, Definition.CommandNames.GoToTiltPercentage, new Definition.GoToTiltPercentageRequest { TiltPercent100thsValue = ToUInt16(tiltPercent100thsValue, nameof(tiltPercent100thsValue)) }, cancellationToken);
+    public Task GoToTiltPercentageAsync([OperationParameter(Unit = StateUnit.Percent)] decimal tiltPercent100thsValue, CancellationToken cancellationToken = default)
+        => InvokeAsync(Definition.Commands.GoToTiltPercentage, Definition.CommandNames.GoToTiltPercentage, new Definition.GoToTiltPercentageRequest { TiltPercent100thsValue = (ushort)MatterUnits.ToWire(tiltPercent100thsValue, 10000m, ushort.MinValue, ushort.MaxValue, nameof(tiltPercent100thsValue)) }, cancellationToken);
 
     /// <summary>Writes the Mode attribute (0x0017); the new value arrives as an attribute update.</summary>
     public Task SetModeAsync(Definition.ModeBitmap value, CancellationToken cancellationToken = default)

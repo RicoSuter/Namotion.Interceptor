@@ -117,6 +117,15 @@ public static class TlsCertificateManagement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Caid", Caid);
+            if (Certificate is not null) MatterText.AppendField(text, "Certificate", Certificate);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class TlsClientCertificateDetailStruct : IMatterPayload
@@ -173,6 +182,16 @@ public static class TlsCertificateManagement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Ccdid", Ccdid);
+            if (ClientCertificate.IsPresent) MatterText.AppendField(text, "ClientCertificate", ClientCertificate.Value);
+            if (IntermediateCertificates is not null) MatterText.AppendField(text, "IntermediateCertificates", IntermediateCertificates);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ProvisionRootCertificate command.</summary>
@@ -210,6 +229,13 @@ public static class TlsCertificateManagement
         {
             Caid = MatterFields.Required(value, 0, "caid").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Caid", Caid);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the FindRootCertificate command.</summary>
@@ -243,6 +269,13 @@ public static class TlsCertificateManagement
         {
             CertificateDetails = MatterFields.Required(value, 0, "certificateDetails").GetList(TlsCertStruct.Read),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CertificateDetails", CertificateDetails);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the LookupRootCertificate command.</summary>
@@ -269,6 +302,13 @@ public static class TlsCertificateManagement
         {
             Caid = MatterFields.Required(value, 0, "caid").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Caid", Caid);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the RemoveRootCertificate command.</summary>
@@ -326,6 +366,15 @@ public static class TlsCertificateManagement
             Csr = MatterFields.Required(value, 1, "csr").GetBytes(),
             NonceSignature = MatterFields.Required(value, 2, "nonceSignature").GetBytes(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Ccdid", Ccdid);
+            MatterText.AppendField(text, "Csr", Csr);
+            MatterText.AppendField(text, "NonceSignature", NonceSignature);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ProvisionClientCertificate command.</summary>
@@ -386,6 +435,13 @@ public static class TlsCertificateManagement
         {
             CertificateDetails = MatterFields.Required(value, 0, "certificateDetails").GetList(TlsClientCertificateDetailStruct.Read),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CertificateDetails", CertificateDetails);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the LookupClientCertificate command.</summary>
@@ -412,6 +468,13 @@ public static class TlsCertificateManagement
         {
             Ccdid = MatterFields.Required(value, 0, "ccdid").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Ccdid", Ccdid);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the RemoveClientCertificate command.</summary>

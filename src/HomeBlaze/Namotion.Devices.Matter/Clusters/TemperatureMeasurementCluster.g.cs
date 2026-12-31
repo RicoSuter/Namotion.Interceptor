@@ -10,7 +10,7 @@ using Definition = global::Namotion.Matter.Clusters.TemperatureMeasurement;
 
 namespace Namotion.Devices.Matter.Clusters;
 
-/// <summary>The TemperatureMeasurement cluster (0x0402) of an endpoint, with its attributes in specification units.</summary>
+/// <summary>The TemperatureMeasurement cluster (0x0402) of an endpoint, with its attributes in specification units unless their summary names a HomeBlaze unit.</summary>
 [InterceptorSubject]
 public partial class TemperatureMeasurementCluster : MatterCluster
 {
@@ -25,17 +25,21 @@ public partial class TemperatureMeasurementCluster : MatterCluster
     /// <inheritdoc />
     public override string Title => "Temperature measurement";
 
-    /// <summary>MeasuredValue (0x0000), or null when not reported.</summary>
-    public partial short? MeasuredValue { get; internal set; }
+    /// <summary>MeasuredValue (0x0000) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MeasuredValue { get; internal set; }
 
-    /// <summary>MinMeasuredValue (0x0001), or null when not reported.</summary>
-    public partial short? MinMeasuredValue { get; internal set; }
+    /// <summary>MinMeasuredValue (0x0001) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MinMeasuredValue { get; internal set; }
 
-    /// <summary>MaxMeasuredValue (0x0002), or null when not reported.</summary>
-    public partial short? MaxMeasuredValue { get; internal set; }
+    /// <summary>MaxMeasuredValue (0x0002) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? MaxMeasuredValue { get; internal set; }
 
-    /// <summary>Tolerance (0x0003), or null when not reported.</summary>
-    public partial ushort? Tolerance { get; internal set; }
+    /// <summary>Tolerance (0x0003) in the HomeBlaze unit DegreeCelsius, or null when not reported.</summary>
+    [State(Unit = StateUnit.DegreeCelsius)]
+    public partial decimal? Tolerance { get; internal set; }
 
     /// <inheritdoc />
     internal override ReadOnlySpan<uint> GetAttributeIds() =>
@@ -52,16 +56,16 @@ public partial class TemperatureMeasurementCluster : MatterCluster
         switch (attributeId)
         {
             case 0x0000:
-                MeasuredValue = value.IsNull ? null : value.GetInt16();
+                MeasuredValue = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0001:
-                MinMeasuredValue = value.IsNull ? null : value.GetInt16();
+                MinMeasuredValue = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0002:
-                MaxMeasuredValue = value.IsNull ? null : value.GetInt16();
+                MaxMeasuredValue = value.IsNull ? null : value.GetInt16() / 100m;
                 break;
             case 0x0003:
-                Tolerance = value.IsNull ? null : value.GetUInt16();
+                Tolerance = value.IsNull ? null : value.GetUInt16() / 100m;
                 break;
             default:
                 ApplyGlobalAttribute(attributeId, value);

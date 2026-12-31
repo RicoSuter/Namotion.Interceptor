@@ -67,5 +67,13 @@ public static class ApplicationBasic
             writer.WriteString(ApplicationId);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CatalogVendorId", CatalogVendorId);
+            MatterText.AppendField(text, "ApplicationId", ApplicationId);
+            return text.Append('}').ToString();
+        }
     }
 }

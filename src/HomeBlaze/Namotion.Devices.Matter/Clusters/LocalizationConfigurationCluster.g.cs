@@ -26,9 +26,11 @@ public partial class LocalizationConfigurationCluster : MatterCluster
     public override string Title => "Localization configuration";
 
     /// <summary>ActiveLocale (0x0000), or null when not reported.</summary>
+    [State]
     public partial string? ActiveLocale { get; internal set; }
 
     /// <summary>SupportedLocales (0x0001), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<string>? SupportedLocales { get; internal set; }
 
     /// <inheritdoc />

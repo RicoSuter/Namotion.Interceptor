@@ -106,6 +106,17 @@ public static class SoftwareDiagnostics
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Id", Id);
+            if (Name is not null) MatterText.AppendField(text, "Name", Name);
+            if (StackFreeCurrent is not null) MatterText.AppendField(text, "StackFreeCurrent", StackFreeCurrent);
+            if (StackFreeMinimum is not null) MatterText.AppendField(text, "StackFreeMinimum", StackFreeMinimum);
+            if (StackSize is not null) MatterText.AppendField(text, "StackSize", StackSize);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the SoftwareFault event.</summary>
@@ -124,5 +135,14 @@ public static class SoftwareDiagnostics
             Name = MatterFields.Optional(value, 1, "name") is { IsNull: false } field1 ? field1.GetString() : null,
             FaultRecording = MatterFields.Optional(value, 2, "faultRecording") is { IsNull: false } field2 ? field2.GetBytes() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Id", Id);
+            if (Name is not null) MatterText.AppendField(text, "Name", Name);
+            if (FaultRecording is not null) MatterText.AppendField(text, "FaultRecording", FaultRecording);
+            return text.Append('}').ToString();
+        }
     }
 }

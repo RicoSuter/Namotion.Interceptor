@@ -51,5 +51,12 @@ public static class WiFiNetworkManagement
         {
             Passphrase = MatterFields.Required(value, 0, "passphrase").GetBytes(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Passphrase", Passphrase);
+            return text.Append('}').ToString();
+        }
     }
 }

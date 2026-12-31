@@ -27,15 +27,19 @@ public partial class OtaSoftwareUpdateRequestorCluster : MatterCluster, IObserva
     public override string Title => "OTA software update requestor";
 
     /// <summary>DefaultOtaProviders (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.ProviderLocation>? DefaultOtaProviders { get; internal set; }
 
     /// <summary>UpdatePossible (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? UpdatePossible { get; internal set; }
 
     /// <summary>UpdateState (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.UpdateStateEnum? UpdateState { get; internal set; }
 
     /// <summary>UpdateStateProgress (0x0003), or null when not reported.</summary>
+    [State]
     public partial byte? UpdateStateProgress { get; internal set; }
 
     /// <inheritdoc />

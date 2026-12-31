@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Devices.Climate;
 using HomeBlaze.Abstractions.Sensors;
 using Namotion.Devices.Matter.Devices;
 using Namotion.Matter.Clusters;
@@ -6,29 +7,6 @@ namespace Namotion.Devices.Matter.Tests.Devices;
 
 public class MatterConversionsTests
 {
-    [Theory]
-    [InlineData((short)-1000, -10)]
-    public void WhenTemperatureIsConverted_ThenItIsInDegreesCelsius(short measuredValue, double expected)
-    {
-        // Act
-        var temperature = MatterConversions.ToTemperature(measuredValue);
-
-        // Assert
-        Assert.Equal((decimal)expected, temperature);
-    }
-
-    [Theory]
-    [InlineData((ushort)0, 0)]
-    [InlineData((ushort)1, 1)]
-    public void WhenIlluminanceIsConverted_ThenItIsInLux(ushort measuredValue, double expected)
-    {
-        // Act
-        var illuminance = MatterConversions.ToIlluminance(measuredValue);
-
-        // Assert
-        Assert.Equal((decimal)expected, illuminance);
-    }
-
     [Fact]
     public void WhenOccupancyHasBitZero_ThenPresenceIsDetected()
     {
@@ -51,6 +29,45 @@ public class MatterConversionsTests
         // Assert
         Assert.Equal(DoorState.Closed, inContact);
         Assert.Equal(DoorState.Open, notInContact);
+    }
+
+    [Theory]
+    [InlineData(Thermostat.SystemModeEnum.Off, ThermostatMode.Off)]
+    [InlineData(Thermostat.SystemModeEnum.Heat, ThermostatMode.Heat)]
+    [InlineData(Thermostat.SystemModeEnum.EmergencyHeat, ThermostatMode.Heat)]
+    [InlineData(Thermostat.SystemModeEnum.Cool, ThermostatMode.Cool)]
+    [InlineData(Thermostat.SystemModeEnum.Precooling, ThermostatMode.Cool)]
+    [InlineData(Thermostat.SystemModeEnum.Auto, ThermostatMode.HeatCool)]
+    [InlineData(Thermostat.SystemModeEnum.FanOnly, ThermostatMode.Other)]
+    [InlineData(Thermostat.SystemModeEnum.Dry, ThermostatMode.Other)]
+    [InlineData(Thermostat.SystemModeEnum.Sleep, ThermostatMode.Other)]
+    [InlineData((Thermostat.SystemModeEnum)2, ThermostatMode.Other)]
+    public void WhenSystemModeIsConverted_ThenEachModeHasItsThermostatMode(Thermostat.SystemModeEnum systemMode, ThermostatMode expected)
+    {
+        // Act
+        var mode = MatterConversions.ToThermostatMode(systemMode);
+
+        // Assert
+        Assert.Equal(expected, mode);
+    }
+
+    [Theory]
+    [InlineData(0u, ThermostatRunningState.Idle)]
+    [InlineData((uint)Thermostat.RelayStateBitmap.Heat, ThermostatRunningState.Heating)]
+    [InlineData((uint)Thermostat.RelayStateBitmap.HeatStage2, ThermostatRunningState.Heating)]
+    [InlineData((uint)(Thermostat.RelayStateBitmap.Heat | Thermostat.RelayStateBitmap.Cool | Thermostat.RelayStateBitmap.Fan), ThermostatRunningState.Heating)]
+    [InlineData((uint)Thermostat.RelayStateBitmap.Cool, ThermostatRunningState.Cooling)]
+    [InlineData((uint)(Thermostat.RelayStateBitmap.CoolStage2 | Thermostat.RelayStateBitmap.Fan), ThermostatRunningState.Cooling)]
+    [InlineData((uint)Thermostat.RelayStateBitmap.Fan, ThermostatRunningState.Fan)]
+    [InlineData((uint)Thermostat.RelayStateBitmap.FanStage2, ThermostatRunningState.Fan)]
+    [InlineData((uint)Thermostat.RelayStateBitmap.FanStage3, ThermostatRunningState.Fan)]
+    public void WhenRelayStateIsConverted_ThenHeatingWinsOverCoolingAndCoolingOverFan(uint relayState, ThermostatRunningState expected)
+    {
+        // Act
+        var runningState = MatterConversions.ToThermostatRunningState((Thermostat.RelayStateBitmap)relayState);
+
+        // Assert
+        Assert.Equal(expected, runningState);
     }
 
     [Theory]
@@ -171,4 +188,111 @@ public class MatterConversionsTests
         Assert.Equal(191, hue);
         Assert.Equal(191, saturation);
     }
+
+    [Fact]
+    public void WhenEndDeviceReportsItsParent_ThenSignalStrengthIsTheParentsAverageRssi()
+    {
+        // Arrange
+        var neighbors = new[] { CreateNeighbor(averageRssi: -70, lastRssi: null) };
+
+        // Act
+        var signalStrength = MatterConversions.ToSignalStrength(neighbors);
+
+        // Assert
+        Assert.Equal(-70, signalStrength);
+    }
+
+    [Fact]
+    public void WhenRouterReportsRoutersAndChildren_ThenSignalStrengthIsTheStrongestRouter()
+    {
+        // Arrange
+        var neighbors = new[]
+        {
+            CreateNeighbor(averageRssi: -80, lastRssi: -81),
+            CreateNeighbor(averageRssi: -40, lastRssi: -41, isChild: true),
+            CreateNeighbor(averageRssi: -65, lastRssi: -66),
+            CreateNeighbor(averageRssi: -72, lastRssi: -70)
+        };
+
+        // Act
+        var signalStrength = MatterConversions.ToSignalStrength(neighbors);
+
+        // Assert
+        Assert.Equal(-65, signalStrength);
+    }
+
+    [Fact]
+    public void WhenAverageRssiIsNotReported_ThenLastRssiIsUsed()
+    {
+        // Arrange
+        var neighbors = new[] { CreateNeighbor(averageRssi: null, lastRssi: -71) };
+
+        // Act
+        var signalStrength = MatterConversions.ToSignalStrength(neighbors);
+
+        // Assert
+        Assert.Equal(-71, signalStrength);
+    }
+
+    [Theory]
+    [InlineData(127, 127, null)]
+    [InlineData(127, -71, -71)]
+    [InlineData(-71, 127, -71)]
+    [InlineData(null, 127, null)]
+    public void WhenRssiIsTheInvalidMarker_ThenItCountsAsNotReported(int? averageRssi, int? lastRssi, int? expected)
+    {
+        // Arrange
+        var neighbors = new[] { CreateNeighbor((sbyte?)averageRssi, (sbyte?)lastRssi) };
+
+        // Act
+        var signalStrength = MatterConversions.ToSignalStrength(neighbors);
+
+        // Assert
+        Assert.Equal(expected, signalStrength);
+    }
+
+    [Fact]
+    public void WhenNeighborTableListsOnlyChildren_ThenSignalStrengthIsNull()
+    {
+        // Arrange
+        var neighbors = new[]
+        {
+            CreateNeighbor(averageRssi: -55, lastRssi: -56, isChild: true),
+            CreateNeighbor(averageRssi: -68, lastRssi: -67, isChild: true)
+        };
+
+        // Act
+        var signalStrength = MatterConversions.ToSignalStrength(neighbors);
+
+        // Assert
+        Assert.Null(signalStrength);
+    }
+
+    [Fact]
+    public void WhenNeighborTableIsEmpty_ThenSignalStrengthIsNull()
+    {
+        // Act
+        var signalStrength = MatterConversions.ToSignalStrength([]);
+
+        // Assert
+        Assert.Null(signalStrength);
+    }
+
+    private static ThreadNetworkDiagnostics.NeighborTableStruct CreateNeighbor(sbyte? averageRssi, sbyte? lastRssi, bool isChild = false) => new()
+    {
+        ExtAddress = 0x0102030405060708,
+        Age = TimeSpan.FromSeconds(10),
+        Rloc16 = 0x1000,
+        LinkFrameCounter = 1,
+        MleFrameCounter = 1,
+        Lqi = 3,
+        AverageRssi = averageRssi,
+        LastRssi = lastRssi,
+        FrameErrorRate = 0,
+        MessageErrorRate = 0,
+        RxOnWhenIdle = true,
+        FullThreadDevice = true,
+        FullNetworkData = true,
+        IsChild = isChild
+    };
 }

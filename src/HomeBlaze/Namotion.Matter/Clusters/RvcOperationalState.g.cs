@@ -135,6 +135,15 @@ public static class RvcOperationalState
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ErrorStateId", ErrorStateId);
+            if (ErrorStateLabel is not null) MatterText.AppendField(text, "ErrorStateLabel", ErrorStateLabel);
+            if (ErrorStateDetails is not null) MatterText.AppendField(text, "ErrorStateDetails", ErrorStateDetails);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class OperationalStateStruct : IMatterPayload
@@ -162,6 +171,14 @@ public static class RvcOperationalState
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "OperationalStateId", OperationalStateId);
+            if (OperationalStateLabel is not null) MatterText.AppendField(text, "OperationalStateLabel", OperationalStateLabel);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the OperationalCommandResponse command.</summary>
@@ -174,6 +191,13 @@ public static class RvcOperationalState
         {
             CommandResponseState = ErrorStateStruct.Read(MatterFields.Required(value, 0, "commandResponseState")),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CommandResponseState", CommandResponseState);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the OperationalError event.</summary>
@@ -186,6 +210,13 @@ public static class RvcOperationalState
         {
             ErrorState = ErrorStateStruct.Read(MatterFields.Required(value, 0, "errorState")),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ErrorState", ErrorState);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the OperationCompletion event.</summary>
@@ -206,5 +237,14 @@ public static class RvcOperationalState
             TotalOperationalTime = value.TryGetField(1, "totalOperationalTime", out var field1) ? new Optional<TimeSpan?>(field1.IsNull ? null : field1.GetElapsedSeconds()) : default,
             PausedTime = value.TryGetField(2, "pausedTime", out var field2) ? new Optional<TimeSpan?>(field2.IsNull ? null : field2.GetElapsedSeconds()) : default,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CompletionErrorCode", CompletionErrorCode);
+            if (TotalOperationalTime.IsPresent) MatterText.AppendField(text, "TotalOperationalTime", TotalOperationalTime.Value);
+            if (PausedTime.IsPresent) MatterText.AppendField(text, "PausedTime", PausedTime.Value);
+            return text.Append('}').ToString();
+        }
     }
 }

@@ -84,6 +84,14 @@ public static class EnergyEvseMode
             writer.WriteUInt64((ulong)Value);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (MfgCode is not null) MatterText.AppendField(text, "MfgCode", MfgCode);
+            MatterText.AppendField(text, "Value", Value);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class ModeOptionStruct : IMatterPayload
@@ -112,6 +120,15 @@ public static class EnergyEvseMode
             writer.WriteFieldName(2, "modeTags");
             MatterFields.WriteList(writer, ModeTags);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Label", Label);
+            MatterText.AppendField(text, "Mode", Mode);
+            MatterText.AppendField(text, "ModeTags", ModeTags);
+            return text.Append('}').ToString();
         }
     }
 }

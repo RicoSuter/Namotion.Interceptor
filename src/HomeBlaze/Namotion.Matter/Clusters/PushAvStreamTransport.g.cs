@@ -100,6 +100,14 @@ public static class PushAvStreamTransport
             writer.WriteUInt64(AudioStreamId);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AudioStreamName", AudioStreamName);
+            MatterText.AppendField(text, "AudioStreamId", AudioStreamId);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class CmafContainerOptionsStruct : IMatterPayload
@@ -153,6 +161,18 @@ public static class PushAvStreamTransport
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CmafInterface", CmafInterface);
+            MatterText.AppendField(text, "SegmentDuration", SegmentDuration);
+            MatterText.AppendField(text, "ChunkDuration", ChunkDuration);
+            if (SessionGroup is not null) MatterText.AppendField(text, "SessionGroup", SessionGroup);
+            if (TrackName is not null) MatterText.AppendField(text, "TrackName", TrackName);
+            if (MetadataEnabled is not null) MatterText.AppendField(text, "MetadataEnabled", MetadataEnabled);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum CmafInterfaceEnum
@@ -191,6 +211,14 @@ public static class PushAvStreamTransport
                 field1.Write(writer);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ContainerType", ContainerType);
+            if (CmafContainerOptions is not null) MatterText.AppendField(text, "CmafContainerOptions", CmafContainerOptions);
+            return text.Append('}').ToString();
         }
     }
 
@@ -237,6 +265,14 @@ public static class PushAvStreamTransport
             writer.WriteUInt64((ulong)IngestMethod);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ContainerFormat", ContainerFormat);
+            MatterText.AppendField(text, "IngestMethod", IngestMethod);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class TransportConfigurationStruct : IMatterPayload
@@ -277,6 +313,16 @@ public static class PushAvStreamTransport
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ConnectionId", ConnectionId);
+            MatterText.AppendField(text, "TransportStatus", TransportStatus);
+            if (TransportOptions is not null) MatterText.AppendField(text, "TransportOptions", TransportOptions);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class TransportMotionTriggerTimeControlStruct : IMatterPayload
@@ -310,6 +356,16 @@ public static class PushAvStreamTransport
             writer.WriteFieldName(3, "blindDuration");
             writer.WriteInt64(MatterTime.ToSeconds(BlindDuration, 0, ushort.MaxValue));
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "InitialDuration", InitialDuration);
+            MatterText.AppendField(text, "AugmentationDuration", AugmentationDuration);
+            MatterText.AppendField(text, "MaxDuration", MaxDuration);
+            MatterText.AppendField(text, "BlindDuration", BlindDuration);
+            return text.Append('}').ToString();
         }
     }
 
@@ -411,6 +467,23 @@ public static class PushAvStreamTransport
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "StreamUsage", StreamUsage);
+            if (VideoStreamId.IsPresent) MatterText.AppendField(text, "VideoStreamId", VideoStreamId.Value);
+            if (AudioStreamId.IsPresent) MatterText.AppendField(text, "AudioStreamId", AudioStreamId.Value);
+            MatterText.AppendField(text, "TlsEndpointId", TlsEndpointId);
+            MatterText.AppendField(text, "Url", Url);
+            MatterText.AppendField(text, "TriggerOptions", TriggerOptions);
+            MatterText.AppendField(text, "IngestMethod", IngestMethod);
+            MatterText.AppendField(text, "ContainerOptions", ContainerOptions);
+            if (ExpiryTime is not null) MatterText.AppendField(text, "ExpiryTime", ExpiryTime);
+            if (VideoStreams is not null) MatterText.AppendField(text, "VideoStreams", VideoStreams);
+            if (AudioStreams is not null) MatterText.AppendField(text, "AudioStreams", AudioStreams);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum TransportStatusEnum
@@ -484,6 +557,17 @@ public static class PushAvStreamTransport
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "TriggerType", TriggerType);
+            if (MotionZones.IsPresent) MatterText.AppendField(text, "MotionZones", MotionZones.Value);
+            if (MotionSensitivity.IsPresent) MatterText.AppendField(text, "MotionSensitivity", MotionSensitivity.Value);
+            if (MotionTimeControl is not null) MatterText.AppendField(text, "MotionTimeControl", MotionTimeControl);
+            if (MaxPreRollLen is not null) MatterText.AppendField(text, "MaxPreRollLen", MaxPreRollLen);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum TransportTriggerTypeEnum
@@ -525,6 +609,14 @@ public static class PushAvStreamTransport
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Zone", Zone);
+            if (Sensitivity is not null) MatterText.AppendField(text, "Sensitivity", Sensitivity);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum TriggerActivationReasonEnum
@@ -557,6 +649,14 @@ public static class PushAvStreamTransport
             writer.WriteUInt64(VideoStreamId);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "VideoStreamName", VideoStreamName);
+            MatterText.AppendField(text, "VideoStreamId", VideoStreamId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AllocatePushTransport command.</summary>
@@ -583,6 +683,13 @@ public static class PushAvStreamTransport
         {
             TransportConfiguration = TransportConfigurationStruct.Read(MatterFields.Required(value, 0, "transportConfiguration")),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "TransportConfiguration", TransportConfiguration);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the DeallocatePushTransport command.</summary>
@@ -705,6 +812,13 @@ public static class PushAvStreamTransport
         {
             TransportConfigurations = MatterFields.Required(value, 0, "transportConfigurations").GetList(TransportConfigurationStruct.Read),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "TransportConfigurations", TransportConfigurations);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the PushTransportBegin event.</summary>
@@ -729,6 +843,17 @@ public static class PushAvStreamTransport
             ContainerType = MatterFields.Optional(value, 3, "containerType") is { IsNull: false } field3 ? (ContainerFormatEnum)field3.GetInt32() : null,
             CmafSessionNumber = MatterFields.Optional(value, 4, "cmafSessionNumber") is { IsNull: false } field4 ? field4.GetUInt64() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ConnectionId", ConnectionId);
+            MatterText.AppendField(text, "TriggerType", TriggerType);
+            if (ActivationReason is not null) MatterText.AppendField(text, "ActivationReason", ActivationReason);
+            if (ContainerType is not null) MatterText.AppendField(text, "ContainerType", ContainerType);
+            if (CmafSessionNumber is not null) MatterText.AppendField(text, "CmafSessionNumber", CmafSessionNumber);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the PushTransportEnd event.</summary>
@@ -747,5 +872,14 @@ public static class PushAvStreamTransport
             ContainerType = MatterFields.Optional(value, 1, "containerType") is { IsNull: false } field1 ? (ContainerFormatEnum)field1.GetInt32() : null,
             CmafSessionNumber = MatterFields.Optional(value, 2, "cmafSessionNumber") is { IsNull: false } field2 ? field2.GetUInt64() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ConnectionId", ConnectionId);
+            if (ContainerType is not null) MatterText.AppendField(text, "ContainerType", ContainerType);
+            if (CmafSessionNumber is not null) MatterText.AppendField(text, "CmafSessionNumber", CmafSessionNumber);
+            return text.Append('}').ToString();
+        }
     }
 }

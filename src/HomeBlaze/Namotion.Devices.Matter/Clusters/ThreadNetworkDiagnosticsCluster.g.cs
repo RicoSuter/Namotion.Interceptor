@@ -30,6 +30,7 @@ public partial class ThreadNetworkDiagnosticsCluster : MatterCluster, IObservabl
     public partial ushort? Channel { get; internal set; }
 
     /// <summary>RoutingRole (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.RoutingRoleEnum? RoutingRole { get; internal set; }
 
     /// <summary>NetworkName (0x0002), or null when not reported.</summary>

@@ -114,6 +114,15 @@ public static class Test
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NodeId", NodeId);
+            if (Label.IsPresent) MatterText.AppendField(text, "Label", Label.Value);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the MoveTo command.</summary>
@@ -163,6 +172,13 @@ public static class Test
         {
             Count = MatterFields.Required(value, 0, "count").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Count", Count);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the Changed event.</summary>
@@ -178,5 +194,13 @@ public static class Test
             Time = MatterFields.Required(value, 0, "time").GetEpochSeconds(),
             Mode = (ModeEnum)MatterFields.Required(value, 1, "mode").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Time", Time);
+            MatterText.AppendField(text, "Mode", Mode);
+            return text.Append('}').ToString();
+        }
     }
 }

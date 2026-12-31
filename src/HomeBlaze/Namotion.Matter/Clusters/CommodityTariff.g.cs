@@ -128,6 +128,14 @@ public static class CommodityTariff
             writer.WriteUInt64((ulong)RequiredState);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Number", Number);
+            MatterText.AppendField(text, "RequiredState", RequiredState);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class AuxiliaryLoadSwitchesSettingsStruct : IMatterPayload
@@ -146,6 +154,13 @@ public static class CommodityTariff
             writer.WriteFieldName(0, "switchStates");
             MatterFields.WriteList(writer, SwitchStates);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SwitchStates", SwitchStates);
+            return text.Append('}').ToString();
         }
     }
 
@@ -189,6 +204,14 @@ public static class CommodityTariff
             }
             writer.WriteEndList();
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "StartDate", StartDate);
+            MatterText.AppendField(text, "DayPatternIds", DayPatternIds);
+            return text.Append('}').ToString();
         }
     }
 
@@ -247,6 +270,17 @@ public static class CommodityTariff
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "DayEntryId", DayEntryId);
+            MatterText.AppendField(text, "StartTime", StartTime);
+            if (Duration is not null) MatterText.AppendField(text, "Duration", Duration);
+            if (RandomizationOffset is not null) MatterText.AppendField(text, "RandomizationOffset", RandomizationOffset);
+            if (RandomizationType is not null) MatterText.AppendField(text, "RandomizationType", RandomizationType);
+            return text.Append('}').ToString();
+        }
     }
 
     [Flags]
@@ -293,6 +327,15 @@ public static class CommodityTariff
             writer.WriteEndList();
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "DayPatternId", DayPatternId);
+            MatterText.AppendField(text, "DaysOfWeek", DaysOfWeek);
+            MatterText.AppendField(text, "DayEntryIds", DayEntryIds);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class DayStruct : IMatterPayload
@@ -326,6 +369,15 @@ public static class CommodityTariff
             }
             writer.WriteEndList();
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Date", Date);
+            MatterText.AppendField(text, "DayType", DayType);
+            MatterText.AppendField(text, "DayEntryIds", DayEntryIds);
+            return text.Append('}').ToString();
         }
     }
 
@@ -366,6 +418,14 @@ public static class CommodityTariff
             writer.WriteFieldName(1, "peakPeriod");
             writer.WriteUInt64(PeakPeriod);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Severity", Severity);
+            MatterText.AppendField(text, "PeakPeriod", PeakPeriod);
+            return text.Append('}').ToString();
         }
     }
 
@@ -470,6 +530,21 @@ public static class CommodityTariff
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "TariffComponentId", TariffComponentId);
+            if (Price.IsPresent) MatterText.AppendField(text, "Price", Price.Value);
+            if (FriendlyCredit is not null) MatterText.AppendField(text, "FriendlyCredit", FriendlyCredit);
+            if (AuxiliaryLoad is not null) MatterText.AppendField(text, "AuxiliaryLoad", AuxiliaryLoad);
+            if (PeakPeriod is not null) MatterText.AppendField(text, "PeakPeriod", PeakPeriod);
+            if (PowerThreshold is not null) MatterText.AppendField(text, "PowerThreshold", PowerThreshold);
+            MatterText.AppendField(text, "Threshold", Threshold);
+            if (Label.IsPresent) MatterText.AppendField(text, "Label", Label.Value);
+            if (Predicted is not null) MatterText.AppendField(text, "Predicted", Predicted);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class TariffInformationStruct : IMatterPayload
@@ -536,6 +611,16 @@ public static class CommodityTariff
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "TariffLabel", TariffLabel);
+            MatterText.AppendField(text, "ProviderName", ProviderName);
+            if (Currency.IsPresent) MatterText.AppendField(text, "Currency", Currency.Value);
+            MatterText.AppendField(text, "BlockMode", BlockMode);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class TariffPeriodStruct : IMatterPayload
@@ -582,6 +667,15 @@ public static class CommodityTariff
             writer.WriteEndList();
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Label", Label);
+            MatterText.AppendField(text, "DayEntryIds", DayEntryIds);
+            MatterText.AppendField(text, "TariffComponentIds", TariffComponentIds);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class TariffPriceStruct : IMatterPayload
@@ -617,6 +711,15 @@ public static class CommodityTariff
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PriceType", PriceType);
+            if (Price is not null) MatterText.AppendField(text, "Price", Price);
+            if (PriceLevel is not null) MatterText.AppendField(text, "PriceLevel", PriceLevel);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the GetTariffComponent command.</summary>
@@ -649,6 +752,15 @@ public static class CommodityTariff
             DayEntryIds = MatterFields.Required(value, 1, "dayEntryIds").GetList(static item => item.GetUInt32()),
             TariffComponent = TariffComponentStruct.Read(MatterFields.Required(value, 2, "tariffComponent")),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Label", Label);
+            MatterText.AppendField(text, "DayEntryIds", DayEntryIds);
+            MatterText.AppendField(text, "TariffComponent", TariffComponent);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the GetDayEntry command.</summary>
@@ -675,5 +787,12 @@ public static class CommodityTariff
         {
             DayEntry = DayEntryStruct.Read(MatterFields.Required(value, 0, "dayEntry")),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "DayEntry", DayEntry);
+            return text.Append('}').ToString();
+        }
     }
 }

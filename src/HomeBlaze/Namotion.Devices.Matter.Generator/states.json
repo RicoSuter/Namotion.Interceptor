@@ -1,0 +1,228 @@
+{
+  // Which cluster-specific attributes are state, with which flags, and their units. The rules and the failures are
+  // described in the README of this generator (Changing the state rules, Changing the units). Entries are Cluster or
+  // Cluster.Attribute with C# names.
+
+  // Clusters whose attributes are not state. AccountLogin, OtaSoftwareUpdateProvider and DiagnosticLogs have no
+  // attributes today; their entries cover attributes a later data model adds.
+  "excludedClusters": [
+    // Security and commissioning: fabric internals, access control, certificates, credentials and keys, as in the
+    // denied list of operations.json.
+    "AccessControl",
+    "AccountLogin",
+    "AdministratorCommissioning",
+    "Binding",
+    "CommissionerControl",
+    "GeneralCommissioning",
+    "GroupKeyManagement",
+    "Groupcast",
+    "Groups",
+    "IcdManagement",
+    "JointFabricAdministrator",
+    "JointFabricDatastore",
+    "NetworkCommissioning",
+    "OperationalCredentials",
+    "OtaSoftwareUpdateProvider",
+    "ThreadBorderRouterManagement",
+    "ThreadNetworkDirectory",
+    "TlsCertificateManagement",
+    "TlsClientManagement",
+    "WiFiNetworkManagement",
+    // Diagnostics and time: counters that change without being reported ("changes omitted"), heap and clock values,
+    // which are stale or noisy.
+    "DiagnosticLogs",
+    "EthernetNetworkDiagnostics",
+    "GeneralDiagnostics",
+    "SoftwareDiagnostics",
+    "ThreadNetworkDiagnostics",
+    "TimeSynchronization",
+    "WiFiNetworkDiagnostics",
+    // Structure, which the endpoint tree shows.
+    "Descriptor",
+    // The sessions of streaming clients.
+    "PushAvStreamTransport",
+    "WebRtcTransportProvider",
+    "WebRtcTransportRequestor"
+  ],
+
+  // Attributes of excluded clusters that are state.
+  "includedAttributes": [
+    // Reported when they change, and telling of the device's health.
+    "GeneralDiagnostics.RebootCount",
+    "GeneralDiagnostics.ActiveHardwareFaults",
+    "GeneralDiagnostics.ActiveRadioFaults",
+    "GeneralDiagnostics.ActiveNetworkFaults",
+    "ThreadNetworkDiagnostics.RoutingRole",
+    // An open commissioning window lets another controller join, which matters for security.
+    "AdministratorCommissioning.WindowStatus"
+  ],
+
+  // Attributes of other clusters that are not state.
+  "excludedAttributes": [
+    // Mapped by MatterNode and MatterDevice (IDeviceInfo, ISoftwareState, ITitleProvider, IConnectionState) on every
+    // endpoint that has them, so they are recorded once there.
+    "BasicInformation.VendorName",
+    "BasicInformation.ProductName",
+    "BasicInformation.PartNumber",
+    "BasicInformation.SerialNumber",
+    "BasicInformation.HardwareVersionString",
+    "BasicInformation.NodeLabel",
+    "BasicInformation.SoftwareVersionString",
+    "BridgedDeviceBasicInformation.VendorName",
+    "BridgedDeviceBasicInformation.ProductName",
+    "BridgedDeviceBasicInformation.PartNumber",
+    "BridgedDeviceBasicInformation.SerialNumber",
+    "BridgedDeviceBasicInformation.HardwareVersionString",
+    "BridgedDeviceBasicInformation.NodeLabel",
+    "BridgedDeviceBasicInformation.SoftwareVersionString",
+    "BridgedDeviceBasicInformation.Reachable",
+    // Mapped by MatterBattery (IBatteryState) for every Power Source cluster with the Battery feature, which alone
+    // reports these, and by the meter (MatterPowerMeter or MatterPowerSensor) of every endpoint with the electrical
+    // measurement clusters. The meter's voltage and current are the RMS values where reported, else Voltage and
+    // ActiveCurrent, which therefore stay state (see notHistorized).
+    "PowerSource.BatPercentRemaining",
+    "PowerSource.BatChargeLevel",
+    "ElectricalPowerMeasurement.ActivePower",
+    "ElectricalPowerMeasurement.RmsVoltage",
+    "ElectricalPowerMeasurement.RmsCurrent",
+    "ElectricalPowerMeasurement.Frequency",
+    "ElectricalEnergyMeasurement.CumulativeEnergyImported",
+    "ElectricalEnergyMeasurement.CumulativeEnergyExported",
+    // Less precise copies of CurrentPositionLiftPercent100ths and CurrentPositionTiltPercent100ths.
+    "WindowCovering.CurrentPositionLiftPercentage",
+    "WindowCovering.CurrentPositionTiltPercentage"
+  ],
+
+  // State attributes that change too fast to record: secondary values of a power meter, which reports every few
+  // seconds, and the remaining time of a transition or a timed on or off, which counts down while it runs.
+  "notHistorized": [
+    // Shown and recorded by the meter where the RMS values are not reported. Beside them they stay visible, as they can
+    // differ: ActiveCurrent is the in-phase current, smaller than RmsCurrent at a power factor below 1, and negative on
+    // export.
+    "ElectricalPowerMeasurement.Voltage",
+    "ElectricalPowerMeasurement.ActiveCurrent",
+    "ElectricalPowerMeasurement.ReactiveCurrent",
+    "ElectricalPowerMeasurement.ApparentCurrent",
+    "ElectricalPowerMeasurement.ReactivePower",
+    "ElectricalPowerMeasurement.ApparentPower",
+    "ElectricalPowerMeasurement.RmsPower",
+    "ElectricalPowerMeasurement.PowerFactor",
+    "ElectricalPowerMeasurement.NeutralCurrent",
+    "LevelControl.RemainingTime",
+    "ColorControl.RemainingTime",
+    "OnOff.OnTime",
+    "OnOff.OffWaitTime"
+  ],
+
+  // Numeric state attributes that count up and restart only when their device is reset.
+  "cumulative": [
+    "GeneralDiagnostics.RebootCount",
+    "DoorLock.DoorOpenEvents",
+    "DoorLock.DoorClosedEvents",
+    "WindowCovering.NumberOfActuationsLift",
+    "WindowCovering.NumberOfActuationsTilt",
+    "PumpConfigurationAndControl.LifetimeRunningHours",
+    "PumpConfigurationAndControl.LifetimeEnergyConsumed"
+  ],
+
+  // The HomeBlaze unit (a StateUnit member) of each semantic Matter type, and the HomeBlaze value of one wire step
+  // (factor). An attribute or command field of the type gets the unit: a factor of 1 keeps the integer type, any other
+  // factor makes it a decimal in the HomeBlaze unit. An integer factor other than 1 and a conversion apply to attributes
+  // that are not writable only. HomeBlaze percent is a fraction from 0 to 1.
+  "semanticUnits": {
+    "temperature": { "unit": "DegreeCelsius", "factor": 0.01 },
+    "percent": { "unit": "Percent", "factor": 0.01 },
+    "percent100ths": { "unit": "Percent", "factor": 0.0001 },
+    "amperage-mA": { "unit": "Ampere", "factor": 0.001 },
+    "voltage-mV": { "unit": "Volt", "factor": 0.001 },
+    "power-mW": { "unit": "Watt", "factor": 0.001 },
+    "power-mVA": { "unit": "VoltAmpere", "factor": 0.001 },
+    "power-mVAR": { "unit": "VoltAmpereReactive", "factor": 0.001 },
+    "energy-mWh": { "unit": "WattHour", "factor": 0.001 }
+  },
+
+  // Attributes (Cluster.Attribute) and command fields (Cluster.Command.Field) whose unit only the specification text
+  // defines, as the semantic units do. "conversion": "LogLux" reads a uint16 illuminance in 10,000 x log10(lux) + 1 as
+  // lux.
+  "scales": {
+    // Thermostat's SignedTemperature and UnsignedTemperature (0.1 °C) and TemperatureDifference (0.01 °C), which the
+    // data model resolves to their integer types.
+    "Thermostat.LocalTemperatureCalibration": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.MinSetpointDeadBand": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.OccupiedSetback": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.OccupiedSetbackMin": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.OccupiedSetbackMax": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.UnoccupiedSetback": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.UnoccupiedSetbackMin": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.UnoccupiedSetbackMax": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.EmergencyHeatDelta": { "unit": "DegreeCelsius", "factor": 0.1 },
+    "Thermostat.SetpointChangeAmount": { "unit": "DegreeCelsius", "factor": 0.01 },
+    // Steps of 0.1 °C.
+    "Thermostat.SetpointRaiseLower.Amount": { "unit": "DegreeCelsius", "factor": 0.1 },
+    // Percent from 0 to 100.
+    "Thermostat.PiCoolingDemand": { "unit": "Percent", "factor": 0.01 },
+    "Thermostat.PiHeatingDemand": { "unit": "Percent", "factor": 0.01 },
+
+    // In the unit of MeasuredValue, 0.01 °C.
+    "TemperatureMeasurement.Tolerance": { "unit": "DegreeCelsius", "factor": 0.01 },
+
+    // 100 x relative humidity in %.
+    "RelativeHumidityMeasurement.MeasuredValue": { "unit": "Percent", "factor": 0.0001 },
+    "RelativeHumidityMeasurement.MinMeasuredValue": { "unit": "Percent", "factor": 0.0001 },
+    "RelativeHumidityMeasurement.MaxMeasuredValue": { "unit": "Percent", "factor": 0.0001 },
+    "RelativeHumidityMeasurement.Tolerance": { "unit": "Percent", "factor": 0.0001 },
+
+    // 10,000 x log10(lux) + 1. Tolerance stays in these logarithmic units, which no factor converts.
+    "IlluminanceMeasurement.MeasuredValue": { "unit": "Lux", "conversion": "LogLux" },
+    "IlluminanceMeasurement.MinMeasuredValue": { "unit": "Lux", "conversion": "LogLux" },
+    "IlluminanceMeasurement.MaxMeasuredValue": { "unit": "Lux", "conversion": "LogLux" },
+
+    // 10 x pressure in kPa, which is hPa. ScaledValue and its siblings have a scale the device reports.
+    "PressureMeasurement.MeasuredValue": { "unit": "Hectopascal" },
+    "PressureMeasurement.MinMeasuredValue": { "unit": "Hectopascal" },
+    "PressureMeasurement.MaxMeasuredValue": { "unit": "Hectopascal" },
+    "PressureMeasurement.Tolerance": { "unit": "Hectopascal" },
+
+    // 10 x flow in m³/h, so one step is 100 l/h.
+    "FlowMeasurement.MeasuredValue": { "unit": "LiterPerHour", "factor": 100 },
+    "FlowMeasurement.MinMeasuredValue": { "unit": "LiterPerHour", "factor": 100 },
+    "FlowMeasurement.MaxMeasuredValue": { "unit": "LiterPerHour", "factor": 100 },
+    "FlowMeasurement.Tolerance": { "unit": "LiterPerHour", "factor": 100 },
+
+    // Half percent units from 0 to 200.
+    "PowerSource.BatPercentRemaining": { "unit": "Percent", "factor": 0.005 },
+    // mV, mA, mAh and Hz.
+    "PowerSource.BatVoltage": { "unit": "Volt", "factor": 0.001 },
+    "PowerSource.WiredAssessedInputVoltage": { "unit": "Volt", "factor": 0.001 },
+    "PowerSource.WiredNominalVoltage": { "unit": "Volt", "factor": 0.001 },
+    "PowerSource.WiredAssessedCurrent": { "unit": "Ampere", "factor": 0.001 },
+    "PowerSource.WiredMaximumCurrent": { "unit": "Ampere", "factor": 0.001 },
+    "PowerSource.BatChargingCurrent": { "unit": "Ampere", "factor": 0.001 },
+    "PowerSource.BatCapacity": { "unit": "AmpereHour", "factor": 0.001 },
+    "PowerSource.WiredAssessedInputFrequency": { "unit": "Hertz" },
+
+    // mHz.
+    "ElectricalPowerMeasurement.Frequency": { "unit": "Hertz", "factor": 0.001 },
+    // A ratio in 1/100ths of a percent, which has no unit in HomeBlaze ("Default" gives a plain [State]).
+    "ElectricalPowerMeasurement.PowerFactor": { "unit": "Default", "factor": 0.0001 },
+
+    // Steps of 0.1 kPa, 0.1 m³/h, 0.01 °C and 0.005 %, and W, hours and kWh.
+    "PumpConfigurationAndControl.MaxPressure": { "unit": "Hectopascal" },
+    "PumpConfigurationAndControl.MinConstPressure": { "unit": "Hectopascal" },
+    "PumpConfigurationAndControl.MaxConstPressure": { "unit": "Hectopascal" },
+    "PumpConfigurationAndControl.MinCompPressure": { "unit": "Hectopascal" },
+    "PumpConfigurationAndControl.MaxCompPressure": { "unit": "Hectopascal" },
+    "PumpConfigurationAndControl.MaxFlow": { "unit": "LiterPerHour", "factor": 100 },
+    "PumpConfigurationAndControl.MinConstFlow": { "unit": "LiterPerHour", "factor": 100 },
+    "PumpConfigurationAndControl.MaxConstFlow": { "unit": "LiterPerHour", "factor": 100 },
+    "PumpConfigurationAndControl.MinConstTemp": { "unit": "DegreeCelsius", "factor": 0.01 },
+    "PumpConfigurationAndControl.MaxConstTemp": { "unit": "DegreeCelsius", "factor": 0.01 },
+    "PumpConfigurationAndControl.Capacity": { "unit": "Percent", "factor": 0.00005 },
+    "PumpConfigurationAndControl.Power": { "unit": "Watt" },
+    "PumpConfigurationAndControl.LifetimeRunningHours": { "unit": "Hour" },
+    "PumpConfigurationAndControl.LifetimeEnergyConsumed": { "unit": "KilowattHour" },
+
+    // W.
+    "MicrowaveOvenControl.WattRating": { "unit": "Watt" }
+  }
+}

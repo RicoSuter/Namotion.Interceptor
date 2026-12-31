@@ -26,60 +26,79 @@ public partial class CommodityTariffCluster : MatterCluster
     public override string Title => "Commodity tariff";
 
     /// <summary>TariffInfo (0x0000), or null when not reported.</summary>
+    [State]
     public partial Definition.TariffInformationStruct? TariffInfo { get; internal set; }
 
     /// <summary>TariffUnit (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial global::Namotion.Matter.Clusters.Globals.TariffUnitEnum? TariffUnit { get; internal set; }
 
     /// <summary>StartDate (0x0002), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? StartDate { get; internal set; }
 
     /// <summary>DayEntries (0x0003), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.DayEntryStruct>? DayEntries { get; internal set; }
 
     /// <summary>DayPatterns (0x0004), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.DayPatternStruct>? DayPatterns { get; internal set; }
 
     /// <summary>CalendarPeriods (0x0005), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.CalendarPeriodStruct>? CalendarPeriods { get; internal set; }
 
     /// <summary>IndividualDays (0x0006), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.DayStruct>? IndividualDays { get; internal set; }
 
     /// <summary>CurrentDay (0x0007), or null when not reported.</summary>
+    [State]
     public partial Definition.DayStruct? CurrentDay { get; internal set; }
 
     /// <summary>NextDay (0x0008), or null when not reported.</summary>
+    [State]
     public partial Definition.DayStruct? NextDay { get; internal set; }
 
     /// <summary>CurrentDayEntry (0x0009), or null when not reported.</summary>
+    [State]
     public partial Definition.DayEntryStruct? CurrentDayEntry { get; internal set; }
 
     /// <summary>CurrentDayEntryDate (0x000A), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? CurrentDayEntryDate { get; internal set; }
 
     /// <summary>NextDayEntry (0x000B), or null when not reported.</summary>
+    [State]
     public partial Definition.DayEntryStruct? NextDayEntry { get; internal set; }
 
     /// <summary>NextDayEntryDate (0x000C), or null when not reported.</summary>
+    [State]
     public partial DateTimeOffset? NextDayEntryDate { get; internal set; }
 
     /// <summary>TariffComponents (0x000D), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.TariffComponentStruct>? TariffComponents { get; internal set; }
 
     /// <summary>TariffPeriods (0x000E), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.TariffPeriodStruct>? TariffPeriods { get; internal set; }
 
     /// <summary>CurrentTariffComponents (0x000F), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.TariffComponentStruct>? CurrentTariffComponents { get; internal set; }
 
     /// <summary>NextTariffComponents (0x0010), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.TariffComponentStruct>? NextTariffComponents { get; internal set; }
 
     /// <summary>DefaultRandomizationOffset (0x0011), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? DefaultRandomizationOffset { get; internal set; }
 
     /// <summary>DefaultRandomizationType (0x0012), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.DayEntryRandomizationTypeEnum? DefaultRandomizationType { get; internal set; }
 
     /// <inheritdoc />

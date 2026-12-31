@@ -15,9 +15,7 @@ public partial class MatterTemperatureSensor : MatterDevice, ITemperatureSensor
     }
 
     [Derived]
-    public decimal? Temperature => GetCluster<TemperatureMeasurementCluster>(TemperatureMeasurement.Id)?.MeasuredValue is { } value
-        ? MatterConversions.ToTemperature(value)
-        : null;
+    public decimal? Temperature => GetCluster<TemperatureMeasurementCluster>(TemperatureMeasurement.Id)?.MeasuredValue;
 
     [Derived]
     public override string? IconName => "DeviceThermostat";

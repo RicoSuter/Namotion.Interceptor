@@ -27,45 +27,59 @@ public partial class OccupancySensingCluster : MatterCluster, IObservable<Occupa
     public override string Title => "Occupancy sensing";
 
     /// <summary>Occupancy (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.OccupancyBitmap? Occupancy { get; internal set; }
 
     /// <summary>OccupancySensorType (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.OccupancySensorTypeEnum? OccupancySensorType { get; internal set; }
 
     /// <summary>OccupancySensorTypeBitmap (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.OccupancySensorTypeBitmap? OccupancySensorTypeBitmap { get; internal set; }
 
     /// <summary>HoldTime (0x0003), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? HoldTime { get; internal set; }
 
     /// <summary>HoldTimeLimits (0x0004), or null when not reported.</summary>
+    [State]
     public partial Definition.HoldTimeLimitsStruct? HoldTimeLimits { get; internal set; }
 
     /// <summary>PirOccupiedToUnoccupiedDelay (0x0010), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? PirOccupiedToUnoccupiedDelay { get; internal set; }
 
     /// <summary>PirUnoccupiedToOccupiedDelay (0x0011), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? PirUnoccupiedToOccupiedDelay { get; internal set; }
 
     /// <summary>PirUnoccupiedToOccupiedThreshold (0x0012), or null when not reported.</summary>
+    [State]
     public partial byte? PirUnoccupiedToOccupiedThreshold { get; internal set; }
 
     /// <summary>UltrasonicOccupiedToUnoccupiedDelay (0x0020), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? UltrasonicOccupiedToUnoccupiedDelay { get; internal set; }
 
     /// <summary>UltrasonicUnoccupiedToOccupiedDelay (0x0021), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? UltrasonicUnoccupiedToOccupiedDelay { get; internal set; }
 
     /// <summary>UltrasonicUnoccupiedToOccupiedThreshold (0x0022), or null when not reported.</summary>
+    [State]
     public partial byte? UltrasonicUnoccupiedToOccupiedThreshold { get; internal set; }
 
     /// <summary>PhysicalContactOccupiedToUnoccupiedDelay (0x0030), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? PhysicalContactOccupiedToUnoccupiedDelay { get; internal set; }
 
     /// <summary>PhysicalContactUnoccupiedToOccupiedDelay (0x0031), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? PhysicalContactUnoccupiedToOccupiedDelay { get; internal set; }
 
     /// <summary>PhysicalContactUnoccupiedToOccupiedThreshold (0x0032), or null when not reported.</summary>
+    [State]
     public partial byte? PhysicalContactUnoccupiedToOccupiedThreshold { get; internal set; }
 
     /// <inheritdoc />

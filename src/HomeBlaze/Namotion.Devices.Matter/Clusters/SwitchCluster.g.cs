@@ -27,12 +27,15 @@ public partial class SwitchCluster : MatterCluster, IObservable<SwitchSwitchLatc
     public override string Title => "Switch";
 
     /// <summary>NumberOfPositions (0x0000), or null when not reported.</summary>
+    [State]
     public partial byte? NumberOfPositions { get; internal set; }
 
     /// <summary>CurrentPosition (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? CurrentPosition { get; internal set; }
 
     /// <summary>MultiPressMax (0x0002), or null when not reported.</summary>
+    [State]
     public partial byte? MultiPressMax { get; internal set; }
 
     /// <inheritdoc />

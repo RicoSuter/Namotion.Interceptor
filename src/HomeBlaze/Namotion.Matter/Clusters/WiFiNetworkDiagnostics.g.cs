@@ -126,6 +126,13 @@ public static class WiFiNetworkDiagnostics
         {
             ReasonCode = MatterFields.Required(value, 0, "reasonCode").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ReasonCode", ReasonCode);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AssociationFailure event.</summary>
@@ -141,6 +148,14 @@ public static class WiFiNetworkDiagnostics
             AssociationFailureCause = (AssociationFailureCauseEnum)MatterFields.Required(value, 0, "associationFailureCause").GetInt32(),
             Status = MatterFields.Required(value, 1, "status").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AssociationFailureCause", AssociationFailureCause);
+            MatterText.AppendField(text, "Status", Status);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ConnectionStatus event.</summary>
@@ -153,5 +168,12 @@ public static class WiFiNetworkDiagnostics
         {
             ConnectionStatus = (ConnectionStatusEnum)MatterFields.Required(value, 0, "connectionStatus").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ConnectionStatus", ConnectionStatus);
+            return text.Append('}').ToString();
+        }
     }
 }

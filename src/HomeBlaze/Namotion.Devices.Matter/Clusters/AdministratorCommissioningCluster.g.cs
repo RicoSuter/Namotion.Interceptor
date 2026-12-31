@@ -26,6 +26,7 @@ public partial class AdministratorCommissioningCluster : MatterCluster
     public override string Title => "Administrator commissioning";
 
     /// <summary>WindowStatus (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.CommissioningWindowStatusEnum? WindowStatus { get; internal set; }
 
     /// <summary>AdminFabricIndex (0x0001), or null when not reported.</summary>

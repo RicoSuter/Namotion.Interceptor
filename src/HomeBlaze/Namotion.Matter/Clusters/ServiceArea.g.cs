@@ -103,6 +103,14 @@ public static class ServiceArea
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "LocationInfo", LocationInfo);
+            MatterText.AppendField(text, "LandmarkInfo", LandmarkInfo);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class AreaStruct : IMatterPayload
@@ -139,6 +147,15 @@ public static class ServiceArea
             AreaInfo.Write(writer);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AreaId", AreaId);
+            MatterText.AppendField(text, "MapId", MapId);
+            MatterText.AppendField(text, "AreaInfo", AreaInfo);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class LandmarkInfoStruct : IMatterPayload
@@ -170,6 +187,14 @@ public static class ServiceArea
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "LandmarkTag", LandmarkTag);
+            MatterText.AppendField(text, "RelativePositionTag", RelativePositionTag);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class MapStruct : IMatterPayload
@@ -193,6 +218,14 @@ public static class ServiceArea
             writer.WriteFieldName(1, "name");
             writer.WriteString(Name);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "MapId", MapId);
+            MatterText.AppendField(text, "Name", Name);
+            return text.Append('}').ToString();
         }
     }
 
@@ -258,6 +291,16 @@ public static class ServiceArea
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AreaId", AreaId);
+            MatterText.AppendField(text, "Status", Status);
+            if (TotalOperationalTime.IsPresent) MatterText.AppendField(text, "TotalOperationalTime", TotalOperationalTime.Value);
+            if (EstimatedTime.IsPresent) MatterText.AppendField(text, "EstimatedTime", EstimatedTime.Value);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum SelectAreasStatus
@@ -308,6 +351,14 @@ public static class ServiceArea
             Status = (SelectAreasStatus)MatterFields.Required(value, 0, "status").GetInt32(),
             StatusText = MatterFields.Required(value, 1, "statusText").GetString(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            MatterText.AppendField(text, "StatusText", StatusText);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the SkipArea command.</summary>
@@ -337,5 +388,13 @@ public static class ServiceArea
             Status = (SkipAreaStatus)MatterFields.Required(value, 0, "status").GetInt32(),
             StatusText = MatterFields.Required(value, 1, "statusText").GetString(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            MatterText.AppendField(text, "StatusText", StatusText);
+            return text.Append('}').ToString();
+        }
     }
 }

@@ -56,5 +56,13 @@ public static class CommodityMetering
             writer.WriteInt64(Quantity);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "TariffComponentIds", TariffComponentIds);
+            MatterText.AppendField(text, "Quantity", Quantity);
+            return text.Append('}').ToString();
+        }
     }
 }

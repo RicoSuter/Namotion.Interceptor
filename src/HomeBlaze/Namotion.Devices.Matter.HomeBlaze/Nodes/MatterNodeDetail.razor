@@ -11,14 +11,12 @@
         }
         @if (MatterLinks.GetBrowserUrl(Node) is { } browserUrl)
         {
-            <MudLink Href="@browserUrl" Typo="Typo.body2" data-testid="matter-node-open">Open in the browser</MudLink>
+            <MudButton Href="@browserUrl" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.FolderOpen"
+                       data-testid="matter-node-open">Show values</MudButton>
         }
         <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Filled.Delete"
                    Disabled="@_isRemoving" OnClick="RemoveAsync" data-testid="matter-node-remove">Remove</MudButton>
     </MudStack>
-
-    <MudText Typo="Typo.subtitle2" Class="mt-3">Node (endpoint 0)</MudText>
-    <MatterClusterList Clusters="Node.Clusters" />
 
     @foreach (var device in Node.Devices.Values.OrderBy(static device => device.EndpointNumber))
     {

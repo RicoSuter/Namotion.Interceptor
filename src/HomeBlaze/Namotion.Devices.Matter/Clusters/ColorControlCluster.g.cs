@@ -26,159 +26,211 @@ public partial class ColorControlCluster : MatterCluster
     public override string Title => "Color control";
 
     /// <summary>CurrentHue (0x0000), or null when not reported.</summary>
+    [State]
     public partial byte? CurrentHue { get; internal set; }
 
     /// <summary>CurrentSaturation (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? CurrentSaturation { get; internal set; }
 
     /// <summary>RemainingTime (0x0002), or null when not reported.</summary>
+    [State(IsHistorized = false)]
     public partial ushort? RemainingTime { get; internal set; }
 
     /// <summary>CurrentX (0x0003), or null when not reported.</summary>
+    [State]
     public partial ushort? CurrentX { get; internal set; }
 
     /// <summary>CurrentY (0x0004), or null when not reported.</summary>
+    [State]
     public partial ushort? CurrentY { get; internal set; }
 
     /// <summary>DriftCompensation (0x0005), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.DriftCompensationEnum? DriftCompensation { get; internal set; }
 
     /// <summary>CompensationText (0x0006), or null when not reported.</summary>
+    [State]
     public partial string? CompensationText { get; internal set; }
 
     /// <summary>ColorTemperatureMireds (0x0007), or null when not reported.</summary>
+    [State]
     public partial ushort? ColorTemperatureMireds { get; internal set; }
 
     /// <summary>ColorMode (0x0008), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ColorModeEnum? ColorMode { get; internal set; }
 
     /// <summary>Options (0x000F), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.OptionsBitmap? Options { get; internal set; }
 
     /// <summary>NumberOfPrimaries (0x0010), or null when not reported.</summary>
+    [State]
     public partial byte? NumberOfPrimaries { get; internal set; }
 
     /// <summary>Primary1X (0x0011), or null when not reported.</summary>
+    [State]
     public partial ushort? Primary1X { get; internal set; }
 
     /// <summary>Primary1Y (0x0012), or null when not reported.</summary>
+    [State]
     public partial ushort? Primary1Y { get; internal set; }
 
     /// <summary>Primary1Intensity (0x0013), or null when not reported.</summary>
+    [State]
     public partial byte? Primary1Intensity { get; internal set; }
 
     /// <summary>Primary2X (0x0015), or null when not reported.</summary>
+    [State]
     public partial ushort? Primary2X { get; internal set; }
 
     /// <summary>Primary2Y (0x0016), or null when not reported.</summary>
+    [State]
     public partial ushort? Primary2Y { get; internal set; }
 
     /// <summary>Primary2Intensity (0x0017), or null when not reported.</summary>
+    [State]
     public partial byte? Primary2Intensity { get; internal set; }
 
     /// <summary>Primary3X (0x0019), or null when not reported.</summary>
+    [State]
     public partial ushort? Primary3X { get; internal set; }
 
     /// <summary>Primary3Y (0x001A), or null when not reported.</summary>
+    [State]
     public partial ushort? Primary3Y { get; internal set; }
 
     /// <summary>Primary3Intensity (0x001B), or null when not reported.</summary>
+    [State]
     public partial byte? Primary3Intensity { get; internal set; }
 
     /// <summary>Primary4X (0x0020), or null when not reported.</summary>
+    [State]
     public partial ushort? Primary4X { get; internal set; }
 
     /// <summary>Primary4Y (0x0021), or null when not reported.</summary>
+    [State]
     public partial ushort? Primary4Y { get; internal set; }
 
     /// <summary>Primary4Intensity (0x0022), or null when not reported.</summary>
+    [State]
     public partial byte? Primary4Intensity { get; internal set; }
 
     /// <summary>Primary5X (0x0024), or null when not reported.</summary>
+    [State]
     public partial ushort? Primary5X { get; internal set; }
 
     /// <summary>Primary5Y (0x0025), or null when not reported.</summary>
+    [State]
     public partial ushort? Primary5Y { get; internal set; }
 
     /// <summary>Primary5Intensity (0x0026), or null when not reported.</summary>
+    [State]
     public partial byte? Primary5Intensity { get; internal set; }
 
     /// <summary>Primary6X (0x0028), or null when not reported.</summary>
+    [State]
     public partial ushort? Primary6X { get; internal set; }
 
     /// <summary>Primary6Y (0x0029), or null when not reported.</summary>
+    [State]
     public partial ushort? Primary6Y { get; internal set; }
 
     /// <summary>Primary6Intensity (0x002A), or null when not reported.</summary>
+    [State]
     public partial byte? Primary6Intensity { get; internal set; }
 
     /// <summary>WhitePointX (0x0030), or null when not reported.</summary>
+    [State]
     public partial ushort? WhitePointX { get; internal set; }
 
     /// <summary>WhitePointY (0x0031), or null when not reported.</summary>
+    [State]
     public partial ushort? WhitePointY { get; internal set; }
 
     /// <summary>ColorPointRx (0x0032), or null when not reported.</summary>
+    [State]
     public partial ushort? ColorPointRx { get; internal set; }
 
     /// <summary>ColorPointRy (0x0033), or null when not reported.</summary>
+    [State]
     public partial ushort? ColorPointRy { get; internal set; }
 
     /// <summary>ColorPointRIntensity (0x0034), or null when not reported.</summary>
+    [State]
     public partial byte? ColorPointRIntensity { get; internal set; }
 
     /// <summary>ColorPointGx (0x0036), or null when not reported.</summary>
+    [State]
     public partial ushort? ColorPointGx { get; internal set; }
 
     /// <summary>ColorPointGy (0x0037), or null when not reported.</summary>
+    [State]
     public partial ushort? ColorPointGy { get; internal set; }
 
     /// <summary>ColorPointGIntensity (0x0038), or null when not reported.</summary>
+    [State]
     public partial byte? ColorPointGIntensity { get; internal set; }
 
     /// <summary>ColorPointBx (0x003A), or null when not reported.</summary>
+    [State]
     public partial ushort? ColorPointBx { get; internal set; }
 
     /// <summary>ColorPointBy (0x003B), or null when not reported.</summary>
+    [State]
     public partial ushort? ColorPointBy { get; internal set; }
 
     /// <summary>ColorPointBIntensity (0x003C), or null when not reported.</summary>
+    [State]
     public partial byte? ColorPointBIntensity { get; internal set; }
 
     /// <summary>EnhancedCurrentHue (0x4000), or null when not reported.</summary>
+    [State]
     public partial ushort? EnhancedCurrentHue { get; internal set; }
 
     /// <summary>EnhancedColorMode (0x4001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.EnhancedColorModeEnum? EnhancedColorMode { get; internal set; }
 
     /// <summary>ColorLoopActive (0x4002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ColorLoopActiveEnum? ColorLoopActive { get; internal set; }
 
     /// <summary>ColorLoopDirection (0x4003), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ColorLoopDirectionEnum? ColorLoopDirection { get; internal set; }
 
     /// <summary>ColorLoopTime (0x4004), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? ColorLoopTime { get; internal set; }
 
     /// <summary>ColorLoopStartEnhancedHue (0x4005), or null when not reported.</summary>
+    [State]
     public partial ushort? ColorLoopStartEnhancedHue { get; internal set; }
 
     /// <summary>ColorLoopStoredEnhancedHue (0x4006), or null when not reported.</summary>
+    [State]
     public partial ushort? ColorLoopStoredEnhancedHue { get; internal set; }
 
     /// <summary>ColorCapabilities (0x400A), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.ColorCapabilitiesBitmap? ColorCapabilities { get; internal set; }
 
     /// <summary>ColorTempPhysicalMinMireds (0x400B), or null when not reported.</summary>
+    [State]
     public partial ushort? ColorTempPhysicalMinMireds { get; internal set; }
 
     /// <summary>ColorTempPhysicalMaxMireds (0x400C), or null when not reported.</summary>
+    [State]
     public partial ushort? ColorTempPhysicalMaxMireds { get; internal set; }
 
     /// <summary>CoupleColorTempToLevelMinMireds (0x400D), or null when not reported.</summary>
+    [State]
     public partial ushort? CoupleColorTempToLevelMinMireds { get; internal set; }
 
     /// <summary>StartUpColorTemperatureMireds (0x4010), or null when not reported.</summary>
+    [State]
     public partial ushort? StartUpColorTemperatureMireds { get; internal set; }
 
     /// <inheritdoc />

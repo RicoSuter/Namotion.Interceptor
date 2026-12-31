@@ -26,9 +26,11 @@ public partial class IdentifyCluster : MatterCluster
     public override string Title => "Identify";
 
     /// <summary>IdentifyTime (0x0000), or null when not reported.</summary>
+    [State]
     public partial TimeSpan? IdentifyTime { get; internal set; }
 
     /// <summary>IdentifyType (0x0001), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.IdentifyTypeEnum? IdentifyType { get; internal set; }
 
     /// <inheritdoc />

@@ -66,6 +66,14 @@ public static class EnergyPreference
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Step", Step);
+            if (Label is not null) MatterText.AppendField(text, "Label", Label);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum EnergyPriorityEnum

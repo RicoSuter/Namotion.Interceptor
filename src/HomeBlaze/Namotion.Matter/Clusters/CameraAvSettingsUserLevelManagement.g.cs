@@ -110,6 +110,14 @@ public static class CameraAvSettingsUserLevelManagement
             Viewport.Write(writer);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "VideoStreamId", VideoStreamId);
+            MatterText.AppendField(text, "Viewport", Viewport);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class MptzPresetStruct : IMatterPayload
@@ -138,6 +146,15 @@ public static class CameraAvSettingsUserLevelManagement
             writer.WriteFieldName(2, "settings");
             Settings.Write(writer);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PresetId", PresetId);
+            MatterText.AppendField(text, "Name", Name);
+            MatterText.AppendField(text, "Settings", Settings);
+            return text.Append('}').ToString();
         }
     }
 
@@ -176,6 +193,15 @@ public static class CameraAvSettingsUserLevelManagement
                 writer.WriteUInt64(field2);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (Pan is not null) MatterText.AppendField(text, "Pan", Pan);
+            if (Tilt is not null) MatterText.AppendField(text, "Tilt", Tilt);
+            if (Zoom is not null) MatterText.AppendField(text, "Zoom", Zoom);
+            return text.Append('}').ToString();
         }
     }
 

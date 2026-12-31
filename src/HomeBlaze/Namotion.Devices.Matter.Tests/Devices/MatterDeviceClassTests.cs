@@ -33,6 +33,7 @@ public class MatterDeviceClassTests
     [InlineData(new uint[] { DeviceTypes.ContactSensor }, typeof(MatterContactSensor))]
     [InlineData(new uint[] { DeviceTypes.OccupancySensor }, typeof(MatterOccupancySensor))]
     [InlineData(new uint[] { DeviceTypes.LightSensor }, typeof(MatterLightSensor))]
+    [InlineData(new uint[] { DeviceTypes.Thermostat, DeviceTypes.TemperatureSensor }, typeof(MatterThermostat))]
     [InlineData(new uint[] { DeviceTypes.DoorLock }, typeof(MatterDevice))]
     public async Task WhenEndpointDeclaresDeviceTypes_ThenTheClassFollowsThePriority(uint[] deviceTypes, Type expected)
     {
@@ -62,6 +63,22 @@ public class MatterDeviceClassTests
 
         // Assert
         Assert.IsType(expected, session.Controller.Nodes[5].Devices[1]);
+    }
+
+    [Fact]
+    public async Task WhenGenericSwitchReportsAnUnreadableFeatureMap_ThenItStaysAPlainDevice()
+    {
+        // Arrange
+        var node = new MatterNodeBuilder(5)
+            .Endpoint(1, 0, [DeviceTypes.GenericSwitch], Switch.Id)
+            .Attribute(1, Switch.Id, Globals.Attributes.FeatureMap, 4294967296L)
+            .Build();
+
+        // Act
+        await using var session = await MatterTestSession.StartAsync(node);
+
+        // Assert
+        Assert.IsType<MatterDevice>(session.Controller.Nodes[5].Devices[1]);
     }
 
     [Fact]

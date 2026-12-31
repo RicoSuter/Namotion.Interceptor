@@ -169,6 +169,21 @@ public static class ScenesManagement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AttributeId", AttributeId);
+            if (ValueUnsigned8 is not null) MatterText.AppendField(text, "ValueUnsigned8", ValueUnsigned8);
+            if (ValueSigned8 is not null) MatterText.AppendField(text, "ValueSigned8", ValueSigned8);
+            if (ValueUnsigned16 is not null) MatterText.AppendField(text, "ValueUnsigned16", ValueUnsigned16);
+            if (ValueSigned16 is not null) MatterText.AppendField(text, "ValueSigned16", ValueSigned16);
+            if (ValueUnsigned32 is not null) MatterText.AppendField(text, "ValueUnsigned32", ValueUnsigned32);
+            if (ValueSigned32 is not null) MatterText.AppendField(text, "ValueSigned32", ValueSigned32);
+            if (ValueUnsigned64 is not null) MatterText.AppendField(text, "ValueUnsigned64", ValueUnsigned64);
+            if (ValueSigned64 is not null) MatterText.AppendField(text, "ValueSigned64", ValueSigned64);
+            return text.Append('}').ToString();
+        }
     }
 
     [Flags]
@@ -198,6 +213,14 @@ public static class ScenesManagement
             writer.WriteFieldName(1, "attributeValueList");
             MatterFields.WriteList(writer, AttributeValueList);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ClusterId", ClusterId);
+            MatterText.AppendField(text, "AttributeValueList", AttributeValueList);
+            return text.Append('}').ToString();
         }
     }
 
@@ -240,6 +263,17 @@ public static class ScenesManagement
             writer.WriteFieldName(4, "extensionFields");
             MatterFields.WriteList(writer, ExtensionFields);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SceneGroupId", SceneGroupId);
+            MatterText.AppendField(text, "SceneId", SceneId);
+            if (SceneName is not null) MatterText.AppendField(text, "SceneName", SceneName);
+            MatterText.AppendField(text, "SceneTransitionTime", SceneTransitionTime);
+            MatterText.AppendField(text, "ExtensionFields", ExtensionFields);
+            return text.Append('}').ToString();
         }
     }
 
@@ -287,6 +321,18 @@ public static class ScenesManagement
                 writer.WriteUInt64(field254);
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "SceneCount", SceneCount);
+            MatterText.AppendField(text, "CurrentScene", CurrentScene);
+            MatterText.AppendField(text, "CurrentGroup", CurrentGroup);
+            MatterText.AppendField(text, "SceneValid", SceneValid);
+            MatterText.AppendField(text, "RemainingCapacity", RemainingCapacity);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
         }
     }
 
@@ -336,6 +382,15 @@ public static class ScenesManagement
             GroupId = MatterFields.Required(value, 1, "groupId").GetUInt16(),
             SceneId = MatterFields.Required(value, 2, "sceneId").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            MatterText.AppendField(text, "GroupId", GroupId);
+            MatterText.AppendField(text, "SceneId", SceneId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ViewScene command.</summary>
@@ -381,6 +436,18 @@ public static class ScenesManagement
             SceneName = MatterFields.Optional(value, 4, "sceneName") is { IsNull: false } field4 ? field4.GetString() : null,
             ExtensionFieldSetStructs = MatterFields.Optional(value, 5, "extensionFieldSetStructs") is { IsNull: false } field5 ? field5.GetList(ExtensionFieldSetStruct.Read) : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            MatterText.AppendField(text, "GroupId", GroupId);
+            MatterText.AppendField(text, "SceneId", SceneId);
+            if (TransitionTime is not null) MatterText.AppendField(text, "TransitionTime", TransitionTime);
+            if (SceneName is not null) MatterText.AppendField(text, "SceneName", SceneName);
+            if (ExtensionFieldSetStructs is not null) MatterText.AppendField(text, "ExtensionFieldSetStructs", ExtensionFieldSetStructs);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the RemoveScene command.</summary>
@@ -417,6 +484,15 @@ public static class ScenesManagement
             GroupId = MatterFields.Required(value, 1, "groupId").GetUInt16(),
             SceneId = MatterFields.Required(value, 2, "sceneId").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            MatterText.AppendField(text, "GroupId", GroupId);
+            MatterText.AppendField(text, "SceneId", SceneId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the RemoveAllScenes command.</summary>
@@ -446,6 +522,14 @@ public static class ScenesManagement
             Status = MatterFields.Required(value, 0, "status").GetByte(),
             GroupId = MatterFields.Required(value, 1, "groupId").GetUInt16(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            MatterText.AppendField(text, "GroupId", GroupId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the StoreScene command.</summary>
@@ -482,6 +566,15 @@ public static class ScenesManagement
             GroupId = MatterFields.Required(value, 1, "groupId").GetUInt16(),
             SceneId = MatterFields.Required(value, 2, "sceneId").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            MatterText.AppendField(text, "GroupId", GroupId);
+            MatterText.AppendField(text, "SceneId", SceneId);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the RecallScene command.</summary>
@@ -550,6 +643,16 @@ public static class ScenesManagement
             GroupId = MatterFields.Required(value, 2, "groupId").GetUInt16(),
             SceneList = MatterFields.Optional(value, 3, "sceneList") is { IsNull: false } field3 ? field3.GetList(static item => item.GetByte()) : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            MatterText.AppendField(text, "Capacity", Capacity);
+            MatterText.AppendField(text, "GroupId", GroupId);
+            if (SceneList is not null) MatterText.AppendField(text, "SceneList", SceneList);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the CopyScene command.</summary>
@@ -598,5 +701,14 @@ public static class ScenesManagement
             GroupIdentifierFrom = MatterFields.Required(value, 1, "groupIdentifierFrom").GetUInt16(),
             SceneIdentifierFrom = MatterFields.Required(value, 2, "sceneIdentifierFrom").GetByte(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            MatterText.AppendField(text, "GroupIdentifierFrom", GroupIdentifierFrom);
+            MatterText.AppendField(text, "SceneIdentifierFrom", SceneIdentifierFrom);
+            return text.Append('}').ToString();
+        }
     }
 }

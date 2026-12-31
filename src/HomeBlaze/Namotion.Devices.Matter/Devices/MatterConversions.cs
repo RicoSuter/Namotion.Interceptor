@@ -1,4 +1,5 @@
 using System.Globalization;
+using HomeBlaze.Abstractions.Devices.Climate;
 using HomeBlaze.Abstractions.Sensors;
 using Namotion.Matter.Clusters;
 
@@ -17,24 +18,45 @@ internal static class MatterConversions
     private const double WhitePointX = 0.3127;
     private const double WhitePointY = 0.3290;
 
-    /// <summary>Converts a MeasuredValue of the Temperature Measurement cluster, in 0.01 °C, to °C.</summary>
-    public static decimal ToTemperature(short measuredValue) => measuredValue / 100m;
-
-    /// <summary>Converts a MeasuredValue of the Relative Humidity Measurement cluster, in 0.01 %, to a fraction from 0 to 1.</summary>
-    public static decimal ToHumidity(ushort measuredValue) => measuredValue / 10000m;
-
-    /// <summary>
-    /// Converts a MeasuredValue of the Illuminance Measurement cluster, 10,000 × log10(lux) + 1, to lux, rounded to
-    /// 0.01 lux; 0 means too low to measure and gives 0.
-    /// </summary>
-    public static decimal ToIlluminance(ushort measuredValue)
-        => measuredValue == 0 ? 0m : Math.Round((decimal)Math.Pow(10, (measuredValue - 1) / 10000.0), 2);
-
     /// <summary>Converts an Occupancy of the Occupancy Sensing cluster to whether presence is detected.</summary>
     public static bool ToIsPresent(OccupancySensing.OccupancyBitmap occupancy) => (occupancy & OccupancySensing.OccupancyBitmap.Occupied) != 0;
 
     /// <summary>Converts a StateValue of the Boolean State cluster of a contact sensor, true while in contact, to a door state.</summary>
     public static DoorState ToDoorState(bool stateValue) => stateValue ? DoorState.Closed : DoorState.Open;
+
+    /// <summary>
+    /// Converts a SystemMode of the Thermostat cluster to a thermostat mode: Auto is HeatCool, EmergencyHeat is Heat,
+    /// Precooling is Cool, and FanOnly, Dry, Sleep and any mode the specification adds later are Other.
+    /// </summary>
+    public static ThermostatMode ToThermostatMode(Thermostat.SystemModeEnum systemMode) => systemMode switch
+    {
+        Thermostat.SystemModeEnum.Off => ThermostatMode.Off,
+        Thermostat.SystemModeEnum.Heat or Thermostat.SystemModeEnum.EmergencyHeat => ThermostatMode.Heat,
+        Thermostat.SystemModeEnum.Cool or Thermostat.SystemModeEnum.Precooling => ThermostatMode.Cool,
+        Thermostat.SystemModeEnum.Auto => ThermostatMode.HeatCool,
+        _ => ThermostatMode.Other
+    };
+
+    /// <summary>
+    /// Converts a ThermostatRunningState of the Thermostat cluster to a running state: a heat stage gives Heating, else a
+    /// cool stage Cooling, else a fan stage Fan, else Idle.
+    /// </summary>
+    public static ThermostatRunningState ToThermostatRunningState(Thermostat.RelayStateBitmap relayState)
+    {
+        if ((relayState & (Thermostat.RelayStateBitmap.Heat | Thermostat.RelayStateBitmap.HeatStage2)) != 0)
+        {
+            return ThermostatRunningState.Heating;
+        }
+
+        if ((relayState & (Thermostat.RelayStateBitmap.Cool | Thermostat.RelayStateBitmap.CoolStage2)) != 0)
+        {
+            return ThermostatRunningState.Cooling;
+        }
+
+        return (relayState & (Thermostat.RelayStateBitmap.Fan | Thermostat.RelayStateBitmap.FanStage2 | Thermostat.RelayStateBitmap.FanStage3)) != 0
+            ? ThermostatRunningState.Fan
+            : ThermostatRunningState.Idle;
+    }
 
     /// <summary>Converts a CurrentLevel of the Level Control cluster, from 1 to 254, to a brightness from 0 to 1.</summary>
     public static decimal ToBrightness(byte level) => Math.Min(level, MaximumLevel) / (decimal)MaximumLevel;
@@ -186,6 +208,44 @@ internal static class MatterConversions
         => string.Create(CultureInfo.InvariantCulture, $"#{ToByte(red):X2}{ToByte(green):X2}{ToByte(blue):X2}");
 
     private static int ToByte(double channel) => (int)Math.Round(Math.Clamp(channel, 0, 1) * 255);
+
+    /// <summary>Converts an energy measurement, whose struct field is in mWh like every struct field, to Wh.</summary>
+    public static decimal? ToWattHours(ElectricalEnergyMeasurement.EnergyMeasurementStruct? measurement)
+        => measurement is null ? null : measurement.Energy / 1000m;
+
+    /// <summary>
+    /// Gets the strongest RSSI in dBm among the neighbors that are not children of the node: for a minimal or sleepy end
+    /// device the link to its parent, for a router or a full end device the strongest link to a neighbor router. A
+    /// neighbor counts with its average RSSI, else its last RSSI; null when no such neighbor reports one.
+    /// </summary>
+    public static int? ToSignalStrength(IReadOnlyList<ThreadNetworkDiagnostics.NeighborTableStruct>? neighbors)
+    {
+        if (neighbors is null)
+        {
+            return null;
+        }
+
+        int? strongest = null;
+        for (var i = 0; i < neighbors.Count; i++)
+        {
+            var neighbor = neighbors[i];
+            if (neighbor.IsChild)
+            {
+                continue;
+            }
+
+            var rssi = Measured(neighbor.AverageRssi) ?? Measured(neighbor.LastRssi);
+            if (rssi is not null && (strongest is null || rssi > strongest))
+            {
+                strongest = rssi;
+            }
+        }
+
+        return strongest;
+    }
+
+    // An RSSI is never positive; OpenThread reports 127 for a value it has not measured.
+    private static sbyte? Measured(sbyte? rssi) => rssi <= 0 ? rssi : null;
 
     private static double Compand(double linear) => linear <= 0.0031308 ? 12.92 * linear : 1.055 * Math.Pow(linear, 1 / 2.4) - 0.055;
 

@@ -27,12 +27,15 @@ public partial class ElectricalGridConditionsCluster : MatterCluster, IObservabl
     public override string Title => "Electrical grid conditions";
 
     /// <summary>LocalGenerationAvailable (0x0000), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial bool? LocalGenerationAvailable { get; internal set; }
 
     /// <summary>CurrentConditions (0x0001), or null when not reported.</summary>
+    [State]
     public partial Definition.ElectricalGridConditionsStruct? CurrentConditions { get; internal set; }
 
     /// <summary>ForecastConditions (0x0002), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.ElectricalGridConditionsStruct>? ForecastConditions { get; internal set; }
 
     /// <inheritdoc />

@@ -80,6 +80,14 @@ public static class ApplicationLauncher
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Application", Application);
+            if (Endpoint is not null) MatterText.AppendField(text, "Endpoint", Endpoint);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class ApplicationStruct : IMatterPayload
@@ -103,6 +111,14 @@ public static class ApplicationLauncher
             writer.WriteFieldName(1, "applicationId");
             writer.WriteString(ApplicationId);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CatalogVendorId", CatalogVendorId);
+            MatterText.AppendField(text, "ApplicationId", ApplicationId);
+            return text.Append('}').ToString();
         }
     }
 
@@ -187,5 +203,13 @@ public static class ApplicationLauncher
             Status = (StatusEnum)MatterFields.Required(value, 0, "status").GetInt32(),
             Data = MatterFields.Optional(value, 1, "data") is { IsNull: false } field1 ? field1.GetBytes() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Status", Status);
+            if (Data is not null) MatterText.AppendField(text, "Data", Data);
+            return text.Append('}').ToString();
+        }
     }
 }

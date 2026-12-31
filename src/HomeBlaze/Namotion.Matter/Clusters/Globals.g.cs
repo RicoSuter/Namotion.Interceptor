@@ -47,6 +47,14 @@ public static class Globals
             writer.WriteUInt64(StatusCode);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "AttributeId", AttributeId);
+            MatterText.AppendField(text, "StatusCode", StatusCode);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum AtomicRequestTypeEnum
@@ -126,6 +134,20 @@ public static class Globals
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "RangeMin", RangeMin);
+            MatterText.AppendField(text, "RangeMax", RangeMax);
+            if (PercentMax is not null) MatterText.AppendField(text, "PercentMax", PercentMax);
+            if (PercentMin is not null) MatterText.AppendField(text, "PercentMin", PercentMin);
+            if (PercentTypical is not null) MatterText.AppendField(text, "PercentTypical", PercentTypical);
+            if (FixedMax is not null) MatterText.AppendField(text, "FixedMax", FixedMax);
+            if (FixedMin is not null) MatterText.AppendField(text, "FixedMin", FixedMin);
+            if (FixedTypical is not null) MatterText.AppendField(text, "FixedTypical", FixedTypical);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class MeasurementAccuracyStruct : IMatterPayload
@@ -164,6 +186,17 @@ public static class Globals
             writer.WriteFieldName(4, "accuracyRanges");
             MatterFields.WriteList(writer, AccuracyRanges);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "MeasurementType", MeasurementType);
+            MatterText.AppendField(text, "Measured", Measured);
+            MatterText.AppendField(text, "MinMeasuredValue", MinMeasuredValue);
+            MatterText.AppendField(text, "MaxMeasuredValue", MaxMeasuredValue);
+            MatterText.AppendField(text, "AccuracyRanges", AccuracyRanges);
+            return text.Append('}').ToString();
         }
     }
 
@@ -236,6 +269,15 @@ public static class Globals
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (PowerThreshold is not null) MatterText.AppendField(text, "PowerThreshold", PowerThreshold);
+            if (ApparentPowerThreshold is not null) MatterText.AppendField(text, "ApparentPowerThreshold", ApparentPowerThreshold);
+            MatterText.AppendField(text, "PowerThresholdSource", PowerThresholdSource);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum StreamUsageEnum
@@ -301,6 +343,16 @@ public static class Globals
             writer.WriteUInt64(Y2);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "X1", X1);
+            MatterText.AppendField(text, "Y1", Y1);
+            MatterText.AppendField(text, "X2", X2);
+            MatterText.AppendField(text, "Y2", Y2);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class CurrencyStruct : IMatterPayload
@@ -324,6 +376,14 @@ public static class Globals
             writer.WriteFieldName(1, "decimalPoints");
             writer.WriteUInt64(DecimalPoints);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Currency", Currency);
+            MatterText.AppendField(text, "DecimalPoints", DecimalPoints);
+            return text.Append('}').ToString();
         }
     }
 
@@ -367,6 +427,15 @@ public static class Globals
                 writer.WriteNull();
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "LocationName", LocationName);
+            MatterText.AppendField(text, "FloorNumber", FloorNumber);
+            MatterText.AppendField(text, "AreaType", AreaType);
+            return text.Append('}').ToString();
         }
     }
 
@@ -419,6 +488,16 @@ public static class Globals
                 }
             }
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "MfgCode", MfgCode);
+            MatterText.AppendField(text, "NamespaceId", NamespaceId);
+            MatterText.AppendField(text, "Tag", Tag);
+            if (Label.IsPresent) MatterText.AppendField(text, "Label", Label.Value);
+            return text.Append('}').ToString();
         }
     }
 }

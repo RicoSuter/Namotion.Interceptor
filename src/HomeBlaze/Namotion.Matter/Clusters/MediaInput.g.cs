@@ -87,6 +87,16 @@ public static class MediaInput
             writer.WriteString(Description);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Index", Index);
+            MatterText.AppendField(text, "InputType", InputType);
+            MatterText.AppendField(text, "Name", Name);
+            MatterText.AppendField(text, "Description", Description);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum InputTypeEnum

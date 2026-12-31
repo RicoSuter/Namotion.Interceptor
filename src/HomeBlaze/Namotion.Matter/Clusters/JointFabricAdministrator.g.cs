@@ -97,6 +97,14 @@ public static class JointFabricAdministrator
             StatusCode = (IcaccsrResponseStatusCodeEnum)MatterFields.Required(value, 0, "statusCode").GetInt32(),
             Icaccsr = MatterFields.Optional(value, 1, "icaccsr") is { IsNull: false } field1 ? field1.GetBytes() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "StatusCode", StatusCode);
+            if (Icaccsr is not null) MatterText.AppendField(text, "Icaccsr", Icaccsr);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AddIcac command.</summary>
@@ -123,6 +131,13 @@ public static class JointFabricAdministrator
         {
             StatusCode = (IcacResponseStatusEnum)MatterFields.Required(value, 0, "statusCode").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "StatusCode", StatusCode);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the OpenJointCommissioningWindow command.</summary>
@@ -165,6 +180,13 @@ public static class JointFabricAdministrator
         {
             StatusCode = (TransferAnchorResponseStatusEnum)MatterFields.Required(value, 0, "statusCode").GetInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "StatusCode", StatusCode);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the AnnounceJointFabricAdministrator command.</summary>

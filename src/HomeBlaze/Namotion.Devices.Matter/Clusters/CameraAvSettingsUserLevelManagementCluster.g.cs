@@ -26,33 +26,43 @@ public partial class CameraAvSettingsUserLevelManagementCluster : MatterCluster
     public override string Title => "Camera AV settings user level management";
 
     /// <summary>MptzPosition (0x0000), or null when not reported.</summary>
+    [State]
     public partial Definition.MptzStruct? MptzPosition { get; internal set; }
 
     /// <summary>MaxPresets (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? MaxPresets { get; internal set; }
 
     /// <summary>MptzPresets (0x0002), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.MptzPresetStruct>? MptzPresets { get; internal set; }
 
     /// <summary>DptzStreams (0x0003), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.DptzStruct>? DptzStreams { get; internal set; }
 
     /// <summary>ZoomMax (0x0004), or null when not reported.</summary>
+    [State]
     public partial byte? ZoomMax { get; internal set; }
 
     /// <summary>TiltMin (0x0005), or null when not reported.</summary>
+    [State]
     public partial short? TiltMin { get; internal set; }
 
     /// <summary>TiltMax (0x0006), or null when not reported.</summary>
+    [State]
     public partial short? TiltMax { get; internal set; }
 
     /// <summary>PanMin (0x0007), or null when not reported.</summary>
+    [State]
     public partial short? PanMin { get; internal set; }
 
     /// <summary>PanMax (0x0008), or null when not reported.</summary>
+    [State]
     public partial short? PanMax { get; internal set; }
 
     /// <summary>MovementState (0x0009), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.PhysicalMovementEnum? MovementState { get; internal set; }
 
     /// <inheritdoc />

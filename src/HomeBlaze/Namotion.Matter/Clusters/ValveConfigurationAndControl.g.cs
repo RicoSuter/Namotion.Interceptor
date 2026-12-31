@@ -146,6 +146,14 @@ public static class ValveConfigurationAndControl
             ValveState = (ValveStateEnum)MatterFields.Required(value, 0, "valveState").GetInt32(),
             ValveLevel = MatterFields.Optional(value, 1, "valveLevel") is { IsNull: false } field1 ? field1.GetByte() : null,
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ValveState", ValveState);
+            if (ValveLevel is not null) MatterText.AppendField(text, "ValveLevel", ValveLevel);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the ValveFault event.</summary>
@@ -158,5 +166,12 @@ public static class ValveConfigurationAndControl
         {
             ValveFault = (ValveFaultBitmap)MatterFields.Required(value, 0, "valveFault").GetUInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "ValveFault", ValveFault);
+            return text.Append('}').ToString();
+        }
     }
 }

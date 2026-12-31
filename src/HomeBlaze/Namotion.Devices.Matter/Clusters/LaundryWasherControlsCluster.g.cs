@@ -26,15 +26,19 @@ public partial class LaundryWasherControlsCluster : MatterCluster
     public override string Title => "Laundry washer controls";
 
     /// <summary>SpinSpeeds (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<string>? SpinSpeeds { get; internal set; }
 
     /// <summary>SpinSpeedCurrent (0x0001), or null when not reported.</summary>
+    [State]
     public partial byte? SpinSpeedCurrent { get; internal set; }
 
     /// <summary>NumberOfRinses (0x0002), or null when not reported.</summary>
+    [State(IsDiscrete = true)]
     public partial Definition.NumberOfRinsesEnum? NumberOfRinses { get; internal set; }
 
     /// <summary>SupportedRinses (0x0003), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<Definition.NumberOfRinsesEnum>? SupportedRinses { get; internal set; }
 
     /// <inheritdoc />

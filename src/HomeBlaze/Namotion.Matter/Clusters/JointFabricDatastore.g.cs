@@ -151,6 +151,16 @@ public static class JointFabricDatastore
             StatusEntry.Write(writer);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NodeId", NodeId);
+            MatterText.AppendField(text, "ListId", ListId);
+            MatterText.AppendField(text, "AclEntry", AclEntry);
+            MatterText.AppendField(text, "StatusEntry", StatusEntry);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum DatastoreAccessControlEntryAuthModeEnum
@@ -219,6 +229,16 @@ public static class JointFabricDatastore
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Privilege", Privilege);
+            MatterText.AppendField(text, "AuthMode", AuthMode);
+            MatterText.AppendField(text, "Subjects", Subjects);
+            MatterText.AppendField(text, "Targets", Targets);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class DatastoreAccessControlTargetStruct : IMatterPayload
@@ -269,6 +289,15 @@ public static class JointFabricDatastore
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Cluster", Cluster);
+            MatterText.AppendField(text, "Endpoint", Endpoint);
+            MatterText.AppendField(text, "DeviceType", DeviceType);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class DatastoreAdministratorInformationEntryStruct : IMatterPayload
@@ -302,6 +331,16 @@ public static class JointFabricDatastore
             writer.WriteFieldName(3, "icac");
             writer.WriteBytes(Icac);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NodeId", NodeId);
+            MatterText.AppendField(text, "FriendlyName", FriendlyName);
+            MatterText.AppendField(text, "VendorId", VendorId);
+            MatterText.AppendField(text, "Icac", Icac);
+            return text.Append('}').ToString();
         }
     }
 
@@ -349,6 +388,16 @@ public static class JointFabricDatastore
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            if (Node is not null) MatterText.AppendField(text, "Node", Node);
+            if (Group is not null) MatterText.AppendField(text, "Group", Group);
+            if (Endpoint is not null) MatterText.AppendField(text, "Endpoint", Endpoint);
+            if (Cluster is not null) MatterText.AppendField(text, "Cluster", Cluster);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class DatastoreEndpointBindingEntryStruct : IMatterPayload
@@ -388,6 +437,17 @@ public static class JointFabricDatastore
             StatusEntry.Write(writer);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NodeId", NodeId);
+            MatterText.AppendField(text, "EndpointId", EndpointId);
+            MatterText.AppendField(text, "ListId", ListId);
+            MatterText.AppendField(text, "Binding", Binding);
+            MatterText.AppendField(text, "StatusEntry", StatusEntry);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class DatastoreEndpointEntryStruct : IMatterPayload
@@ -416,6 +476,15 @@ public static class JointFabricDatastore
             writer.WriteFieldName(2, "friendlyName");
             writer.WriteString(FriendlyName);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "EndpointId", EndpointId);
+            MatterText.AppendField(text, "NodeId", NodeId);
+            MatterText.AppendField(text, "FriendlyName", FriendlyName);
+            return text.Append('}').ToString();
         }
     }
 
@@ -450,6 +519,16 @@ public static class JointFabricDatastore
             writer.WriteFieldName(3, "statusEntry");
             StatusEntry.Write(writer);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NodeId", NodeId);
+            MatterText.AppendField(text, "EndpointId", EndpointId);
+            MatterText.AppendField(text, "GroupId", GroupId);
+            MatterText.AppendField(text, "StatusEntry", StatusEntry);
+            return text.Append('}').ToString();
         }
     }
 
@@ -515,6 +594,18 @@ public static class JointFabricDatastore
             writer.WriteFieldName(5, "groupPermission");
             writer.WriteUInt64((ulong)GroupPermission);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "GroupId", GroupId);
+            MatterText.AppendField(text, "FriendlyName", FriendlyName);
+            MatterText.AppendField(text, "GroupKeySetId", GroupKeySetId);
+            MatterText.AppendField(text, "GroupCat", GroupCat);
+            MatterText.AppendField(text, "GroupCatVersion", GroupCatVersion);
+            MatterText.AppendField(text, "GroupPermission", GroupPermission);
+            return text.Append('}').ToString();
         }
     }
 
@@ -631,6 +722,21 @@ public static class JointFabricDatastore
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "GroupKeySetId", GroupKeySetId);
+            MatterText.AppendField(text, "GroupKeySecurityPolicy", GroupKeySecurityPolicy);
+            MatterText.AppendField(text, "EpochKey0", EpochKey0);
+            MatterText.AppendField(text, "EpochStartTime0", EpochStartTime0);
+            MatterText.AppendField(text, "EpochKey1", EpochKey1);
+            MatterText.AppendField(text, "EpochStartTime1", EpochStartTime1);
+            MatterText.AppendField(text, "EpochKey2", EpochKey2);
+            MatterText.AppendField(text, "EpochStartTime2", EpochStartTime2);
+            if (GroupKeyMulticastPolicy is not null) MatterText.AppendField(text, "GroupKeyMulticastPolicy", GroupKeyMulticastPolicy);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class DatastoreNodeInformationEntryStruct : IMatterPayload
@@ -660,6 +766,15 @@ public static class JointFabricDatastore
             CommissioningStatusEntry.Write(writer);
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NodeId", NodeId);
+            MatterText.AppendField(text, "FriendlyName", FriendlyName);
+            MatterText.AppendField(text, "CommissioningStatusEntry", CommissioningStatusEntry);
+            return text.Append('}').ToString();
+        }
     }
 
     public sealed class DatastoreNodeKeySetEntryStruct : IMatterPayload
@@ -688,6 +803,15 @@ public static class JointFabricDatastore
             writer.WriteFieldName(2, "statusEntry");
             StatusEntry.Write(writer);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "NodeId", NodeId);
+            MatterText.AppendField(text, "GroupKeySetId", GroupKeySetId);
+            MatterText.AppendField(text, "StatusEntry", StatusEntry);
+            return text.Append('}').ToString();
         }
     }
 
@@ -725,6 +849,15 @@ public static class JointFabricDatastore
             writer.WriteFieldName(2, "failureCode");
             writer.WriteUInt64(FailureCode);
             writer.WriteEndStruct();
+        }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "State", State);
+            MatterText.AppendField(text, "UpdateTimestamp", UpdateTimestamp);
+            MatterText.AppendField(text, "FailureCode", FailureCode);
+            return text.Append('}').ToString();
         }
     }
 

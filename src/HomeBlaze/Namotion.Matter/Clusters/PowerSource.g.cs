@@ -311,6 +311,14 @@ public static class PowerSource
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (WiredFaultEnum)item.GetInt32()),
             Previous = MatterFields.Required(value, 1, "previous").GetList(static item => (WiredFaultEnum)item.GetInt32()),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Current", Current);
+            MatterText.AppendField(text, "Previous", Previous);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the BatFaultChange event.</summary>
@@ -326,6 +334,14 @@ public static class PowerSource
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (BatFaultEnum)item.GetInt32()),
             Previous = MatterFields.Required(value, 1, "previous").GetList(static item => (BatFaultEnum)item.GetInt32()),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Current", Current);
+            MatterText.AppendField(text, "Previous", Previous);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the BatChargeFaultChange event.</summary>
@@ -341,5 +357,13 @@ public static class PowerSource
             Current = MatterFields.Required(value, 0, "current").GetList(static item => (BatChargeFaultEnum)item.GetInt32()),
             Previous = MatterFields.Required(value, 1, "previous").GetList(static item => (BatChargeFaultEnum)item.GetInt32()),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "Current", Current);
+            MatterText.AppendField(text, "Previous", Previous);
+            return text.Append('}').ToString();
+        }
     }
 }

@@ -26,6 +26,7 @@ public partial class PowerSourceConfigurationCluster : MatterCluster
     public override string Title => "Power source configuration";
 
     /// <summary>Sources (0x0000), or null when not reported.</summary>
+    [State]
     public partial IReadOnlyList<ushort>? Sources { get; internal set; }
 
     /// <inheritdoc />

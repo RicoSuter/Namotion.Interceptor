@@ -2,6 +2,7 @@ using System.Reflection;
 using HomeBlaze.Abstractions.Attributes;
 using Namotion.Devices.Matter.Clusters;
 using Namotion.Devices.Matter.Generator;
+using Namotion.Devices.Matter.Generator.States;
 using Namotion.Matter.Generator;
 
 namespace Namotion.Devices.Matter.Tests.Generator;
@@ -47,7 +48,7 @@ public class GeneratedSubjectTests
         var operations = new OperationLists { UnconfirmedTimedCommands = [exemption] };
 
         // Act
-        var file = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations)["DoorLockCluster.g.cs"];
+        var file = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations, StateLists.LoadBuiltIn())["DoorLockCluster.g.cs"];
 
         // Assert
         Assert.Contains(lockOperation, file, StringComparison.Ordinal);
@@ -61,7 +62,7 @@ public class GeneratedSubjectTests
         var operations = new OperationLists();
 
         // Act
-        var file = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations)["DoorLockCluster.g.cs"];
+        var file = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations, StateLists.LoadBuiltIn())["DoorLockCluster.g.cs"];
 
         // Assert
         Assert.Contains("[Operation(Title = \"Lock door\", RequiresConfirmation = true)]", file, StringComparison.Ordinal);
@@ -78,7 +79,7 @@ public class GeneratedSubjectTests
         };
 
         // Act
-        var file = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations)["WebRtcTransportProviderCluster.g.cs"];
+        var file = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations, StateLists.LoadBuiltIn())["WebRtcTransportProviderCluster.g.cs"];
 
         // Assert
         Assert.Contains("VideoStreamId = ToUInt16(videoStreamId, nameof(videoStreamId))", file, StringComparison.Ordinal);
@@ -96,7 +97,7 @@ public class GeneratedSubjectTests
         var operations = new OperationLists { NullSentAsNull = [entry] };
 
         // Act & Assert
-        var exception = Assert.Throws<InvalidDataException>(() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations));
+        var exception = Assert.Throws<InvalidDataException>(() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations, StateLists.LoadBuiltIn()));
         Assert.Contains(entry, exception.Message, StringComparison.Ordinal);
     }
 
@@ -104,7 +105,7 @@ public class GeneratedSubjectTests
     public void WhenOptionalNullableFieldsAreGenerated_ThenNullsAreLeftOutOrSentAndTheRequestOverloadExists()
     {
         // Act
-        var files = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), OperationLists.LoadBuiltIn());
+        var files = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), OperationLists.LoadBuiltIn(), StateLists.LoadBuiltIn());
 
         // Assert
         var valve = files["ValveConfigurationAndControlCluster.g.cs"];
@@ -120,7 +121,7 @@ public class GeneratedSubjectTests
     public void WhenCommandTakesTimesAndDurations_ThenTheyAreParametersCheckedWithTheirNames()
     {
         // Act
-        var files = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), OperationLists.LoadBuiltIn());
+        var files = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), OperationLists.LoadBuiltIn(), StateLists.LoadBuiltIn());
 
         // Assert
         var channel = files["ChannelCluster.g.cs"];
@@ -139,7 +140,7 @@ public class GeneratedSubjectTests
         var operations = new OperationLists { Denied = ["DoorLock.SetUser"], UnconfirmedTimedCommands = [entry] };
 
         // Act & Assert
-        var exception = Assert.Throws<InvalidDataException>(() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations));
+        var exception = Assert.Throws<InvalidDataException>(() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations, StateLists.LoadBuiltIn()));
         Assert.Contains(entry, exception.Message, StringComparison.Ordinal);
     }
 
@@ -150,7 +151,7 @@ public class GeneratedSubjectTests
         var operations = new OperationLists { ConfirmedCommands = ["DoorLock.UnlockDoor"] };
 
         // Act & Assert
-        var exception = Assert.Throws<InvalidDataException>(() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations));
+        var exception = Assert.Throws<InvalidDataException>(() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations, StateLists.LoadBuiltIn()));
         Assert.Contains("DoorLock.UnlockDoor", exception.Message, StringComparison.Ordinal);
     }
 
@@ -167,7 +168,7 @@ public class GeneratedSubjectTests
         var operations = new OperationLists { OptionalBitmaps = [entry] };
 
         // Act & Assert
-        var exception = Assert.Throws<InvalidDataException>(() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations));
+        var exception = Assert.Throws<InvalidDataException>(() => SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations, StateLists.LoadBuiltIn()));
         Assert.Contains(entry, exception.Message, StringComparison.Ordinal);
     }
 
@@ -178,7 +179,7 @@ public class GeneratedSubjectTests
         var operations = new OperationLists { OptionalBitmaps = ["OptionsMask"] };
 
         // Act
-        var files = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations);
+        var files = SubjectCodeWriter.Generate(DataModelLoader.LoadBuiltIn(), operations, StateLists.LoadBuiltIn());
 
         // Assert
         Assert.Contains("Definition.OptionsBitmap? optionsMask, Definition.OptionsBitmap optionsOverride", files["LevelControlCluster.g.cs"], StringComparison.Ordinal);

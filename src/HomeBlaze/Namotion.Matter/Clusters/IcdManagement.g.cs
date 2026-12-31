@@ -129,6 +129,17 @@ public static class IcdManagement
             }
             writer.WriteEndStruct();
         }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "CheckInNodeId", CheckInNodeId);
+            MatterText.AppendField(text, "MonitoredSubject", MonitoredSubject);
+            if (Key is not null) MatterText.AppendField(text, "Key", Key);
+            MatterText.AppendField(text, "ClientType", ClientType);
+            if (FabricIndex is not null) MatterText.AppendField(text, "FabricIndex", FabricIndex);
+            return text.Append('}').ToString();
+        }
     }
 
     public enum OperatingModeEnum
@@ -202,6 +213,13 @@ public static class IcdManagement
         {
             IcdCounter = MatterFields.Required(value, 0, "icdCounter").GetUInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "IcdCounter", IcdCounter);
+            return text.Append('}').ToString();
+        }
     }
 
     /// <summary>The payload of the UnregisterClient command.</summary>
@@ -249,5 +267,12 @@ public static class IcdManagement
         {
             PromisedActiveDuration = MatterFields.Required(value, 0, "promisedActiveDuration").GetUInt32(),
         };
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder("{");
+            MatterText.AppendField(text, "PromisedActiveDuration", PromisedActiveDuration);
+            return text.Append('}').ToString();
+        }
     }
 }
