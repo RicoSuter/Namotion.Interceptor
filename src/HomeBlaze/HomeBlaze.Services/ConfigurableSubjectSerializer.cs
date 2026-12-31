@@ -555,7 +555,10 @@ public class ConfigurableSubjectSerializer
 
     private static IEnumerable<ConfigurationProperty> GetProperties(IInterceptorSubject subject) =>
         subject.GetConfigurationProperties().Select(property => new ConfigurationProperty(
-            property.Name, property.Type, SecretReferences.IsSecret(property), property.SetValue));
+            property.Name, property.Type, SecretReferences.IsSecret(property), property.SetValue)
+        {
+            IsResetWhenUnreadable = property.ReflectionAttributes.Any(attribute => attribute is ConfigurationAttribute { ResetWhenUnreadable: true })
+        });
 
     // For a subject without a registry.
     private static IEnumerable<ConfigurationProperty> GetPropertiesByReflection(IConfigurable subject) =>
@@ -587,7 +590,10 @@ public class ConfigurableSubjectSerializer
         ExceptionDispatchInfo? failure = null;
         List<(SkippedConfigurationProperty Property, bool IsInRoot)>? skippedProperties = null;
         var options = Options.Get(naming);
-        foreach (var property in properties)
+
+        // Those that must not stay in effect first: who reads the subject meanwhile must not see a new value of another
+        // property together with an old one of these, such as an added plugin with the old feeds.
+        foreach (var property in properties.OrderByDescending(property => property.IsResetWhenUnreadable))
         {
             // Checked before the value is looked up, so a type with an unsupported secret fails for every file.
             if (property.IsSecret)
@@ -625,6 +631,11 @@ public class ConfigurableSubjectSerializer
                 if (isConverted || !(exception is JsonException || (exception is NotSupportedException && skipped is not null)))
                 {
                     failure ??= ExceptionDispatchInfo.Capture(exception);
+                }
+
+                if (property.IsResetWhenUnreadable && defaults is { } defaultValues)
+                {
+                    property.Set(defaultValues.TryGetProperty(jsonName, out var defaultValue) ? defaultValue.Deserialize(property.Type, options) : null);
                 }
 
                 if (skipped is not null)
@@ -726,7 +737,8 @@ public class ConfigurableSubjectSerializer
     /// Updates like <see cref="UpdateConfiguration(IInterceptorSubject, string, Action{SkippedConfigurationProperty}, ConfigurationNaming)"/>
     /// and gives every configuration property that the JSON does not have the value of a new subject of its type,
     /// see <see cref="GetDefaultConfiguration"/>, so that the subject holds what a subject created from the JSON holds,
-    /// apart from a value that could not be applied, which keeps its value.
+    /// apart from a value that could not be applied: its property keeps its value, or takes the default when it is marked
+    /// with <see cref="ConfigurationAttribute.ResetWhenUnreadable"/>.
     /// </summary>
     /// <remarks>
     /// Does not throw for a value that could not be applied, whatever the reason, so that the caller can let the subject
@@ -747,7 +759,10 @@ public class ConfigurableSubjectSerializer
         SetConfigurationProperties(subject, GetProperties(subject), document.RootElement, defaults, GetChanged(subject, previouslySkipped, naming), skipped, naming);
     }
 
-    private readonly record struct ConfigurationProperty(string Name, Type Type, bool IsSecret, Action<object?> Set);
+    private readonly record struct ConfigurationProperty(string Name, Type Type, bool IsSecret, Action<object?> Set)
+    {
+        public bool IsResetWhenUnreadable { get; init; }
+    }
 
     // The default options have no secret hook: a default holds the plaintext default of a secret, so that it is never
     // stored under a key that a subject filled from it would then change for every other subject. A default is compared

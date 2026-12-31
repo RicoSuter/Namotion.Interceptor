@@ -377,7 +377,7 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
             await _rootManager.RootLoaded.WaitAsync(waitCancellation.Token);
 
             // The address space is built once and does not follow subjects attached later, so wait until
-            // storages loaded their files.
+            // storages loaded their files, plugin providers loaded their types and storages replaced their placeholders.
             try
             {
                 await ((IInterceptorSubject)this).Context
@@ -388,7 +388,7 @@ public partial class OpcUaServer : BackgroundService, IConfigurable, ITitleProvi
             {
                 _logger.LogWarning(
                     "Startup did not complete within {Timeout}, so the OPC UA server for {Path} starts anyway. " +
-                    "Subjects that are still loading may be missing; stop and start the server to rebuild its address space.",
+                    "Subjects that are still loading, such as those of plugins, may be missing; stop and start the server to rebuild its address space.",
                     StartupWaitTimeout, Path);
             }
 

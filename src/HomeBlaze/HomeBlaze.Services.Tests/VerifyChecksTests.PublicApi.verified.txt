@@ -1,6 +1,7 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Components.Tests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.OpcUa.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Plugins.Tests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Services.Tests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.Storage.Tests")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
@@ -64,15 +65,12 @@ namespace HomeBlaze.Services
         public const string DataProtectionCertificatePasswordKey = "HomeBlaze:DataProtection:CertificatePassword";
         public const string DataProtectionCertificatePathKey = "HomeBlaze:DataProtection:CertificatePath";
         public const string DataProtectionKeysDirectory = "DataProtection-Keys";
-        public const string PluginConfigurationPathKey = "PluginConfigurationPath";
         public const string RootConfigurationFileKey = "HomeBlaze:RootConfigFile";
         public const string SecretsFile = "Secrets.json";
         public const string SeedDirectoryKey = "HomeBlaze:SeedDirectory";
-        public static readonly string DefaultPluginConfigurationFile;
         public static readonly string DefaultRootConfigurationFile;
         public static string? GetDataProtectionCertificatePath(Microsoft.Extensions.Configuration.IConfiguration configuration) { }
         public static string GetDataProtectionKeysPath(Microsoft.Extensions.Configuration.IConfiguration? configuration) { }
-        public static string GetPluginConfigurationPath(Microsoft.Extensions.Configuration.IConfiguration configuration) { }
         public static string GetRootConfigurationPath(Microsoft.Extensions.Configuration.IConfiguration? configuration) { }
         public static string GetSecretsPath(Microsoft.Extensions.Configuration.IConfiguration? configuration) { }
     }

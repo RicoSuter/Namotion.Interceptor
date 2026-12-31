@@ -69,14 +69,16 @@ Data/
 ├── AutomationState/     current state and last runs of automations, one checkpoint file each
 ├── DataProtection-Keys/ ASP.NET Core keys that keep antiforgery tokens valid across restarts
 ├── History/Sqlite/      SQLite history
-└── OpcUa/               OPC UA certificates
+├── OpcUa/               OPC UA certificates
+└── Plugins/             optional local plugin feed, once a provider lists it in its feeds
+    └── Cache/           downloaded plugin packages
 ```
 
 When running from source, the data folder is `src/HomeBlaze/HomeBlaze/Data`. The container image uses `/data`; see [Installation](installation.md#data-folder).
 
 `DataProtection-Keys/` holds the secret keys that sign the browser's connection to the UI and any sign-in, so treat the folder and every backup of it like a password, or encrypt it with a certificate (see [HomeBlaze:DataProtection](#homeblazedataprotection)). To revoke the keys, for example after a backup leaked or in a copy of the data folder that runs as a second instance, stop HomeBlaze, delete the folder and start it again. Open browser tabs then need a reload.
 
-`Secrets.json` holds the values of secret configuration properties, such as passwords and API keys, so that no secret is stored in `Files/`. A file in `Files/` references a secret as `$secret:` followed by a random key, for example `"password": "$secret:9f2c41d07a6b4e1c8d3f5a2b7e9c0d14"` in a JSON file or `Password=$secret:9f2c41d07a6b4e1c8d3f5a2b7e9c0d14` in a block of a page. A value entered in the edit dialog is stored there when the subject is saved.
+`Secrets.json` holds the values of secret configuration properties, such as passwords and API keys, so that no secret is stored in `Files/`. The exception is the `apiKey` of a plugin feed, which stays in the file of its provider, see [Plugin System](../architecture/design/plugins.md#configuration). A file in `Files/` references a secret as `$secret:` followed by a random key, for example `"password": "$secret:9f2c41d07a6b4e1c8d3f5a2b7e9c0d14"` in a JSON file or `Password=$secret:9f2c41d07a6b4e1c8d3f5a2b7e9c0d14` in a block of a page. A value entered in the edit dialog is stored there when the subject is saved.
 
 A secret can also be typed into a file in plaintext, by hand or in the raw editors of the UI. HomeBlaze then moves it to `Secrets.json` and writes a reference in its place, in JSON files and in pages (`.md` and `.markdown`). It does so when it reads the file: when it finds a new file, also on the first start, and when the file was changed outside HomeBlaze. It writes the converted file back only if the file still has the content it converted, which makes overwriting a change made at the same moment unlikely. It also does so when a raw editor saves the file, which then shows the reference instead of the plaintext, and whenever HomeBlaze saves a page. Such a save fails without writing the file when `Secrets.json` cannot be written. `Root.json` is converted when it is loaded and written back as UTF-8. The conversion keeps keys the type does not know, such as a misspelled name, and moves a plaintext secret also when the file or block has another value that cannot be read; such a block still shows as an error until that value is corrected. Metadata files (`*.metadata.json`) hold no configuration and are not converted, and neither is a file that is not valid UTF-8 or valid in the encoding its byte order mark names, which is logged; save such a file as UTF-8. Only a value of exactly that form, `$secret:` followed by 32 lowercase hexadecimal digits, is read as a reference; enter a secret of that form in the edit dialog instead.
 
@@ -85,6 +87,8 @@ The file is plaintext, created with permissions that let only the user HomeBlaze
 `AutomationState/` holds one checkpoint file per automation with its current state and last runs, described in [Automations: The checkpoint](automation.md#the-checkpoint).
 
 `OpcUa/` holds the certificate stores of the OPC UA client and server subjects, `OpcUa/Client/Pki` and `OpcUa/Server/Pki`, described in [OPC UA](opc-ua.md#certificates).
+
+`Plugins/Cache` only holds packages that HomeBlaze downloads again when they are missing, so it can be excluded from backups as long as the configured feeds still serve those package versions. Plugins are configured in plugin provider files such as `Files/Plugins.json`, which can live anywhere in the subject tree. See [Plugin System Design](../architecture/design/plugins.md#configuration) for the fields, and [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin) for a local feed folder below the data folder.
 
 ---
 
@@ -172,28 +176,6 @@ Keys written before the certificate was set stay unencrypted and in use, and key
 
 ---
 
-## PluginConfigurationPath
-
-Path to the runtime plugin manifest (`Plugins.json`). A relative path resolves against the data folder.
-
-| Setting | Default |
-|---------|---------|
-| `PluginConfigurationPath` | `Files/Plugins.json` |
-
-Override example:
-
-```json
-{
-  "PluginConfigurationPath": "/etc/homeblaze/plugins.json"
-}
-```
-
-Relative feed URLs and the cache directory inside `Plugins.json` resolve against the application directory, not the data folder. In a container, use absolute paths below `/data`, as in the example in [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin).
-
-For plugin loading details (build-time vs. runtime, dependency resolution), see [Plugin System Design](../architecture/design/plugins.md).
-
----
-
 ## McpServer
 
 Controls the built-in Model Context Protocol server that exposes the knowledge graph to AI agents.
@@ -263,7 +245,6 @@ Any setting can be overridden by an environment variable using the ASP.NET Core 
 |---------|---------------------|
 | `HomeBlaze:RootConfigFile` | `HomeBlaze__RootConfigFile` |
 | `HomeBlaze:SeedDirectory` | `HomeBlaze__SeedDirectory` |
-| `PluginConfigurationPath` | `PluginConfigurationPath` |
 | `McpServer:Enabled` | `McpServer__Enabled` |
 | `McpServer:ReadOnly` | `McpServer__ReadOnly` |
 | `ConnectionStrings:seq` | `ConnectionStrings__seq` |

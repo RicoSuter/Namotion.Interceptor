@@ -6,7 +6,8 @@ namespace HomeBlaze.Services;
 
 /// <summary>
 /// Completes once the root subject has loaded and every startup deferral is released, so the subject tree
-/// has settled: queued hosted service starts ran and storages scanned their files.
+/// has settled: queued hosted service starts ran, storages scanned their files, plugin providers finished
+/// their initial load and placeholders of plugin types were upgraded.
 /// </summary>
 /// <remarks>
 /// Once completed it never reopens.

@@ -63,16 +63,16 @@ builder.AddServiceDefaults();
 builder.Services.AddHomeBlazeHost();
 builder.Services.AddHomeBlazeStorage();
 
-// Seeding must run before AddHomeBlazePlugins, which reads the plugin configuration during registration.
+// Plugin providers in the subject tree add the static files of their plugins, which the page head and the plugin endpoint read.
+builder.Services.AddSingleton<PluginStaticAssets>();
+
+// Seeding runs before anything reads the data directory.
 var rootConfigurationPath = HomeBlazePaths.GetRootConfigurationPath(builder.Configuration);
 var seedDirectory = builder.Configuration[HomeBlazePaths.SeedDirectoryKey];
 var seededFileCount = DataDirectorySeeder.SeedIfMissing(rootConfigurationPath, seedDirectory);
 
 builder.Services.AddHomeBlazeDataProtection(builder.Configuration);
 
-var pluginConfigPath = HomeBlazePaths.GetPluginConfigurationPath(builder.Configuration);
-
-builder.Services.AddHomeBlazePlugins(pluginConfigPath);
 builder.Services.AddHotKeys2();
 builder.Services.AddScoped<HomeBlaze.Components.Pages.PageEditModeChoice>();
 
@@ -106,6 +106,12 @@ var app = builder.Build();
 if (seededFileCount > 0)
 {
     app.Logger.LogInformation("Seeded the data directory with {Count} default files.", seededFileCount);
+}
+
+if (!string.IsNullOrEmpty(app.Configuration["PluginConfigurationPath"]))
+{
+    app.Logger.LogWarning(
+        "The setting PluginConfigurationPath is no longer used, so the plugins of that file are not loaded. Move the file into the Files folder of the data folder, set its \"$type\" to HomeBlaze.Plugins.NuGetPluginProvider, follow \"Upgrading from the Plugin Manager\" in the plugin documentation and remove the setting.");
 }
 
 // Replaced on every start, unlike the seeded files, so the documentation always matches the running version.
@@ -191,16 +197,8 @@ LogSkippedTypes(typeProvider.AddAssemblies(
     typeof(HomeBlaze.AI.OpenAi.OpenAiProvider).Assembly,                           // HomeBlaze.AI.OpenAi
     typeof(HomeBlaze.AI.OpenAi.Blazor.OpenAiProviderEditComponent).Assembly,       // HomeBlaze.AI.OpenAi.Blazor
     typeof(HomeBlaze.AI.Blazor.AgentPage).Assembly,                                // HomeBlaze.AI.Blazor
-    typeof(PluginManager).Assembly,                                                // HomeBlaze.Plugins
+    typeof(NuGetPluginProvider).Assembly,                                          // HomeBlaze.Plugins
 ]));
-
-// Load runtime plugins
-var pluginLoader = app.Services.GetRequiredService<PluginLoader>();
-var pluginResult = await pluginLoader.LoadPluginsAsync(CancellationToken.None);
-if (pluginResult != null)
-{
-    LogSkippedTypes(typeProvider.AddAssemblies(pluginResult.LoadedPlugins.SelectMany(plugin => plugin.Assemblies)));
-}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
