@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Services.Lifecycle;
@@ -234,18 +235,22 @@ public class ConfigurableSubjectSerializerSkippedPropertyTests
     }
 
     [Fact]
-    public void WhenCallerAsksForSkippedPropertiesAndASetterDoesNotSupportTheValue_ThenTheExceptionIsThrownAndNotReported()
+    public void WhenCallerAsksForSkippedPropertiesAndASetterThrows_ThenTheOthersAreReadThePropertyIsReportedAndTheExceptionIsThrown()
     {
         // Arrange
         var serializer = CreateSerializer();
         var skipped = new List<SkippedConfigurationProperty>();
-        const string json = $$"""{ "$type": "{{TypeName}}", "Name": "{{SubjectWithTypedProperties.UnsupportedName}}" }""";
+        const string json = $$"""{ "$type": "{{TypeName}}", "Name": "{{SubjectWithTypedProperties.UnsupportedName}}", "Count": 3, "Enabled": true }""";
+        IInterceptorSubject? created = null;
 
         // Act & Assert
         var exception = Assert.Throws<NotSupportedException>(
-            () => serializer.Deserialize(json, created: null, skipped.Add, ConfigurationNaming.CSharpProperty));
+            () => serializer.Deserialize(json, subject => created = subject, skipped.Add, ConfigurationNaming.CSharpProperty));
         Assert.Equal("The name is not supported.", exception.Message);
-        Assert.Empty(skipped);
+        Assert.Same(exception, Assert.Single(skipped).Exception);
+        var subject = Assert.IsType<SubjectWithTypedProperties>(created);
+        Assert.Equal(3, subject.Count);
+        Assert.True(subject.Enabled);
     }
 
     [Fact]
@@ -288,7 +293,44 @@ public class ConfigurableSubjectSerializerSkippedPropertyTests
         var description = ConfigurableSubjectSerializer.DescribeSkippedProperties(skipped, naming);
 
         // Assert
-        Assert.StartsWith($"the value of '{key}' could not be read: ", description);
+        Assert.StartsWith($"the value of '{key}' could not be applied: ", description);
+    }
+
+    [Fact]
+    public void WhenValuesAreSkipped_ThenSerializeWritesThemAsTheyWereRead()
+    {
+        // Arrange
+        var serializer = CreateSerializer();
+        var skipped = new List<SkippedConfigurationProperty>();
+        var subject = Assert.IsType<SubjectWithTypedProperties>(serializer.Deserialize(CamelCaseJson, created: null, skipped.Add));
+        subject.Name = "changed";
+
+        // Act
+        var json = serializer.Serialize(subject, skipped, out var kept);
+
+        // Assert
+        using var document = JsonDocument.Parse(json);
+        Assert.Equal("changed", document.RootElement.GetProperty("name").GetString());
+        Assert.Equal("Unknown.Type", document.RootElement.GetProperty("child").GetProperty("$type").GetString());
+        Assert.Equal("three", document.RootElement.GetProperty("count").GetString());
+        Assert.Equal(2, kept.Count);
+    }
+
+    [Fact]
+    public void WhenAnUnreadableValueHasADiscriminatorOfAnotherMeaning_ThenItNamesNoMissingType()
+    {
+        // Arrange
+        var serializer = CreateSerializer();
+        var skipped = new List<SkippedConfigurationProperty>();
+
+        // Act
+        serializer.Deserialize(
+            $$"""{ "$type": "{{TypeName}}", "count": { "$type": "timer" }, "child": { "$type": "Unknown.Type" } }""",
+            created: null, skipped.Add);
+
+        // Assert
+        Assert.Empty(skipped.Single(property => property.PropertyName == "Count").UnknownTypeNames);
+        Assert.Equal(["Unknown.Type"], skipped.Single(property => property.PropertyName == "Child").UnknownTypeNames);
     }
 }
 

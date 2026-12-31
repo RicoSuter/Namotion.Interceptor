@@ -1,4 +1,5 @@
 @using HomeBlaze.Plugins.StaticAssets
+@implements IDisposable
 @inject PluginStaticAssets PluginStaticAssets
 
 <HeadContent>
@@ -7,3 +8,17 @@
         <link @key="styleSheet" rel="stylesheet" href="@styleSheet"/>
     }
 </HeadContent>
+
+@code {
+    protected override void OnInitialized()
+    {
+        PluginStaticAssets.Changed += OnChanged;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        PluginStaticAssets.Changed -= OnChanged;
+    }
+}
