@@ -106,7 +106,8 @@ public partial class Plugin : ITitleProvider, IIconProvider, IMonitoredService
             HostDependencies = FormatDependencies(plugin, NuGetDependencyClassification.Host),
             PrivateDependencies = FormatDependencies(plugin, NuGetDependencyClassification.Isolated),
             Assemblies = plugin.Assemblies
-                .Select(FormatAssembly)
+                .Select(assembly => FormatAssembly(assembly, suffix: ""))
+                .Concat(plugin.SharedAssemblies.Select(assembly => FormatAssembly(assembly, suffix: " (shared)")))
                 .ToArray(),
             Status = ServiceStatus.Running
         };
@@ -147,9 +148,9 @@ public partial class Plugin : ITitleProvider, IIconProvider, IMonitoredService
             .ToArray();
     }
 
-    private static string FormatAssembly(Assembly assembly)
+    private static string FormatAssembly(Assembly assembly, string suffix)
     {
         var name = assembly.GetName();
-        return $"{name.Name} v{name.Version?.ToString(3) ?? "?"}";
+        return $"{name.Name} v{name.Version?.ToString(3) ?? "?"}{suffix}";
     }
 }

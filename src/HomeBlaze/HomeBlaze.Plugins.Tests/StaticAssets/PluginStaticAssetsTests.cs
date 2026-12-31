@@ -35,7 +35,7 @@ public class PluginStaticAssetsTests : IDisposable
         var packageDirectory = CreatePackage("P", true, "a.css");
 
         // Act
-        using var handle = registry.Add("P", packageDirectory);
+        using var handle = registry.Add("P", "1.0.0", packageDirectory);
         var found = registry.TryGetDirectory("P", out var directory);
 
         // Assert
@@ -48,7 +48,7 @@ public class PluginStaticAssetsTests : IDisposable
     {
         // Arrange
         var registry = CreateRegistry();
-        var handle = registry.Add("P", CreatePackage("P", true, "a.css"));
+        var handle = registry.Add("P", "1.0.0", CreatePackage("P", true, "a.css"));
 
         // Act
         handle.Dispose();
@@ -64,9 +64,9 @@ public class PluginStaticAssetsTests : IDisposable
         // Arrange
         var registry = CreateRegistry();
         var packageDirectory = CreatePackage("P", true, "P.bundle.scp.css");
-        var staleHandle = registry.Add("P", packageDirectory);
+        var staleHandle = registry.Add("P", "1.0.0", packageDirectory);
         staleHandle.Dispose();
-        using var handle = registry.Add("P", packageDirectory);
+        using var handle = registry.Add("P", "1.0.0", packageDirectory);
 
         // Act
         staleHandle.Dispose();
@@ -79,15 +79,44 @@ public class PluginStaticAssetsTests : IDisposable
     [Theory]
     [InlineData("P")]
     [InlineData("p")]
-    public void WhenTheSameNameIsAddedTwice_ThenItThrows(string secondName)
+    public void WhenAnotherVersionOfAPackageIsAdded_ThenItThrows(string secondName)
     {
         // Arrange
         var registry = CreateRegistry();
-        using var handle = registry.Add("P", CreatePackage("P", true, "a.css"));
+        using var handle = registry.Add("P", "1.0.0", CreatePackage("P", true, "a.css"));
         var otherDirectory = CreatePackage("Other", true, "a.css");
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => registry.Add(secondName, otherDirectory));
+        var exception = Assert.Throws<InvalidOperationException>(() => registry.Add(secondName, "2.0.0", otherDirectory));
+        Assert.Contains("1.0.0", exception.Message);
+        Assert.Contains("2.0.0", exception.Message);
+    }
+
+    [Fact]
+    public void WhenTheSameVersionIsAddedTwice_ThenTheFolderOfALiveRegistrationIsServedUntilTheLastHandleIsDisposed()
+    {
+        // Arrange
+        var registry = CreateRegistry();
+        var firstDirectory = CreatePackage("First", true, "P.bundle.scp.css");
+        var secondDirectory = CreatePackage("Second", true, "P.bundle.scp.css");
+        var raisedCount = 0;
+        registry.Changed += () => raisedCount++;
+        var firstHandle = registry.Add("P", "1.0.0", firstDirectory);
+        var secondHandle = registry.Add("p", "1.0.0", secondDirectory);
+
+        // Act
+        firstHandle.Dispose();
+        firstHandle.Dispose();
+        registry.TryGetDirectory("P", out var directoryAfterFirstDispose);
+        var styleSheetsAfterFirstDispose = registry.StyleSheets.ToArray();
+        secondHandle.Dispose();
+
+        // Assert
+        Assert.Equal(Path.Combine(secondDirectory, "staticwebassets") + Path.DirectorySeparatorChar, directoryAfterFirstDispose);
+        Assert.Equal(["_content/P/P.bundle.scp.css"], styleSheetsAfterFirstDispose);
+        Assert.False(registry.TryGetDirectory("P", out _));
+        Assert.Empty(registry.StyleSheets);
+        Assert.Equal(2, raisedCount);
     }
 
     [Fact]
@@ -98,7 +127,7 @@ public class PluginStaticAssetsTests : IDisposable
         var packageDirectory = CreatePackage("P", true, "P.abc123.bundle.scp.css", "other.css");
 
         // Act
-        using var handle = registry.Add("P", packageDirectory);
+        using var handle = registry.Add("P", "1.0.0", packageDirectory);
 
         // Assert
         Assert.Equal(["_content/P/P.abc123.bundle.scp.css"], registry.StyleSheets.ToArray());
@@ -114,7 +143,7 @@ public class PluginStaticAssetsTests : IDisposable
         registry.Changed += () => raisedCount++;
 
         // Act
-        using var handle = registry.Add("P", packageDirectory);
+        using var handle = registry.Add("P", "1.0.0", packageDirectory);
 
         // Assert
         Assert.False(registry.TryGetDirectory("P", out _));
@@ -132,7 +161,7 @@ public class PluginStaticAssetsTests : IDisposable
         registry.Changed += () => observedStyleSheets.Add(registry.StyleSheets.ToArray());
 
         // Act
-        var handle = registry.Add("P", packageDirectory);
+        var handle = registry.Add("P", "1.0.0", packageDirectory);
         handle.Dispose();
         handle.Dispose();
 
@@ -153,7 +182,7 @@ public class PluginStaticAssetsTests : IDisposable
         registry.Changed += () => raisedCount++;
 
         // Act
-        var handle = registry.Add("P", packageDirectory);
+        var handle = registry.Add("P", "1.0.0", packageDirectory);
         var foundWhileRegistered = registry.TryGetDirectory("P", out _);
         handle.Dispose();
 

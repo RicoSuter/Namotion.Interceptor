@@ -31,11 +31,13 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
     public event Action? Changed;
 
     /// <summary>
-    /// Registers the package of a plugin. Static files of its isolated dependencies are not served.
+    /// Registers the package of a plugin and its shared packages (the host dependencies with a package directory), each
+    /// on its own. Static files of its isolated dependencies are not served.
     /// </summary>
-    /// <returns>A handle that removes the registration when disposed.</returns>
-    /// <exception cref="InvalidOperationException">A package of the same name is registered.</exception>
-    public IDisposable Add(NuGetPlugin plugin)
+    /// <param name="plugin">The plugin.</param>
+    /// <param name="message">Why the files of some of the packages are not served, or null when all are.</param>
+    /// <returns>A handle that removes the registrations when disposed.</returns>
+    internal IDisposable Add(NuGetPlugin plugin, out string? message)
     {
         foreach (var dependency in plugin.Dependencies)
         {
@@ -44,17 +46,53 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
                 Directory.Exists(Path.Combine(dependencyDirectory, StaticWebAssetsFolder)))
             {
                 logger.LogWarning(
-                    "Static files of '{Dependency}' in plugin '{Plugin}' are not served; only the plugin package's own files are.",
+                    "Static files of '{Dependency}' in plugin '{Plugin}' are not served; only those of the plugin package and its shared packages are.",
                     dependency.PackageName, plugin.PackageName);
             }
         }
 
-        return plugin.PackageDirectory is { } packageDirectory
-            ? Add(plugin.PackageName, packageDirectory)
-            : NoopHandle.Instance;
+        var packages = plugin.Dependencies
+            .Where(dependency => dependency.Classification == NuGetDependencyClassification.Host)
+            .Select(dependency => (dependency.PackageName, dependency.Version, dependency.PackageDirectory))
+            .Prepend((plugin.PackageName, plugin.PackageVersion, plugin.PackageDirectory))
+            .Where(package => package.PackageDirectory is not null);
+
+        var handles = new List<IDisposable>();
+        List<string>? problems = null;
+        try
+        {
+            foreach (var (packageName, version, packageDirectory) in packages)
+            {
+                try
+                {
+                    handles.Add(Add(packageName, version, packageDirectory!));
+                }
+                catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
+                {
+                    var problem = exception is InvalidOperationException
+                        ? exception.Message
+                        : $"Static files of package '{packageName}' are not served because their folder cannot be read: {exception.Message}";
+                    logger.LogWarning(exception, "Static files of plugin '{Plugin}' are not all served: {Reason}", plugin.PackageName, problem);
+                    (problems ??= []).Add(problem);
+                }
+            }
+        }
+        catch
+        {
+            handles.ForEach(handle => handle.Dispose());
+            throw;
+        }
+
+        message = problems is null ? null : string.Join(" ", problems);
+        return new Registrations(handles);
     }
 
-    internal IDisposable Add(string packageName, string packageDirectory)
+    /// <summary>
+    /// Registers a package. A package of the same name and version is registered once, also from another directory, and
+    /// stays until the handle of its last registration is disposed.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Another version of a package of the same name is registered.</exception>
+    internal IDisposable Add(string packageName, string version, string packageDirectory)
     {
         var directory = Path.Combine(Path.GetFullPath(packageDirectory), StaticWebAssetsFolder) + Path.DirectorySeparatorChar;
         if (!Directory.Exists(directory))
@@ -72,18 +110,26 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
         lock (_writeLock)
         {
             var state = _state;
-            if (state.Directories.ContainsKey(packageName))
+            if (state.Packages.TryGetValue(packageName, out var package))
             {
-                throw new InvalidOperationException($"Static files of package '{packageName}' are already registered.");
+                if (!string.Equals(package.Version, version, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        $"Static files of package '{packageName}' are served in version {package.Version}, not in version {version}, " +
+                        "until a restart.");
+                }
+
+                _state = state with { Packages = state.Packages.SetItem(packageName, package with { Directories = package.Directories.Add(directory) }) };
+                return new Registration(this, packageName, directory);
             }
 
             _state = new State(
-                state.Directories.Add(packageName, directory),
+                state.Packages.Add(packageName, new Package(version, [directory], styleSheets)),
                 state.StyleSheets.AddRange(styleSheets));
         }
 
         RaiseChanged();
-        return new Registration(this, packageName, styleSheets);
+        return new Registration(this, packageName, directory);
     }
 
     /// <summary>
@@ -91,17 +137,27 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
     /// </summary>
     internal bool TryGetDirectory(string packageName, [NotNullWhen(true)] out string? staticWebAssetsDirectory)
     {
-        return _state.Directories.TryGetValue(packageName, out staticWebAssetsDirectory);
+        staticWebAssetsDirectory = _state.Packages.GetValueOrDefault(packageName)?.Directories[0];
+        return staticWebAssetsDirectory is not null;
     }
 
-    private void Remove(string packageName, ImmutableArray<string> styleSheets)
+    private void Remove(string packageName, string directory)
     {
         lock (_writeLock)
         {
             var state = _state;
+            var package = state.Packages[packageName];
+            var directories = package.Directories.Remove(directory);
+            if (directories.Count > 0)
+            {
+                // The files of another registration are the same package version, so they are served instead.
+                _state = state with { Packages = state.Packages.SetItem(packageName, package with { Directories = directories }) };
+                return;
+            }
+
             _state = new State(
-                state.Directories.Remove(packageName),
-                state.StyleSheets.RemoveAll(styleSheets.Contains));
+                state.Packages.Remove(packageName),
+                state.StyleSheets.RemoveAll(package.StyleSheets.Contains));
         }
 
         RaiseChanged();
@@ -124,12 +180,15 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
         }
     }
 
-    private sealed record State(ImmutableDictionary<string, string> Directories, ImmutableArray<string> StyleSheets)
+    private sealed record State(ImmutableDictionary<string, Package> Packages, ImmutableArray<string> StyleSheets)
     {
-        public static readonly State Empty = new(ImmutableDictionary.Create<string, string>(StringComparer.OrdinalIgnoreCase), []);
+        public static readonly State Empty = new(ImmutableDictionary.Create<string, Package>(StringComparer.OrdinalIgnoreCase), []);
     }
 
-    private sealed class Registration(PluginStaticAssets owner, string packageName, ImmutableArray<string> styleSheets) : IDisposable
+    // Directories holds the folder of each live registration in registration order; the first is served.
+    private sealed record Package(string Version, ImmutableList<string> Directories, ImmutableArray<string> StyleSheets);
+
+    private sealed class Registration(PluginStaticAssets owner, string packageName, string directory) : IDisposable
     {
         private int _disposed;
 
@@ -137,9 +196,14 @@ public sealed class PluginStaticAssets(ILogger<PluginStaticAssets> logger)
         {
             if (Interlocked.Exchange(ref _disposed, 1) == 0)
             {
-                owner.Remove(packageName, styleSheets);
+                owner.Remove(packageName, directory);
             }
         }
+    }
+
+    private sealed class Registrations(List<IDisposable> handles) : IDisposable
+    {
+        public void Dispose() => handles.ForEach(handle => handle.Dispose());
     }
 
     private sealed class NoopHandle : IDisposable

@@ -42,7 +42,7 @@ public class PluginLoadingTests
     }
 
     [Fact]
-    public async Task WhenPluginClicked_ThenDetailShowsHostDependencies()
+    public async Task WhenPluginClicked_ThenDetailShowsHostDependenciesAndSharedAssemblies()
     {
         // Arrange
         var page = await _fixture.CreatePageAsync();
@@ -55,9 +55,11 @@ public class PluginLoadingTests
         await Assertions.Expect(plugin1).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
         await plugin1.ClickAsync();
 
-        // Assert - The plugin detail pane should show HostDependencies containing MyCompany.Abstractions
-        var hostDependencies = page.GetByText("MyCompany.Abstractions");
-        await Assertions.Expect(hostDependencies).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+        // Assert - MyCompany.Abstractions is a host dependency, and its assembly is listed as shared
+        var hostDependency = page.GetByText("MyCompany.Abstractions v1.0.0", new() { Exact = true });
+        await Assertions.Expect(hostDependency).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+        var sharedAssembly = page.GetByText("MyCompany.Abstractions v1.0.0 (shared)", new() { Exact = true });
+        await Assertions.Expect(sharedAssembly).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
     }
 
     [Fact]
@@ -164,7 +166,7 @@ public class PluginLoadingTests
             var link = page.Locator($"head link[rel=stylesheet][href='_content/{packageName}/{packageName}.bundle.scp.css']");
 
             // Act
-            var handle = staticAssets.Add(packageName, packageDirectory.FullName);
+            var handle = staticAssets.Add(packageName, "1.0.0", packageDirectory.FullName);
             try
             {
                 await Assertions.Expect(link).ToHaveCountAsync(1, new() { Timeout = ElementVisibilityTimeout });
