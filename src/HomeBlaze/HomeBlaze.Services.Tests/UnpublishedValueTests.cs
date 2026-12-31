@@ -13,24 +13,24 @@ public class UnpublishedValueTests
     [Theory]
     [InlineData(nameof(UnpublishedValueSubject.Published), true)]
     [InlineData(nameof(UnpublishedValueSubject.Unpublished), false)]
-    public void WhenAPlainPropertyHasStateMetadata_ThenOnlyAPublishedOneIsDisplayableAndBothAreRenderable(string name, bool isDisplayable)
+    public void WhenAPlainPropertyHasStateMetadata_ThenOnlyAPublishedOneIsExpressionReadableAndBothAreReadable(string name, bool isExpressionReadable)
     {
         // Arrange
         var property = CreateSubject(out _).TryGetRegisteredProperty(name)!;
 
         // Act & Assert
-        Assert.Equal(isDisplayable, property.IsDisplayable());
-        Assert.True(property.IsRenderable());
+        Assert.Equal(isExpressionReadable, property.IsExpressionReadable());
+        Assert.True(property.IsReadable());
     }
 
     [Fact]
-    public void WhenAPlainPropertyHasNoStateMetadata_ThenItIsNotRenderable()
+    public void WhenAPlainPropertyHasNoStateMetadata_ThenItIsNotReadable()
     {
         // Arrange
         var property = CreateSubject(out _).TryGetRegisteredProperty(nameof(UnpublishedValueSubject.Internal))!;
 
         // Act & Assert
-        Assert.False(property.IsRenderable());
+        Assert.False(property.IsReadable());
     }
 
     [Fact]
@@ -43,8 +43,8 @@ public class UnpublishedValueTests
         // Act
         var value = resolver.ResolveValue(path, PathStyle.Canonical);
         var scopedValue = resolver.ResolveScopedValue(path, PathStyle.Canonical, subject);
-        var rendered = resolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, subject);
-        var member = resolver.ResolveRenderablePropertyFrom(nameof(UnpublishedValueSubject.Unpublished), PathStyle.Canonical, subject);
+        var rendered = resolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, subject);
+        var member = resolver.ResolveReadableProperty(nameof(UnpublishedValueSubject.Unpublished), PathStyle.Canonical, subject);
 
         // Assert
         Assert.Null(value);

@@ -1,4 +1,4 @@
-using HomeBlaze.Components;
+using HomeBlaze.Components.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HomeBlaze.History.Blazor;

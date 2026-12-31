@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
-using HomeBlaze.Services;
+using HomeBlaze.Abstractions;
 
 namespace HomeBlaze.AI.Agents;
 

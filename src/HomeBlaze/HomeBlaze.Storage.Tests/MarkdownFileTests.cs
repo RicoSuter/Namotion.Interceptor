@@ -569,7 +569,7 @@ public class MarkdownFileTests
     [InlineData("/Devices/motor/Password")]
     [InlineData("/Devices/motor/PlainNote")]
     [InlineData("/Docs/page.md/Content")]
-    public async Task WhenAFormattedExpressionOrAValueWidgetReadsAPropertyThatIsNotDisplayable_ThenItShowsNothing(string path)
+    public async Task WhenAFormattedExpressionOrAValueWidgetReadsAPropertyThatIsNotReadable_ThenItShowsNothing(string path)
     {
         // Arrange
         var content =

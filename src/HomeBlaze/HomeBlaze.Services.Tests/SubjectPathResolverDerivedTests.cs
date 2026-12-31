@@ -63,6 +63,21 @@ public class SubjectPathResolverDerivedTests : SubjectPathResolverTestBase
         Assert.Equal(resolve(), watcher.LastResult);
     }
 
+    [Fact]
+    public void WhenAHolderOnThePathIsReplaced_ThenADerivedPropertyThatResolvesAPathResolvesThroughTheNewHolder()
+    {
+        // Arrange
+        var graph = CreateGraph();
+        var watcher = CreateWatcher(() => Resolver.ResolveSubject("/Child/Child", PathStyle.Canonical), isServedFromCache: false);
+        var replacement = new TestContainer(Context) { Name = "Replacement" };
+
+        // Act
+        graph.Root.Child = new TestContainer(Context) { Name = "New holder", Child = replacement };
+
+        // Assert
+        Assert.Same(replacement, watcher.LastResult);
+    }
+
     [Theory]
     [InlineData("Reference", false)]
     [InlineData("Reference", true)]

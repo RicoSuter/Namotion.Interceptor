@@ -513,6 +513,26 @@ public class ConfigurableSubjectSerializerTests
         Assert.Null(result);
     }
 
+    [Fact]
+    public void WhenTypeIsRegisteredButNotConfigurable_ThenDeserializeReturnsNullWithoutCreatingIt()
+    {
+        // Arrange
+        var typeProvider = new TypeProvider();
+        typeProvider.AddTypes([typeof(NonConfigurableThrowingSubject)]);
+        var serializer = new ConfigurableSubjectSerializer(typeProvider, new ServiceCollection().BuildServiceProvider());
+        var json = $$"""
+        {
+            "$type": "{{typeof(NonConfigurableThrowingSubject).FullName}}"
+        }
+        """;
+
+        // Act
+        var result = serializer.Deserialize(json);
+
+        // Assert - the constructor throws, so reaching here means no instance was created
+        Assert.Null(result);
+    }
+
     [Theory]
     [InlineData("[1, 2, 3]")]
     [InlineData("42")]
@@ -636,7 +656,7 @@ public class ConfigurableSubjectSerializerTests
         var json = """{ "label": "updated" }""";
 
         // Act
-        serializer.ReplaceConfiguration(subject, json, skipped: null);
+        serializer.ReplaceConfiguration(subject, json, previouslySkipped: [], skipped: _ => { });
 
         // Assert
         Assert.Equal("updated", subject.Label);
@@ -655,7 +675,7 @@ public class ConfigurableSubjectSerializerTests
         var json = """{ "label": "updated" }""";
 
         // Act
-        _serializer.ReplaceConfiguration(subject, json, skipped: null);
+        _serializer.ReplaceConfiguration(subject, json, previouslySkipped: [], skipped: _ => { });
 
         // Assert
         Assert.Equal("updated", subject.Label);
@@ -675,7 +695,7 @@ public class ConfigurableSubjectSerializerTests
         var json = """{ "name": "parent" }""";
 
         // Act
-        _serializer.ReplaceConfiguration(parent, json, skipped: null);
+        _serializer.ReplaceConfiguration(parent, json, previouslySkipped: [], skipped: _ => { });
 
         // Assert
         Assert.Null(parent.Child);
@@ -818,6 +838,30 @@ public class ConfigurableSubjectSerializerTests
         Assert.Equal("level-2", deserialized.Child.Level2Config);
         Assert.NotNull(deserialized.Child.Child);
         Assert.Equal("level-3", deserialized.Child.Child.Level3Config);
+    }
+
+    #endregion
+
+    #region Runtime Type Registration Tests
+
+    [Fact]
+    public void WhenSubjectTypeIsAddedAfterFirstUse_ThenItSerializesAndDeserializes()
+    {
+        // Arrange
+        var typeProvider = new TypeProvider();
+        typeProvider.AddTypes([typeof(TestSubject)]);
+        var serializer = new ConfigurableSubjectSerializer(typeProvider, new ServiceCollection().BuildServiceProvider());
+        var context = InterceptorSubjectContext.Create();
+        serializer.Serialize(new TestSubject(context));
+
+        // Act
+        typeProvider.AddTypes([typeof(ParentSubject)]);
+        var json = serializer.Serialize(new ParentSubject(context));
+        var deserialized = serializer.Deserialize(json);
+
+        // Assert
+        Assert.Contains(typeof(ParentSubject).FullName!, json);
+        Assert.IsType<ParentSubject>(deserialized);
     }
 
     #endregion

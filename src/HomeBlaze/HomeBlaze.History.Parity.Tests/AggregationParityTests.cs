@@ -19,7 +19,7 @@ public class AggregationParityTests
     }
 
     private static HistoryQuery Bucketed(string aggregation) =>
-        new("/a/Value", Base.AddSeconds(0), Base.AddSeconds(10), Bucket, aggregation, MaxPoints: 1000);
+        new("/a/Value", Base.AddSeconds(0), Base.AddSeconds(10)) { Bucket = Bucket, Aggregation = aggregation, MaxPoints = 1000 };
 
     [Theory]
     [MemberData(nameof(ParityStores.Stores), MemberType = typeof(ParityStores))]
@@ -141,8 +141,12 @@ public class AggregationParityTests
         using var store = await WithSamplesAsync(factory);
 
         // Act
-        var series = store.Query(new HistoryQuery(
-            "/a/Value", Base.AddSeconds(0), Base.AddSeconds(20), Bucket, HistoryAggregations.Count, MaxPoints: 1000));
+        var series = store.Query(new HistoryQuery("/a/Value", Base.AddSeconds(0), Base.AddSeconds(20))
+        {
+            Bucket = Bucket,
+            Aggregation = HistoryAggregations.Count,
+            MaxPoints = 1000
+        });
 
         // Assert
         ParityAssert.NumbersEqual(new double?[] { 3d, 0d }, series);
@@ -159,13 +163,12 @@ public class AggregationParityTests
         await store.FlushAsync();
 
         // Act
-        var series = store.Query(new HistoryQuery(
-            "/a/Value",
-            DateTimeOffset.UnixEpoch.AddSeconds(-10),
-            DateTimeOffset.UnixEpoch,
-            Bucket,
-            HistoryAggregations.Last,
-            MaxPoints: 10));
+        var series = store.Query(new HistoryQuery("/a/Value", DateTimeOffset.UnixEpoch.AddSeconds(-10), DateTimeOffset.UnixEpoch)
+        {
+            Bucket = Bucket,
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 10
+        });
 
         // Assert
         var point = Assert.Single(series.Points);
