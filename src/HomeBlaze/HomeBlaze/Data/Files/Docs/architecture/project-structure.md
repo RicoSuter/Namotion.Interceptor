@@ -65,7 +65,7 @@ The end of a name says what a project holds and who may reference it.
 | `Namotion.Devices.<Name>.HomeBlaze` | The UI of these subjects in HomeBlaze | HomeBlaze |
 | `Namotion.Services.<Name>`, `Namotion.Services.<Name>.HomeBlaze` | The same for an online service, such as Pushover | As for a device |
 
-The `<Area>` is left out for what belongs to no area, such as `HomeBlaze.Abstractions` and `HomeBlaze.Components`. `HomeBlaze.Host` is the application host and holds UI too. The UI projects that still end in `.Blazor` are `.Components` projects.
+The `<Area>` is left out for what belongs to no area, such as `HomeBlaze.Abstractions` and `HomeBlaze.Components`. `HomeBlaze.Host`, the application host, and `HomeBlaze.Samples` hold UI too. The UI projects that still end in `.Blazor` are `.Components` projects.
 
 A device library works without HomeBlaze: it references only the abstractions projects it needs, and everything that needs HomeBlaze itself is in its `.HomeBlaze` project, which references `HomeBlaze.Components.Abstractions` and the shared component libraries it uses. A plugin follows the same two rules, whatever its name.
 
