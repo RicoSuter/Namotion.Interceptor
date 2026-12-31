@@ -16,9 +16,9 @@ var seq = builder.AddSeq("seq")
 // link-local addresses and mDNS, works on Linux only; set the controller's ServerUrl to ws://localhost:5580/ws.
 if (builder.Configuration.GetValue("AppHost:Matter", false))
 {
-    builder.AddContainer("matter-server", "matter-js/matterjs-server", "1.6.1")
+    builder.AddContainer("matter-server", "matter-js/matterjs-server", "1.6.2")
         .WithImageRegistry("ghcr.io")
-        .WithImageSHA256("5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7")
+        .WithImageSHA256("586a52ccca1f6818f852751c0df6668a5111fc25384bb24478a27b566b994dbb")
         .WithContainerRuntimeArgs("--network=host")
         .WithEnvironment("LISTEN_ADDRESS", "127.0.0.1")
         .WithEnvironment("DEFAULT_FABRIC_LABEL", "HomeBlaze")
