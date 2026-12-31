@@ -47,7 +47,7 @@ The host provides its own version of every abstractions package, whatever versio
 
 ## Breaking Change Detection [Implemented]
 
-Tests compare the public API of `HomeBlaze.Abstractions`, `HomeBlaze.Storage.Abstractions` and `HomeBlaze.History.Abstractions` with a snapshot (`VerifyChecksTests.PublicApi.verified.txt`; `HomeBlaze.Components.Abstractions` has none yet), so every removal and signature change shows in the diff of a pull request, which lists it with its migration step.
+Tests compare the public API of `HomeBlaze.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Storage.Abstractions` and `HomeBlaze.History.Abstractions` with a snapshot (`VerifyChecksTests.PublicApi.verified.txt`), so every removal and signature change shows in the diff of a pull request, which lists it with its migration step.
 
 ## Versioning Rules [Planned]
 

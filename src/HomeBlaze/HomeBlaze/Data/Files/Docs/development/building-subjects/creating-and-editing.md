@@ -275,7 +275,7 @@ protected override void OnParametersSet()
 ```
 
 This pattern applies to:
-- **Edit components** (opened via SubjectEditDialog)
+- **Edit components** (opened via `ISubjectEditService`)
 - **The create dialog** (SubjectSetupDialog hosts the same edit components with `IsCreating = true`)
 - **Widget components** (if they use local state for inline editing)
 - **Configuration editors** (ConfigurationPropertiesEditor pattern)

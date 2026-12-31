@@ -48,19 +48,6 @@ public static class SubjectRegistryExtensions
     }
 
     /// <summary>
-    /// Gets the display name for a property: its <see cref="StateMetadata"/> title, else the property name.
-    /// </summary>
-    public static string GetDisplayName(this RegisteredSubjectProperty property)
-    {
-        var metadata = property.TryGetStateMetadata();
-
-        if (!string.IsNullOrEmpty(metadata?.Title))
-            return metadata.Title;
-
-        return property.Name;
-    }
-
-    /// <summary>
     /// Gets the display position for a property (from StateMetadata).
     /// </summary>
     public static int GetDisplayPosition(this RegisteredSubjectProperty property)

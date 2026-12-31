@@ -1,5 +1,5 @@
 using HomeBlaze.Abstractions;
-using HomeBlaze.Components;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services;
 using MudBlazor;

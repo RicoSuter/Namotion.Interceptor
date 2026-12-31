@@ -2,9 +2,7 @@
 @using HomeBlaze.Components
 @using HomeBlaze.Components.Abstractions
 @using HomeBlaze.Components.Abstractions.Attributes
-@using HomeBlaze.Components.Dialogs
 @using HomeBlaze.Services
-@using HomeBlaze.Services.Components
 @using HomeBlaze.Storage.Blazor.Models
 @using HomeBlaze.Storage.Files
 @using HomeBlaze.Storage.Internal
@@ -16,7 +14,7 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject ConfigurableSubjectSerializer Serializer
-@inject SubjectComponentRegistry ComponentRegistry
+@inject ISubjectEditService SubjectEditService
 
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(MarkdownFile))]
 @implements ISubjectEditComponent
@@ -214,10 +212,7 @@ else
             return;
         }
 
-        var dialog = await SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, subject, $"Edit {region.Name}");
-        var result = await dialog.Result;
-
-        if (result?.Canceled != false)
+        if (!await SubjectEditService.EditAsync(subject, $"Edit {region.Name}"))
             return;
 
         // Saving in the dialog wrote the configuration into the saved page, so its head line and json

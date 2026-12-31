@@ -44,11 +44,6 @@
     // Stays false until the panel reports, which it does once its editor is ready and can be saved.
     private bool _isEditPanelValid;
 
-    public MaxWidth GetPreferredDialogSize()
-    {
-        return MaxWidth.Small;
-    }
-
     private void Cancel() => MudDialog?.Cancel();
 
     private void OnEditPanelIsValidChanged(bool isValid)
@@ -85,40 +80,4 @@
         (_, null) => $"Edit {itemName}",
         _ => $"Edit {itemName}: {title}"
     };
-
-    /// <summary>Shows the dialog that edits the subject with its registered edit component or the generated properties editor.</summary>
-    /// <param name="dialogService">The dialog service.</param>
-    /// <param name="componentRegistry">The registry that finds the edit component of the subject.</param>
-    /// <param name="subject">The subject to edit.</param>
-    /// <param name="title">The title of the dialog, or null for "Edit Subject".</param>
-    /// <param name="editorParameters">
-    /// Extra parameters for the registered edit component, or null. Pass them only for a subject whose edit component
-    /// declares every entry, as Blazor throws for an unknown parameter.
-    /// </param>
-    public static Task<IDialogReference> ShowAsync(
-        IDialogService dialogService,
-        SubjectComponentRegistry componentRegistry,
-        IInterceptorSubject subject,
-        string? title = null,
-        IReadOnlyDictionary<string, object?>? editorParameters = null)
-    {
-        var parameters = new DialogParameters<SubjectEditDialog>
-        {
-            { x => x.Subject, subject },
-            { x => x.EditorParameters, editorParameters }
-        };
-
-        var editRegistration = componentRegistry.GetComponent(
-            subject.GetType(),
-            SubjectComponentType.Edit);
-        
-        var options = new DialogOptions
-        {
-            MaxWidth = editRegistration != null ? MaxWidth.Large : MaxWidth.Small,
-            FullWidth = true,
-            CloseButton = true
-        };
-
-        return dialogService.ShowAsync<SubjectEditDialog>(title ?? "Edit Subject", parameters, options);
-    }
 }

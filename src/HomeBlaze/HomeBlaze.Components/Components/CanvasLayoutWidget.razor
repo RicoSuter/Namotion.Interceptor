@@ -7,7 +7,7 @@
 
 @inject IDialogService DialogService
 @inject SubjectFactory SubjectFactory
-@inject SubjectComponentRegistry ComponentRegistry
+@inject ISubjectEditService SubjectEditService
 @inject RootManager RootManager
 @inject ISnackbar Snackbar
 
@@ -347,7 +347,7 @@ else
     private async Task EditNode(CanvasNode node)
     {
         var title = node.Child is { } child ? SubjectNames.TryGetContentTitle(child) : null;
-        await SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, node, SubjectEditDialog.GetTitle("Node", title));
+        await SubjectEditService.EditAsync(node, SubjectEditDialog.GetTitle("Node", title));
     }
 
     private async Task DeleteNode(CanvasNode node)
