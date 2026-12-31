@@ -25,6 +25,37 @@ public static class Globals
         public const uint ClusterRevision = 0xFFFD;
     }
 
+    public sealed class AtomicAttributeStatusStruct : IMatterPayload
+    {
+        public required uint AttributeId { get; init; }
+
+        public required byte StatusCode { get; init; }
+
+        /// <summary>Reads the value; a mandatory field that cannot be null throws FormatException when it is missing or null.</summary>
+        public static AtomicAttributeStatusStruct Read(MatterValue value) => new()
+        {
+            AttributeId = MatterFields.Required(value, 0, "attributeId").GetUInt32(),
+            StatusCode = MatterFields.Required(value, 1, "statusCode").GetByte(),
+        };
+
+        public void Write(IMatterValueWriter writer)
+        {
+            writer.WriteStartStruct();
+            writer.WriteFieldName(0, "attributeId");
+            writer.WriteUInt64(AttributeId);
+            writer.WriteFieldName(1, "statusCode");
+            writer.WriteUInt64(StatusCode);
+            writer.WriteEndStruct();
+        }
+    }
+
+    public enum AtomicRequestTypeEnum
+    {
+        BeginWrite = 0,
+        CommitWrite = 1,
+        RollbackWrite = 2,
+    }
+
     public sealed class MeasurementAccuracyRangeStruct : IMatterPayload
     {
         public required long RangeMin { get; init; }
