@@ -109,7 +109,7 @@ public class RtspCameraLiveTests
     public async Task WhenIdleTimeoutIsConfigured_ThenConnectionClosesAfterIt()
     {
         // Arrange
-        var clock = new FakeTimeProvider();
+        var clock = new TestClock();
         await using var server = new TestRtspServer();
         var camera = await StartAsync(server, timeProvider: clock);
         camera.StreamIdleTimeout = TimeSpan.FromSeconds(2);
