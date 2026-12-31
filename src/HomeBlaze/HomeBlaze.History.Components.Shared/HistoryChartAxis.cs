@@ -2,7 +2,7 @@ using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services.Display;
 
-namespace HomeBlaze.History.Blazor;
+namespace HomeBlaze.History.Components.Shared;
 
 /// <summary>
 /// The value axis of the lines of a history chart.

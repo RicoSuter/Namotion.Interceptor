@@ -5,7 +5,7 @@ using MudBlazor;
 using MudBlazor.Charts;
 using MudBlazor.Interop;
 
-namespace HomeBlaze.History.Blazor;
+namespace HomeBlaze.History.Components.Shared;
 
 /// <summary>
 /// Draws the lines, the bars or the stacked bars of a history chart in a MudChart that fits its box. MudChart builds its whole drawing

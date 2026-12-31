@@ -143,6 +143,8 @@
     <Project Path="HomeBlaze/HomeBlaze.History.Abstractions/HomeBlaze.History.Abstractions.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.History.Abstractions.Tests/HomeBlaze.History.Abstractions.Tests.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.History.Blazor/HomeBlaze.History.Blazor.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.History.Components.Shared/HomeBlaze.History.Components.Shared.csproj" />
+    <Project Path="HomeBlaze/HomeBlaze.History.Components.Shared.Tests/HomeBlaze.History.Components.Shared.Tests.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.History.Blazor.Tests/HomeBlaze.History.Blazor.Tests.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.History.InMemory/HomeBlaze.History.InMemory.csproj" />
     <Project Path="HomeBlaze/HomeBlaze.History.InMemory.Blazor/HomeBlaze.History.InMemory.Blazor.csproj" />

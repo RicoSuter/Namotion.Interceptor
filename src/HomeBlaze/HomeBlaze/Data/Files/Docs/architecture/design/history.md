@@ -38,7 +38,8 @@ The package responsibilities are:
 | `HomeBlaze.History` | Recording glue: change queue to engine, move detection, JSON values |
 | `HomeBlaze.History.InMemory` | In-memory engine and subject |
 | `HomeBlaze.History.Sqlite` | SQLite engine and subject |
-| `HomeBlaze.History.Blazor` | Property history dialog |
+| `HomeBlaze.History.Blazor` | History chart widget and property history dialog |
+| `HomeBlaze.History.Components.Shared` | The chart that both draw, also for plugins |
 | `HomeBlaze.History.Mcp` | `get_property_history` MCP tool |
 | Store-specific `.Blazor` packages | Store configuration components |
 

@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components.Shared;
 using Xunit;
 
 namespace HomeBlaze.History.Blazor.Tests;
@@ -35,7 +36,7 @@ public class HistoryChartQueryTests
             [store], [request], At(0), At(30), TimeSpan.FromMinutes(10), isBars: false, CancellationToken.None);
 
         // Assert - the partial bucket would draw a too-low count, so it is a gap like a bucket without coverage.
-        var drawn = Assert.Single(result.Data.Lines).Runs.SelectMany(run => run).Select(point => point.Timestamp);
+        var drawn = Assert.Single(result.Data.Lines).Points.Where(point => point.Number is not null).Select(point => point.Timestamp);
         Assert.Equal([At(10), At(20)], drawn);
     }
 
@@ -54,7 +55,7 @@ public class HistoryChartQueryTests
             [store], [request], At(623), At(743), TimeSpan.FromHours(1), isBars: false, CancellationToken.None);
 
         // Assert
-        var drawn = Assert.Single(result.Data.Lines).Runs.SelectMany(run => run).Select(point => point.Timestamp);
+        var drawn = Assert.Single(result.Data.Lines).Points.Where(point => point.Number is not null).Select(point => point.Timestamp);
         Assert.Equal([At(660), At(720)], drawn);
     }
 
@@ -106,11 +107,7 @@ public class HistoryChartQueryTests
         var band = Assert.Single(result.Data.Bands);
         Assert.Equal(["Yes", "No"], band.Segments.Select(segment => segment.Label));
         Assert.Equal(At(30), band.Segments[1].Start);
-        Assert.StartsWith("linear-gradient(to right, #2979FF 0%", band.Background);
         Assert.Empty(result.Data.Lines);
-        Assert.Equal(
-            [new HistoryChartLegendEntry("Yes", "#2979FF"), new HistoryChartLegendEntry("No", "#9E9E9E")],
-            band.Legend);
     }
 
     [Fact]
@@ -136,7 +133,7 @@ public class HistoryChartQueryTests
     }
 
     [Fact]
-    public async Task WhenLinesHaveNumbers_ThenEachGetsItsRunsAndItsColor()
+    public async Task WhenLinesHaveNumbers_ThenEachGetsItsPointsAndItsColor()
     {
         // Arrange
         var store = CreateStore()
@@ -157,16 +154,15 @@ public class HistoryChartQueryTests
         var pump = result.Data.Lines[0];
         Assert.Equal("Pump", pump.Label);
         Assert.Equal("#2979FF", pump.Color);
-        Assert.Equal([100d, 200d], Assert.Single(pump.Runs).Select(point => point.Number!.Value));
+        Assert.Equal([100d, 200d], pump.Points.Where(point => point.Number is not null).Select(point => point.Number!.Value));
         var fan = result.Data.Lines[1];
         Assert.Equal("#123456", fan.Color);
-        Assert.Equal(2, Assert.Single(fan.Runs).Count);
-        Assert.False(result.Data.IsEmpty);
+        Assert.Single(fan.Points, point => point.Number is not null);
         Assert.False(result.IsTruncated);
     }
 
     [Fact]
-    public async Task WhenEveryLineIsDelta_ThenTheChartIsBarsAndEachLineHasOneRunOfItsBuckets()
+    public async Task WhenEveryLineIsDelta_ThenTheChartIsBarsAndEachLineHasThePointsOfItsBuckets()
     {
         // Arrange - the store answers with what a bucketed query of the days returns, a gap on the second day.
         var (bucket, day) = ZurichDays();
@@ -190,10 +186,10 @@ public class HistoryChartQueryTests
         Assert.All(store.ReceivedQueries, query => Assert.Equal(bucket, query.Bucket));
         var imported = result.Data.Lines[0];
         Assert.Equal(StateUnit.WattHour, imported.Unit);
-        Assert.Equal([day, day.AddDays(2)], Assert.Single(imported.Runs).Select(point => point.Timestamp));
+        Assert.Equal([day, day.AddDays(2)], imported.Points.Where(point => point.Number is not null).Select(point => point.Timestamp));
 
         // A single bucket is not widened, which would draw a second bar.
-        Assert.Equal(day.AddDays(2), Assert.Single(Assert.Single(result.Data.Lines[1].Runs)).Timestamp);
+        Assert.Equal(day.AddDays(2), Assert.Single(result.Data.Lines[1].Points, point => point.Number is not null).Timestamp);
     }
 
     [Fact]
@@ -216,7 +212,7 @@ public class HistoryChartQueryTests
         // Assert
         Assert.True(result.Data.IsBars);
         Assert.Equal([StateUnit.WattHour, StateUnit.WattHour], result.Data.Lines.Select(line => line.Unit));
-        Assert.Equal(8_000, Assert.Single(Assert.Single(result.Data.Lines[0].Runs)).Number);
+        Assert.Equal(8_000, Assert.Single(result.Data.Lines[0].Points, point => point.Number is not null).Number);
     }
 
     [Fact]
@@ -237,7 +233,7 @@ public class HistoryChartQueryTests
 
         // Assert
         var line = Assert.Single(result.Data.Lines);
-        Assert.Equal([day, day.AddDays(2)], Assert.Single(line.Runs).Select(point => point.Timestamp));
+        Assert.Equal([day, day.AddDays(2)], line.Points.Where(point => point.Number is not null).Select(point => point.Timestamp));
         Assert.NotNull(line.PartialShares);
         Assert.Equal(1 - 12d / 86_400, line.PartialShares[day], 9);
         Assert.Single(line.PartialShares);
@@ -260,13 +256,12 @@ public class HistoryChartQueryTests
         // Assert
         var negated = result.Data.Lines[0];
         Assert.True(negated.IsNegated);
-        Assert.Equal(-1, negated.Sign);
-        Assert.Equal(4_000, Assert.Single(Assert.Single(negated.Runs)).Number);
-        Assert.Equal(1, result.Data.Lines[1].Sign);
+        Assert.Equal(4_000, Assert.Single(negated.Points, point => point.Number is not null).Number);
+        Assert.False(result.Data.Lines[1].IsNegated);
     }
 
     [Fact]
-    public async Task WhenEveryLineIsDeltaButTheChartIsNoBars_ThenTheLinesAreSplitIntoGapRuns()
+    public async Task WhenEveryLineIsDeltaButTheChartIsNoBars_ThenTheBucketWithoutAValueIsAGap()
     {
         // Arrange
         var (bucket, day) = ZurichDays();
@@ -282,7 +277,7 @@ public class HistoryChartQueryTests
 
         // Assert
         Assert.False(result.Data.IsBars);
-        Assert.Equal(2, Assert.Single(result.Data.Lines).Runs.Count);
+        Assert.Equal([12_000d, null, 9_500d], Assert.Single(result.Data.Lines).Points.Select(point => point.Number));
     }
 
     [Fact]
@@ -367,8 +362,8 @@ public class HistoryChartQueryTests
 
         // Assert
         var line = Assert.Single(result.Data.Lines);
-        Assert.True(line.IsPercent);
-        Assert.Equal([0.23, 0.57], Assert.Single(line.Runs).Select(point => point.Number!.Value));
+        Assert.Equal(StateUnit.Percent, line.Unit);
+        Assert.Equal([0.23, 0.57], line.Points.Where(point => point.Number is not null).Select(point => point.Number!.Value));
     }
 
     [Fact]
@@ -386,8 +381,8 @@ public class HistoryChartQueryTests
 
         // Assert
         var line = Assert.Single(result.Data.Lines);
-        Assert.False(line.IsPercent);
-        Assert.Equal([3d, 5d], Assert.Single(line.Runs).Select(point => point.Number!.Value));
+        Assert.NotEqual(StateUnit.Percent, line.Unit);
+        Assert.Equal([3d, 5d], line.Points.Where(point => point.Number is not null).Select(point => point.Number!.Value));
     }
 
     [Fact]
@@ -405,8 +400,8 @@ public class HistoryChartQueryTests
 
         // Assert
         var line = Assert.Single(result.Data.Lines);
-        Assert.True(line.IsPercent);
-        Assert.Equal([0.23, 1.2], Assert.Single(line.Runs).Select(point => point.Number!.Value));
+        Assert.Equal(StateUnit.Percent, line.Unit);
+        Assert.Equal([0.23, 1.2], line.Points.Where(point => point.Number is not null).Select(point => point.Number!.Value));
     }
 
     [Fact]
@@ -424,12 +419,12 @@ public class HistoryChartQueryTests
 
         // Assert
         var line = Assert.Single(result.Data.Lines);
-        Assert.False(line.IsPercent);
-        Assert.Equal([0.23, 0.5], Assert.Single(line.Runs).Select(point => point.Number!.Value));
+        Assert.NotEqual(StateUnit.Percent, line.Unit);
+        Assert.Equal([0.23, 0.5], line.Points.Where(point => point.Number is not null).Select(point => point.Number!.Value));
     }
 
     [Fact]
-    public async Task WhenALineHasNoNumbers_ThenItHasNoRunsAndTheChartIsEmpty()
+    public async Task WhenALineHasNoNumbers_ThenItsPointsAreGaps()
     {
         // Arrange
         var store = CreateStore();
@@ -439,8 +434,7 @@ public class HistoryChartQueryTests
         var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
 
         // Assert
-        Assert.Empty(Assert.Single(result.Data.Lines).Runs);
-        Assert.True(result.Data.IsEmpty);
+        Assert.DoesNotContain(Assert.Single(result.Data.Lines).Points, point => point.Number is not null);
     }
 
     [Fact]
@@ -474,10 +468,7 @@ public class HistoryChartQueryTests
         var result = await HistoryChartQuery.QueryAsync([store], [request], At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
 
         // Assert
-        var runs = Assert.Single(result.Data.Lines).Runs;
-        Assert.Equal(2, runs.Count);
-        Assert.Equal([100d, 200d], runs[0].Select(point => point.Number!.Value));
-        Assert.Equal([300d, 400d], runs[1].Select(point => point.Number!.Value));
+        Assert.Equal([100d, 200d, null, 300d, 400d], Assert.Single(result.Data.Lines).Points.Select(point => point.Number));
     }
 
     [Fact]
@@ -500,7 +491,7 @@ public class HistoryChartQueryTests
         var result = await HistoryChartQuery.QueryAsync([recent, old], requests, At(0), At(60), bucket: null, isBars: false, CancellationToken.None);
 
         // Assert
-        var points = Assert.Single(result.Data.Lines).Runs.SelectMany(run => run).Select(point => point.Number!.Value).ToArray();
+        var points = Assert.Single(result.Data.Lines).Points.Where(point => point.Number is not null).Select(point => point.Number!.Value).ToArray();
         Assert.Contains(100d, points);
         Assert.Contains(200d, points);
         var band = Assert.Single(result.Data.Bands);

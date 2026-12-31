@@ -1,4 +1,4 @@
-namespace HomeBlaze.History.Blazor;
+namespace HomeBlaze.History.Components.Shared;
 
 /// <summary>
 /// Gives each state label a color in first-seen order, with the common boolean pair pinned so "Yes" is

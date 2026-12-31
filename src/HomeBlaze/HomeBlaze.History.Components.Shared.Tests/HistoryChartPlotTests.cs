@@ -1,8 +1,8 @@
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components.Shared;
 using MudBlazor;
 using Xunit;
 
-namespace HomeBlaze.History.Blazor.Tests;
+namespace HomeBlaze.History.Components.Shared.Tests;
 
 public class HistoryChartPlotTests
 {

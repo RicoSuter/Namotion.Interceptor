@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using HomeBlaze.History.Abstractions;
+using HomeBlaze.History.Components.Shared;
 using HomeBlaze.History.InMemory;
 using HomeBlaze.History.Sqlite;
 using Xunit;
@@ -415,8 +416,8 @@ public sealed class HistoryChartQueryReuseTests : IDisposable
             Assert.Equal(full.Series[index].Points.AsEnumerable(), reused.Series[index].Points.AsEnumerable());
             Assert.Equal(full.Series[index].CoverageRanges.AsEnumerable(), reused.Series[index].CoverageRanges.AsEnumerable());
             Assert.Equal(
-                full.Data.Lines[index].Runs.SelectMany(run => run),
-                reused.Data.Lines[index].Runs.SelectMany(run => run));
+                full.Data.Lines[index].Points,
+                reused.Data.Lines[index].Points);
         }
     }
 

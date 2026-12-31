@@ -283,25 +283,6 @@ public class PropertyHistoryChartModelTests
     }
 
     [Theory]
-    [InlineData(10, 10d, "s")]
-    [InlineData(30, 30d, "s")]
-    [InlineData(120, 2d, "m")]
-    [InlineData(5 * 60, 5d, "m")]
-    [InlineData(60 * 60, 1d, "h")]
-    [InlineData(90 * 60, 1.5, "h")]
-    [InlineData(24 * 60 * 60, 1d, "d")]
-    [InlineData(36 * 60 * 60, 1.5, "d")]
-    [InlineData(7 * 24 * 60 * 60, 7d, "d")]
-    public void WhenADurationIsFormatted_ThenItIsInItsLargestUnitUpToDays(int totalSeconds, double number, string unit)
-    {
-        // Act
-        var label = PropertyHistoryChartModel.FormatDuration(TimeSpan.FromSeconds(totalSeconds));
-
-        // Assert
-        Assert.Equal(number.ToString("0.#") + unit, label);
-    }
-
-    [Theory]
     [InlineData(HistoryAggregations.TimeWeightedAverage, "time-weighted average")]
     [InlineData(HistoryAggregations.SampleAverage, "count-weighted mean")]
     [InlineData(HistoryAggregations.Count, "sample count")]
@@ -470,30 +451,6 @@ public class PropertyHistoryChartModelTests
         Assert.DoesNotContain(HistoryAggregations.Sum, result);  // not in union, not AlwaysAvailable
     }
 
-    [Fact]
-    public void WhenPointsContainNulls_ThenSplitsIntoContiguousRuns()
-    {
-        // Arrange - [v, null, v, v] -> runs of sizes [1, 2]
-        var t = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var points = new[]
-        {
-            new HistoryPoint(t, 1d, null),
-            new HistoryPoint(t.AddSeconds(10), null, null),
-            new HistoryPoint(t.AddSeconds(20), 3d, null),
-            new HistoryPoint(t.AddSeconds(30), 4d, null),
-        };
-
-        // Act
-        var runs = PropertyHistoryChartModel.SplitIntoGapRuns(points, bucket: null, points[^1].Timestamp);
-
-        // Assert
-        Assert.Equal(2, runs.Count);
-        Assert.Equal(new[] { t, t.AddSeconds(10) }, runs[0].Select(point => point.Timestamp));
-        Assert.All(runs[0], point => Assert.Equal(1d, point.Number));
-        Assert.Equal(2, runs[1].Count);
-        Assert.Equal(3d, runs[1][0].Number);
-    }
-
     [Theory]
     [InlineData(HistoryAggregations.Count)]
     [InlineData(HistoryAggregations.Sum)]
@@ -623,88 +580,6 @@ public class PropertyHistoryChartModelTests
 
         // Assert
         Assert.Same(points, shown);
-    }
-
-    [Fact]
-    public void WhenARawSinglePointIsLastInTheSeries_ThenItHoldsToTheWindowEnd()
-    {
-        // Arrange
-        var start = new DateTimeOffset(2026, 6, 22, 12, 0, 0, TimeSpan.Zero);
-        HistoryPoint[] points = [new HistoryPoint(start, 4d, null)];
-
-        // Act
-        var runs = PropertyHistoryChartModel.SplitIntoGapRuns(points, bucket: null, start.AddHours(1));
-
-        // Assert
-        var heldRun = Assert.Single(runs);
-        Assert.Equal(new[] { start, start.AddHours(1) }, heldRun.Select(point => point.Timestamp));
-        Assert.All(heldRun, point => Assert.Equal(4d, point.Number));
-    }
-
-    [Fact]
-    public void WhenARunHasASinglePoint_ThenItIsWidenedIntoAFlatSegment()
-    {
-        // Arrange
-        var start = new DateTimeOffset(2026, 6, 22, 12, 0, 0, TimeSpan.Zero);
-        HistoryPoint[] points = [new HistoryPoint(start, 4d, null)];
-
-        // Act
-        var runs = PropertyHistoryChartModel.SplitIntoGapRuns(points, TimeSpan.FromMinutes(10), start.AddHours(1));
-
-        // Assert
-        var widenedRun = Assert.Single(runs);
-        Assert.Equal(new[] { start, start.AddMinutes(10) }, widenedRun.Select(point => point.Timestamp));
-        Assert.All(widenedRun, point => Assert.Equal(4d, point.Number));
-    }
-
-    [Fact]
-    public void WhenASinglePointIsNearTheWindowEnd_ThenTheSegmentStopsAtTheEnd()
-    {
-        // Arrange
-        var start = new DateTimeOffset(2026, 6, 22, 12, 0, 0, TimeSpan.Zero);
-        HistoryPoint[] points = [new HistoryPoint(start, 4d, null)];
-
-        // Act
-        var runs = PropertyHistoryChartModel.SplitIntoGapRuns(points, TimeSpan.FromMinutes(10), start.AddMinutes(3));
-
-        // Assert
-        Assert.Equal(start.AddMinutes(3), Assert.Single(runs)[^1].Timestamp);
-    }
-
-    [Fact]
-    public void WhenASinglePointIsFollowedByANullPointWithinTheWidth_ThenTheSegmentStopsAtTheNullPoint()
-    {
-        // Arrange
-        var start = new DateTimeOffset(2026, 6, 22, 12, 0, 0, TimeSpan.Zero);
-        HistoryPoint[] points =
-        [
-            new HistoryPoint(start, 4d, null),
-            new HistoryPoint(start.AddMinutes(2), null, null),
-            new HistoryPoint(start.AddMinutes(20), 5d, null),
-            new HistoryPoint(start.AddMinutes(21), 6d, null)
-        ];
-
-        // Act
-        var runs = PropertyHistoryChartModel.SplitIntoGapRuns(points, TimeSpan.FromMinutes(10), start.AddHours(1));
-
-        // Assert
-        Assert.Equal(2, runs.Count);
-        Assert.Equal(new[] { start, start.AddMinutes(2) }, runs[0].Select(point => point.Timestamp));
-        Assert.All(runs[0], point => Assert.Equal(4d, point.Number));
-    }
-
-    [Fact]
-    public void WhenARunHasSeveralPoints_ThenItIsNotWidened()
-    {
-        // Arrange
-        var start = new DateTimeOffset(2026, 6, 22, 12, 0, 0, TimeSpan.Zero);
-        HistoryPoint[] points = [new HistoryPoint(start, 1d, null), new HistoryPoint(start.AddMinutes(1), 2d, null)];
-
-        // Act
-        var runs = PropertyHistoryChartModel.SplitIntoGapRuns(points, TimeSpan.FromMinutes(10), start.AddHours(1));
-
-        // Assert
-        Assert.Equal(points, Assert.Single(runs));
     }
 
     [Fact]

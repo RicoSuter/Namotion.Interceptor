@@ -3,12 +3,14 @@ using System.Globalization;
 using System.Text.Json;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.History.Abstractions;
+using HomeBlaze.History.Components.Shared;
+using HomeBlaze.Services.Display;
 
 namespace HomeBlaze.History.Blazor;
 
 /// <summary>
 /// Pure presentation logic for history charts (the property history dialog and the history chart widget):
-/// range presets, auto bucket selection, aggregation gating, state segments and gap-run splitting. No
+/// range presets, auto bucket selection, aggregation gating, state segments and partial totals. No
 /// MudBlazor or graph dependency, so it is fully unit-testable.
 /// </summary>
 public static class PropertyHistoryChartModel
@@ -18,7 +20,7 @@ public static class PropertyHistoryChartModel
     /// two cannot disagree: a bucket chosen without knowing the cap can divide the range into more intervals
     /// than the query will ever return, which the chart then reports as truncated history.
     /// </summary>
-    public const int MaxPoints = 1000;
+    public static int MaxPoints => HistoryChartData.MaximumBarCount;
 
     /// <summary>
     /// The least share of a bucket that a total (<see cref="HistoryAggregations.Count"/>, <see cref="HistoryAggregations.Sum"/>
@@ -343,41 +345,6 @@ public static class PropertyHistoryChartModel
     }
 
     /// <summary>
-    /// Gets the start of every bucket that a query of [<paramref name="from"/>, <paramref name="to"/>) in
-    /// <paramref name="bucket"/> returns, ascending: at most <see cref="MaxPoints"/>, the newest ones. The first bucket
-    /// can start before <paramref name="from"/>.
-    /// </summary>
-    internal static IReadOnlyList<DateTimeOffset> GetBucketStarts(DateTimeOffset from, DateTimeOffset to, HistoryBucket bucket)
-    {
-        if (from >= to)
-        {
-            return [];
-        }
-
-        var starts = new List<DateTimeOffset>();
-        for (var start = BucketAlignment.FirstBucketStart(from, to, bucket, MaxPoints);
-             start < to;
-             start = BucketAlignment.Next(start, bucket))
-        {
-            starts.Add(start);
-        }
-
-        return starts;
-    }
-
-    /// <summary>
-    /// Gets the typical length of a bucket: its size, or for a calendar period a day, a week, 31 days or 366 days, the
-    /// longest the period can be apart from a change of the clocks.
-    /// </summary>
-    internal static TimeSpan GetNominalLength(HistoryBucket bucket) => bucket.FixedSize ?? bucket.CalendarUnit switch
-    {
-        HistoryCalendarUnit.Day => TimeSpan.FromDays(1),
-        HistoryCalendarUnit.Week => TimeSpan.FromDays(7),
-        HistoryCalendarUnit.Month => TimeSpan.FromDays(31),
-        _ => TimeSpan.FromDays(366)
-    };
-
-    /// <summary>
     /// Resolves the half-open [from, to) UTC window for a custom date range. The picked "To" date is treated as the
     /// end of that day (the start of the following day), so the selected To day is fully included and a single picked
     /// day (From == To) yields a full one-day window instead of an empty one. The picked "From" date stays at the
@@ -391,18 +358,6 @@ public static class PropertyHistoryChartModel
         var to = customTo is { } pickedTo ? toUtc(pickedTo.Date.AddDays(1)) : now;
         var from = customFrom is { } pickedFrom ? toUtc(pickedFrom) : to.AddHours(-1);
         return (from, to);
-    }
-
-    /// <summary>
-    /// Formats a duration as a short human label in its largest unit up to days: seconds and minutes as whole numbers,
-    /// hours and days with up to one decimal, for example "10s", "5m", "1.5h" or "2d".
-    /// </summary>
-    internal static string FormatDuration(TimeSpan duration)
-    {
-        if (duration.TotalMinutes < 1) return $"{duration.TotalSeconds:0}s";
-        if (duration.TotalHours < 1) return $"{duration.TotalMinutes:0}m";
-        if (duration.TotalDays < 1) return $"{duration.TotalHours:0.#}h";
-        return $"{duration.TotalDays:0.#}d";
     }
 
     /// <summary>Returns a short human description of an aggregation identifier, for a helper line under the select.</summary>
@@ -433,7 +388,7 @@ public static class PropertyHistoryChartModel
         var calendarUnit = period.CalendarUnit ?? resolvedBucket?.CalendarUnit;
         if (period.IsAuto && calendarUnit is null)
         {
-            return resolvedBucket is { FixedSize: { } bucket } ? $"about {FormatDuration(bucket)}" : "auto";
+            return resolvedBucket is { FixedSize: { } bucket } ? $"about {DurationFormatter.Format(bucket)}" : "auto";
         }
 
         if (calendarUnit is { } unit)
@@ -447,7 +402,7 @@ public static class PropertyHistoryChartModel
             };
         }
 
-        return period.Bucket is { } fixedBucket ? $"{FormatDuration(fixedBucket)} buckets" : "raw samples";
+        return period.Bucket is { } fixedBucket ? $"{DurationFormatter.Format(fixedBucket)} buckets" : "raw samples";
     }
 
     /// <summary>The number of buckets <see cref="AutoBucket"/> aims at for lines.</summary>
@@ -644,17 +599,6 @@ public static class PropertyHistoryChartModel
         aggregation is HistoryAggregations.Delta or HistoryAggregations.Integral;
 
     /// <summary>
-    /// One constant-value run of a discrete property's history. <see cref="IsUnknown"/> means the value
-    /// of the span is not known: no store vouches for it, or no sample of its coverage session precedes
-    /// it. A null <see cref="Label"/> on a known span means the value was recorded as absent.
-    /// </summary>
-    public readonly record struct StateSegment(
-        DateTimeOffset Start, DateTimeOffset End, string? Label, bool IsUnknown)
-    {
-        public TimeSpan Duration => End - Start;
-    }
-
-    /// <summary>
     /// Builds the state timeline for a discrete property: the [from, to) window split into constant-value
     /// runs. A value holds until the next sample (the same last-observation-carried-forward rule the
     /// stores use), so <paramref name="valueAtStart"/> supplies what was held entering the window, which a
@@ -669,7 +613,7 @@ public static class PropertyHistoryChartModel
     /// <paramref name="points"/> and <paramref name="coverage"/> must be ascending by time, which is what
     /// every store and the merger return.
     /// </summary>
-    public static IReadOnlyList<StateSegment> BuildStateSegments(
+    public static IReadOnlyList<HistoryStateSegment> BuildStateSegments(
         IReadOnlyList<HistoryPoint> points,
         HistoryPoint? valueAtStart,
         DateTimeOffset from,
@@ -698,7 +642,7 @@ public static class PropertyHistoryChartModel
             if (range.To > from && range.To < to) boundaries.Add(range.To);
         }
 
-        var segments = new List<StateSegment>();
+        var segments = new List<HistoryStateSegment>();
         var ordered = boundaries.ToArray();
 
         // Cursors over the ascending points and ranges, so the walk stays linear rather than
@@ -732,7 +676,7 @@ public static class PropertyHistoryChartModel
 
             // A held point whose value is null was recorded as absent, which is known and not a gap.
             var label = held is not null ? format(held) : null;
-            segments.Add(new StateSegment(start, end, label, IsUnknown: held is null));
+            segments.Add(new HistoryStateSegment(start, end, label) { IsUnknown = held is null });
         }
 
         return Coalesce(segments);
@@ -742,9 +686,9 @@ public static class PropertyHistoryChartModel
     /// Merges neighbouring runs that render identically, so a boundary that changed nothing observable
     /// (a coverage edge mid-run, or a sample that repeated the current value) does not split the band.
     /// </summary>
-    private static List<StateSegment> Coalesce(List<StateSegment> segments)
+    private static List<HistoryStateSegment> Coalesce(List<HistoryStateSegment> segments)
     {
-        var merged = new List<StateSegment>(segments.Count);
+        var merged = new List<HistoryStateSegment>(segments.Count);
         foreach (var segment in segments)
         {
             if (merged.Count > 0 &&
@@ -860,62 +804,5 @@ public static class PropertyHistoryChartModel
         }
 
         return (shown ?? points, partialShares);
-    }
-
-    /// <summary>
-    /// Splits a point sequence into contiguous runs of numeric points, breaking at every null
-    /// (empty-bucket) entry. Each run renders as one chart line so gaps appear as visual breaks.
-    /// A single-point run is widened into a flat two-point run so a line chart draws it, ending at the
-    /// earliest of the end of its <paramref name="bucket"/>, the next point in
-    /// <paramref name="points"/>, and <paramref name="windowEnd"/>. A null bucket (raw samples) holds the
-    /// point until the next point or the window end.
-    /// </summary>
-    public static IReadOnlyList<IReadOnlyList<HistoryPoint>> SplitIntoGapRuns(
-        IReadOnlyList<HistoryPoint> points, HistoryBucket? bucket, DateTimeOffset windowEnd)
-    {
-        var runs = new List<IReadOnlyList<HistoryPoint>>();
-        List<HistoryPoint>? current = null;
-        foreach (var point in points)
-        {
-            if (point.Number is null)
-            {
-                AddRun(runs, current, bucket, point.Timestamp < windowEnd ? point.Timestamp : windowEnd);
-                current = null;
-                continue;
-            }
-
-            current ??= new List<HistoryPoint>();
-            current.Add(point);
-        }
-
-        AddRun(runs, current, bucket, windowEnd);
-        return runs;
-    }
-
-    private static void AddRun(
-        List<IReadOnlyList<HistoryPoint>> runs, List<HistoryPoint>? run, HistoryBucket? bucket, DateTimeOffset limit)
-    {
-        if (run is not { Count: > 0 })
-        {
-            return;
-        }
-
-        if (run.Count == 1)
-        {
-            var point = run[0];
-            var end = limit;
-            if (bucket is { } size)
-            {
-                var widthEnd = BucketAlignment.Next(point.Timestamp, size);
-                if (widthEnd < end)
-                {
-                    end = widthEnd;
-                }
-            }
-
-            run.Add(point with { Timestamp = end });
-        }
-
-        runs.Add(run);
     }
 }
