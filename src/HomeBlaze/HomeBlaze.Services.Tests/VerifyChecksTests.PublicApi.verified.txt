@@ -796,6 +796,7 @@ namespace HomeBlaze.Services.Navigation
     }
     public static class UrlPaths
     {
+        public static string EscapeRouteValue(string? routeValue) { }
         public static string? GetEscapedPathBelow(string baseRelativeUrl, string prefix) { }
     }
 }
