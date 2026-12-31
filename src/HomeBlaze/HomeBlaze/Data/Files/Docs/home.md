@@ -28,7 +28,7 @@ Terms and concepts used throughout HomeBlaze.
 Setup, deployment, and runtime configuration for operators and administrators.
 
 - [Installation](administration/installation.md): Docker hosting, data folder and running from source
-- [Configuration](administration/configuration.md): Application settings (data folder, logging, plugins, MCP server, telemetry)
+- [Configuration](administration/configuration.md): Application settings (data folder, logging, MCP server, telemetry)
 - [Subjects, Storage & Files](administration/subjects.md): Creating and editing subjects, `Root.json`, file layout
 - [Markdown Pages](administration/pages.md): Interactive pages with live expressions and widget blocks
 - [Widgets](administration/widgets/overview.md): Every widget for markdown pages, each with a page of its own
@@ -38,6 +38,7 @@ Setup, deployment, and runtime configuration for operators and administrators.
 - [OPC UA](administration/opc-ua.md): OPC UA client and server subjects, their certificates and how to trust a peer
 - [AI Agents](administration/ai-agents.md): Built-in agents on a Claude subscription or the Anthropic API: triggers, chat, memory and permissions
 - [Automations](administration/automation.md): Rules on property conditions and events with named states, their page and their editor
+- [Plugins](architecture/design/plugins.md): Loading plugin packages with plugin provider subjects
 - [Version and Updates](administration/updates.md): Running version, build and update check
 
 ### Development
