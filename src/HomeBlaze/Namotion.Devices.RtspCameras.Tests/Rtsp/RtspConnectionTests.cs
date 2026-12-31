@@ -692,7 +692,16 @@ public class RtspConnectionTests
         for (var elapsed = 0; elapsed < seconds; elapsed++)
         {
             timeProvider.Advance(TimeSpan.FromSeconds(1));
-            await connection.ReadFramesAsync(1);
+
+            // Until one had to be waited for, because older pictures are in the queue when the test was held up.
+            bool isNew;
+            do
+            {
+                var reading = connection.ReadFramesAsync(1);
+                isNew = !reading.IsCompleted;
+                await reading;
+            }
+            while (!isNew);
         }
     }
 }
