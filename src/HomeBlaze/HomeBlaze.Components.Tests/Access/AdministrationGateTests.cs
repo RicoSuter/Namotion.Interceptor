@@ -57,6 +57,7 @@ public sealed class AdministrationGateTests : WidgetAccessTestBase
         Services.AddSingleton(pathResolver);
         var componentRegistry = new SubjectComponentRegistry(typeProvider);
         Services.AddSingleton(componentRegistry);
+        Services.AddScoped<ISubjectEditService, SubjectEditService>();
         Services.AddSingleton(new SubjectDiscoveryService(
             new SubjectDiscoveryRegistry(typeProvider, componentRegistry, _subjectServices, NullLogger<SubjectDiscoveryRegistry>.Instance),
             TimeProvider.System,

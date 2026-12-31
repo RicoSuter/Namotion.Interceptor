@@ -97,7 +97,7 @@ Both intervals accept 5 seconds to 1 hour; a value outside that range is clamped
 }
 ```
 
-Changing `HostAddress` clears everything the subject holds from the previous console, including the remembered clients. When the edit dialog changes it, the dialog also asks for the API key again and removes the stored one, see [Secret Configuration](../development/building-subjects.md#secret-configuration).
+Changing `HostAddress` clears everything the subject holds from the previous console, including the remembered clients. When the edit dialog changes it, the dialog also asks for the API key again and removes the stored one, see [Secret Configuration](../development/building-subjects/properties.md#secret-configuration).
 
 ## Status
 
@@ -124,7 +124,7 @@ UniFiConsole
 └── WifiNetworks[id]             Wi-Fi networks (SSIDs)
 ```
 
-Devices and clients are keyed by MAC address in upper case, so their paths stay stable across restarts. Networks and Wi-Fi networks are keyed by their UniFi id, which survives renames. Ports are keyed by their index and radios by their band: `2.4GHz`, `5GHz` or `6GHz`. Two radios on one band are named `5GHz` and `5GHz 2`. `Devices`, `Clients`, `Networks` and `WifiNetworks` of the console own their subjects; the other collections list the same subjects again. A device whose uplinks lead back to itself, for example while a mesh access point changes its parent during a poll, is not listed in the `Devices` of any device of that loop, so the tree never contains a device below itself; its `UplinkDeviceName` and `UplinkDeviceMacAddress` still show what the console reports. See [Shared Child Subjects](../development/building-subjects.md#shared-child-subjects) for the general rule.
+Devices and clients are keyed by MAC address in upper case, so their paths stay stable across restarts. Networks and Wi-Fi networks are keyed by their UniFi id, which survives renames. Ports are keyed by their index and radios by their band: `2.4GHz`, `5GHz` or `6GHz`. Two radios on one band are named `5GHz` and `5GHz 2`. `Devices`, `Clients`, `Networks` and `WifiNetworks` of the console own their subjects; the other collections list the same subjects again. A device whose uplinks lead back to itself, for example while a mesh access point changes its parent during a poll, is not listed in the `Devices` of any device of that loop, so the tree never contains a device below itself; its `UplinkDeviceName` and `UplinkDeviceMacAddress` still show what the console reports. See [Shared Child Subjects](../development/building-subjects/modeling.md#shared-child-subjects) for the general rule.
 
 Only clients with a valid MAC address are modeled. A client without one, such as a VPN or Teleport client, or with a MAC address that does not parse, is only counted in `RemoteClientCount`.
 

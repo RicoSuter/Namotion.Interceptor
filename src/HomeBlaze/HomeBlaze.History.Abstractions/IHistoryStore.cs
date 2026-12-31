@@ -167,15 +167,34 @@ public readonly record struct HistoryCoverage(DateTimeOffset From, DateTimeOffse
 /// <summary>
 /// A single history query. A null <see cref="Bucket"/> requests raw samples.
 /// </summary>
-public record HistoryQuery(
-    string PropertyPath,
-    DateTimeOffset From,
-    DateTimeOffset To,
-    HistoryBucket? Bucket = null,
-    string Aggregation = HistoryAggregations.Last,
-    int MaxPoints = 10_000,
-    HistoryPoint? CarrySeed = null)
+/// <param name="PropertyPath">The path of the property, see <see cref="HistoryPaths"/>.</param>
+/// <param name="From">The start of the range, inclusive. A bucketed query starts at the start of the bucket that contains it.</param>
+/// <param name="To">The end of the range, exclusive.</param>
+public record HistoryQuery(string PropertyPath, DateTimeOffset From, DateTimeOffset To)
 {
+    // Options are init properties: a further constructor parameter would break every compiled plugin.
+
+    /// <summary>
+    /// Gets the bucket to aggregate over, or null for raw samples.
+    /// </summary>
+    public HistoryBucket? Bucket { get; init; }
+
+    /// <summary>
+    /// Gets the aggregation of a bucketed query, see <see cref="HistoryAggregations"/>.
+    /// </summary>
+    public string Aggregation { get; init; } = HistoryAggregations.Last;
+
+    /// <summary>
+    /// Gets the most points the result may have. The newest are kept.
+    /// </summary>
+    public int MaxPoints { get; init; } = 10_000;
+
+    /// <summary>
+    /// Gets the value a bucketed query starts from, or null when the store looks it up. The query across several stores
+    /// sets it for each store, so a caller leaves it null.
+    /// </summary>
+    public HistoryPoint? CarrySeed { get; init; }
+
     /// <summary>
     /// Validates the query invariants required by every history store and the cross-store merger.
     /// </summary>

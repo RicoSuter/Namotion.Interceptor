@@ -1,16 +1,14 @@
 @attribute [SubjectComponent(SubjectComponentType.Page, typeof(Automation))]
 @inherits PermissionsComponentBase
 @implements ISubjectComponent
-@using global::HomeBlaze.Components.Dialogs
 @using global::HomeBlaze.Authorization.Abstractions
 @using global::HomeBlaze.Components.Abstractions.Access
 @using global::HomeBlaze.Components.Metadata
 @using global::HomeBlaze.Components.Operations
-@using global::HomeBlaze.Services.Components
 @inject ITimeZoneDisplay TimeZone
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
-@inject SubjectComponentRegistry ComponentRegistry
+@inject ISubjectEditService SubjectEditService
 @inject SubjectPathResolver PathResolver
 @inject TimeProvider TimeProvider
 @inject IServiceProvider ServiceProvider
@@ -212,12 +210,12 @@
 
     private Task EditAsync(Automation automation) =>
         CanEdit(automation)
-            ? SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, automation, $"Edit {automation.Title}")
+            ? SubjectEditService.EditAsync(automation, $"Edit {automation.Title}")
             : Task.CompletedTask;
 
     private Task OpenRuleAsync(Automation automation, string ruleKey) =>
         CanEdit(automation)
-            ? SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, automation, $"Edit {automation.Title}",
+            ? SubjectEditService.EditAsync(automation, $"Edit {automation.Title}",
                 new Dictionary<string, object?> { [nameof(AutomationEditComponent.InitialRuleKey)] = ruleKey })
             : Task.CompletedTask;
 

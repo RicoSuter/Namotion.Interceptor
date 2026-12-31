@@ -29,7 +29,7 @@ internal static class RecentRuns
     public static async Task<RecentRunsResult> LoadAsync(
         Automation automation, SubjectPathResolver pathResolver, IUserPermissions permissions, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        IHistoryStore[] stores = ((IInterceptorSubject)automation).Context.TryGetService<ISubjectRegistry>()?.KnownSubjects.Keys.OfType<IHistoryStore>().ToArray() ?? [];
+        IHistoryStore[] stores = ((IInterceptorSubject)automation).Context.TryGetService<ISubjectRegistry>()?.GetHistoryStores().ToArray() ?? [];
         if (stores.Length == 0)
         {
             IReadOnlyList<RunEntry> lastRuns =

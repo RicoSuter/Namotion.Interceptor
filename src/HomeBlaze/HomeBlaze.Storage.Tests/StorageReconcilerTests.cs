@@ -421,7 +421,6 @@ public class StorageReconcilerTests : StorageTestBase
     [InlineData("{")]
     [InlineData("")]
     [InlineData("""{ "name": "Pump" }""")]
-    [InlineData("""{ "$type": "Unknown.Type", "name": "Pump" }""")]
     public async Task WhenJsonFileBecomesValidSubject_ThenSubjectReplacesTheJsonFile(string contentBefore)
     {
         // Arrange
@@ -435,6 +434,23 @@ public class StorageReconcilerTests : StorageTestBase
 
         // Assert
         Assert.IsType<JsonFile>(Assert.Single(childrenBefore, child => child.Key == "Motor.json").Value);
+        Assert.Equal(["Motor"], storage.Children.Keys);
+        Assert.Equal("Pump", Assert.IsType<Samples.Motor>(storage.Children["Motor"]).Name);
+    }
+
+    [Fact]
+    public async Task WhenPlaceholderBecomesValidSubject_ThenSubjectReplacesThePlaceholderUnderItsKey()
+    {
+        // Arrange
+        WriteFile("Motor.json", """{ "$type": "Unknown.Type", "name": "Pump" }""");
+        var storage = await ConnectAsync();
+        Assert.IsType<UnknownSubject>(storage.Children["Motor"]);
+        WriteFile("Motor.json", SerializeMotor("Pump"));
+
+        // Act
+        await storage.ReconcileAsync();
+
+        // Assert
         Assert.Equal(["Motor"], storage.Children.Keys);
         Assert.Equal("Pump", Assert.IsType<Samples.Motor>(storage.Children["Motor"]).Name);
     }

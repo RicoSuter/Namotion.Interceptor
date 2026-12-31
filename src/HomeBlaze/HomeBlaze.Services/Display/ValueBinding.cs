@@ -50,7 +50,7 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
 
         try
         {
-            if (resolver.ResolveScopedRenderableProperty(path, PathStyle.Canonical, from, permissions) is { } property)
+            if (resolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, from, permissions) is { } property)
             {
                 // Not resolved as a subject instead, which would follow a reference the viewer may not read.
                 return permissions.CanRead(property) ? FromProperty(property, permissions) : default;

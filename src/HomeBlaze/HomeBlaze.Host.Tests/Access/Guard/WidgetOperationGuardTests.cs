@@ -22,6 +22,13 @@ public partial class WidgetOperationGuardTests
         ("HomeBlaze.AI.Blazor/AgentMemoryTab.razor", "DeleteAsync"),
         ("HomeBlaze.Components/SubjectComponent.razor", "DeleteAsync"),
 
+        // The service that opens the edit dialog, not an operation. The dialog refuses to save what the viewer may not administer.
+        ("HomeBlaze.Automation.Blazor/AutomationPage.razor", "EditAsync"),
+        ("HomeBlaze.Components/SubjectComponent.razor", "EditAsync"),
+        ("HomeBlaze.Components/Components/CanvasLayoutWidget.razor", "EditAsync"),
+        ("HomeBlaze.Components/Components/GridLayoutWidget.razor", "EditAsync"),
+        ("HomeBlaze.Host/Components/Browser/SubjectPropertyPanel.razor", "EditAsync"),
+
         // The metadata store, not an operation, which the component checks with CanWrite on the metadata member as agents are.
         ("HomeBlaze.Host/Components/Browser/SubjectPropertyPanel.razor", "SetOrderAsync"),
         ("HomeBlaze.Components/Metadata/MetadataEditDialog.razor", "SetMetadataAsync"),

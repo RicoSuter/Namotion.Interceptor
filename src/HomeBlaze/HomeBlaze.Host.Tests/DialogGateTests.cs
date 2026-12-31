@@ -2,7 +2,9 @@ using Bunit;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Messaging;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Access;
+using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Metadata;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Host.Components.Clients;
@@ -53,6 +55,7 @@ public sealed class DialogGateTests : WidgetAccessTestBase
     {
         Services.AddSingleton(_clientCircuits);
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider()));
+        Services.AddScoped<ISubjectEditService, SubjectEditService>();
         Services.AddSingleton<IMetadataNotesFormat, MetadataNotesFormat>();
     }
 

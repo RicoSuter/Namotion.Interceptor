@@ -1,7 +1,9 @@
 using Bunit;
 using HomeBlaze.Components;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.TimeZones;
+using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
@@ -29,6 +31,7 @@ public sealed class WidgetRegistrationTests : WidgetAccessTestBase
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
         Services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         Services.AddSingleton(new SubjectComponentRegistry(new TypeProvider().AddAssembly(typeof(Widget).Assembly)));
+        Services.AddScoped<ISubjectEditService, SubjectEditService>();
         Services.AddSingleton(TimeProvider.System);
     }
 

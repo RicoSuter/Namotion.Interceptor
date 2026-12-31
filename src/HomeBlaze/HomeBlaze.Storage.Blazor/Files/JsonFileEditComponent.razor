@@ -4,11 +4,13 @@
 @using HomeBlaze.Components.Abstractions
 @using HomeBlaze.Components.Abstractions.Attributes
 @using HomeBlaze.Storage
+@using HomeBlaze.Storage.Abstractions
 @using HomeBlaze.Storage.Files
 @using MudBlazor
 @using Namotion.Interceptor
 
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(JsonFile))]
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(UnknownSubject))]
 @implements ISubjectEditComponent
 
 @inject IUserPermissions Permissions
@@ -42,7 +44,8 @@ else
     [Parameter]
     public bool IsCreating { get; set; }
 
-    private JsonFile? File => Subject as JsonFile;
+    private IStorageFile? File => Subject as IStorageFile;
+    private bool CanSave => Subject is { } subject && Permissions.CanAdministerFileContent(subject);
     private DisposeAwareCodeEditor? _editor;
     private bool _isLoaded;
     private string _originalContent = string.Empty;
@@ -77,7 +80,7 @@ else
         }
     }
 
-    private static async Task<string> ReadTextAsync(JsonFile file)
+    private static async Task<string> ReadTextAsync(IStorageFile file)
     {
         await using var stream = await file.ReadAsync(CancellationToken.None);
         using var reader = new StreamReader(stream);
@@ -106,7 +109,7 @@ else
     {
         if (File == null) return;
 
-        if (!Permissions.CanAdministerFileContent(File))
+        if (!CanSave)
             throw new InvalidOperationException(AccessDeniedTexts.Administer);
 
         if (_editor == null) return;
@@ -114,7 +117,7 @@ else
         var content = await _editor.GetValue();
 
         // The roles may have changed while the text was read.
-        if (!Permissions.CanAdministerFileContent(File))
+        if (!CanSave)
             throw new InvalidOperationException(AccessDeniedTexts.Administer);
 
         await File.Storage.WriteBlobAsync(File.FullPath, System.Text.Encoding.UTF8.GetBytes(content), CancellationToken.None);

@@ -81,7 +81,7 @@ public sealed class PartitionIntervalChangeParityTests : IDisposable
         // Arrange
         using var inMemory = RecordInMemory();
         using var sqlite = await RecordInSqliteAcrossIntervalChangesAsync();
-        var query = new HistoryQuery(Path, Monday, To, Bucket(bucket), aggregation, MaxPoints: 1000);
+        var query = new HistoryQuery(Path, Monday, To) { Bucket = Bucket(bucket), Aggregation = aggregation, MaxPoints = 1000 };
 
         // Act
         var expected = inMemory.Query(query);
@@ -99,7 +99,7 @@ public sealed class PartitionIntervalChangeParityTests : IDisposable
         // Arrange
         using var inMemory = RecordInMemory();
         using var sqlite = await RecordInSqliteAcrossIntervalChangesAsync();
-        var query = new HistoryQuery(Path, AfterOverlap, To, Bucket(bucket), aggregation, MaxPoints: 1000);
+        var query = new HistoryQuery(Path, AfterOverlap, To) { Bucket = Bucket(bucket), Aggregation = aggregation, MaxPoints = 1000 };
 
         // Act
         var expected = inMemory.Query(query);

@@ -2,7 +2,6 @@ using System.Text.RegularExpressions;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Automation;
 using HomeBlaze.E2E.Tests.Infrastructure;
-using HomeBlaze.History;
 using HomeBlaze.History.Abstractions;
 using HomeBlaze.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -465,7 +464,7 @@ public class AutomationPageTests
 
                 if (lookup is null || lookup.IsCompleted)
                 {
-                    lookup = registry.GetValueAtAsync(path, DateTimeOffset.UtcNow, CancellationToken.None);
+                    lookup = registry.GetHistoryStores().GetValueAtAsync(path, DateTimeOffset.UtcNow, CancellationToken.None);
                 }
 
                 return false;

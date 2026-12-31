@@ -576,14 +576,14 @@
 
     private static string GetTargetText(RegisteredSubjectProperty target)
     {
-        var state = target.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
+        var state = target.TryGetStateMetadata();
         var unit = state is { Unit: not StateUnit.Default } ? $", {state.Unit}" : string.Empty;
         var access = VirtualExpression.CanBind(target) ? "writable" : "read-only";
         return $"{state?.Title ?? target.Name}: {target.Type.Name}{unit}, {access}";
     }
 
     private static void UseTarget(VirtualEntryDraft entry, RegisteredSubjectProperty target) =>
-        entry.TakeOver(target.Type, target.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata);
+        entry.TakeOver(target.Type, target.TryGetStateMetadata());
 
     private static string? ValidateExpression(string text) => VirtualExpression.TryParse(text, out _, out var error) ? null : error;
 

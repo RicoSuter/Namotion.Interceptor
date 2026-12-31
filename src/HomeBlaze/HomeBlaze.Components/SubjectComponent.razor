@@ -5,7 +5,7 @@
 
 @inject SubjectComponentRegistry ComponentRegistry
 @inject SubjectPathResolver PathResolver
-@inject IDialogService DialogService
+@inject ISubjectEditService SubjectEditService
 @inject IJSRuntime JSRuntime
 @inject IUserPermissions Permissions
 
@@ -659,7 +659,7 @@
         }
 
         var title = SubjectNames.TryGetTitle(Subject, _labelProperty);
-        await SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, Subject, SubjectEditDialog.GetTitle(null, title));
+        await SubjectEditService.EditAsync(Subject, SubjectEditDialog.GetTitle(null, title));
     }
 
     // The edit replaced the element that had the focus, such as the moved block or the button of its bar, which leaves the

@@ -116,7 +116,7 @@ The compose of the updater may compute the configuration of the container differ
 
 ### Security
 
-HomeBlaze requires signing in, see [Authorization](authorization.md). Use HTTPS for anything beyond a trusted network, for example behind a reverse proxy that terminates TLS and supports WebSockets, and tell HomeBlaze which proxy to trust, see [Remote Access](authorization.md#remote-access). The external `/mcp` endpoint is separate from signing in: it requires the key of the user `mcp` and is closed until that key exists. The container runs as root so it can write the data folder and access GPIO devices. The lines for USB serial sticks let it reach more of the host, see [Hardware and discovery](#hardware-and-discovery).
+HomeBlaze requires signing in, see [Authorization](authorization.md). Use HTTPS for anything beyond a trusted network, for example behind a reverse proxy that terminates TLS and supports WebSockets, and tell HomeBlaze which proxy to trust, see [Remote Access](authorization.md#remote-access). The external `/mcp` endpoint is separate from signing in: it requires the key of the user `mcp` and is closed until that key exists. Set [AllowedHosts](configuration.md#allowedhosts) to the names and addresses you open it with, so that a web page on the internet cannot control it by pointing its own name at it. The container runs as root so it can write the data folder and access GPIO devices. The lines for USB serial sticks let it reach more of the host, see [Hardware and discovery](#hardware-and-discovery).
 
 ### Upgrading to sign-in
 

@@ -18,4 +18,11 @@ public class ConfigurationAttribute : Attribute
     /// updating the running instance, for a value that the subject cannot apply in place.
     /// </summary>
     public bool RecreateOnChange { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the property takes its default when its JSON file is read again and has a
+    /// value for it that cannot be applied, as after a restart, instead of keeping the value it had. It is set before the
+    /// other properties.
+    /// </summary>
+    public bool ResetWhenUnreadable { get; set; }
 }

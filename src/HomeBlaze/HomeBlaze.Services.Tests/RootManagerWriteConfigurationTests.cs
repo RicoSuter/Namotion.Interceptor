@@ -21,7 +21,7 @@ public class RootManagerWriteConfigurationTests : IDisposable
     public RootManagerWriteConfigurationTests()
     {
         var typeProvider = new TypeProvider();
-        typeProvider.AddTypes([typeof(ParentWithChildSubject), typeof(ChildSubject)]);
+        typeProvider.AddTypes([typeof(ParentWithChildSubject), typeof(ChildSubject), typeof(SubjectWithTypedProperties)]);
 
         var configuration = new Mock<IConfiguration>();
         configuration
@@ -51,6 +51,23 @@ public class RootManagerWriteConfigurationTests : IDisposable
         // Assert
         Assert.True(isWritten);
         Assert.Contains("\"childConfig\": \"changed\"", await File.ReadAllTextAsync(_configurationFilePath));
+    }
+
+    [Fact]
+    public async Task WhenTheRootFileHoldsASubjectOfAMissingType_ThenASaveKeepsIt()
+    {
+        // Arrange
+        await File.WriteAllTextAsync(
+            _configurationFilePath,
+            $$"""{ "$type": "{{typeof(SubjectWithTypedProperties).FullName}}", "child": { "$type": "MyCompany.Sensor" } }""");
+        await _rootManager.StartAsync(CancellationToken.None);
+        var root = await _rootManager.RootLoaded.WaitAsync(DeadlockTimeout);
+
+        // Act
+        await _rootManager.WriteConfigurationAsync(root, CancellationToken.None);
+
+        // Assert
+        Assert.Contains("MyCompany.Sensor", await File.ReadAllTextAsync(_configurationFilePath));
     }
 
     [Fact]
@@ -92,7 +109,7 @@ public class RootManagerWriteConfigurationTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenAValueOfTheRootConfigurationCannotBeRead_ThenWritingWritesTheConfigurationAsLoaded()
+    public async Task WhenAValueOfTheRootConfigurationCannotBeRead_ThenWritingKeepsItUntilThePropertyIsChanged()
     {
         // Arrange
         await File.WriteAllTextAsync(_configurationFilePath, $$"""{ "$type": "{{typeof(ParentWithChildSubject).FullName}}", "name": "root", "child": 5 }""");
@@ -100,11 +117,16 @@ public class RootManagerWriteConfigurationTests : IDisposable
         var root = await _rootManager.RootLoaded.WaitAsync(DeadlockTimeout);
 
         // Act
-        var isWritten = await _rootManager.WriteConfigurationAsync(root, CancellationToken.None);
+        await _rootManager.WriteConfigurationAsync(root, CancellationToken.None);
+        var saved = await File.ReadAllTextAsync(_configurationFilePath);
+        ((ParentWithChildSubject)root).Child = new ChildSubject(_context);
+        await _rootManager.WriteConfigurationAsync(root, CancellationToken.None);
+        ((ParentWithChildSubject)root).Child = null;
+        await _rootManager.WriteConfigurationAsync(root, CancellationToken.None);
 
         // Assert
-        Assert.True(isWritten);
-        Assert.DoesNotContain("\"child\": 5", await File.ReadAllTextAsync(_configurationFilePath));
+        Assert.Contains("\"child\": 5", saved);
+        Assert.DoesNotContain("\"child\"", await File.ReadAllTextAsync(_configurationFilePath));
     }
 
     /// <summary>Blocks the thread of the next read of one property of one subject, after the value was read, until it is released.</summary>
