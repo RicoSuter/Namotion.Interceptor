@@ -90,6 +90,21 @@ public class OpcUaServerConfiguration
     public bool AutoAcceptUntrustedCertificates { get; set; }
 
     /// <summary>
+    /// Gets or sets the callback that decides whether a user may connect. It returns the identity of the session with its
+    /// roles, such as a <see cref="UserIdentity"/> of the token, or null to refuse the user. When the property is null,
+    /// the default, the server accepts every user name, password and user certificate.
+    /// </summary>
+    /// <remarks>
+    /// Called whenever a client activates a session, which includes a reconnect and a change of the user. An exception
+    /// refuses the user and is logged. The decrypted password of a <see cref="UserNameIdentityToken"/> can be null, see
+    /// the documentation. An <see cref="X509IdentityToken"/> is passed only when the client proved that it owns the
+    /// certificate, but its validity period, issuer and revocation are not checked. The server answers no request of any
+    /// session during the call, which every client can cause, so the callback has to be fast, such as a lookup in memory,
+    /// and must not wait for the server. A change of this property takes effect with the next start of the server.
+    /// </remarks>
+    public Func<UserIdentityToken, IUserIdentity?>? AuthenticateUser { get; set; }
+
+    /// <summary>
     /// Gets or sets the base path for certificate stores.
     /// Default is "pki". Change this to isolate certificate stores for parallel test execution.
     /// </summary>

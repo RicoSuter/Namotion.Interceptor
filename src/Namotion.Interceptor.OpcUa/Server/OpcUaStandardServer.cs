@@ -8,6 +8,7 @@ internal class OpcUaStandardServer : StandardServer
 {
     private readonly ILogger _logger;
     private readonly CustomNodeManagerFactory _nodeManagerFactory;
+    private readonly OpcUaServerConfiguration _configuration;
 
     private ISessionManager? _sessionManager;
     private SessionEventHandler? _sessionCreatedHandler;
@@ -17,6 +18,7 @@ internal class OpcUaStandardServer : StandardServer
     public OpcUaStandardServer(IInterceptorSubject subject, OpcUaSubjectServer source, OpcUaServerConfiguration configuration, ILogger logger)
     {
         _logger = logger;
+        _configuration = configuration;
         _nodeManagerFactory = new CustomNodeManagerFactory(subject, source, configuration, logger);
         AddNodeManager(_nodeManagerFactory);
     }
@@ -64,6 +66,14 @@ internal class OpcUaStandardServer : StandardServer
     {
         var sessionManager = base.CreateSessionManager(server, configuration);
         _sessionManager = sessionManager;
+
+        // Attached before the server gets its session manager, so no user comes earlier, and never detached or changed
+        // during the run, because the SDK accepts every user without a handler.
+        if (_configuration.AuthenticateUser is { } authenticateUser)
+        {
+            sessionManager.ImpersonateUser += new OpcUaUserAuthenticator(authenticateUser, _logger).OnImpersonateUser;
+        }
+
         Interlocked.Exchange(ref _activeSessionCount, 0);
 
         _sessionCreatedHandler = (session, _) =>
@@ -71,7 +81,7 @@ internal class OpcUaStandardServer : StandardServer
             var count = Interlocked.Increment(ref _activeSessionCount);
             _logger.LogInformation(
                 "OPC UA session {SessionId} with user {UserIdentity} created. Active sessions: {Count}.",
-                session.Id, session.Identity.DisplayName, count);
+                session.Id, OpcUaUserAuthenticator.ToLogText(session.Identity.DisplayName), count);
         };
 
         _sessionClosingHandler = (session, _) =>
@@ -79,7 +89,7 @@ internal class OpcUaStandardServer : StandardServer
             var count = Interlocked.Decrement(ref _activeSessionCount);
             _logger.LogInformation(
                 "OPC UA session {SessionId} with user {UserIdentity} closing. Active sessions: {Count}.",
-                session.Id, session.Identity.DisplayName, count);
+                session.Id, OpcUaUserAuthenticator.ToLogText(session.Identity.DisplayName), count);
         };
 
         sessionManager.SessionCreated += _sessionCreatedHandler;
