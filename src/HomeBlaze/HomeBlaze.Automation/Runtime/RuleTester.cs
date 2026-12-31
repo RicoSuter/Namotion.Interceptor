@@ -1,5 +1,5 @@
 using HomeBlaze.Automation.Expressions;
-using HomeBlaze.Services;
+using HomeBlaze.Components.Abstractions.Expressions;
 
 namespace HomeBlaze.Automation.Runtime;
 
@@ -50,7 +50,7 @@ internal static class RuleTester
             Number = trigger.Index + 1,
             Result = result,
             MissingPaths = result is null ? [.. evaluation.MissingPaths] : [],
-            Note = trigger.Configuration.For is { } hold && hold > TimeSpan.Zero ? $"Fires when true for {AutomationDuration.Format(hold)}" : null
+            Note = trigger.Configuration.For is { } hold && hold > TimeSpan.Zero ? $"Fires when true for {DurationFormat.Format(hold)}" : null
         };
     }
 

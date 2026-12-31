@@ -1,0 +1,67 @@
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<div class="mt-4" data-testid="matter-node-detail">
+    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
+        <MudText Typo="Typo.h6">@Title</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">Node @Node.NodeId</MudText>
+        @if (Node.SerialNumber is { } serialNumber)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">Serial @serialNumber</MudText>
+        }
+        @if (MatterLinks.GetBrowserUrl(Node) is { } browserUrl)
+        {
+            <MudLink Href="@browserUrl" Typo="Typo.body2" data-testid="matter-node-open">Open in the browser</MudLink>
+        }
+        <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Filled.Delete"
+                   Disabled="@_isRemoving" OnClick="RemoveAsync" data-testid="matter-node-remove">Remove</MudButton>
+    </MudStack>
+
+    <MudText Typo="Typo.subtitle2" Class="mt-3">Node (endpoint 0)</MudText>
+    <MatterClusterList Clusters="Node.Clusters" />
+
+    @foreach (var device in Node.Devices.Values.OrderBy(static device => device.EndpointNumber))
+    {
+        <MatterDeviceSection @key="device" Device="device" />
+    }
+</div>
+
+@code {
+    private bool _isRemoving;
+
+    [Parameter, EditorRequired]
+    public MatterNode Node { get; set; } = default!;
+
+    private string Title => Node.Title ?? "Unnamed node";
+
+    private async Task RemoveAsync()
+    {
+        var node = Node;
+        var title = Title;
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Remove",
+            $"Remove '{title}' from Matter?",
+            yesText: "Remove",
+            cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        _isRemoving = true;
+        try
+        {
+            // The node leaves the list when the server reports it removed.
+            await node.RemoveAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            // Caught, because an exception of an event handler ends the user's connection to HomeBlaze.
+            Snackbar.Add($"'{title}' was not removed: {exception.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isRemoving = false;
+        }
+    }
+}

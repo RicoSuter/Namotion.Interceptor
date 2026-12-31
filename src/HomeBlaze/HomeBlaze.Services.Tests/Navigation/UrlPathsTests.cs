@@ -1,5 +1,5 @@
 using HomeBlaze.Abstractions;
-using HomeBlaze.Services.Navigation;
+using HomeBlaze.Components.Abstractions.Navigation;
 using HomeBlaze.Services.Tests.Models;
 using Xunit;
 

@@ -1,7 +1,7 @@
-using HomeBlaze.Services.Navigation;
+using HomeBlaze.Components.Abstractions.Navigation;
 using Xunit;
 
-namespace HomeBlaze.Services.Tests.Navigation;
+namespace HomeBlaze.Components.Tests.Navigation;
 
 public class BrowserUrlsTests
 {

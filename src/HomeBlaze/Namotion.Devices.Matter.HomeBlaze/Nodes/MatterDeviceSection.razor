@@ -1,0 +1,28 @@
+<div class="mt-3" data-testid="matter-device">
+    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
+        <MudText Typo="Typo.subtitle1">@(Device.Title ?? "Unnamed device")</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@Device.GetType().Name · endpoint @Device.EndpointNumber</MudText>
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0"
+                 Color="@(Device.IsConnected ? Color.Success : Color.Error)">@(Device.IsConnected ? "Connected" : "Not connected")</MudChip>
+        @if (MatterLinks.GetBrowserUrl(Device) is { } browserUrl)
+        {
+            <MudLink Href="@browserUrl" Typo="Typo.body2">Open in the browser</MudLink>
+        }
+    </MudStack>
+    <MatterClusterList Clusters="Device.Clusters" />
+
+    @if (Device.Parts.Count > 0)
+    {
+        <div class="ml-6">
+            @foreach (var part in Device.Parts.Values.OrderBy(static part => part.EndpointNumber))
+            {
+                <MatterDeviceSection @key="part" Device="part" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public MatterDevice Device { get; set; } = default!;
+}

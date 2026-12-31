@@ -1,5 +1,5 @@
 using System.Globalization;
-using HomeBlaze.Services;
+using HomeBlaze.Components.Abstractions.Expressions;
 
 namespace HomeBlaze.Automation.Runtime;
 
@@ -43,7 +43,7 @@ internal static class RuleStatusText
         {
             if (trigger is { Phase: TriggerPhase.Holding, HoldStartedAt: { } start, Hold: { } hold })
             {
-                return $"Holding since {FormatTime(start, timeZone)} for {AutomationDuration.Format(hold)}";
+                return $"Holding since {FormatTime(start, timeZone)} for {DurationFormat.Format(hold)}";
             }
         }
 

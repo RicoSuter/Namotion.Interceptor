@@ -89,10 +89,15 @@ services:
     environment:
       LISTEN_ADDRESS: /data/matter.sock  # a Unix socket only, no network port; the image's health check reads this variable
       DEFAULT_FABRIC_LABEL: HomeBlaze    # the name other ecosystems show for this controller
+      NOBLE_BINDINGS: dbus               # Bluetooth through BlueZ, used only with the Bluetooth block below
     volumes:
       # Docker creates a missing folder owned by root; matter-server-init then gives it to user 1000.
       # create_host_path: false would fail, because this container is created before the init runs.
       - ./data/Matter/Server:/data
+      # Bluetooth, see the Matter docs: uncomment the next three lines
+      # - /run/dbus:/run/dbus:ro
+    # security_opt: [apparmor:unconfined]  # Docker's AppArmor profile blocks D-Bus
+    # command: [--bluetooth-adapter, "0"]  # the host's first BlueZ adapter; the option needs a value
 
   matter-server-init:
     # Runs on each docker compose up, before matter-server starts: gives data/Matter/Server to the server's user, mode 700

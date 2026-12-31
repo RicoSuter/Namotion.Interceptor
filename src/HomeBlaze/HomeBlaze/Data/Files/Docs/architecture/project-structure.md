@@ -153,6 +153,8 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 - `[SubjectComponent]` - Component registration attribute
 - `SubjectComponentType` - Component type enum (Page, Edit, Widget)
 - Navigation types (`NavigationLocation`, `AppBarAlignment`)
+- `BrowserUrls` - The URLs of the subject browser (`HomeBlaze.Components.Abstractions.Navigation`)
+- `DurationFormat` - Writes durations as automation expressions read them, such as `1h30m` (`HomeBlaze.Components.Abstractions.Expressions`)
 - `ISubjectEditService` - Opens the edit dialog of a subject
 - `IPropertyHistoryViewer` - Opens the history of a property
 
@@ -180,7 +182,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 - **Method Invocation**: Execute operations with parameter conversion
 - **Method Properties**: `MethodPropertyInitializer` creates virtual properties for methods, enabling `[PropertyAttribute]` on operations (e.g., `IsEnabled`)
 - **Metadata**: Read and search the metadata of subjects and properties, order children and resolve metadata links to what the browser opens, in the namespace `HomeBlaze.Services.Metadata`
-- **Display Helpers**: Subject titles and whether the browser shows a property as a value (`HomeBlaze.Services.Display`), and the URLs of the subject browser (`HomeBlaze.Services.Navigation`)
+- **Display Helpers**: Subject titles and whether the browser shows a property as a value (`HomeBlaze.Services.Display`)
 - **Developer Mode**: Toggle developer features (`DeveloperModeService`)
 
 **Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.Components.Abstractions`

@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Automation.Expressions;
+using HomeBlaze.Components.Abstractions.Expressions;
 using HomeBlaze.Services;
 using Namotion.Interceptor.Expressions;
 
@@ -216,7 +217,7 @@ internal static class AutomationCompiler
 
         if (trigger.For > AutomationDuration.Maximum)
         {
-            return $"the hold cannot be longer than {AutomationDuration.Format(AutomationDuration.Maximum)}";
+            return $"the hold cannot be longer than {DurationFormat.Format(AutomationDuration.Maximum)}";
         }
 
         if (!Enum.IsDefined(trigger.OnActivation))

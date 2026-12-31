@@ -1,3 +1,4 @@
+using HomeBlaze.Components.Abstractions.Expressions;
 using HomeBlaze.Components.Inputs;
 using HomeBlaze.Services;
 
@@ -22,7 +23,7 @@ internal static class OnlyIfCooldown
             return hasCondition ? condition : null;
         }
 
-        var cooldownCondition = CooldownPrefix + AutomationDuration.Format(duration);
+        var cooldownCondition = CooldownPrefix + DurationFormat.Format(duration);
         return hasCondition ? $"{Wrap(condition!)}{Separator}{cooldownCondition})" : cooldownCondition;
     }
 

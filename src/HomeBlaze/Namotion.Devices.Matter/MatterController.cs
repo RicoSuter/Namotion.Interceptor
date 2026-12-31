@@ -46,6 +46,7 @@ public partial class MatterController : BackgroundService,
 
     private readonly ILogger<MatterController> _logger;
     private readonly MatterEventApplier _applier;
+    private readonly MatterCommissioning _commissioning;
     private readonly Lock _connectionLock = new();
 
     // Released by ApplyConfigurationAsync, so a retry wait or a configuration error ends early. Not disposed: a
@@ -62,6 +63,7 @@ public partial class MatterController : BackgroundService,
     {
         _logger = logger;
         _applier = new MatterEventApplier(this, logger);
+        _commissioning = new MatterCommissioning(logger);
         ServerUrl = DefaultServerUrl;
         RetryInterval = TimeSpan.FromSeconds(DefaultRetryIntervalSeconds);
         Nodes = [];
@@ -141,24 +143,25 @@ public partial class MatterController : BackgroundService,
         await CommissionAsync(code, plan.NetworkOnly, cancellationToken);
     }
 
-    /// <summary>Commissions a device; the node then appears in <see cref="Nodes"/>. Canceling only stops waiting.</summary>
+    /// <summary>
+    /// Commissions a device; the node then appears in <see cref="Nodes"/>. Canceling only stops waiting: the server keeps
+    /// commissioning, and while it does, a commissioning that fails says that the previous commissioning is still running.
+    /// </summary>
+    /// <returns>The node ID of the commissioned device.</returns>
+    /// <exception cref="OperationCanceledException">The wait was canceled, also before the request was sent.</exception>
+    /// <exception cref="ArgumentException">The code is empty.</exception>
     /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, or commissioning failed; the message says why in plain words.</exception>
-    public async Task CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
+    public async Task<ulong> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken)
     {
-        var searchedBluetooth = false;
-        try
-        {
-            await RequestAsync(connection =>
-            {
-                searchedBluetooth = !networkOnly && connection.ServerInfo.BluetoothEnabled;
-                return connection.CommissionAsync(code, networkOnly, cancellationToken);
-            }, " The device can still appear in the list.");
-        }
-        catch (MatterException exception)
-        {
-            throw CreateCommissioningException(exception, searchedBluetooth);
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var connection = GetConnection();
+        var searchedBluetooth = !networkOnly && connection.ServerInfo.BluetoothEnabled;
+        return await _commissioning.RunAsync(connection, SendCommissioningAsync(connection, code, networkOnly), searchedBluetooth, cancellationToken);
     }
+
+    // Without the caller's cancellation, so that a canceled request is tracked until the server ends the commissioning.
+    private static async Task<ulong> SendCommissioningAsync(IMatterController connection, string code, bool networkOnly)
+        => (await RequestAsync(connection, connection => connection.CommissionAsync(code, networkOnly, CancellationToken.None), " The device can still appear in the list.")).NodeId;
 
     /// <summary>Decodes a QR code payload or manual pairing code without contacting the device and plans its commissioning.</summary>
     /// <exception cref="InvalidOperationException">The controller is not connected, its connection ended, or the code is not valid.</exception>
@@ -171,7 +174,7 @@ public partial class MatterController : BackgroundService,
         }
         catch (MatterException exception)
         {
-            throw CreateCommissioningException(exception, searchedBluetooth: false);
+            throw CreateCommissioningException(exception);
         }
     }
 
@@ -218,9 +221,13 @@ public partial class MatterController : BackgroundService,
     /// <param name="request">The request.</param>
     /// <param name="consequence">What the end of the connection means for the request, appended to its message.</param>
     /// <exception cref="InvalidOperationException">The controller is not connected, or its connection was closed or lost while the request waited.</exception>
-    internal async Task<T> RequestAsync<T>(Func<IMatterController, Task<T>> request, string? consequence = null)
+    internal Task<T> RequestAsync<T>(Func<IMatterController, Task<T>> request, string? consequence = null)
+        => RequestAsync(GetConnection(), request, consequence);
+
+    /// <summary>Sends a request on a connection.</summary>
+    /// <inheritdoc cref="RequestAsync{T}(Func{IMatterController, Task{T}}, string?)"/>
+    private static async Task<T> RequestAsync<T>(IMatterController connection, Func<IMatterController, Task<T>> request, string? consequence)
     {
-        var connection = GetConnection();
         try
         {
             return await request(connection);
@@ -231,7 +238,7 @@ public partial class MatterController : BackgroundService,
         }
     }
 
-    /// <inheritdoc cref="RequestAsync{T}"/>
+    /// <inheritdoc cref="RequestAsync{T}(Func{IMatterController, Task{T}}, string?)"/>
     internal async Task RequestAsync(Func<IMatterController, Task> request)
     {
         var connection = GetConnection();
@@ -444,11 +451,8 @@ public partial class MatterController : BackgroundService,
             : "The connection to the Matter server was lost.") + consequence, exception);
 
     /// <summary>Logs the server's technical error and returns the exception that explains it in plain words.</summary>
-    private InvalidOperationException CreateCommissioningException(MatterException exception, bool searchedBluetooth)
-    {
-        _logger.LogWarning(exception, "Commissioning a Matter device failed.");
-        return new InvalidOperationException(MatterCommissioning.GetFailureMessage(exception, searchedBluetooth), exception);
-    }
+    private InvalidOperationException CreateCommissioningException(MatterException exception)
+        => new(_commissioning.LogFailure(exception, searchedBluetooth: false), exception);
 
     private TimeSpan GetEffectiveRetryInterval()
     {
