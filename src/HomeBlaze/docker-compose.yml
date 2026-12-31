@@ -110,6 +110,88 @@ services:
       - ./data/Matter/Server:/data
     entrypoint: [sh, -c, "chown -R 1000:1000 /data && chmod 700 /data"]
 
+  thread:
+    # Opt-in Thread border router for the Matter controller; read the Matter documentation before using it.
+    # Needs a Thread USB stick and THREAD_RADIO in .env.
+    # Never unplug or plug in a USB serial stick while it runs.
+    image: openthread/border-router:v2026.12.0@sha256:4798f4c0ddc8f80160e2fec36d3594e0910fe4f6d6e869ef3164b77acc2b0b3c
+    profiles: [thread]
+    restart: unless-stopped
+    stop_grace_period: 30s  # a normal stop takes the firewall rules off the host again, a kill leaves them
+    network_mode: host      # routes between the Thread network and the LAN
+    cap_add:
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    devices:
+      - /dev/net/tun
+      # The stick's /dev/serial/by-id/... path; without it, Docker reports this missing device and does not start the service.
+      - ${THREAD_RADIO:-/dev/homeblaze-thread-needs-THREAD_RADIO}:/dev/thread-radio
+    volumes:
+      # The network's keys and the socket of the REST API, which has no login and returns the keys; homeblaze reaches it
+      # as /data/Matter/Thread/otbr.sock. Docker creates a missing folder, and the entrypoint allows only root in it.
+      - ./data/Matter/Thread:/data
+    environment:
+      OT_RCP_DEVICE: spinel+hdlc+uart:///dev/thread-radio?uart-baudrate=460800
+      OT_INFRA_IF: ${THREAD_INTERFACE:-}    # the LAN interface of the host, such as eth0; empty for the one of the default route
+      OT_REST_LISTEN_ADDR: /data/otbr.sock  # a Unix socket, so no port is opened
+      OT_LOG_LEVEL: "5"                     # notice; the image's default 7 also logs debug output
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        set -e
+        # Without THREAD_INTERFACE, the interface of the IPv4 default route, else of the IPv6 one; the image's run script reads it.
+        if [ -z "$$OT_INFRA_IF" ]; then
+          OT_INFRA_IF="$$({ ip route show default; ip -6 route show default; } | awk '{ for (i = 1; i < NF; i++) if ($$i == "dev") { print $$(i + 1); exit } }')"
+        fi
+        export OT_INFRA_IF
+        if [ -z "$$OT_INFRA_IF" ] || [ ! -e "/sys/class/net/$$OT_INFRA_IF" ]; then
+          echo "Set THREAD_INTERFACE in .env to the LAN interface of this host, as 'ip route show default' shows it." >&2
+          exit 1
+        fi
+        # Only root may reach the keys and the socket, also when someone else created the folder.
+        chown root:root /data
+        chmod 700 /data
+        # Exits with a log line for an image whose layout a workaround below does not fit, instead of a bare shell error.
+        mismatch() { echo "The $$1 workaround of the compose file does not fit this border router image: $$2 See '$$3' in the Matter documentation." >&2; exit 1; }
+        # The web interface has no login and would take port 8080, which homeblaze publishes, so its service only waits.
+        otbr_web_run=/etc/s6-overlay/s6-rc.d/otbr-web/run
+        [ -f "$$otbr_web_run" ] || mismatch "web interface" "$$otbr_web_run is missing." "Troubleshooting"
+        printf '#!/bin/sh\nexec sleep infinity\n' > "$$otbr_web_run" || mismatch "web interface" "$$otbr_web_run cannot be replaced." "Troubleshooting"
+        # No IPv4 firewall rules: they would accept all forwarded IPv4 traffic of the LAN interface and are only for IPv4
+        # access of Thread devices (NAT64), which Matter does not need. The replacement must fail, not succeed: the stop
+        # script deletes a rule until checking for it fails.
+        fail() { mismatch "IPv4 firewall" "$$1" "No IPv4 firewall rules"; }
+        iptables_path="$$(command -v iptables)" || fail "it has no iptables command."
+        ln -sf /bin/false "$$iptables_path" || fail "its iptables command cannot be replaced."
+        ! iptables -w -L -n > /dev/null 2>&1 || fail "iptables still works after its replacement."
+        if ! ip6tables -w -L FORWARD -n > /dev/null 2>&1; then
+          echo "ip6tables does not work on this host, which the Thread filter of the border router needs: the host needs IPv6 and nf_tables, and the service the NET_ADMIN capability. See 'Troubleshooting' in the Matter documentation." >&2
+          exit 1
+        fi
+        # The scripts must call IPv4 rules only through the iptables name, must go on when it fails, and must keep the
+        # Thread filter in ip6tables, which the nftables backend replaces; the backend is picked as the run script does.
+        run_script=/etc/s6-overlay/s6-rc.d/otbr-agent/run
+        scripts=("$$run_script" /etc/s6-overlay/s6-rc.d/otbr-agent/finish)
+        for script in "$${scripts[@]}"; do
+          [ -f "$$script" ] || fail "$$script is missing."
+        done
+        ! grep -Eq 'iptables-|xtables-' "$${scripts[@]}" || fail "its otbr-agent scripts call another IPv4 command than iptables."
+        errexit='^#!.*[[:space:]]-[[:alpha:]]*e|(^|[;&|(`[:space:]])set([[:space:]]+[^[:space:];&|]+)*[[:space:]]+-[[:alpha:]]*e|errexit'
+        ! grep -Eq "$$errexit" "$${scripts[@]}" || fail "its otbr-agent scripts may use set -e or errexit and stop at a failing iptables."
+        nftables_marker=/usr/share/otbr/nftables-backend
+        grep -qF "$$nftables_marker" "$$run_script" || fail "its run script no longer reads $$nftables_marker, so the firewall backend is unknown."
+        nftables="$${OTBR_NFTABLES:-}"
+        if [ -z "$$nftables" ]; then
+          nftables=0
+          if [ -r "$$nftables_marker" ] && grep -qx '1' "$$nftables_marker"; then
+            nftables=1
+          fi
+        fi
+        [ "$$nftables" != 1 ] || fail "it uses the nftables firewall backend, which drops the Thread filter in ip6tables."
+        exec /init
+
   seq:
     image: datalust/seq
     profiles: [seq]

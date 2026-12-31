@@ -7,5 +7,11 @@ public enum MatterCommissioningProblem
     BluetoothNotAvailable,
 
     /// <summary>The code names only Bluetooth, and the server has neither Wi-Fi credentials nor a Thread dataset to hand to the device; setting them solves it.</summary>
-    CredentialsMissing
+    CredentialsMissing,
+
+    /// <summary>
+    /// The code names only Bluetooth, and the Thread network of the border router is not stored on the Matter server
+    /// yet, while the server's default entry holds another dataset that a Thread device would join instead.
+    /// </summary>
+    ThreadNetworkNotStored
 }

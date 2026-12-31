@@ -17,6 +17,7 @@ namespace Namotion.Devices.Matter.Commissioning
     {
         BluetoothNotAvailable = 0,
         CredentialsMissing = 1,
+        ThreadNetworkNotStored = 2,
     }
 }
 namespace Namotion.Devices.Matter.Devices.Lights
@@ -176,11 +177,14 @@ namespace Namotion.Devices.Matter
     [System.ComponentModel.DisplayName("Matter controller")]
     public class MatterController : Microsoft.Extensions.Hosting.BackgroundService, HomeBlaze.Abstractions.Devices.IHubDevice, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
+        public const string ComposeThreadBorderRouterUrl = "unix:///data/Matter/Thread/otbr.sock";
         public const int DefaultRetryIntervalSeconds = 30;
         public const string DefaultServerUrl = "unix:///data/Matter/Server/matter.sock";
         public MatterController(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.Matter.MatterController> logger) { }
         [HomeBlaze.Abstractions.Attributes.State(Position=402)]
         public bool? AreWifiCredentialsSet { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=408)]
+        public bool HasThreadBorderRouter { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? IconColor { get; }
         [Namotion.Interceptor.Attributes.Derived]
@@ -203,6 +207,16 @@ namespace Namotion.Devices.Matter
         public HomeBlaze.Abstractions.ServiceStatus Status { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public string? StatusMessage { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public string? ThreadBorderRouterUrl { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=406)]
+        public string? ThreadFirmware { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=405)]
+        public string? ThreadNetworkName { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=407)]
+        public string? ThreadProblem { get; }
+        [HomeBlaze.Abstractions.Attributes.State(Position=404)]
+        public Namotion.Devices.Matter.ThreadNetwork.ThreadBorderRouterState? ThreadState { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string? Title { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
@@ -222,6 +236,7 @@ namespace Namotion.Devices.Matter
         public System.Threading.Tasks.Task SetThreadDatasetAsync(string dataset, System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task SetWifiCredentialsAsync(string ssid, string password, System.Threading.CancellationToken cancellationToken) { }
         public static string? GetServerUrlError(string? serverUrl) { }
+        public static string? GetThreadBorderRouterUrlError(string? url) { }
     }
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     public class MatterDevice : HomeBlaze.Abstractions.Devices.IDeviceInfo, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Networking.IConnectionState, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
@@ -308,5 +323,16 @@ namespace Namotion.Devices.Matter
     public static class MatterServiceCollectionExtensions
     {
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddMatter(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Namotion.Devices.Matter.MatterController>? configure = null, System.Func<System.IServiceProvider, Namotion.Interceptor.IInterceptorSubjectContext?>? contextResolver = null) { }
+    }
+}
+namespace Namotion.Devices.Matter.ThreadNetwork
+{
+    public enum ThreadBorderRouterState
+    {
+        Disabled = 0,
+        Detached = 1,
+        Child = 2,
+        Router = 3,
+        Leader = 4,
     }
 }

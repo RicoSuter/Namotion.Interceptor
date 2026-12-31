@@ -3,7 +3,7 @@ using Namotion.Matter.Server;
 
 namespace Namotion.Devices.Matter.Runtime;
 
-/// <summary>The rule for the URL of the Matter server, and of other services reached over a Unix domain socket.</summary>
+/// <summary>The rules for the URLs of the Matter server and of the Thread border router, which can be reached over a Unix domain socket.</summary>
 internal static class MatterServerUrl
 {
     /// <summary>Why a socket URL cannot be used on Windows, where matterjs-server does not run.</summary>
@@ -37,9 +37,38 @@ internal static class MatterServerUrl
         return false;
     }
 
+    /// <summary>Gets why a Thread border router URL cannot be used, or null when it can or is empty; see <see cref="MatterController.GetThreadBorderRouterUrlError"/>.</summary>
+    public static string? GetThreadBorderRouterError(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || TryParseThreadBorderRouter(url, out _))
+        {
+            return null;
+        }
+
+        return OperatingSystem.IsWindows() && Uri.TryCreate(url, UriKind.Absolute, out var parsed) && parsed.Scheme == "unix"
+            ? "unix:// URLs are not supported on Windows, where the border router does not run; use http://host:port."
+            : "Enter a unix:///path, http://host:port or https://host URL, or leave it empty.";
+    }
+
+    /// <summary>Parses a Thread border router URL; returns false when it cannot be used, see <see cref="GetThreadBorderRouterError"/>.</summary>
+    public static bool TryParseThreadBorderRouter(string? text, [NotNullWhen(true)] out Uri? url)
+    {
+        if (Uri.TryCreate(text, UriKind.Absolute, out url) && url is { UserInfo: "", Query: "", Fragment: "" } && (IsSocketOutsideWindows(url) || IsHttpAddress(url)))
+        {
+            return true;
+        }
+
+        url = null;
+        return false;
+    }
+
     /// <summary>
     /// Gets whether a URL names a Unix domain socket by its absolute Unix path, <c>unix:///path/to/socket</c>, by the
     /// rule of <see cref="MatterSocketUrl.TryGetPath"/>.
     /// </summary>
     public static bool IsSocket(Uri url) => MatterSocketUrl.TryGetPath(url, out _);
+
+    private static bool IsSocketOutsideWindows(Uri url) => !OperatingSystem.IsWindows() && IsSocket(url);
+
+    private static bool IsHttpAddress(Uri url) => url.Scheme is "http" or "https" && url.AbsolutePath == "/";
 }

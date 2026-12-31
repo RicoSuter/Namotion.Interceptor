@@ -35,6 +35,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\HomeBlaze.Services\HomeBlaze.Services.csproj" />
     <ProjectReference Include="..\Namotion.Devices.Matter\Namotion.Devices.Matter.csproj" />
     <ProjectReference Include="..\Namotion.Devices.Matter.Generator\Namotion.Devices.Matter.Generator.csproj" />
     <ProjectReference Include="..\Namotion.Matter.Testing\Namotion.Matter.Testing.csproj" />

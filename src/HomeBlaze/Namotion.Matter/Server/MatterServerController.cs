@@ -17,7 +17,6 @@ public sealed class MatterServerController : IMatterController
     private const ulong FirstGroupNodeId = 0xFFFF_FFFF_FFFF_0000;
     private static readonly TimeSpan MinTimedRequestTimeout = TimeSpan.FromMilliseconds(1);
     private static readonly TimeSpan MaxTimedRequestTimeout = TimeSpan.FromMilliseconds(ushort.MaxValue);
-    private static readonly Func<JsonElement, bool> IgnoreResult = static _ => true;
 
     private readonly MatterServerConnection _connection;
     private readonly Channel<MatterControllerEvent> _events = Channel.CreateUnbounded<MatterControllerEvent>(
@@ -157,13 +156,19 @@ public sealed class MatterServerController : IMatterController
     }
 
     /// <inheritdoc />
-    public async Task<MatterNode> CommissionAsync(string code, bool networkOnly, CancellationToken cancellationToken = default)
+    public async Task<MatterNode> CommissionAsync(
+        string code, bool networkOnly, string? threadDatasetId = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(code);
+        ThrowIfEmptyId(threadDatasetId, nameof(threadDatasetId));
         return await _connection.SendRequestAsync("commission_with_code", writer =>
         {
             writer.WriteString("code", code);
             writer.WriteBoolean("network_only", networkOnly);
+            if (threadDatasetId is not null)
+            {
+                writer.WriteString("thread_dataset_id", threadDatasetId);
+            }
         }, MatterServerMessages.ReadNode, cancellationToken, withoutTimeout: true).ConfigureAwait(false);
     }
 
@@ -185,21 +190,33 @@ public sealed class MatterServerController : IMatterController
         {
             writer.WriteString("ssid", ssid);
             writer.WriteString("credentials", password);
-        }, IgnoreResult, cancellationToken);
+        }, MatterServerMessages.IgnoreResult, cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task SetThreadDatasetAsync(string dataset, CancellationToken cancellationToken = default)
+    public Task SetThreadDatasetAsync(string dataset, string? id = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataset);
-        return _connection.SendRequestAsync("set_thread_dataset", writer => writer.WriteString("dataset", dataset), IgnoreResult, cancellationToken);
+        ThrowIfEmptyId(id, nameof(id));
+        return _connection.SendRequestAsync("set_thread_dataset", writer =>
+        {
+            writer.WriteString("dataset", dataset);
+            if (id is not null)
+            {
+                writer.WriteString("id", id);
+            }
+        }, MatterServerMessages.IgnoreResult, cancellationToken);
     }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<MatterThreadCredentialSummary>> GetThreadCredentialsAsync(CancellationToken cancellationToken = default) =>
+        _connection.SendRequestAsync("get_all_credentials", null, MatterServerMessages.ReadThreadCredentials, cancellationToken);
 
     /// <inheritdoc />
     public Task RemoveNodeAsync(ulong nodeId, CancellationToken cancellationToken = default)
     {
         ThrowIfGroupNodeId(nodeId);
-        return _connection.SendRequestAsync("remove_node", writer => writer.WriteNumber("node_id", nodeId), IgnoreResult, cancellationToken);
+        return _connection.SendRequestAsync("remove_node", writer => writer.WriteNumber("node_id", nodeId), MatterServerMessages.IgnoreResult, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -220,6 +237,14 @@ public sealed class MatterServerController : IMatterController
     }
 
     private void HandleConnectionLost(Exception exception) => _events.Writer.TryComplete(exception);
+
+    private static void ThrowIfEmptyId(string? id, string parameterName)
+    {
+        if (id is not null && string.IsNullOrWhiteSpace(id))
+        {
+            throw new ArgumentException("An entry ID must not be empty; use null for the default entry.", parameterName);
+        }
+    }
 
     private static void ThrowIfGroupNodeId(ulong nodeId)
     {
