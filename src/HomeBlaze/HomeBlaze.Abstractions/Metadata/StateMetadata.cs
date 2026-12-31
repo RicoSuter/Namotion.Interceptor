@@ -4,7 +4,7 @@ namespace HomeBlaze.Abstractions.Metadata;
 
 /// <summary>
 /// Registry attribute value for [State] properties.
-/// Mirrors all fields from <see cref="StateAttribute"/>, plus the category of the property.
+/// Mirrors all fields from <see cref="StateAttribute"/>, plus the category of the property and <see cref="PublishesChanges"/>.
 /// </summary>
 public class StateMetadata
 {
@@ -47,4 +47,15 @@ public class StateMetadata
     /// Whether history records the value, when its type can be recorded.
     /// </summary>
     public bool IsHistorized { get; init; } = true;
+
+    /// <summary>
+    /// Whether others may rely on the published changes of the value. Set to false for a value that is calculated on each read,
+    /// which only pages can show, because they follow the sources of what they show. Automations and virtual subjects do not find
+    /// the property, history does not record it, and the servers for other systems and the path picker, except for a page, do not
+    /// offer it.
+    /// </summary>
+    /// <remarks>
+    /// Only for a plain getter: a derived or partial property always publishes its changes.
+    /// </remarks>
+    public bool PublishesChanges { get; init; } = true;
 }

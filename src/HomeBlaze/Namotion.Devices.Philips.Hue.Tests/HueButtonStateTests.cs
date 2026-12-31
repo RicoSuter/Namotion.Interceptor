@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services;
 using HueApi.Models;
 using Microsoft.Extensions.DependencyInjection;
@@ -497,7 +498,7 @@ public class HueButtonStateTests
         var property = button.TryGetRegisteredSubject()!.TryGetProperty(nameof(HueButton.PressCount))!;
 
         // Assert
-        var metadata = property.GetStateMetadata();
+        var metadata = property.TryGetStateMetadata();
         Assert.NotNull(metadata);
         Assert.True(metadata.IsDiscrete);
         Assert.Equal(151, metadata.Position);

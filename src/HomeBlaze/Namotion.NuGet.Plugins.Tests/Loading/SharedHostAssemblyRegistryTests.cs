@@ -1,4 +1,5 @@
 using Namotion.NuGet.Plugins.Loading;
+using Namotion.NuGet.Plugins.Resolution;
 using NuGet.Versioning;
 using Xunit;
 
@@ -13,11 +14,11 @@ public class SharedHostAssemblyRegistryTests
         const string packageName = "RegistryTestsDifferentVersion";
         using var firstRegistry = new SharedHostAssemblyRegistry();
         using var secondRegistry = new SharedHostAssemblyRegistry();
-        firstRegistry.AddPackage(packageName, new NuGetVersion(1, 6, 0), []);
+        firstRegistry.AddPackage(new DependencyNode(packageName, new NuGetVersion(1, 6, 0), []), []);
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => secondRegistry.AddPackage(packageName, new NuGetVersion(2, 1, 0), []));
-        Assert.Equal(new NuGetVersion(1, 6, 0), secondRegistry.GetVersion(packageName));
+        Assert.Throws<InvalidOperationException>(() => secondRegistry.AddPackage(new DependencyNode(packageName, new NuGetVersion(2, 1, 0), []), []));
+        Assert.Equal(new NuGetVersion(1, 6, 0), secondRegistry.GetPackage(packageName)?.Version);
     }
 
     [Fact]
@@ -30,8 +31,8 @@ public class SharedHostAssemblyRegistryTests
         registry.Dispose();
 
         // Act & Assert
-        Assert.Throws<ObjectDisposedException>(() => registry.AddPackage(packageName, new NuGetVersion(1, 6, 0), []));
-        Assert.Null(otherRegistry.GetVersion(packageName));
+        Assert.Throws<ObjectDisposedException>(() => registry.AddPackage(new DependencyNode(packageName, new NuGetVersion(1, 6, 0), []), []));
+        Assert.Null(otherRegistry.GetPackage(packageName)?.Version);
     }
 
     [Fact]
@@ -41,14 +42,14 @@ public class SharedHostAssemblyRegistryTests
         const string packageName = "RegistryTestsTwoOwners";
         using var firstRegistry = new SharedHostAssemblyRegistry();
         var secondRegistry = new SharedHostAssemblyRegistry();
-        firstRegistry.AddPackage(packageName, new NuGetVersion(1, 6, 0), []);
-        secondRegistry.AddPackage(packageName, new NuGetVersion(1, 6, 0), []);
+        firstRegistry.AddPackage(new DependencyNode(packageName, new NuGetVersion(1, 6, 0), []), []);
+        secondRegistry.AddPackage(new DependencyNode(packageName, new NuGetVersion(1, 6, 0), []), []);
 
         // Act
         secondRegistry.Dispose();
 
         // Assert
-        Assert.Equal(new NuGetVersion(1, 6, 0), firstRegistry.GetVersion(packageName));
+        Assert.Equal(new NuGetVersion(1, 6, 0), firstRegistry.GetPackage(packageName)?.Version);
     }
 
     [Fact]
@@ -58,13 +59,13 @@ public class SharedHostAssemblyRegistryTests
         const string packageName = "RegistryTestsLastOwner";
         using var otherRegistry = new SharedHostAssemblyRegistry();
         var registry = new SharedHostAssemblyRegistry();
-        registry.AddPackage(packageName, new NuGetVersion(1, 6, 0), []);
+        registry.AddPackage(new DependencyNode(packageName, new NuGetVersion(1, 6, 0), []), []);
 
         // Act
         registry.Dispose();
 
         // Assert
-        Assert.Null(otherRegistry.GetVersion(packageName));
+        Assert.Null(otherRegistry.GetPackage(packageName)?.Version);
     }
 
     [Fact]
@@ -74,14 +75,14 @@ public class SharedHostAssemblyRegistryTests
         const string usedPackageName = "RegistryTestsUsed";
         const string unusedPackageName = "RegistryTestsUnused";
         using var registry = new SharedHostAssemblyRegistry();
-        registry.AddPackage(usedPackageName, new NuGetVersion(1, 0, 0), []);
-        registry.AddPackage(unusedPackageName, new NuGetVersion(1, 0, 0), []);
+        registry.AddPackage(new DependencyNode(usedPackageName, new NuGetVersion(1, 0, 0), []), []);
+        registry.AddPackage(new DependencyNode(unusedPackageName, new NuGetVersion(1, 0, 0), []), []);
 
         // Act
         registry.ReleaseUnusedPackages(new HashSet<string>([usedPackageName]));
 
         // Assert
-        Assert.Equal(new NuGetVersion(1, 0, 0), registry.GetVersion(usedPackageName));
-        Assert.Null(registry.GetVersion(unusedPackageName));
+        Assert.Equal(new NuGetVersion(1, 0, 0), registry.GetPackage(usedPackageName)?.Version);
+        Assert.Null(registry.GetPackage(unusedPackageName)?.Version);
     }
 }

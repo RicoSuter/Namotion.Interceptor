@@ -1,9 +1,12 @@
 @page "/browser"
 @page "/browser/{*Path}"
+@using HomeBlaze.Components.Abstractions.Navigation
+@inject NavigationManager NavigationManager
 
 <PageTitle>Browser - HomeBlaze</PageTitle>
 
-<SubjectBrowser Path="@Path" />
+@* Escaped, see UrlPaths.GetEscapedPathBelow. *@
+<SubjectBrowser Path="@UrlPaths.GetEscapedPathBelow(NavigationManager.ToBaseRelativePath(NavigationManager.Uri), "browser")" />
 
 @code {
     [Parameter]

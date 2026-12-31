@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HomeBlaze.Virtual.Json.Path;
+using Namotion.Interceptor.Testing;
 
 namespace HomeBlaze.Virtual.Tests.Json.Path;
 
@@ -215,24 +216,14 @@ public class JsonPathSelectTests
         using var document = JsonDocument.Parse(Answer);
         var path = Parse("$.channels[0].snr");
         var root = document.RootElement;
-        var count = 0;
-        for (var i = 0; i < 100; i++)
-        {
-            count += path.Select(root).Count;
-        }
+        var count = path.Select(root).Count;
 
         // Act
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++)
-        {
-            count += path.Select(root).Count;
-        }
-
-        var after = GC.GetAllocatedBytesForCurrentThread();
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => count = path.Select(root).Count);
 
         // Assert
-        Assert.Equal(200, count);
-        Assert.Equal(0, after - before);
+        Assert.Equal(1, count);
+        Assert.Equal(0, allocated);
     }
 
     private static JsonPath Parse(string query)

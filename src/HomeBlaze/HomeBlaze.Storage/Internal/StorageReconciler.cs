@@ -42,6 +42,9 @@ internal sealed class StorageReconciler
     // True from the move of a subject to another entry until the tree was assigned from the index.
     private bool _hasUnappliedMove;
 
+    // Set on any thread when types were added, and by a pass that could not finish the upgrade for them.
+    private volatile bool _isUpgradeRequested;
+
     public StorageReconciler(
         IStore client,
         FluentStorageContainer storage,
@@ -175,10 +178,128 @@ internal sealed class StorageReconciler
             }
         }
 
+        if (_isUpgradeRequested)
+        {
+            await UpgradeAsync(cancellationToken);
+        }
+
         Apply();
 
         _unfinishedNamedPaths = null;
         _isEveryFileNamedByUnfinishedPass = false;
+    }
+
+    /// <summary>Makes the next pass load the files that types added meanwhile make a difference for. Can be called on any thread.</summary>
+    public void RequestUpgrade() => _isUpgradeRequested = true;
+
+    /// <summary>Whether the upgrade for added types is left to the next pass, such as for a file that was in use.</summary>
+    public bool IsUpgradeRequested => _isUpgradeRequested;
+
+    // Creates the subject of every placeholder with a type name again and replaces it when its type can be created now,
+    // sets the values that a subject skipped and that can be applied now, gives a file of an added extension its subject, and
+    // parses the pages again with a block whose type is loaded now.
+    private async Task UpgradeAsync(CancellationToken cancellationToken)
+    {
+        // Before the entries are read, so that types added meanwhile get a pass of their own.
+        _isUpgradeRequested = false;
+
+        // A copy: an upgraded placeholder replaces its entry.
+        foreach (var entry in _index.Entries.ToArray())
+        {
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                // Invalid JSON has no type to wait for; a change of the file creates it again.
+                if (entry.Subject is UnknownSubject { TypeName.Length: > 0 })
+                {
+                    var content = await ReadAsync(entry.Path, cancellationToken);
+
+                    // Converted only now, because the secrets of a type are known once it is loaded.
+                    var converted = await ConvertSecretsAsync(
+                        entry.Path, content, StorageHash.Compute(content), entry.Version, cancellationToken);
+                    if (!await ApplyContentAsync(entry, converted.Version, converted.Hash, converted.Text, cancellationToken))
+                    {
+                        entry.Hash = converted.Hash;
+                        entry.Version = converted.Version;
+                    }
+                }
+                else if (entry.SkippedProperties.Any(property => _serializer.CanApplySkipped(property)))
+                {
+                    await ApplySkippedPropertiesAsync(entry, cancellationToken);
+                }
+                // A plugin can add the type of a file extension as well.
+                else if (entry.Subject is GenericFile && _subjectFactory.HasFileType(entry.Path))
+                {
+                    await AddAsync(new StorageListing(entry.Path, IsFolder: false, entry.Version), [], cancellationToken);
+                    _logger?.LogInformation("Replaced the subject of: {Path}", entry.Path);
+                }
+                else if (entry.Subject is MarkdownFile page && page.UnresolvedSubjectTypeNames.Any(_subjectFactory.IsTypeLoaded))
+                {
+                    var content = await ReadAsync(entry.Path, cancellationToken);
+                    var converted = IsConvertible(entry.Path)
+                        ? await ConvertSecretsAsync(entry.Path, content, StorageHash.Compute(content), entry.Version, cancellationToken)
+                        : new ConvertedContent(content, DecodeText(content), StorageHash.Compute(content), entry.Version);
+
+                    // A load that fails half way has changed the page, which then holds neither content.
+                    entry.Hash = null;
+                    await page.OnFileChangedAsync(converted.Text, cancellationToken);
+                    entry.Hash = converted.Hash;
+                    entry.Version = converted.Version;
+                    _logger?.LogInformation("Reloaded for added types: {Path}", entry.Path);
+                }
+            }
+            catch (Exception exception) when (IsFailureOfOwnStorage(exception) || cancellationToken.IsCancellationRequested)
+            {
+                _isUpgradeRequested = true;
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger?.LogWarning(exception, "Failed to load for added types: {Path}", entry.Path);
+
+                // Often over by the next pass, such as a file its writer still holds.
+                if (exception is IOException)
+                {
+                    _isUpgradeRequested = true;
+                }
+            }
+        }
+    }
+
+    // Not the whole file again: that would reset changes that are not saved yet and replace the subjects in the other
+    // properties.
+    private async Task ApplySkippedPropertiesAsync(StorageEntry entry, CancellationToken cancellationToken)
+    {
+        var content = await ReadAsync(entry.Path, cancellationToken);
+        if (DecodeText(content) != entry.AppliedConfiguration)
+        {
+            // Edited since: a pass applies the edit, with the added types.
+            _notifyChanged(entry.Path);
+            return;
+        }
+
+        // Converted only now, because the secrets of a type are known once it is loaded.
+        var converted = await ConvertSecretsAsync(entry.Path, content, StorageHash.Compute(content), entry.Version, cancellationToken);
+        entry.AppliedConfiguration = converted.Text;
+        entry.Version = converted.Version;
+
+        var skippedCount = entry.SkippedProperties.Count;
+        using (ExecutionContext.SuppressFlow())
+        {
+            entry.SkippedProperties = _serializer.ApplySkipped(entry.Subject!, converted.Text, entry.SkippedProperties);
+        }
+
+        _subjectFactory.LogSkippedProperties(_storage, entry.Path, entry.SkippedProperties);
+        if (entry.SkippedProperties.Count < skippedCount)
+        {
+            // As in ApplyContentAsync: without a hash until the subject has applied its configuration.
+            entry.Hash = null;
+            await ((IConfigurable)entry.Subject!).ApplyConfigurationAsync(cancellationToken);
+            _logger?.LogInformation("Applied the values of added types: {Path}", entry.Path);
+        }
+
+        entry.Hash = converted.Hash;
     }
 
     private bool IsFailureOfOwnStorage(Exception exception)
@@ -233,6 +354,7 @@ internal sealed class StorageReconciler
                 entry.Key = key;
                 entry.Subject = null;
                 entry.AppliedConfiguration = null;
+                entry.SkippedProperties = [];
                 continue;
             }
 
@@ -464,6 +586,7 @@ internal sealed class StorageReconciler
                 entry.Version = default;
                 entry.Hash = null;
                 entry.AppliedConfiguration = null;
+                entry.SkippedProperties = [];
             }
         }
     }
@@ -492,8 +615,9 @@ internal sealed class StorageReconciler
         return true;
     }
 
+    // A placeholder has the key of the subject that replaces it, so that the replacement takes its place.
     private static string GetChildKey(string path, IInterceptorSubject subject)
-        => subject is IConfigurable && StoragePath.IsJson(path)
+        => subject is IConfigurable or UnknownSubject && StoragePath.IsJson(path)
             ? Path.GetFileNameWithoutExtension(path)
             : StoragePath.GetName(path);
 
@@ -644,6 +768,7 @@ internal sealed class StorageReconciler
                 entry.Hash = hash;
                 entry.Subject = candidates[0].Subject;
                 entry.AppliedConfiguration = candidates[0].AppliedConfiguration;
+                entry.SkippedProperties = candidates[0].SkippedProperties;
                 _hasUnappliedMove = true;
             }
             else
@@ -651,7 +776,8 @@ internal sealed class StorageReconciler
                 var converted = await ConvertSecretsAsync(listed.Path, content, hash, entry.Version, cancellationToken);
                 entry.Hash = converted.Hash;
                 entry.Version = converted.Version;
-                entry.Subject = CreateFromJson(listed.Path, converted.Text, entry.Version);
+                entry.Subject = CreateFromJson(listed.Path, converted.Text, entry.Version, out var skipped);
+                entry.SkippedProperties = skipped;
                 entry.AppliedConfiguration = entry.Subject is IConfigurable ? converted.Text : null;
             }
         }
@@ -807,10 +933,11 @@ internal sealed class StorageReconciler
         => (StoragePath.IsJson(path) && !StorageMetadataPath.IsMetadataFile(path)) ||
            StoragePath.IsMarkdown(path);
 
-    private IInterceptorSubject CreateFromJson(string path, string json, StorageVersion version)
+    private IInterceptorSubject CreateFromJson(
+        string path, string json, StorageVersion version, out IReadOnlyCollection<SkippedConfigurationProperty> skipped)
     {
-        var subject = _subjectFactory.CreateFromJson(_storage, StoragePath.ToFullPath(path), json);
-        if (subject is JsonFile file)
+        var subject = _subjectFactory.CreateFromJson(_storage, StoragePath.ToFullPath(path), json, out skipped);
+        if (subject is IStorageFile file and (JsonFile or UnknownSubject))
         {
             SetMetadata(file, version);
         }
@@ -864,7 +991,7 @@ internal sealed class StorageReconciler
                 _logger?.LogInformation("Reloaded: {Path}", entry.Path);
             }
         }
-        else if (entry.Subject is IStorageFile file and not JsonFile)
+        else if (entry.Subject is IStorageFile file and not (JsonFile or UnknownSubject))
         {
             // The subject reads the file itself, so its bytes are only hashed here.
             hash = content != null ? StorageHash.Compute(content) : await ComputeHashAsync(entry.Path, cancellationToken);
@@ -896,9 +1023,9 @@ internal sealed class StorageReconciler
                 return true;
             }
 
-            if (entry.Subject is JsonFile jsonFile)
+            if (entry.Subject is IStorageFile storageFile and (JsonFile or UnknownSubject))
             {
-                SetMetadata(jsonFile, version);
+                SetMetadata(storageFile, version);
             }
         }
 
@@ -927,8 +1054,9 @@ internal sealed class StorageReconciler
             {
                 var skipped = new List<SkippedConfigurationProperty>();
                 // Replaced rather than updated: a key that the file no longer has gets its default, as after a restart.
-                _serializer.ReplaceConfiguration(entry.Subject, json, skipped.Add);
-                _subjectFactory.LogSkippedProperties(entry.Path, skipped);
+                _serializer.ReplaceConfiguration(entry.Subject, json, entry.SkippedProperties, skipped.Add);
+                _subjectFactory.LogSkippedProperties(_storage, entry.Path, skipped);
+                entry.SkippedProperties = skipped;
                 entry.AppliedConfiguration = StoragePath.IsJson(entry.Path) ? json : null;
             }
 
@@ -944,9 +1072,17 @@ internal sealed class StorageReconciler
 
         // The file is something else now: a plain file that became a subject, a subject of another type, or a
         // subject that became a plain file. Only a plain file that stays one keeps its instance.
-        var subject = CreateFromJson(entry.Path, json, version);
+        var subject = CreateFromJson(entry.Path, json, version, out var skippedProperties);
         if (subject is JsonFile && entry.Subject is JsonFile)
         {
+            return false;
+        }
+
+        // A placeholder that stays one takes over the type name and the reason, so that the tree does not change.
+        if (subject is UnknownSubject candidate && entry.Subject is UnknownSubject placeholder)
+        {
+            placeholder.TypeName = candidate.TypeName;
+            placeholder.Reason = candidate.Reason;
             return false;
         }
 
@@ -959,7 +1095,8 @@ internal sealed class StorageReconciler
             Version = version,
             Hash = hash,
             Subject = subject,
-            AppliedConfiguration = subject is IConfigurable ? json : null
+            AppliedConfiguration = subject is IConfigurable ? json : null,
+            SkippedProperties = skippedProperties
         });
         _logger?.LogInformation("Replaced the subject of: {Path}", entry.Path);
         return true;

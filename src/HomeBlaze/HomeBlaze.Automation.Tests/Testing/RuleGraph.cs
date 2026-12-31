@@ -16,6 +16,7 @@ internal sealed class RuleGraph
         graph.Add("Blinds", Blinds);
         graph.Add("Notifier", Notifier);
         graph.Add("Host", Host);
+        graph.Add("Total", new TestCalculatedValue());
         Weather.Gust = 9;
         Weather.Name = "WS90";
         Resolver = graph.Resolver;
