@@ -1,4 +1,7 @@
 using HomeBlaze.Plugins.Models;
+using HomeBlaze.Plugins.StaticAssets;
+using HomeBlaze.Services;
+using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.NuGet.Plugins.Configuration;
 using Namotion.NuGet.Plugins.Loading;
 using Xunit;
@@ -14,17 +17,17 @@ public class SamplePluginReferenceTests : IDisposable
     public async Task WhenLoadingTheSamplePluginWithTheHostOptions_ThenItPassesTheReferenceCheck()
     {
         // Arrange
-        var configuration = new PluginConfiguration
+        var provider = new NuGetPluginProvider(new TypeProvider(), new PluginStaticAssets(NullLogger<PluginStaticAssets>.Instance), NullLoggerFactory.Instance)
         {
             Feeds = [new PluginFeedEntry { Name = "local", Url = FindPluginsFolder() }, new PluginFeedEntry { Name = "nuget.org", Url = "https://api.nuget.org/v3/index.json" }],
             CacheDirectory = _cacheDirectory,
-            Plugins = [new PluginEntry { PackageName = "MyCompany.SamplePlugin1.HomeBlaze", Version = "1.0.0" }],
         };
-        var options = configuration.ToLoaderOptions(HostDependencyResolver.FromDepsJson());
+        var options = provider.CreateLoaderOptions(dataDirectory: null);
+        options.HostDependencies = HostDependencyResolver.FromDepsJson();
         using var loader = new NuGetPluginLoader(options);
 
         // Act
-        var result = await loader.LoadPluginsAsync(configuration.PluginReferences, CancellationToken.None);
+        var result = await loader.LoadPluginsAsync([new NuGetPluginReference("MyCompany.SamplePlugin1.HomeBlaze", "1.0.0")], CancellationToken.None);
 
         // Assert
         Assert.True(options.VerifyReferences);

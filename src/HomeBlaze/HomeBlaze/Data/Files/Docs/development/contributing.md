@@ -29,7 +29,7 @@ The agent goes through the [feature checklist](building-subjects.md#feature-chec
 
 ## Run It as a Plugin
 
-Give the subject project and the UI project the same version, for example `<Version>1.0.0</Version>`, pack both and copy the packages into the feed folder of the installation. In `Plugins.json`, list only the UI package, which brings the subject package with it. [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin) describes the pack command, the feed folder, the file and the restart.
+Give the subject project and the UI project the same version, for example `<Version>1.0.0</Version>`, pack both and copy the packages into the feed folder of the installation. Then add only the UI package to the plugin provider, which brings the subject package with it. [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin) describes the pack command, the feed folder, how to add the plugin and when a restart is needed.
 
 Build from the commit that the installation runs, which the [Installation](../administration/updates.md) subject shows, or from an older one.
 

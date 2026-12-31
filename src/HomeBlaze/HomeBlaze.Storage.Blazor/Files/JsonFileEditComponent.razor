@@ -2,11 +2,13 @@
 @using HomeBlaze.Components.Abstractions
 @using HomeBlaze.Components.Abstractions.Attributes
 @using HomeBlaze.Storage
+@using HomeBlaze.Storage.Abstractions
 @using HomeBlaze.Storage.Files
 @using MudBlazor
 @using Namotion.Interceptor
 
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(JsonFile))]
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(UnknownSubject))]
 @implements ISubjectEditComponent
 
 @* The editor takes its text once, when it is created, so one shown before the file was read would stay empty, and saving
@@ -38,7 +40,7 @@ else
     [Parameter]
     public bool IsCreating { get; set; }
 
-    private JsonFile? File => Subject as JsonFile;
+    private IStorageFile? File => Subject as IStorageFile;
     private DisposeAwareCodeEditor? _editor;
     private bool _isLoaded;
     private string _originalContent = string.Empty;
@@ -73,7 +75,7 @@ else
         }
     }
 
-    private static async Task<string> ReadTextAsync(JsonFile file)
+    private static async Task<string> ReadTextAsync(IStorageFile file)
     {
         await using var stream = await file.ReadAsync(CancellationToken.None);
         using var reader = new StreamReader(stream);
