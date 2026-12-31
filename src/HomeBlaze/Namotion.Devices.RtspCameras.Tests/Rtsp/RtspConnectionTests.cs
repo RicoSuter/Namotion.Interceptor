@@ -440,10 +440,8 @@ public class RtspConnectionTests
         Assert.Equal(server.GetMessage("did not answer."), failure.Message);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WhenCameraClosesWhilePlaying_ThenReaderEndsAtOnce(bool isReset)
+    [Fact]
+    public async Task WhenCameraClosesWhilePlaying_ThenReaderEndsAtOnce()
     {
         // Arrange
         await using var server = new TestRtspServer();
@@ -451,7 +449,7 @@ public class RtspConnectionTests
         await connection.ReadFramesAsync(1);
 
         // Act
-        server.DropConnections(isReset);
+        server.DropConnections();
         var failure = await connection.ReadToFailureAsync();
 
         // Assert

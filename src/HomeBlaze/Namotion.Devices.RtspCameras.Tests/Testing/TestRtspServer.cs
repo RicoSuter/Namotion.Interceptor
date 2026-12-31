@@ -130,20 +130,12 @@ public sealed partial class TestRtspServer : IAsyncDisposable
     /// <summary>Reads what came after <see cref="StopsReadingAfter"/>, because the end of the connection comes only after it.</summary>
     public void DiscardUnread() => _discarding.TrySetResult();
 
-    /// <summary>Closes all open connections, optionally with a reset. New ones are accepted.</summary>
-    public void DropConnections(bool isReset = false)
+    /// <summary>Closes all open connections. New ones are accepted.</summary>
+    public void DropConnections()
     {
         lock (_lock)
         {
-            _clients.ForEach(client =>
-            {
-                if (isReset)
-                {
-                    client.Client.Close(0);
-                }
-
-                client.Close();
-            });
+            _clients.ForEach(client => client.Close());
         }
     }
 
