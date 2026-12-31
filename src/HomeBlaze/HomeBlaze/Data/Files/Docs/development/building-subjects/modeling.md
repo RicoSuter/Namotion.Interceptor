@@ -156,6 +156,10 @@ var series = await registry.GetHistoryStores().QueryHistoryAsync(query, cancella
 
 UI component contracts: `ISubjectComponent`, `ISubjectEditComponent`, `[SubjectComponent]`, `SubjectComponentType`. A component injects `ISubjectEditService` to let the user edit a subject in the dialog of HomeBlaze, and `IPropertyHistoryViewer` to show the history of a property.
 
+### HomeBlaze.History.Components.Shared
+
+UI that a component reuses instead of an abstraction: `HistoryChartView`, the history chart of HomeBlaze, see [History Chart](widgets.md#history-chart).
+
 See [Project Structure](../../architecture/project-structure.md) for the full dependency graph between these packages.
 
 ## A New Abstraction Interface

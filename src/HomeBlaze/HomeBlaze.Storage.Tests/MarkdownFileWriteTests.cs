@@ -1044,8 +1044,8 @@ public class MarkdownFileWriteTests : IAsyncLifetime
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.CanvasLayout MinHeight=300\n::: Node X=20 Y=20\n:::: HomeBlaze.Components.Card Title=Note\n::::\n:::\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Gauge Path=motor/CurrentSpeed Maximum=3000\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.Responsive From=Md\nWide windows only.\n::")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.History.Blazor.HistoryChart Range=6h\n::: Series Path=motor/CurrentSpeed Label=Speed\n:::\n::")]
-    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.History.Blazor.HistoryChart\n::: Series Path=motor/CurrentSpeed Color=\"#E4572E\"\n:::\n::")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.History.Components.HistoryChart Range=6h\n::: Series Path=motor/CurrentSpeed Label=Speed\n:::\n::")]
+    [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.History.Components.HistoryChart\n::: Series Path=motor/CurrentSpeed Color=\"#E4572E\"\n:::\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.ValueMap#online\n::: Case Value=True Text=online\n:::\n::\n\n:: HomeBlaze.Components.ValueTile Path=motor/IsPowered Map=online\n::")]
     [InlineData("Some text.", "Some text.\n\n:: HomeBlaze.Components.ValueTile Path=motor/IsPowered Map=online\n::\n\n:: HomeBlaze.Components.ValueMap#online\n::: Case Value=True Text=online\n:::\n::")]
     public async Task WhenAPageEditChangesLayoutBlocks_ThenThePageIsWritten(string oldText, string newText)
@@ -1563,7 +1563,7 @@ public class MarkdownFileWriteTests : IAsyncLifetime
         typeProvider.AddAssembly(typeof(FluentStorageContainer).Assembly);
         typeProvider.AddAssembly(typeof(Samples.Motor).Assembly);
         typeProvider.AddAssembly(typeof(Components.Card).Assembly);
-        typeProvider.AddAssembly(typeof(History.Blazor.HistoryChart).Assembly);
+        typeProvider.AddAssembly(typeof(History.Components.HistoryChart).Assembly);
         typeProvider.AddAssembly(typeof(MarkdownFileWriteTests).Assembly);
 
         var services = new ServiceCollection();

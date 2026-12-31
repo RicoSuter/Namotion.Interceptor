@@ -166,7 +166,7 @@ internal sealed class FakeShellyServer : IAsyncDisposable
             {
                 _ = ServeAsync(await _listener.AcceptTcpClientAsync(_cancellation.Token));
             }
-            catch (Exception exception) when (exception is OperationCanceledException or SocketException or ObjectDisposedException)
+            catch (Exception exception) when (exception is OperationCanceledException or SocketException or InvalidOperationException)
             {
                 return;
             }
