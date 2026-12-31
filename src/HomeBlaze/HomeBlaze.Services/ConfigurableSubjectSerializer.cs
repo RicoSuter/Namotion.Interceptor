@@ -39,14 +39,8 @@ public class ConfigurableSubjectSerializer
 
     private readonly TypeProvider _typeProvider;
     private readonly IServiceProvider _serviceProvider;
-    private readonly JsonSerializerOptions _jsonPropertyOptions;
-    private readonly JsonSerializerOptions _cSharpPropertyOptions;
 
-    // Without the secret hook: a default holds the plaintext default of a secret, so that it is never stored under a key
-    // that a subject filled from it would then change for every other subject. A default is compared and applied, never
-    // written to a file. The same instances as above without a SecretStore service.
-    private readonly JsonSerializerOptions _jsonPropertyDefaultOptions;
-    private readonly JsonSerializerOptions _cSharpPropertyDefaultOptions;
+    private OptionsSnapshot? _optionsSnapshot;
 
     // Null without a SecretStore service, which leaves secret values as they are.
     private readonly SecretReferences? _secrets;
@@ -68,29 +62,42 @@ public class ConfigurableSubjectSerializer
             ? new SecretReferences(store, serviceProvider.GetService<ILogger<ConfigurableSubjectSerializer>>())
             : null;
         _secretConverter = store is not null ? new SecretConverter(store) : null;
-        _jsonPropertyOptions = CreateOptions(typeProvider, serviceProvider, ConfigurationNaming.JsonProperty, _secrets);
-        _cSharpPropertyOptions = CreateOptions(typeProvider, serviceProvider, ConfigurationNaming.CSharpProperty, _secrets);
-        _jsonPropertyDefaultOptions = _secrets is null
-            ? _jsonPropertyOptions
-            : CreateOptions(typeProvider, serviceProvider, ConfigurationNaming.JsonProperty, secrets: null);
-        _cSharpPropertyDefaultOptions = _secrets is null
-            ? _cSharpPropertyOptions
-            : CreateOptions(typeProvider, serviceProvider, ConfigurationNaming.CSharpProperty, secrets: null);
     }
 
-    private static JsonSerializerOptions CreateOptions(
-        TypeProvider typeProvider, IServiceProvider serviceProvider, ConfigurationNaming naming, SecretReferences? secrets) =>
+    // New instances, resolvers included: System.Text.Json shares cached metadata across options instances that have
+    // equal settings and the same resolver instance, so reusing a resolver would keep serving the old $type list.
+    private OptionsSnapshot Options
+    {
+        get
+        {
+            var types = _typeProvider.Types;
+            var snapshot = Volatile.Read(ref _optionsSnapshot);
+            if (snapshot is null || !ReferenceEquals(snapshot.Types, types))
+            {
+                var jsonPropertyOptions = CreateOptions(ConfigurationNaming.JsonProperty, _secrets);
+                var cSharpPropertyOptions = CreateOptions(ConfigurationNaming.CSharpProperty, _secrets);
+                snapshot = new OptionsSnapshot(
+                    types,
+                    jsonPropertyOptions,
+                    cSharpPropertyOptions,
+                    _secrets is null ? jsonPropertyOptions : CreateOptions(ConfigurationNaming.JsonProperty, secrets: null),
+                    _secrets is null ? cSharpPropertyOptions : CreateOptions(ConfigurationNaming.CSharpProperty, secrets: null));
+                Volatile.Write(ref _optionsSnapshot, snapshot);
+            }
+
+            return snapshot;
+        }
+    }
+
+    private JsonSerializerOptions CreateOptions(ConfigurationNaming naming, SecretReferences? secrets) =>
         new()
         {
-            TypeInfoResolver = new ConfigurationJsonTypeInfoResolver(typeProvider, serviceProvider, naming) { Secrets = secrets },
+            TypeInfoResolver = new ConfigurationJsonTypeInfoResolver(_typeProvider, _serviceProvider, naming) { Secrets = secrets },
             PropertyNamingPolicy = naming == ConfigurationNaming.JsonProperty ? JsonNamingPolicy.CamelCase : null,
             WriteIndented = true,
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
             Converters = { new JsonStringEnumConverter() }
         };
-
-    private JsonSerializerOptions GetOptions(ConfigurationNaming naming) =>
-        naming == ConfigurationNaming.JsonProperty ? _jsonPropertyOptions : _cSharpPropertyOptions;
 
     private static IConfigurable GetConfigurable(IInterceptorSubject subject)
     {
@@ -118,7 +125,7 @@ public class ConfigurableSubjectSerializer
     /// </remarks>
     public string Serialize(IInterceptorSubject subject, ConfigurationNaming naming = ConfigurationNaming.JsonProperty)
     {
-        return JsonSerializer.Serialize(GetConfigurable(subject), typeof(IConfigurable), GetOptions(naming));
+        return JsonSerializer.Serialize(GetConfigurable(subject), typeof(IConfigurable), Options.Get(naming));
     }
 
     /// <summary>
@@ -145,7 +152,7 @@ public class ConfigurableSubjectSerializer
     {
         _ = GetConfigurable(subject);
 
-        var options = GetOptions(naming);
+        var options = Options.Get(naming);
         var type = subject.GetType();
         var registeredSubject = subject.TryGetRegisteredSubject() ?? throw new InvalidOperationException(
             $"Subject must be registered to exclude its properties. Type: {type.FullName}");
@@ -206,7 +213,7 @@ public class ConfigurableSubjectSerializer
 
     private JsonElement? CreateDefaultConfiguration(Type type, ConfigurationNaming naming, out bool isKnownType)
     {
-        isKnownType = _typeProvider.Types.Contains(type);
+        isKnownType = type.FullName is { } fullName && _typeProvider.TryGetType(fullName, out var registeredType) && registeredType == type;
         if (!isKnownType)
         {
             return null;
@@ -229,7 +236,7 @@ public class ConfigurableSubjectSerializer
                 return null;
             }
 
-            var options = naming == ConfigurationNaming.JsonProperty ? _jsonPropertyDefaultOptions : _cSharpPropertyDefaultOptions;
+            var options = Options.GetDefault(naming);
             using var document = JsonDocument.Parse(JsonSerializer.Serialize(GetConfigurable(subject), typeof(IConfigurable), options));
             return document.RootElement.Clone();
         }
@@ -303,20 +310,14 @@ public class ConfigurableSubjectSerializer
             return null;
         }
 
-        // Find the type in registered types
-        var type = FindType(typeName);
-        if (type == null)
+        if (!_typeProvider.TryGetType(typeName, out var type) || !typeof(IConfigurable).IsAssignableFrom(type))
         {
             return null;
         }
 
         using var startup = _serviceProvider.GetService<IInterceptorSubjectContext>()?.DeferHostedServiceStarts();
         // Create instance using ActivatorUtilities for DI-aware construction
-        var subject = ActivatorUtilities.CreateInstance(_serviceProvider, type) as IConfigurable;
-        if (subject == null)
-        {
-            return null;
-        }
+        var subject = (IConfigurable)ActivatorUtilities.CreateInstance(_serviceProvider, type);
 
         if (created is not null && subject is IInterceptorSubject interceptorSubject)
         {
@@ -398,7 +399,7 @@ public class ConfigurableSubjectSerializer
         if (_secretConverter is null || ParseObject(json) is not { } root ||
             root[TypeDiscriminatorPropertyName] is not JsonValue discriminator ||
             !discriminator.TryGetValue<string>(out var typeName) ||
-            FindType(typeName) is not { } type)
+            !_typeProvider.TryGetType(typeName, out var type))
         {
             return false;
         }
@@ -423,7 +424,7 @@ public class ConfigurableSubjectSerializer
 
     private bool TryConvertSecrets(JsonObject root, Type type, ConfigurationNaming naming, ref string converted)
     {
-        if (!_secretConverter!.TryConvert(root, type, GetOptions(naming), naming))
+        if (!_secretConverter!.TryConvert(root, type, Options.Get(naming), naming))
         {
             return false;
         }
@@ -445,19 +446,6 @@ public class ConfigurableSubjectSerializer
         }
     }
 
-    private Type? FindType(string fullName)
-    {
-        foreach (var type in _typeProvider.Types)
-        {
-            if (type.FullName == fullName)
-            {
-                return type;
-            }
-        }
-
-        return null;
-    }
-
     /// <summary>
     /// Populates [Configuration] properties on a newly created subject.
     /// Uses registry attribute lookup when available, falls back to reflection.
@@ -476,7 +464,7 @@ public class ConfigurableSubjectSerializer
         }
 
         // Fallback to reflection for subjects without registry context
-        var options = GetOptions(naming);
+        var options = Options.Get(naming);
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
             var hasConfigAttribute = property.GetCustomAttributes(typeof(ConfigurationAttribute), true).Length > 0;
@@ -522,7 +510,7 @@ public class ConfigurableSubjectSerializer
         Action<SkippedConfigurationProperty>? skipped,
         ConfigurationNaming naming)
     {
-        var options = GetOptions(naming);
+        var options = Options.Get(naming);
         foreach (var property in subject.GetConfigurationProperties())
         {
             // Checked before the value is looked up, so a type with an unsupported secret fails for every file.
@@ -614,7 +602,7 @@ public class ConfigurableSubjectSerializer
     {
         try
         {
-            JsonSerializer.Deserialize(json, propertyType, GetOptions(naming));
+            JsonSerializer.Deserialize(json, propertyType, Options.Get(naming));
             return true;
         }
         catch (JsonException)
@@ -670,5 +658,22 @@ public class ConfigurableSubjectSerializer
         using var document = JsonDocument.Parse(json);
         var defaults = GetDefaultConfiguration(subject.GetType(), naming);
         SetConfigurationProperties(subject, document.RootElement, defaults, skipped, naming);
+    }
+
+    // The default options have no secret hook: a default holds the plaintext default of a secret, so that it is never
+    // stored under a key that a subject filled from it would then change for every other subject. A default is compared
+    // and applied, never written to a file. Without a SecretStore service they are the same instances as the others.
+    private sealed record OptionsSnapshot(
+        IReadOnlyCollection<Type> Types,
+        JsonSerializerOptions JsonProperty,
+        JsonSerializerOptions CSharpProperty,
+        JsonSerializerOptions JsonPropertyDefault,
+        JsonSerializerOptions CSharpPropertyDefault)
+    {
+        public JsonSerializerOptions Get(ConfigurationNaming naming) =>
+            naming == ConfigurationNaming.JsonProperty ? JsonProperty : CSharpProperty;
+
+        public JsonSerializerOptions GetDefault(ConfigurationNaming naming) =>
+            naming == ConfigurationNaming.JsonProperty ? JsonPropertyDefault : CSharpPropertyDefault;
     }
 }
