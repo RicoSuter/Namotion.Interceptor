@@ -23,8 +23,8 @@ public class FileSubjectFactoryTests : IDisposable
     {
         // Arrange
         var logger = new LevelRecordingLogger();
-        using var serviceProvider = new ServiceCollection().BuildServiceProvider();
         var typeProvider = new TypeProvider();
+        using var serviceProvider = new ServiceCollection().AddSingleton(typeProvider).BuildServiceProvider();
         var factory = new FileSubjectFactory(
             new SubjectTypeRegistry(typeProvider),
             new ConfigurableSubjectSerializer(typeProvider, serviceProvider),
@@ -44,9 +44,9 @@ public class FileSubjectFactoryTests : IDisposable
     {
         // Arrange
         var logger = new LevelRecordingLogger();
-        using var serviceProvider = new ServiceCollection().BuildServiceProvider();
         var typeProvider = new TypeProvider();
         typeProvider.AddTypes([typeof(CallbackSubject)]);
+        using var serviceProvider = new ServiceCollection().AddSingleton(typeProvider).BuildServiceProvider();
         var factory = new FileSubjectFactory(
             new SubjectTypeRegistry(typeProvider),
             new ConfigurableSubjectSerializer(typeProvider, serviceProvider),
@@ -72,9 +72,10 @@ public class FileSubjectFactoryTests : IDisposable
         var services = new ServiceCollection();
         services.AddSingleton(SubjectContextFactory.Create(services));
         services.AddSingleton(store);
-        var serviceProvider = services.BuildServiceProvider();
         var typeProvider = new TypeProvider();
         typeProvider.AddTypes([typeof(EmbeddedSecretDevice)]);
+        services.AddSingleton(typeProvider);
+        var serviceProvider = services.BuildServiceProvider();
         var serializer = new ConfigurableSubjectSerializer(typeProvider, serviceProvider);
         var factory = new FileSubjectFactory(new SubjectTypeRegistry(typeProvider), serializer, serviceProvider, logger: null);
         var json = $$"""{ "$type": "{{typeof(EmbeddedSecretDevice).FullName}}", "password": "$secret:{{key}}" }""";

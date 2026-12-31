@@ -494,8 +494,9 @@ internal sealed class StorageReconciler
         return true;
     }
 
+    // A placeholder has the key of the subject that replaces it, so that the replacement takes its place.
     private static string GetChildKey(string path, IInterceptorSubject subject)
-        => subject is IConfigurable && StoragePath.IsJson(path)
+        => subject is IConfigurable or UnknownSubject && StoragePath.IsJson(path)
             ? Path.GetFileNameWithoutExtension(path)
             : StoragePath.GetName(path);
 
@@ -815,7 +816,7 @@ internal sealed class StorageReconciler
         string path, string json, StorageVersion version, out IReadOnlyCollection<SkippedConfigurationProperty> skipped)
     {
         var subject = _subjectFactory.CreateFromJson(_storage, StoragePath.ToFullPath(path), json, out skipped);
-        if (subject is JsonFile file)
+        if (subject is IStorageFile file and (JsonFile or UnknownSubject))
         {
             SetMetadata(file, version);
         }
@@ -869,7 +870,7 @@ internal sealed class StorageReconciler
                 _logger?.LogInformation("Reloaded: {Path}", entry.Path);
             }
         }
-        else if (entry.Subject is IStorageFile file and not JsonFile)
+        else if (entry.Subject is IStorageFile file and not (JsonFile or UnknownSubject))
         {
             // The subject reads the file itself, so its bytes are only hashed here.
             hash = content != null ? StorageHash.Compute(content) : await ComputeHashAsync(entry.Path, cancellationToken);
@@ -901,9 +902,9 @@ internal sealed class StorageReconciler
                 return true;
             }
 
-            if (entry.Subject is JsonFile jsonFile)
+            if (entry.Subject is IStorageFile storageFile and (JsonFile or UnknownSubject))
             {
-                SetMetadata(jsonFile, version);
+                SetMetadata(storageFile, version);
             }
         }
 
@@ -953,6 +954,14 @@ internal sealed class StorageReconciler
         var subject = CreateFromJson(entry.Path, json, version, out var skippedProperties);
         if (subject is JsonFile && entry.Subject is JsonFile)
         {
+            return false;
+        }
+
+        // A placeholder that stays one takes over the type name and the reason, so that the tree does not change.
+        if (subject is UnknownSubject candidate && entry.Subject is UnknownSubject placeholder)
+        {
+            placeholder.TypeName = candidate.TypeName;
+            placeholder.Reason = candidate.Reason;
             return false;
         }
 

@@ -101,7 +101,7 @@ After a lost event every file counts as named, so the content of every file is c
 - **Exact names.** Paths are compared exactly as the storage reports them, on every platform. A rename is the old path gone and the new one present, which includes a rename that only changes the casing.
 - **Moved JSON subjects keep their instance.** A configurable JSON subject that is in the tree keeps its instance when its file moves to another folder or its folder is renamed: in the same pass, exactly one JSON subject with that content disappears and a new `.json` file with the same content appears in another folder. The subject is neither stopped nor recreated. A rename within the same folder creates a new instance.
 - **Ignored paths.** A path with a segment that starts with a dot (`.DS_Store`, `.idea`, `._*`) or has a temp name (`~` prefix or suffix, `.tmp` suffix, `.tmp.` in the name) never becomes a subject. That includes everything below a folder with such a name. A visible folder that holds only ignored files shows as an empty `VirtualFolder`.
-- **JSON files.** What a `.json` file is follows its content. A file that was first read as plain or invalid JSON becomes its subject once its content describes one, a subject whose file names another type is replaced by a subject of that type, and a subject whose file loses its type becomes a plain JSON file. A type that is not known counts as no type. A subject that keeps its type is updated in place, and a configuration key that its file no longer has gets the value of a new subject of that type, as after a restart. Content that is not valid JSON, such as a file that is still being written, leaves a subject as it is.
+- **JSON files.** What a `.json` file is follows its content. A file that was first read as plain or invalid JSON becomes its subject once its content describes one, a subject whose file names another type is replaced by a subject of that type, and a subject whose file loses its type becomes a plain JSON file. A `$type` that cannot be created gives an `UnknownSubject`, see [Unknown Types](#unknown-types). A subject that keeps its type is updated in place, and a configuration key that its file no longer has gets the value of a new subject of that type, as after a restart. Content that is not valid JSON, such as a file that is still being written, leaves a subject as it is.
 - **Plain files.** A generic file and a plain JSON file hold only size and time, which come from the listing without a call per file. A generic file is never opened.
 - **Subjects that are not placed.** A subject that the storage created and that does not reach the tree is taken out of the context again, which stops it when it is a hosted service: a subject whose key is taken, a subject whose file is gone or became something else before a pass placed it, and the subjects of a pass that ended early when its connection ends or the storage is stopped before a later pass placed them. The same holds for the subjects embedded in a markdown page that does not reach the tree.
 - **Keys.** A subject that is in the tree keeps its key. A file whose key is taken (the subject file `Docs.json` next to a `Docs` folder) is left out with a warning and loaded again in the first pass in which the key is free. The same holds for a folder. Its files are loaded in the pass that places it or in the one after it.
@@ -195,7 +195,8 @@ File subjects are created based on file extension via `FileExtensionAttribute`:
 | Type | Extension | Description |
 |------|-----------|-------------|
 | `MarkdownFile` | `.md` | Markdown with YAML frontmatter, widget blocks (`:: Full.Type.Name`) and live expressions (`{{ path }}`) |
-| `JsonFile` | `.json` | Plain JSON files (non-configurable subjects) |
+| `JsonFile` | `.json` | JSON data without `$type`, including invalid JSON without a `"$type"` marker |
+| `UnknownSubject` | `.json` | Placeholder for a file whose `$type` cannot be created, or invalid JSON that contains `"$type"` (see [Unknown Types](#unknown-types)) |
 | `GenericFile` | Other | Fallback for unknown extensions, metadata only |
 
 **Metadata files** (`.metadata.json` in a folder, `X.metadata.json` beside `X.json`) never become subjects. How the storage indexes, applies and writes them is in [Metadata](metadata.md).
@@ -265,6 +266,19 @@ Page.md                     MarkdownFile
 
 The page editor and the preview next to it replace the whole block on each change.
 
+### Unknown Types
+
+A `.json` file becomes:
+
+- the subject of its `$type` when that type can be created,
+- an `UnknownSubject` when its `$type` cannot be created, with a reason: the type is not loaded (for example because the plugin providing it has not loaded yet), the loaded type does not implement `IConfigurable`, or creating the subject failed, with the error,
+- an `UnknownSubject` with an empty type and the parse error and its line as reason when it is not valid JSON but contains `"$type"`,
+- a `JsonFile` otherwise, including invalid JSON without a `"$type"` marker.
+
+An `UnknownSubject` shows a warning icon, the `$type` value and the reason, in the browser, as a widget and on its own page, which is not listed in the navigation. It keeps the path the real subject would have (the file name without `.json`), so references to that path work once the type arrives. Third-party JSON files that use a `$type` property of their own also show as `UnknownSubject`.
+
+The configuration writer never writes the file of an `UnknownSubject`, so it stays as authored until the real subject takes over. Only plaintext secrets are still moved to the secret store when the type is loaded, as in any JSON file of a loaded type. Its raw JSON can be edited and the file deleted like any other file. Saving it, or changing it on disk, creates the subject from the file again, which yields the real subject when its type can now be created. When the file still gives a placeholder, the `UnknownSubject` keeps its instance and takes over the new type name and reason, so the tree does not change.
+
 ### Subject Files vs Documents [Implemented]
 
 Files in storage become subjects in the knowledge graph through two different paths:
@@ -295,7 +309,7 @@ What a subject did not take from its file stays in the file. Every save writes a
 
 `Root.json` is kept the same way. It is read only at the start, so its skipped values can apply only after a restart. On a page, the block with a value that cannot be applied is an error, and its text stays as it is.
 
-The same holds when the subject is created, for a new file or after a restart: it is created without the skipped values, so a device whose password in the file is rejected starts without a password until the file is corrected. Only when the constructor of the file's own type throws does the file give no subject, and it is not written.
+The same holds when the subject is created, for a new file or after a restart: it is created without the skipped values, so a device whose password in the file is rejected starts without a password until the file is corrected. Only when the constructor of the file's own type throws does the file give an `UnknownSubject` instead, and it is not written.
 
 A subject must not fill a configuration property on its own after its configuration was read, such as with a default child when it starts. That counts as a change of the property.
 
