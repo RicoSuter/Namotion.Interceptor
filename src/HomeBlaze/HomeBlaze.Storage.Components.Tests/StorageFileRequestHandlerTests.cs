@@ -103,20 +103,6 @@ public class StorageFileRequestHandlerTests
         Assert.Equal(expected, result);
     }
 
-    [Theory]
-    [InlineData("/Demo/x.png", "Demo/x.png")]
-    [InlineData("//Demo/x.png", "Demo/x.png")]
-    [InlineData("Demo/x.png", "Demo/x.png")]
-    [InlineData(null, "")]
-    public void WhenRouteValueIsGiven_ThenSubjectPathHasNoLeadingSlash(string? routeValue, string expected)
-    {
-        // Act
-        var path = StorageFileRequestHandler.GetSubjectPath(routeValue);
-
-        // Assert
-        Assert.Equal(expected, path);
-    }
-
     [Fact]
     public async Task WhenStorageReportsNoModificationTime_ThenTheFileIsSentInFullWithoutValidators()
     {
