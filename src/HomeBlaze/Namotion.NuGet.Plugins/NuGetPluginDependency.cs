@@ -21,7 +21,7 @@ public record NuGetPluginDependency
     public required NuGetDependencyClassification Classification { get; init; }
 
     /// <summary>
-    /// Gets the folder the dependency package was unpacked to, or null for a host dependency.
+    /// Gets the folder the dependency package was unpacked to, or null for a package the host or the shared framework provides.
     /// </summary>
     public string? PackageDirectory { get; init; }
 }

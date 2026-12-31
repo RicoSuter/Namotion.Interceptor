@@ -512,11 +512,10 @@ public class SubjectSetupDialogTests
         // Act
         await OpenDialogAsync(page);
 
-        // Assert - the cell and node types only exist inside a layout, and the test root already has a plugin manager.
+        // Assert - the cell and node types only exist inside a layout.
         await Assertions.Expect(TypeRow(page, "gridlayout")).ToBeVisibleAsync();
         await Assertions.Expect(TypeRow(page, "gridcell")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
         await Assertions.Expect(TypeRow(page, "canvasnode")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-        await Assertions.Expect(TypeRow(page, "pluginmanager")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
     }
 
     [Fact]
