@@ -44,11 +44,6 @@
     // Stays false until the panel reports, which it does once its editor is ready and can be saved.
     private bool _isEditPanelValid;
 
-    public MaxWidth GetPreferredDialogSize()
-    {
-        return MaxWidth.Small;
-    }
-
     private void Cancel() => MudDialog?.Cancel();
 
     private void OnEditPanelIsValidChanged(bool isValid)

@@ -18,7 +18,7 @@ public class SubjectEditServiceTests
         var service = CreateService(isCanceled ? DialogResult.Cancel() : DialogResult.Ok(true), out _);
 
         // Act
-        var isSaved = await service.EditAsync(Mock.Of<IInterceptorSubject>());
+        var isSaved = await service.EditAsync(Mock.Of<IInterceptorSubject>(), "Edit Heating");
 
         // Assert
         Assert.Equal(expected, isSaved);
@@ -31,7 +31,7 @@ public class SubjectEditServiceTests
         var service = CreateService(result: null, out _);
 
         // Act
-        var isSaved = await service.EditAsync(Mock.Of<IInterceptorSubject>());
+        var isSaved = await service.EditAsync(Mock.Of<IInterceptorSubject>(), "Edit Heating");
 
         // Assert
         Assert.False(isSaved);

@@ -22,7 +22,7 @@ public sealed class SubjectEditService : ISubjectEditService
 
     /// <inheritdoc />
     public async Task<bool> EditAsync(
-        IInterceptorSubject subject, string? title = null, IReadOnlyDictionary<string, object?>? editorParameters = null)
+        IInterceptorSubject subject, string title, IReadOnlyDictionary<string, object?>? editorParameters = null)
     {
         var parameters = new DialogParameters<SubjectEditDialog>
         {
@@ -37,7 +37,7 @@ public sealed class SubjectEditService : ISubjectEditService
             CloseButton = true
         };
 
-        var reference = await _dialogService.ShowAsync<SubjectEditDialog>(title ?? "Edit Subject", parameters, options);
+        var reference = await _dialogService.ShowAsync<SubjectEditDialog>(title, parameters, options);
         return await reference.Result is { Canceled: false };
     }
 }
