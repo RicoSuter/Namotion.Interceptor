@@ -74,15 +74,7 @@ public class SubjectPathResolver : ILifecycleHandler, IPropertyLifecycleHandler,
     // Looked up on first use, so that the registry may be added to the context after this resolver.
     private ISubjectRegistry? Registry => _registry ??= _context.TryGetService<ISubjectRegistry>();
 
-    /// <summary>
-    /// Resolves a subject from a path.
-    /// </summary>
-    /// <param name="path">The path to resolve. Prefix determines resolution mode:
-    /// "/" = absolute from root, "./" = relative explicit, "../" = parent navigation,
-    /// no prefix = relative to relativeTo (falls back to root if null).</param>
-    /// <param name="style">Path style (Canonical or Route).</param>
-    /// <param name="relativeTo">Base subject for relative paths.</param>
-    /// <returns>The resolved subject, or null if not found.</returns>
+    /// <inheritdoc />
     public IInterceptorSubject? ResolveSubject(
         string path,
         PathStyle style,

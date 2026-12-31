@@ -38,7 +38,7 @@ public partial class DocumentationSamplesTests
 
     // The types of this file are in the test assembly, which every fixture knows.
     private const string SampleWidgetSource = "src/HomeBlaze/HomeBlaze.Storage.Tests/Pages/DocumentationSampleWidget.cs";
-    private const string SampleWidgetDocumentation = DocumentationFolder + "/development/building-subjects.md";
+    private const string SampleWidgetDocumentation = DocumentationFolder + "/development/building-subjects/content-slots.md";
 
     private static readonly Lazy<IReadOnlyList<Sample>> AllSamples = new(ReadSamples);
 

@@ -67,29 +67,6 @@ internal sealed class UniFiKnownClientStore(string filePath) : IUniFiKnownClient
         return new KnownClientFile(null, []);
     }
 
-    public void Save(KnownClientFile file)
-    {
-        var directory = Path.GetDirectoryName(filePath);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        // The temp file is next to the target so that the move is a rename within one volume.
-        var temporaryPath = filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            using (var stream = File.Create(temporaryPath))
-            {
-                JsonSerializer.Serialize(stream, file, UniFiKnownClientJsonContext.Default.KnownClientFile);
-            }
-
-            File.Move(temporaryPath, filePath, overwrite: true);
-        }
-        catch
-        {
-            File.Delete(temporaryPath);
-            throw;
-        }
-    }
+    public void Save(KnownClientFile file) =>
+        AtomicFile.WriteAllBytes(filePath, JsonSerializer.SerializeToUtf8Bytes(file, UniFiKnownClientJsonContext.Default.KnownClientFile));
 }

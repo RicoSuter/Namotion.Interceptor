@@ -24,4 +24,7 @@ public sealed record MarkdownParseResult(
     /// </summary>
     internal IReadOnlyDictionary<HtmlSegment, MarkdownTextBlock> TextBlocks { get; init; } =
         FrozenDictionary<HtmlSegment, MarkdownTextBlock>.Empty;
+
+    /// <summary>The full names of the types of blocks that the parse showed as errors because the type is not loaded.</summary>
+    internal IReadOnlySet<string> UnresolvedTypeNames { get; init; } = FrozenSet<string>.Empty;
 }

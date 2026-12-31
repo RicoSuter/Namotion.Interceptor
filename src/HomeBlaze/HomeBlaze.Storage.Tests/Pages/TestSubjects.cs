@@ -815,7 +815,7 @@ public partial class TestRelay : IConfigurable, ILifecycleHandler
         if (ReferenceEquals(change.Subject, this) && change.IsContextAttach &&
             this.TryGetRegisteredSubject() is { } registered && registered.TryGetProperty("Output") is null)
         {
-            registered.AddDerivedProperty("Output", typeof(decimal?), _ => _pathResolver.ResolveScopedRenderableProperty(Path!, PathStyle.Canonical, this)?.GetValue() as decimal?);
+            registered.AddDerivedProperty("Output", typeof(decimal?), _ => _pathResolver.ResolveScopedReadableProperty(Path!, PathStyle.Canonical, this)?.GetValue() as decimal?);
         }
     }
 }

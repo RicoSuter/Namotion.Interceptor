@@ -502,7 +502,11 @@ public class SqliteHistoryStoreRecordingTests
             // Act
             var raw = await store.QueryAsync(new HistoryQuery("/Temperature", from, to), CancellationToken.None);
             var bucketed = await store.QueryAsync(
-                new HistoryQuery("/Temperature", from, to, HistoryBucket.Fixed(TimeSpan.FromMinutes(1)), HistoryAggregations.Maximum),
+                new HistoryQuery("/Temperature", from, to)
+                {
+                    Bucket = HistoryBucket.Fixed(TimeSpan.FromMinutes(1)),
+                    Aggregation = HistoryAggregations.Maximum
+                },
                 CancellationToken.None);
             var sample = await store.GetSampleAtOrBeforeAsync("/Temperature", to, CancellationToken.None);
             var reading = await store.GetLastNumericSampleBeforeAsync("/Temperature", to, CancellationToken.None);
