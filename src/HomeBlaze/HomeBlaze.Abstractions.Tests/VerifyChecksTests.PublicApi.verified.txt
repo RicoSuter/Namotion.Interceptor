@@ -118,6 +118,7 @@ namespace HomeBlaze.Abstractions.Attributes
         public ConfigurationAttribute() { }
         public bool IsSecret { get; set; }
         public bool RecreateOnChange { get; set; }
+        public bool ResetWhenUnreadable { get; set; }
     }
     [System.AttributeUsage(System.AttributeTargets.Class, Inherited=false)]
     public sealed class ExcludeFromCreationAttribute : System.Attribute
@@ -1117,6 +1118,7 @@ namespace HomeBlaze.Abstractions.Metadata
     }
     public static class PropertyMetadataExtensions
     {
+        public static string GetDisplayName(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static bool IsConfigurationProperty(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static bool IsExpressionReadable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
         public static bool IsReadable(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }

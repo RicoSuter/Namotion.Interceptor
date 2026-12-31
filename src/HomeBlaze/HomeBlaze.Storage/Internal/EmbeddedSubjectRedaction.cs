@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services;
+using HomeBlaze.Services.Display;
 using HomeBlaze.Storage.Pages;
 using Markdig.Syntax;
 using Namotion.Interceptor;
@@ -359,8 +360,7 @@ internal static class EmbeddedSubjectRedaction
 
     /// <summary>
     /// Hides the values of a plain object, which is no subject, whose key is no public property of its runtime type or
-    /// whose property is marked as a secret with <see cref="ConfigurationAttribute.IsSecret"/>, then the values below
-    /// the other properties.
+    /// whose property is a secret, see <see cref="SecretValueTypes.IsSecret"/>, then the values below the other properties.
     /// </summary>
     private static bool RedactPlainObject(JsonObject jsonObject, object value)
     {
@@ -369,7 +369,7 @@ internal static class EmbeddedSubjectRedaction
         {
             var property = Array.Find(properties, candidate =>
                 candidate.GetIndexParameters().Length == 0 && candidate.Name.Equals(key, StringComparison.OrdinalIgnoreCase));
-            if (property is null || property.GetCustomAttribute<ConfigurationAttribute>(true) is { IsSecret: true })
+            if (property is null || SecretValueTypes.IsSecret(property))
             {
                 propertyValue = null;
                 return false;

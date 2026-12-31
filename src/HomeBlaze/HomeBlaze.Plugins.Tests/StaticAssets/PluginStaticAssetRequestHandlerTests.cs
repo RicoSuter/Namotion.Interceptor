@@ -26,7 +26,7 @@ public class PluginStaticAssetRequestHandlerTests : IDisposable
         File.WriteAllText(Path.Combine(assetsDirectory, "plugin.json"), "{}");
         File.WriteAllText(Path.Combine(_packageDirectory, "plugin.json"), "{}");
 
-        _registration = _staticAssets.Add(PackageName, _packageDirectory);
+        _registration = _staticAssets.Add(PackageName, "1.0.0", _packageDirectory);
     }
 
     private static DefaultHttpContext CreateContext(string method = "GET", string? ifNoneMatch = null)

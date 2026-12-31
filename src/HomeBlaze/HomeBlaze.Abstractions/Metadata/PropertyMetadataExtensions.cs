@@ -31,6 +31,12 @@ public static class PropertyMetadataExtensions
         property.TryGetAttribute(KnownAttributes.Configuration) is not null;
 
     /// <summary>
+    /// Gets the display name of a property: the title of its <see cref="StateMetadata"/>, else its name.
+    /// </summary>
+    public static string GetDisplayName(this RegisteredSubjectProperty property) =>
+        property.TryGetStateMetadata()?.Title is { Length: > 0 } title ? title : property.Name;
+
+    /// <summary>
     /// Gets whether the value of the property may be read and shown: an intercepted (partial) property, a derived property
     /// or a property with <see cref="StateMetadata"/>, that is no secret configuration property and is not marked with
     /// <see cref="ExcludeFromExpressionsAttribute"/>.

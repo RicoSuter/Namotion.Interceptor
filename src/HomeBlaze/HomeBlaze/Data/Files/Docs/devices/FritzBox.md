@@ -75,7 +75,7 @@ FritzBox
 └── Wlans[Role]                  2.4GHz, 5GHz, 6GHz and Guest
 ```
 
-Clients and access points are keyed by MAC address in upper case, so their paths stay stable across restarts. A client that moves to another access point keeps its subject; only the two access point lists change. History records a client under `FritzBox.Clients`, wherever it is connected. See [Shared Child Subjects](../development/building-subjects.md#shared-child-subjects) for the general rule.
+Clients and access points are keyed by MAC address in upper case, so their paths stay stable across restarts. A client that moves to another access point keeps its subject; only the two access point lists change. History records a client under `FritzBox.Clients`, wherever it is connected. See [Shared Child Subjects](../development/building-subjects/modeling.md#shared-child-subjects) for the general rule.
 
 WLANs are keyed by the band their radio reports: `2.4GHz`, `5GHz` or `6GHz`. When the router offers several WLAN services, the last one is taken as the guest network and keyed `Guest`. A radio that reports no known band is keyed by its position instead: the first three as `2.4GHz`, `5GHz` and `6GHz`, any later one as `WLAN<n>`, where n is its position. A second radio on a band already taken gets its position appended, for example `5GHz-3` for the second 5 GHz radio of a FRITZ!Box 4060.
 
