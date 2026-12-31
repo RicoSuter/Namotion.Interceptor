@@ -1,3 +1,4 @@
+using System.Reactive.Concurrency;
 using System.Text.Json.Nodes;
 using HomeBlaze.Abstractions.Devices.Light;
 using HomeBlaze.Abstractions.Sensors;
@@ -40,7 +41,7 @@ public class MatterDeviceMappingTests
         await using var session = await MatterTestSession.StartAsync(MatterNodeBuilder.CreateLight().Build());
         var light = (MatterOnOffLight)session.Controller.Nodes[7].Devices[1];
         var changes = new List<string>();
-        using var subscription = ((IInterceptorSubject)session.Controller).Context.GetPropertyChangeObservable()
+        using var subscription = ((IInterceptorSubject)session.Controller).Context.GetPropertyChangeObservable(ImmediateScheduler.Instance)
             .Subscribe(change =>
             {
                 lock (changes)
