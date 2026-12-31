@@ -5,7 +5,7 @@ navTitle: Fork and Contribute
 
 # Working in a Fork
 
-This page describes how to build a device or another integration of your own in a fork of the repository, run it in your installation as a plugin, and then either keep it in the fork or contribute it to HomeBlaze. The packages of HomeBlaze are not on nuget.org, so a plugin is built inside the repository.
+This page describes how to build a device or another integration of your own in a fork of the repository, run it in your installation as a plugin, and then keep it in the fork, share it with others as a plugin or contribute it to HomeBlaze. The packages of HomeBlaze are not on nuget.org, so a plugin is built inside the repository.
 
 ## Set Up the Fork
 
@@ -40,7 +40,7 @@ To check that the packages load before you install them, take out the registrati
 
 ## Keep It in the Fork
 
-A library that is only for you can stay in the fork. When you update the installation, update the plugin with it:
+A library does not have to become a part of HomeBlaze. It can stay in the fork, whether only you use it or others install it as a plugin too. When you update the installation, update the plugin with it:
 
 1. Fetch with `git fetch upstream --tags` and merge the tag of the release you install into the fork, or `upstream/master` when you install an edge build.
 2. Build and run the tests. The compiler shows where the API for plugins changed, and the pull request of the change lists the migration step.
@@ -48,13 +48,21 @@ A library that is only for you can stay in the fork. When you update the install
 
 An older plugin keeps working as long as the API it uses did not change. Otherwise HomeBlaze starts without it and shows the reason, see [Plugin Compatibility](../architecture/design/versioning.md#plugin-compatibility-implemented).
 
+## Share It as a Plugin
+
+To share the library without contributing it, give others the packages of both projects, or put them into a NuGet feed that they add to their plugin provider. They install it as described in [Installing and Updating a Plugin](../architecture/design/plugins.md#installing-and-updating-a-plugin).
+
+- Build it from the oldest release of HomeBlaze that it should run on, and name that release. A plugin can fail to load on an older one.
+- Raise the version for every change, because an installation does not read a version again that it has already unpacked.
+- Remove everything that belongs to your installation, such as addresses, serial numbers, names and keys.
+
 ## Contribute It
 
 A device that others can use is welcome in HomeBlaze:
 
 1. Create a branch from `upstream/master` that contains only the library with its tests and its documentation page.
 2. Include the [registration](#run-it-from-source) in HomeBlaze, and remove the version from the projects.
-3. Remove everything that belongs to your installation, such as addresses, serial numbers, names and keys, also from the test data.
+3. Remove everything that belongs to your installation, as for [sharing](#share-it-as-a-plugin), also from the test data.
 4. Open a pull request and fill in its template. When the library needs a change in the API for plugins, propose that change as well.
 
 Once a version with the library is released, remove the plugin from `Plugins.json` when you update to it. The configuration files of your devices keep working, because the names of the types stay the same.
