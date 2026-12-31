@@ -24,7 +24,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\HomeBlaze.Installation\HomeBlaze.Installation.csproj" />
-        <ProjectReference Include="..\HomeBlaze.Installation.Blazor\HomeBlaze.Installation.Blazor.csproj" />
+        <ProjectReference Include="..\HomeBlaze.Installation.Components\HomeBlaze.Installation.Components.csproj" />
         <ProjectReference Include="..\..\Namotion.Interceptor.Generator\Namotion.Interceptor.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
         <ProjectReference Include="..\..\Namotion.Interceptor.Testing\Namotion.Interceptor.Testing.csproj" />
     </ItemGroup>

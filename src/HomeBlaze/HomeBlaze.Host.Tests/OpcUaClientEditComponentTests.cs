@@ -1,6 +1,6 @@
 using Bunit;
 using HomeBlaze.OpcUa;
-using HomeBlaze.OpcUa.Blazor;
+using HomeBlaze.OpcUa.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor.Services;

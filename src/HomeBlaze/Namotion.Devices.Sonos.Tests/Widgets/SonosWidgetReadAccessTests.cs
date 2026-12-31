@@ -1,5 +1,8 @@
 using Bunit;
+using HomeBlaze.Components.Abstractions;
+using HomeBlaze.Components.Operations;
 using HomeBlaze.Components.Tests.Access;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
 using Namotion.Devices.Sonos.HomeBlaze;
@@ -20,6 +23,8 @@ public sealed class SonosWidgetReadAccessTests : WidgetAccessTestBase
 
     public SonosWidgetReadAccessTests()
     {
+        Services.AddScoped<ISubjectOperationService, SubjectOperationService>();
+
         _system = Attach(new SonosSystem(new TestHttpClientFactory(), NullLogger<SonosSystem>.Instance));
         _player = new SonosPlayer(_system, "RINCON_A00000000000001400")
         {

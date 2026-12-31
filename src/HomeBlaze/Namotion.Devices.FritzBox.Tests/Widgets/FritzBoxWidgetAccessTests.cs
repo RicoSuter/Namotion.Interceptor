@@ -1,5 +1,8 @@
 using Bunit;
+using HomeBlaze.Components.Abstractions;
+using HomeBlaze.Components.Operations;
 using HomeBlaze.Components.Tests.Access;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
 using Namotion.Devices.FritzBox.HomeBlaze;
@@ -13,6 +16,11 @@ namespace Namotion.Devices.FritzBox.Tests.Widgets;
 /// </summary>
 public sealed class FritzBoxWidgetAccessTests : WidgetAccessTestBase
 {
+    public FritzBoxWidgetAccessTests()
+    {
+        Services.AddScoped<ISubjectOperationService, SubjectOperationService>();
+    }
+
     private readonly FritzBox _router = new(NullLogger<FritzBox>.Instance);
 
     [Fact]

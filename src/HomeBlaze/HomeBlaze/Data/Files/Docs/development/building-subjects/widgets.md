@@ -144,12 +144,11 @@ The getter is a lambda that reads one property of its parameter, such as `static
 
 `TeslaVehicleWidget`, `SonosPlayerWidget` and `LuxtronikHeatPumpWidget` are examples. Test a widget with a viewer who may not read one member, as their access tests do with `WidgetAccessTestBase`.
 
-A widget runs an operation of its subject by name through `OperationInvoker.InvokeAsync(..., subject, methodName, arguments, ...)` from `HomeBlaze.Components`, never by calling the method itself. It checks `CanInvoke` right before the method starts, shows a refusal, such as when the roles changed after the control rendered, in the message box titled `AccessDeniedTexts.Title`, and a failure in the error dialog, and never throws for a failing method. Disable a control the user may not use with the tooltip `AccessDeniedTexts.Tooltip` from `HomeBlaze.Components.Abstractions`:
+A widget runs an operation of its subject by name through `ISubjectOperationService.InvokeAsync(subject, methodName, arguments, cancellationToken)` from `HomeBlaze.Components.Abstractions`, never by calling the method itself. It checks `CanInvoke` right before the method starts, shows a refusal, such as when the roles changed after the control rendered, in the message box titled `AccessDeniedTexts.Title`, and a failure in the error dialog, and never throws for a failing method. Disable a control the user may not use with the tooltip `AccessDeniedTexts.Tooltip` from `HomeBlaze.Components.Abstractions`:
 
 ```razor
 @inject IUserPermissions Permissions
-@inject IServiceProvider ServiceProvider
-@inject IDialogService DialogService
+@inject ISubjectOperationService OperationService
 
 @{
     var canStop = MotorSubject is { } motor && Permissions.CanInvoke(motor, nameof(Motor.StopAsync));
@@ -158,11 +157,11 @@ A widget runs an operation of its subject by name through `OperationInvoker.Invo
 
 @code {
     private Task StopAsync() =>
-        OperationInvoker.InvokeAsync(DialogService, ServiceProvider, Permissions, MotorSubject!, nameof(Motor.StopAsync), null, CancellationToken.None);
+        OperationService.InvokeAsync(MotorSubject!, nameof(Motor.StopAsync), null, CancellationToken.None);
 }
 ```
 
-The arguments are the parameters of the method that require input, in their order, so `SetSpeedAsync(int speed, CancellationToken cancellationToken)` takes `[speed]`. A component that handles the outcome itself, without these dialogs, calls `TryInvokeAsync` of `UserPermissionsExtensions` from `HomeBlaze.Authorization.Abstractions`, which makes the same check and returns `PermittedOperationOutcome.Denied` on a refusal. A widget that sets a property checks `CanWrite` for its registered member before it writes, and writes through `PropertyWriter` from `HomeBlaze.Components.Controls`, which persists a changed `[Configuration]` property through its owner. The controls of a page write this way. What a method writes itself is not checked again.
+The arguments are the parameters of the method that require input, in their order, so `SetSpeedAsync(int speed, CancellationToken cancellationToken)` takes `[speed]`. A component that handles the outcome itself, without these dialogs, calls `TryInvokeAsync` of `UserPermissionsExtensions` from `HomeBlaze.Authorization.Abstractions`, which makes the same check and returns `PermittedOperationOutcome.Denied` on a refusal. A widget that sets a property checks `CanWrite` for its registered member before it writes. The components of HomeBlaze itself, such as the controls of a page, write through `PropertyWriter`, which persists a changed `[Configuration]` property through its owner. A plugin does not reference it and changes configuration through an operation of the subject instead. What a method writes itself is not checked again.
 
 A query that shows values of other members to its caller, as `ReadEvaluatedContent` of a page does, takes `[FromServices] IUserPermissions` and leaves out what they do not allow to read. The caller passes its own: the circuit of a person, and for an agent or an MCP client the permissions of its access policy. An operation that checks what its caller may do takes them the same way, such as `ReplaceContent`, which refuses without `CanInvoke` on its own member and `CanRead` on the `Content` of its page; through MCP an operation gets permissions that read only what the tools list, except the `Content` of the page whose operation runs, write no member, administer nothing, and forward `CanWriteMetadata`, `CanInvoke` and that read to the permissions of the agent or MCP client, see [Security Design](../../architecture/design/security.md#enforcement). Without a registered `IUserPermissions` the default registration denies everything, so treat a missing one as deny-all.
 
@@ -293,3 +292,43 @@ Every other configuration value of any subject is shown by design, also to an AI
 [ExcludeFromExpressions]
 public partial string? Content { get; private set; }
 ```
+
+## History Chart
+
+A widget or page draws values over time with `HistoryChartView` from `HomeBlaze.History.Components.Shared`, which looks and behaves like the [HistoryChart](../../administration/widgets/history-chart.md) widget. It queries nothing: the component passes the points, for example from [`QueryHistoryAsync`](modeling.md#homeblaze.history.abstractions) or from a calculation of its own.
+
+```razor
+@using global::HomeBlaze.Abstractions.Attributes
+@using global::HomeBlaze.History.Abstractions
+@using global::HomeBlaze.History.Components.Shared
+
+<HistoryChartView Data="_data" MaxHeight="220" />
+
+@code {
+    private HistoryChartData? _data;
+
+    private void Show(DateTimeOffset from, DateTimeOffset to, DateTimeOffset startedAt, IReadOnlyList<HistoryPoint> points)
+    {
+        _data = new HistoryChartData(from, to)
+        {
+            Lines = [new HistoryChartLine("Power", HistoryChartPalette.GetLineColor(0), points) { Unit = StateUnit.Watt }],
+            Bands =
+            [
+                new HistoryChartBand("Pump",
+                [
+                    new HistoryStateSegment(from, startedAt, "Off"),
+                    new HistoryStateSegment(startedAt, to, "On")
+                ])
+            ]
+        };
+    }
+}
+```
+
+- The chart shows every point it is given. Query only a history that the viewer may read, which `Permissions.CanReadHistory(property)` answers, see [Permissions](#permissions).
+- The chart draws again only for another instance of `HistoryChartData`, so create one when the values change and not in the markup.
+- A line takes the points as a history query returns them. A point without a number is a gap. Set `Bucket` when the points are buckets, so that the chart knows how long a single one lasts and accepts that the first one starts before the window.
+- The chart draws no legend for lines: their names appear only in the tooltips. Name several lines yourself in `LineLegend`, in the colors of the lines. Bands have a legend.
+- The segments of a band fill the window. A span without a known value is a segment with `IsUnknown`.
+- Bars (`IsBars`) need a `Bucket`, lines of the same unit and one point per bucket at its start.
+- The chart throws an `ArgumentException` for data that breaks these rules, is not in time order or lies outside the window.

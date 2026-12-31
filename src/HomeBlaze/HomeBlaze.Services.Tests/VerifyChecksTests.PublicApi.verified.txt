@@ -622,6 +622,10 @@ namespace HomeBlaze.Services.Discovery
 }
 namespace HomeBlaze.Services.Display
 {
+    public static class DurationFormatter
+    {
+        public static string Format(System.TimeSpan duration) { }
+    }
     public static class ExpressionDisplay
     {
         public const string MapPipe = "map";
@@ -823,6 +827,7 @@ namespace HomeBlaze.Services.Navigation
     }
     public static class UrlPaths
     {
+        public static string EscapeRouteValue(string? routeValue) { }
         public static string? GetEscapedPathBelow(string baseRelativeUrl, string prefix) { }
     }
 }

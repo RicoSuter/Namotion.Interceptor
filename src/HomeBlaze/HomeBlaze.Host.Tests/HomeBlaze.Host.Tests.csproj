@@ -30,7 +30,7 @@
         <ProjectReference Include="..\HomeBlaze.Host\HomeBlaze.Host.csproj" />
         <!-- The libraries with widgets, by their names, so that WidgetReadGuardTests also covers those of a new library. -->
         <ProjectReference Include="..\HomeBlaze.Samples\HomeBlaze.Samples.csproj" />
-        <ProjectReference Include="..\HomeBlaze.*.Blazor\*.csproj" Exclude="..\HomeBlaze.Storage.Blazor\*.csproj;..\HomeBlaze.History.Blazor\*.csproj" />
+        <ProjectReference Include="..\HomeBlaze.*.Components\*.csproj" Exclude="..\HomeBlaze.Storage.Components\*.csproj;..\HomeBlaze.History.Components\*.csproj" />
         <ProjectReference Include="..\*.HomeBlaze\*.csproj" />
         <!-- WidgetOperationGuardTests knows only the operations and queries of referenced libraries: reference here a library that declares any and that no project above references. -->
         <ProjectReference Include="..\HomeBlaze.Plugins\HomeBlaze.Plugins.csproj" />
@@ -43,7 +43,7 @@
         <Compile Include="..\HomeBlaze.Components.Tests\Access\WidgetAccessTestBase.cs" Link="Access\WidgetAccessTestBase.cs" />
         <Compile Include="..\HomeBlaze.Components.Tests\BunitWaitTimeout.cs" Link="BunitWaitTimeout.cs" />
         <Compile Include="..\HomeBlaze.Components.Tests\Models\EditTestSubjects.cs" Link="Models\EditTestSubjects.cs" />
-        <Compile Include="..\HomeBlaze.Storage.Blazor.Tests\PageTestGraph.cs" Link="PageTestGraph.cs" />
+        <Compile Include="..\HomeBlaze.Storage.Components.Tests\PageTestGraph.cs" Link="PageTestGraph.cs" />
     </ItemGroup>
 
 </Project>

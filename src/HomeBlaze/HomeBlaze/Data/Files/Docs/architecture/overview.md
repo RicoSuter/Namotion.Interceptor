@@ -488,7 +488,7 @@ For containerized environments, each HA pair maps to a StatefulSet with 2 replic
 | 12 | Plugin contract | Subject types only (NuGet packages) | Everything is a subject. No separate plugin interfaces |
 | 13 | Persistence | None for live state: recover from source of truth | External world is the persistence layer. Only configuration and history are locally persisted |
 | 14 | Observability | OpenTelemetry + health subjects | Ops teams get standard tooling, AI agents can monitor the system itself |
-| 15 | Versioning | Plugins depend on stable abstractions packages, not host versions | Independent upgradeability |
+| 15 | Versioning | Plugins depend on stable abstractions packages and shared component libraries, not host versions | Independent upgradeability |
 | 16 | No external database for live state | In-memory subject graph only; no graph DB or SQL DB | The in-memory graph is already the knowledge graph: reactive, typed, queryable. An external DB would duplicate state, add sync complexity, and introduce latency on the hot path. Recovery from source of truth eliminates the need for persistent live state. SQL/time-series databases are used only for history sinks |
 
 ---

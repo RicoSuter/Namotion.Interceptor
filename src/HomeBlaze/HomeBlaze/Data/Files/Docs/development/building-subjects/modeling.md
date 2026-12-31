@@ -154,11 +154,15 @@ var series = await registry.GetHistoryStores().QueryHistoryAsync(query, cancella
 
 ### HomeBlaze.Components.Abstractions
 
-UI component contracts: `ISubjectComponent`, `ISubjectEditComponent`, `[SubjectComponent]`, `SubjectComponentType`, `AccessDeniedTexts`, the texts of a control the user may not use, and `PermissionsComponentBase`, the base of a component outside a widget host that renders again when the permissions of the user change. It references `HomeBlaze.Authorization.Abstractions`, so a widget library gets `IUserPermissions` through it. A component injects `ISubjectEditService` to let the user edit a subject in the dialog of HomeBlaze, and `IPropertyHistoryViewer` to show the history of a property.
+UI component contracts: `ISubjectComponent`, `ISubjectEditComponent`, `[SubjectComponent]`, `SubjectComponentType`, `AccessDeniedTexts`, the texts of a control the user may not use, and `PermissionsComponentBase`, the base of a component outside a widget host that renders again when the permissions of the user change. It references `HomeBlaze.Authorization.Abstractions`, so a widget library gets `IUserPermissions` through it. A component injects `ISubjectEditService` to let the user edit a subject in the dialog of HomeBlaze, `ISubjectOperationService` to run an operation for the user, and `IPropertyHistoryViewer` to show the history of a property.
 
 ### HomeBlaze.Authorization.Abstractions
 
 What the user may do: `IUserPermissions` and `UserPermissionsExtensions`, see [Permissions](widgets.md#permissions).
+
+### HomeBlaze.History.Components.Shared
+
+UI that a component reuses instead of an abstraction: `HistoryChartView`, the history chart of HomeBlaze, see [History Chart](widgets.md#history-chart).
 
 See [Project Structure](../../architecture/project-structure.md) for the full dependency graph between these packages.
 
