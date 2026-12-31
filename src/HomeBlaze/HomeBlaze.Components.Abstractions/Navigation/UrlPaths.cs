@@ -1,4 +1,4 @@
-namespace HomeBlaze.Services.Navigation;
+namespace HomeBlaze.Components.Abstractions.Navigation;
 
 /// <summary>
 /// Reads subject paths from URLs.

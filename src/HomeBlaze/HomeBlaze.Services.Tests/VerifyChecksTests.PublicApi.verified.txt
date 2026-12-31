@@ -795,14 +795,6 @@ namespace HomeBlaze.Services.Metadata
         public static bool IsMetadata(this Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property) { }
     }
 }
-namespace HomeBlaze.Services.Navigation
-{
-    public static class UrlPaths
-    {
-        public static string EscapeRouteValue(string? routeValue) { }
-        public static string? GetEscapedPathBelow(string baseRelativeUrl, string prefix) { }
-    }
-}
 namespace HomeBlaze.Services.Secrets
 {
     public sealed class SecretStore
