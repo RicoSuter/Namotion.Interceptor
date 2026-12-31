@@ -368,7 +368,7 @@ public class RtspCameraTests
     public async Task WhenPictureTakesLongerThan15Seconds_ThenCaptureFails(int secondsPerAnswer, bool isInTime)
     {
         // Arrange
-        var clock = new FakeTimeProvider();
+        var clock = new TestClock();
         await using var server = new TestRtspServer
         {
             AnswerInstead = method =>
@@ -392,7 +392,7 @@ public class RtspCameraTests
     public async Task WhenCaptureWaitsForDecoder_ThenTheWaitDoesNotCount()
     {
         // Arrange
-        var clock = new FakeTimeProvider();
+        var clock = new TestClock();
         await using var server = new TestRtspServer();
         var camera = await StartAsync(server, timeProvider: clock);
         Task<Image?> capture;
