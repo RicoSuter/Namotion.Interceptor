@@ -56,13 +56,14 @@ Read these directories thoroughly -- they define how v2 subjects must be built:
 - `docs/*.md` -- all interceptor system docs (subject guidelines, registry, lifecycle, tracking, derived properties, etc.)
 - `src/HomeBlaze/HomeBlaze/Data/Files/Docs/*.md` -- HomeBlaze architecture and general docs
 - `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/*.md` -- building subjects guide, conventions
+- `src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/*.md` -- the topic pages of the building subjects guide
 - `src/HomeBlaze/HomeBlaze/Data/Files/Docs/devices/*.md` -- existing device documentation as examples
 
 ### Step 3: Read v2 reference implementations
 
-Scan `src/Namotion.Devices.*` for already-migrated device libraries. Read their source to understand the patterns in practice. Compare complexity: hub devices with children (like Philips Hue) vs simpler standalone devices (like GPIO).
+Scan `src/HomeBlaze/Namotion.Devices.*` for already-migrated device libraries. Read their source to understand the patterns in practice. Compare complexity: hub devices with children (like Philips Hue) vs simpler standalone devices (like GPIO).
 
-Also read the corresponding `src/Namotion.Devices.*.HomeBlaze/` UI projects to understand the Blazor component patterns:
+Also read the corresponding `src/HomeBlaze/Namotion.Devices.*.HomeBlaze/` UI projects to understand the Blazor component patterns:
 - `.csproj` structure (Razor SDK, references to device project + `HomeBlaze.Components.Abstractions`)
 - `_Imports.razor` (standard usings for MudBlazor, device namespace, component abstractions)
 - Widget components (`*Widget.razor`) -- compact display with `ISubjectComponent`
@@ -124,7 +125,7 @@ Examples of generic interfaces that emerged from migrations:
 - Follow existing pattern: `I{Concept}Sensor` for sensors, `I{Concept}Controller` for controllable capabilities, `I{Concept}State` for status interfaces
 - Use `Electrical` prefix for electrical measurements to avoid ambiguity (e.g., `ElectricalCurrent` not `Current`)
 - Keep property names consistent with the interface name
-- Name cumulative properties `Total<Modifier><Quantity>` (for example `TotalImportedEnergy`), see [Naming Cumulative Properties](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#naming-cumulative-properties)
+- Name cumulative properties `Total<Modifier><Quantity>` (for example `TotalImportedEnergy`), see [Naming Cumulative Properties](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/properties.md#naming-cumulative-properties)
 
 ### Step 10: Present migration plan
 
@@ -139,6 +140,7 @@ Following the brainstorming pattern, present the plan in incremental sections (2
 7. **New features** -- capabilities beyond v1 parity (discovered from live device queries and API docs)
 8. **UI components** -- which Blazor components to create (Widget, Edit, Setup), what fields/displays each contains, referencing existing v2 `.HomeBlaze` projects as patterns
 9. **V1 feature checklist** -- complete list of v1 features with confirmation each is covered
+10. **Feature checklist** -- go through every line of the [Feature Checklist](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#feature-checklist) of the guide and answer it with yes, no or later, with the reason
 
 ## Phase 2: Implementation
 
@@ -171,16 +173,17 @@ These are critical conventions the implementation MUST follow:
    - Widget component (`{SubjectName}Widget.razor`) -- implements `ISubjectComponent`, compact display
    - Edit component (`{SubjectName}EditComponent.razor`) -- implements `ISubjectEditComponent`, configuration form with local state, dirty tracking, `OnInitialized` (NOT `OnParametersSet`)
    - Setup component (`{SubjectName}SetupComponent.razor`) -- only if initial discovery/registration is needed (e.g., API key pairing). Not needed for simple IP-based devices.
-   - Subject discovery (`{SubjectName}Discovery.cs` in the device library) -- only if the device announces itself (mDNS, SSDP) or a vendor service lists it, as described for the Subject discovery deliverable in `.claude/commands/create-homeblaze-library.md`.
+   - Subject discovery (`{SubjectName}Discovery.cs` in the device library) -- only if the device announces itself (mDNS, SSDP, UDP) or a vendor service lists it. It takes the services it uses, such as `IMulticastDnsBrowser`, `ISsdpSearch` or `IUdpDiscovery`, through its constructor, as described for the Subject discovery deliverable in `.claude/commands/create-homeblaze-library.md`.
 4. **Device documentation** -- `src/HomeBlaze/HomeBlaze/Data/Files/Docs/devices/{Name}.md`
 5. **JSON config** -- `src/HomeBlaze/HomeBlaze/Data/Files/Devices/{Name}.json`
 6. **Solution integration** -- add all projects to `src/Namotion.Interceptor.slnx`
-7. **HomeBlaze registration** -- add project references to `src/HomeBlaze/HomeBlaze/HomeBlaze.csproj` and register assemblies in `src/HomeBlaze/HomeBlaze/Program.cs` (both the device assembly and the `.HomeBlaze` UI assembly via `TypeProvider.AddAssembly`)
-8. **Tests** -- `src/HomeBlaze/Namotion.Devices.{Name}.Tests/` where applicable
-9. **New interfaces** (if needed) -- added to `src/HomeBlaze/HomeBlaze.Abstractions/`
+7. **HomeBlaze registration** -- add project references to `src/HomeBlaze/HomeBlaze/HomeBlaze.csproj` and register assemblies in `src/HomeBlaze/HomeBlaze/Program.cs` (both the device assembly and the `.HomeBlaze` UI assembly in the list passed to `TypeProvider.AddAssemblies`)
+8. **Tests**: `src/HomeBlaze/Namotion.Devices.{Name}.Tests/`. Every device library needs them, see [Test Project](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/example.md#test-project) in the guide
+9. **New interfaces** (if needed): see "Where code goes" under [Naming](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/architecture/project-structure.md#naming) in the project structure for the library that takes them
 
 ### Verification
 
 - `dotnet build src/Namotion.Interceptor.slnx` -- must succeed with 0 errors, 0 warnings
 - `dotnet test src/Namotion.Interceptor.slnx --filter "Category!=Integration"` -- must pass
 - Review v1 feature checklist -- confirm no regressions
+- Review feature checklist -- go through the [Feature Checklist](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects.md#feature-checklist) of the guide again, confirm that every yes is implemented, and report every no and later with its reason

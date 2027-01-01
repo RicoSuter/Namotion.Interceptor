@@ -3,8 +3,7 @@
 @using HomeBlaze.Abstractions.Attributes
 @using HomeBlaze.Abstractions.Metadata
 @using HomeBlaze.History.Abstractions
-@using HomeBlaze.History
-@using HomeBlaze.History.Blazor
+@using HomeBlaze.History.Components
 @using HomeBlaze.Components.Operations
 @using HomeBlaze.Services.Metadata
 @using HomeBlaze.Storage
@@ -17,6 +16,7 @@
 
 @inject IDialogService DialogService
 @inject SubjectComponentRegistry ComponentRegistry
+@inject ISubjectEditService SubjectEditService
 @inject SubjectPathResolver PathResolver
 @inject IServiceProvider ServiceProvider
 @inject ITimeZoneDisplay TimeZone
@@ -490,7 +490,8 @@
     // The method whose prompt, run or result is under way, so that a second click starts nothing.
     private MethodMetadata? _invokingMethod;
 
-    // The method that runs, which shows the spinner. Not set while its prompt or result dialog is open.
+    // The method that runs, which shows the spinner. Not set while its prompt or result dialog is open, or for a method that
+    // opens a dialog itself: the spinner disables the button, which then cannot take the focus back from the dialog.
     private MethodMetadata? _executingMethod;
 
     // True while a move is written. A move meanwhile is ignored, as its target comes from the order before the move.
@@ -1069,7 +1070,7 @@
         if (Subject == null) return;
 
         var title = GetSubjectTitle();
-        await SubjectEditDialog.ShowAsync(DialogService, ComponentRegistry, Subject, $"Edit {title}");
+        await SubjectEditService.EditAsync(Subject, $"Edit {title}");
     }
 
     private Task OpenTagFilterAsync(string tag) => MetadataTagFilterDialog.ShowAsync(DialogService, tag);
@@ -1105,7 +1106,7 @@
             return false;
         }
 
-        return SubjectRegistry.KnownSubjects.Keys.OfType<IHistoryStore>().Any();
+        return SubjectRegistry.GetHistoryStores().Any();
     }
 
     private async Task OpenPropertyHistoryDialogAsync(RegisteredSubjectProperty property)
@@ -1122,7 +1123,7 @@
     private SubjectMemberGroups<RegisteredSubjectProperty, MethodMetadata> GetMemberGroups() =>
         SubjectMemberGrouping.Group(
             GetPrimitiveProperties().ToList(),
-            static property => property.GetStateMetadata()?.Category,
+            static property => property.TryGetStateMetadata()?.Category,
             static property => property.GetDisplayPosition(),
             _registeredSubject?.GetAllMethods(browsableOnly: true, excludeMethodsWithPurpose: true) ?? [],
             static method => method.Category,
@@ -1421,7 +1422,7 @@
         {
             await OperationInvoker.InvokeAsync(DialogService, ServiceProvider, method, _lifetime.Token, isRunning =>
             {
-                _executingMethod = isRunning ? method : null;
+                _executingMethod = isRunning && !method.RequiresUserInterface ? method : null;
                 StateHasChanged();
             });
         }

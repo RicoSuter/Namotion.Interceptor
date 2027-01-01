@@ -753,7 +753,7 @@ public class ConfigurableSubjectSerializerSecretTests : IDisposable
     {
         var json = $$"""{ "$type": "{{typeof(SecretDefaultDevice).FullName}}", "host": "{{host}}" }""";
         var device = Assert.IsType<SecretDefaultDevice>(serializer.Deserialize(json));
-        serializer.ReplaceConfiguration(device, json, skipped: null);
+        serializer.ReplaceConfiguration(device, json, previouslySkipped: [], skipped: _ => { });
         return device;
     }
 

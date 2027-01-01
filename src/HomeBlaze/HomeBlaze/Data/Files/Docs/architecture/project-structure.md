@@ -28,7 +28,7 @@ Arrows point from user to used (consumer -> dependency):
           +-------------+-------------+
           |                           |
           v                           v
-  HomeBlaze.Storage.Blazor      HomeBlaze.Host.Services
+  HomeBlaze.Storage.Components  HomeBlaze.Host.Services
           |                           |
           +-----------+---------------+
                       |
@@ -51,6 +51,32 @@ Storage.Abs.   Components.Abs.   Abstractions
              Namotion.Interceptor.*
 ```
 
+## Naming
+
+The end of a name says what a project holds and who may reference it.
+
+| Name | Holds | Referenced by |
+|------|-------|---------------|
+| `HomeBlaze.<Area>` | Subjects, services and logic, no UI | HomeBlaze only |
+| `HomeBlaze.<Area>.Abstractions` | Interfaces, attributes and small helpers | HomeBlaze and plugins |
+| `HomeBlaze.<Area>.Components` | The UI of the area | HomeBlaze only |
+| `HomeBlaze.<Area>.Components.Shared` | UI of the area that others reuse | HomeBlaze and plugins |
+| `Namotion.Devices.<Name>` | The subjects of a device or protocol, no UI | Any .NET application |
+| `Namotion.Devices.<Name>.HomeBlaze` | The UI of these subjects in HomeBlaze | HomeBlaze |
+| `Namotion.Services.<Name>`, `Namotion.Services.<Name>.HomeBlaze` | The same for an online service, such as Pushover | As for a device |
+
+The `<Area>` is left out for what belongs to no area, such as `HomeBlaze.Abstractions` and `HomeBlaze.Components`. `HomeBlaze.Host`, the application host, and `HomeBlaze.Samples` hold UI too.
+
+A device library works without HomeBlaze: it references only the abstractions projects it needs, and everything that needs HomeBlaze itself is in its `.HomeBlaze` project, which references `HomeBlaze.Components.Abstractions` and the shared component libraries it uses. A plugin follows the same two rules, whatever its name.
+
+Where code goes:
+
+- An area with its own UI or real helper code gets its own `HomeBlaze.<Area>.Abstractions`, such as History and Cameras. Plain device interfaces share one package.
+- UI that works with any subject of a kind through an interface is UI of HomeBlaze, not of a device library. A small single widget goes into `HomeBlaze.Components`, such as `DoorLock`. A larger area gets its own `HomeBlaze.<Area>.Components`, such as History with `HistoryChart` and Cameras with `CameraTile`.
+- A device library registers no services of the host and maps no endpoints, because a plugin is loaded after the start. What needs that belongs to an area of HomeBlaze. Its `Add...` extension for a plain .NET host without HomeBlaze is something else and stays.
+
+What plugins may rely on is described in [Versioning and Compatibility](design/versioning.md#abstractions-layering-implemented).
+
 ## Project Overview
 
 | Project | SDK | Purpose |
@@ -58,11 +84,14 @@ Storage.Abs.   Components.Abs.   Abstractions
 | `HomeBlaze.Abstractions` | Microsoft.NET.Sdk | Core metadata interfaces (IIconProvider, ITitleProvider) |
 | `HomeBlaze.Storage.Abstractions` | Microsoft.NET.Sdk | Storage contracts and configuration attributes |
 | `HomeBlaze.Components.Abstractions` | Microsoft.NET.Sdk | UI component abstractions and attributes |
+| `HomeBlaze.Cameras.Abstractions` | Microsoft.NET.Sdk | Camera contracts |
 | `HomeBlaze.Services` | Microsoft.NET.Sdk | Backend domain services (no UI) |
 | `HomeBlaze.Host.Services` | Microsoft.NET.Sdk | UI-agnostic services (no MudBlazor) |
 | `HomeBlaze.Storage` | Microsoft.NET.Sdk | File storage domain logic (no UI) |
-| `HomeBlaze.Components` | Microsoft.NET.Sdk.Razor | Shared UI components |
-| `HomeBlaze.Storage.Blazor` | Microsoft.NET.Sdk.Razor | Storage UI (Monaco editor, icons) |
+| `HomeBlaze.Components` | Microsoft.NET.Sdk.Razor | UI components that the projects of HomeBlaze share |
+| `HomeBlaze.History.Components.Shared` | Microsoft.NET.Sdk.Razor | The history chart, also for plugins |
+| `HomeBlaze.Cameras.Components` | Microsoft.NET.Sdk.Razor | The UI of any camera, such as the tile and the full screen view |
+| `HomeBlaze.Storage.Components` | Microsoft.NET.Sdk.Razor | Storage UI (Monaco editor, icons) |
 | `HomeBlaze.Host` | Microsoft.NET.Sdk.Razor | Blazor application host (MudBlazor) |
 | `HomeBlaze.Plugins` | Microsoft.NET.Sdk | Runtime NuGet plugin loading integration |
 | `HomeBlaze` | Microsoft.NET.Sdk.Web | Minimal host (Program.cs only) |
@@ -90,8 +119,11 @@ Storage.Abs.   Components.Abs.   Abstractions
 - `KnownAttributes` - Well-known attribute names (e.g., `IsEnabled`)
 - `[Operation]` - Mark methods as executable operations
 - `[Query]` - Mark methods as read-only queries
+- `ISubjectPathResolver` - Paths of subjects and properties (`ResolveSubject`, `GetPath`, `ResolveProperty`), also from the page a subject is on (`ResolveScopedSubject`)
+- `PropertyMetadataExtensions` - The state and configuration metadata of a property (`TryGetStateMetadata`, `TryGetConfigurationMetadata`), its display name (`GetDisplayName`), and who may read its value (`IsReadable`, `IsExpressionReadable`)
+- `AtomicFile` - Files that are replaced as a whole
 
-**Dependencies**: `Namotion.Interceptor`
+**Dependencies**: `Namotion.Interceptor`, `Namotion.Interceptor.Registry` (the metadata is stored as registry attributes)
 
 **Use when**: Any subject needing display metadata.
 
@@ -129,10 +161,28 @@ Storage.Abs.   Components.Abs.   Abstractions
 - `[SubjectComponent]` - Component registration attribute
 - `SubjectComponentType` - Component type enum (Page, Edit, Widget)
 - Navigation types (`NavigationLocation`, `AppBarAlignment`)
+- `ISubjectEditService` - Opens the edit dialog of a subject
+- `IPropertyHistoryViewer` - Opens the history of a property
 
-**Dependencies**: `Namotion.Interceptor`
+**Dependencies**: `HomeBlaze.Abstractions`, `Namotion.Interceptor`, `Namotion.Interceptor.Tracking`, `Namotion.Interceptor.Registry`
 
 **Use when**: Building UI components for subjects.
+
+---
+
+### HomeBlaze.Cameras.Abstractions
+
+**Purpose**: Camera contracts.
+
+**Contents**:
+- `ICamera` and the other `ICamera*` interfaces - A camera, its state and its commands
+- `IVideoStreamProvider` and the other video types - Live video
+- `ICameraViewer` - Shows a camera or any other image source in full screen
+- `FragmentedMp4` - Packs H.264 video for a browser
+
+**Dependencies**: `HomeBlaze.Abstractions`
+
+**Use when**: A subject is a camera, or UI works with one.
 
 ---
 
@@ -197,7 +247,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 
 ---
 
-### HomeBlaze.Storage.Blazor
+### HomeBlaze.Storage.Components
 
 **Purpose**: UI components for file storage.
 
@@ -216,7 +266,7 @@ Storage.Abs.   Components.Abs.   Abstractions
 
 ### HomeBlaze.Components
 
-**Purpose**: Shared UI components.
+**Purpose**: UI components that the projects of HomeBlaze share. Plugins do not reference it.
 
 **Features**:
 - **Widgets and Layouts**: The widgets and layouts that pages place
@@ -227,6 +277,37 @@ Storage.Abs.   Components.Abs.   Abstractions
 **Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Services`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.Components.Abstractions`, `MudBlazor`
 
 **Use when**: Building MudBlazor based UI that several HomeBlaze libraries share.
+
+---
+
+### HomeBlaze.History.Components.Shared
+
+**Purpose**: The history chart for HomeBlaze and plugins.
+
+**Features**:
+- **`HistoryChartView`**: Draws a `HistoryChartData`: numbers as lines, areas or bars (`HistoryChartLine`) and states as bands (`HistoryChartBand`). It queries nothing, so the caller decides where the points come from
+- **Colors**: The chart colors the states of its bands. `HistoryChartPalette` has the line colors
+
+**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.History.Abstractions`, `MudBlazor`, and `HomeBlaze.Services` internally
+
+**Use when**: A page or widget draws values over time.
+
+---
+
+### HomeBlaze.Cameras.Components
+
+**Purpose**: The UI of any camera. Plugins do not reference it.
+
+**Features**:
+- **Camera Tile**: `CameraTile`, a widget with the picture of a camera or any other image source
+- **Camera Widget**: One widget for any `ICamera`
+- **Full Screen View**: Implements `ICameraViewer`
+- **Movement Buttons**: Pan, tilt and zoom an `ICameraMovementController` from the full screen view
+- **Live Video**: Plays the video of a camera in the browser
+
+**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Services`, `HomeBlaze.Cameras.Abstractions`, `HomeBlaze.Components`, `HomeBlaze.Components.Abstractions`, `MudBlazor`
+
+**Use when**: A page or widget shows a camera.
 
 ---
 
@@ -241,8 +322,9 @@ Storage.Abs.   Components.Abs.   Abstractions
 - **Navigation Menu**: Sidebar from subject tree
 - **Layout**: Standard application layout
 - **Browser Preferences**: Settings a browser remembers across reloads (navigation drawer, property row layout, display time zone), one `homeblaze.<key>` cookie each, read during the prerender so the first paint is already right (`BrowserPreferences`)
+- **Camera Viewer**: `AddHomeBlazeHost` adds the `ICameraViewer` of `HomeBlaze.Cameras.Components`
 
-**Dependencies**: `HomeBlaze.Host.Services`, `HomeBlaze.Storage.Blazor`, `MudBlazor`
+**Dependencies**: `HomeBlaze.Host.Services`, `HomeBlaze.Storage.Components`, `MudBlazor`
 
 **Use when**: Building Blazor applications.
 
@@ -255,12 +337,11 @@ Storage.Abs.   Components.Abs.   Abstractions
 See [Plugin System Design](design/plugins.md) for full architecture documentation.
 
 **Features**:
-- **PluginManager**: `[InterceptorSubject]` owning plugin configuration (`Plugins`, `Feeds`, `HostPackages`) and runtime state (`LoadedPlugins`)
-- **PluginLoader**: Core DI service wrapping `NuGetPluginLoader`, reads `Files/Plugins.json` in the data folder at startup
-- **Plugin**: `[InterceptorSubject]` representing each loaded plugin with `[Derived] Title` and `[Operation] RemovePlugin`
+- **NuGetPluginProvider**: `[InterceptorSubject]` that loads NuGet plugins at runtime and adds their assemblies to `TypeProvider`; owns plugin configuration (`Plugins`, `Feeds`, `HostPackages`, `HostIdentifier`, `CacheDirectory`) and runtime state (`LoadedPlugins`, `IsRestartRequired`)
+- **Plugin**: `[InterceptorSubject]` representing each configured plugin with `[Derived] Title` and a `Remove Plugin` operation
 - **Models**: `PluginEntry`, `PluginFeedEntry` DTOs in `HomeBlaze.Plugins.Models` namespace
 
-**Dependencies**: `Namotion.Interceptor`, `Namotion.NuGet.Plugins`, `HomeBlaze.Abstractions`
+**Dependencies**: `Namotion.Interceptor`, `Namotion.NuGet.Plugins`, `HomeBlaze.Abstractions`, `HomeBlaze.Services`
 
 **Use when**: Adding runtime NuGet plugin support to a HomeBlaze application.
 
@@ -292,17 +373,13 @@ services.AddHomeBlazeHostServices();
 
 // HomeBlaze.Host - Full Blazor host (also calls AddHomeBlazeHostServices)
 services.AddHomeBlazeHost();
-
-// HomeBlaze.Plugins - Runtime NuGet plugin loading
-services.AddHomeBlazePlugins(pluginConfigPath);
 ```
 
 | Method | Services |
 |--------|----------|
-| `AddHomeBlazeServices()` | `TypeProvider`, `SubjectTypeRegistry`, `ConfigurableSubjectSerializer`, `SubjectPathResolver`, `RootManager` |
+| `AddHomeBlazeServices()` | `TypeProvider`, `SubjectTypeRegistry`, `ConfigurableSubjectSerializer`, `SubjectPathResolver` (also as `ISubjectPathResolver`), `RootManager` |
 | `AddHomeBlazeHostServices()` | `SubjectComponentRegistry`, `NavigationTreeService`, `DeveloperModeService` |
 | `AddHomeBlazeHost()` | MudBlazor services + all above |
-| `AddHomeBlazePlugins(path)` | `PluginLoader` (reads `Files/Plugins.json`, loads NuGet plugins at startup) |
 
 ---
 

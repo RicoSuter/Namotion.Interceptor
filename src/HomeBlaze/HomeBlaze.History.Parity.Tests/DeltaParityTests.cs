@@ -9,7 +9,7 @@ public class DeltaParityTests
     private static readonly TimeSpan Bucket = TimeSpan.FromSeconds(10);
 
     private static HistoryQuery Delta(DateTimeOffset from, DateTimeOffset to) =>
-        new("/a/Energy", from, to, Bucket, HistoryAggregations.Delta, MaxPoints: 1000);
+        new("/a/Energy", from, to) { Bucket = Bucket, Aggregation = HistoryAggregations.Delta, MaxPoints = 1000 };
 
     private static void Record(IParityStore store, double seconds, double? value, Type? type = null) =>
         store.Record("/a/Energy", Base.AddSeconds(seconds), value, type ?? typeof(double));
@@ -151,7 +151,12 @@ public class DeltaParityTests
         Record(store, 25, 125d);
         Record(store, 35, 140d);
         await store.FlushAsync();
-        var query = new HistoryQuery("/a/Energy", Base, Base.AddSeconds(40), Bucket, HistoryAggregations.Delta, MaxPoints: 2);
+        var query = new HistoryQuery("/a/Energy", Base, Base.AddSeconds(40))
+        {
+            Bucket = Bucket,
+            Aggregation = HistoryAggregations.Delta,
+            MaxPoints = 2
+        };
 
         // Act
         var direct = store.Query(query);
@@ -174,8 +179,12 @@ public class DeltaParityTests
 
         // Act & Assert
         Assert.Throws<HistoryAggregationNotSupportedException>(() =>
-            store.Query(new HistoryQuery("/a/Note", Base, Base.AddSeconds(10), Bucket,
-                HistoryAggregations.Delta, MaxPoints: 1000)));
+            store.Query(new HistoryQuery("/a/Note", Base, Base.AddSeconds(10))
+            {
+                Bucket = Bucket,
+                Aggregation = HistoryAggregations.Delta,
+                MaxPoints = 1000
+            }));
     }
 
     [Theory]
@@ -269,8 +278,12 @@ public class DeltaParityTests
         await store.FlushAsync();
 
         // Act
-        var series = store.Query(new HistoryQuery(
-            "/a/Energy", Base, Base.AddDays(2), TimeSpan.FromDays(1), HistoryAggregations.Delta, MaxPoints: 1000));
+        var series = store.Query(new HistoryQuery("/a/Energy", Base, Base.AddDays(2))
+        {
+            Bucket = TimeSpan.FromDays(1),
+            Aggregation = HistoryAggregations.Delta,
+            MaxPoints = 1000
+        });
         var lastBeforeSecondDay = store.GetLastNumericSampleBefore("/a/Energy", Base.AddDays(1));
 
         // Assert

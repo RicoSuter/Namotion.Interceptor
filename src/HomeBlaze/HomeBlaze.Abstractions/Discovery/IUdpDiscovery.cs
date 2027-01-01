@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace HomeBlaze.Abstractions.Discovery;
 
 /// <summary>
@@ -5,9 +7,10 @@ namespace HomeBlaze.Abstractions.Discovery;
 /// socket.
 /// </summary>
 /// <remarks>
-/// A call reads at most 512 datagrams and yields only those of at most 1024 bytes; longer ones count towards that
-/// limit but are skipped. A socket error during the exchange ends the call without an exception, logged at debug
-/// level, so a broadcast from a host where it cannot be sent yields nothing. Only a listening socket that
+/// A call reads at most 512 datagrams and yields only those of at most 1024 bytes, or 8192 bytes for
+/// <see cref="MulticastAsync"/>; longer ones count towards that limit but are skipped. A socket error during the
+/// exchange ends the call without an exception, logged at debug level, so a request from a host where it cannot be sent
+/// yields nothing. Only a listening socket that
 /// <see cref="ListenAsync"/> could not open or bind throws. The end of the window ends the enumeration normally, while a
 /// cancellation of the caller's token throws.
 /// </remarks>
@@ -25,6 +28,20 @@ public interface IUdpDiscovery
     /// <exception cref="ArgumentOutOfRangeException">An argument is out of range; thrown by the call itself.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     IAsyncEnumerable<UdpDatagram> BroadcastAsync(int port, ReadOnlyMemory<byte> request, TimeSpan window, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sends <paramref name="request"/> to a multicast group on every IPv4 adapter, and otherwise works as
+    /// <see cref="BroadcastAsync"/>. The request does not leave the local network.
+    /// </summary>
+    /// <param name="group">The IPv4 multicast address the devices listen on, from 224.0.0.0 to 239.255.255.255.</param>
+    /// <param name="port">The port the devices listen on, from 1 to 65535.</param>
+    /// <param name="request">The request, from 1 to 1024 bytes; it is copied, so the caller can reuse its memory.</param>
+    /// <param name="window">How long to wait for answers, more than zero and at most 30 seconds.</param>
+    /// <param name="cancellationToken">Ends the enumeration with an <see cref="OperationCanceledException"/>.</param>
+    /// <exception cref="ArgumentOutOfRangeException">An argument is out of range; thrown by the call itself.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
+    IAsyncEnumerable<UdpDatagram> MulticastAsync(
+        IPAddress group, int port, ReadOnlyMemory<byte> request, TimeSpan window, CancellationToken cancellationToken);
 
     /// <summary>
     /// Binds <paramref name="port"/> on every IPv4 address with address reuse and yields each datagram that arrives

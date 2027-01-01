@@ -58,8 +58,8 @@ Tracks the implementation status of building blocks described in [Architecture O
 
 | Building Block | Status | Notes |
 |---|---|---|
-| Automations | Implemented | `HomeBlaze.Automation` with rules on property conditions and events, named states, dry runs, Test now and a checkpoint, and `HomeBlaze.Automation.Blazor` with the page, the widget and the editor. See [Automations](../administration/automation.md) |
-| Virtual subjects | Implemented | `HomeBlaze.Virtual` with expression and binding properties and `HomeBlaze.Virtual.Blazor` with the editor. See [Virtual Subjects](../administration/virtual-subjects.md) |
+| Automations | Implemented | `HomeBlaze.Automation` with rules on property conditions and events, named states, dry runs, Test now and a checkpoint, and `HomeBlaze.Automation.Components` with the page, the widget and the editor. See [Automations](../administration/automation.md) |
+| Virtual subjects | Implemented | `HomeBlaze.Virtual` with expression and binding properties and `HomeBlaze.Virtual.Components` with the editor. See [Virtual Subjects](../administration/virtual-subjects.md) |
 | Authorization of automations | Planned | Roles and rules for the principal of an automation |
 
 ## Platform
@@ -67,7 +67,7 @@ Tracks the implementation status of building blocks described in [Architecture O
 | Building Block | Status | Notes |
 |---|---|---|
 | Plugin system (build-time NuGet) | Implemented | Standard package references |
-| Plugin system (runtime loading) | Planned | NuGet feed resolution at startup |
+| Plugin system (runtime loading) | Implemented | Plugin provider subjects load NuGet packages at runtime. See [Plugin System](design/plugins.md) |
 | Blazor operator UI | Implemented | Subject browser, dashboards, editors |
 | Multi-instance topology | Implemented | Satellite/central via WebSocket |
 | High availability (active-standby) | Planned | Failover with fencing |

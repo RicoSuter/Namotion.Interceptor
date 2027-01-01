@@ -1,3 +1,4 @@
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services;
 using Namotion.Devices.Nuki.Tests.Testing;
 using Namotion.Interceptor;
@@ -9,7 +10,7 @@ namespace Namotion.Devices.Nuki.Tests;
 
 /// <summary>
 /// Reads the property panel categories of representative Nuki members, the way the panel resolves them:
-/// <c>RegisteredSubjectProperty.GetStateMetadata()</c> for state properties and
+/// <c>RegisteredSubjectProperty.TryGetStateMetadata()</c> for state properties and
 /// <c>RegisteredSubjectProperty.TryGetMethodMetadata()</c> for operations.
 /// </summary>
 public class NukiPropertyCategoryTests
@@ -27,7 +28,7 @@ public class NukiPropertyCategoryTests
         var property = test.Lock.TryGetRegisteredSubject()!.TryGetProperty(propertyName)!;
 
         // Act
-        var category = property.GetStateMetadata()?.Category;
+        var category = property.TryGetStateMetadata()?.Category;
 
         // Assert
         Assert.Equal(expectedCategory, category);
@@ -46,7 +47,7 @@ public class NukiPropertyCategoryTests
         // Assert
         Assert.True(property.HasSetter);
         Assert.DoesNotContain(property.ReflectionAttributes, attribute => attribute is DerivedAttribute);
-        var metadata = property.GetStateMetadata();
+        var metadata = property.TryGetStateMetadata();
         Assert.Equal("Battery", metadata?.Category);
         Assert.True(metadata?.IsDiscrete);
         Assert.Equal(344, metadata?.Position);

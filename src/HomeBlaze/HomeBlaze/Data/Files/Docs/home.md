@@ -28,7 +28,7 @@ Terms and concepts used throughout HomeBlaze.
 Setup, deployment, and runtime configuration for operators and administrators.
 
 - [Installation](administration/installation.md): Docker hosting, data folder and running from source
-- [Configuration](administration/configuration.md): Application settings (data folder, logging, plugins, MCP server, telemetry)
+- [Configuration](administration/configuration.md): Application settings (data folder, logging, MCP server, telemetry)
 - [Subjects, Storage & Files](administration/subjects.md): Creating and editing subjects, `Root.json`, file layout
 - [Markdown Pages](administration/pages.md): Interactive pages with live expressions and widget blocks
 - [Widgets](administration/widgets/overview.md): Every widget for markdown pages, each with a page of its own
@@ -38,6 +38,7 @@ Setup, deployment, and runtime configuration for operators and administrators.
 - [OPC UA](administration/opc-ua.md): OPC UA client and server subjects, their certificates and how to trust a peer
 - [AI Agents](administration/ai-agents.md): Built-in agents on a Claude subscription or the Anthropic API: triggers, chat, memory and permissions
 - [Automations](administration/automation.md): Rules on property conditions and events with named states, their page and their editor
+- [Plugins](architecture/design/plugins.md): Loading plugin packages with plugin provider subjects
 - [Version and Updates](administration/updates.md): Running version, build and update check
 
 ### Development
@@ -48,6 +49,7 @@ Guides for building custom subjects, plugins, and UI components.
 - [Configurable Subjects](development/configurable-subject.md): Subject serialization and persistence
 - [Subject Discovery](development/subject-discovery.md): Finding devices on the network for the Discover page of the create dialog
 - [Notifications](development/notifications.md): Notification channel interface
+- [Working in a Fork](development/contributing.md): Build your own device with an agent, run it as a plugin and keep, share or contribute it
 - [Aspire](development/aspire.md): Development environment with Seq
 - [Testing the AI Agents](development/testing-ai-agents.md): Fakes and the opt-in integration tests of the AI agents
 
@@ -65,6 +67,7 @@ Per-device documentation and setup guides.
 - [NUT](devices/Nut.md): UPS through a Network UPS Tools server: battery, runtime, power and status, read only
 - [Pushover](devices/Pushover.md): Push notifications to phones and desktops, one target per user or group key
 - [Philips Hue](devices/PhilipsHue.md): Hue Bridge: lights, rooms, motion and button sensors
+- [RTSP Camera](devices/RtspCamera.md): IP cameras that send H.264 video over RTSP, such as Tapo: live video, pictures, pan, tilt and zoom, and motion
 - [Shelly](devices/Shelly.md): Shelly Gen2+ devices via the RPC API
 - [Shelly BLU](devices/ShellyBlu.md): Shelly BLU buttons over Bluetooth LE, relayed by Shelly devices
 - [Sonos](devices/Sonos.md): Sonos households over the local UPnP API: rooms with their satellites, groups, playback, favorites and live events

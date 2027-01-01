@@ -106,7 +106,7 @@ MCP clients connect to `http://<host>:8080/mcp` using the MCP Streamable HTTP tr
 
 ### Security
 
-HomeBlaze has no login. Keep it on a trusted network or put it behind a reverse proxy that authenticates users and supports WebSockets. The container runs as root so it can write the data folder and access GPIO devices. The lines for USB serial sticks let it reach more of the host, see [Hardware and discovery](#hardware-and-discovery).
+HomeBlaze has no login. Keep it on a trusted network or put it behind a reverse proxy that authenticates users and supports WebSockets. The proxy must pass on the `Host` header of the browser, with the port if there is one, for example with `proxy_set_header Host $http_host;` in nginx. Otherwise HomeBlaze refuses the live video of cameras with 403, because the request looks as if it came from another website. Set [AllowedHosts](configuration.md#allowedhosts) to the names and addresses you open it with, so that a web page on the internet cannot control it by pointing its own name at it. The container runs as root so it can write the data folder and access GPIO devices. The lines for USB serial sticks let it reach more of the host, see [Hardware and discovery](#hardware-and-discovery).
 
 ### Raspberry Pi
 
@@ -143,6 +143,10 @@ sudo systemctl restart NetworkManager
 - Sonos: in Docker's default network, multicast discovery does not find the speakers and the speakers cannot reach the container's own address to deliver events. Set `SeedHost` to a speaker IP and `EventCallbackHost` to the host IP, and publish the event port (`"6329:6329"`), or use host networking. See [Sonos](../devices/Sonos.md).
 - The Discover page of the create dialog finds most devices by multicast and broadcast, which do not reach a container in Docker's default network, so it needs host networking.
 - Host networking bypasses the compose service names: remove the `ports` section, and set `ConnectionStrings__seq` to `http://localhost:5341` (Seq is published on the host at port 5341). HomeBlaze then listens directly on host port 8080; if that port is taken, for example by another HomeBlaze instance, set `ASPNETCORE_HTTP_PORTS` to a free port such as `"8090"`.
+
+### Licenses
+
+HomeBlaze is licensed under the MIT license. The folder `/app/Licenses` of the image contains this license and the licenses of third-party software. Start with `THIRD-PARTY-NOTICES.txt`.
 
 ## From source
 

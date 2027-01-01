@@ -19,6 +19,10 @@
 
   <ItemGroup>
     <Compile Include="..\HomeBlaze.AI.ClaudeCli.Tests\ExecutableScripts.cs" Link="ExecutableScripts.cs" />
+    <Compile Include="..\Namotion.Devices.RtspCameras.Tests\Testing\H264Fixture.cs" Link="Infrastructure\H264Fixture.cs" />
+    <Compile Include="..\Namotion.Devices.RtspCameras.Tests\Testing\TestOnvifServer.cs" Link="Infrastructure\TestOnvifServer.cs" />
+    <Compile Include="..\Namotion.Devices.RtspCameras.Tests\Testing\TestRtspServer.cs" Link="Infrastructure\TestRtspServer.cs" />
+    <None Include="..\Namotion.Devices.RtspCameras.Tests\Fixtures\*" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,6 +37,13 @@
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <Private>false</Private>
     </ProjectReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>TestDataSourceDirectory</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)/TestData</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 
   <ItemGroup>

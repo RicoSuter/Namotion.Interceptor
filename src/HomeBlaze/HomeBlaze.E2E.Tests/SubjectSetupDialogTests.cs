@@ -512,11 +512,10 @@ public class SubjectSetupDialogTests
         // Act
         await OpenDialogAsync(page);
 
-        // Assert - the cell and node types only exist inside a layout, and the test root already has a plugin manager.
+        // Assert - the cell and node types only exist inside a layout.
         await Assertions.Expect(TypeRow(page, "gridlayout")).ToBeVisibleAsync();
         await Assertions.Expect(TypeRow(page, "gridcell")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
         await Assertions.Expect(TypeRow(page, "canvasnode")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-        await Assertions.Expect(TypeRow(page, "pluginmanager")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
     }
 
     [Fact]
@@ -752,6 +751,27 @@ public class SubjectSetupDialogTests
             .Select(entry => entry.Message)
             .ToArray();
         Assert.Empty(trackingEntries);
+    }
+
+    [Fact]
+    public async Task WhenATypeWithInjectedServicesAndNoEditComponentIsPicked_ThenItsPropertiesAreShownAndItIsNotAttached()
+    {
+        // Arrange
+        var registry = _fixture.ServerServices.GetRequiredService<IInterceptorSubjectContext>().GetService<ISubjectRegistry>();
+        var existingStorages = registry.KnownSubjects.Keys.OfType<FluentStorageContainer>().ToHashSet();
+        var page = await _fixture.CreatePageAsync();
+        await OpenDialogAsync(page);
+
+        // Act
+        await PickTypeAsync(page, "fluentstoragecontainer");
+
+        // Assert
+        await Assertions.Expect(Dialog(page).GetByLabel("ConnectionString")).ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+        await Assertions.Expect(Dialog(page).GetByLabel("ReconcileIntervalSeconds")).ToHaveValueAsync("300");
+        await Assertions.Expect(CreateButton(page)).ToBeEnabledAsync(new() { Timeout = ElementVisibilityTimeout });
+
+        // A storage that is attached starts and connects, here with the settings of its constructor.
+        Assert.DoesNotContain(registry.KnownSubjects.Keys.OfType<FluentStorageContainer>(), storage => !existingStorages.Contains(storage));
     }
 
     [Fact]
@@ -1433,8 +1453,7 @@ public class SubjectSetupDialogTests
     [Fact]
     public async Task WhenApplyingTheConfigurationOfACreatedSubjectFails_ThenTheFailureIsReportedAndTheSubjectIsStored()
     {
-        // A storage without a connection string cannot connect, which is what applying its configuration does.
-        var name = $"CreatedStorage{Guid.NewGuid():N}";
+        var name = $"CreatedFailing{Guid.NewGuid():N}";
         var filePath = Path.Combine(AppContext.BaseDirectory, "TestData", $"{name}.json");
         var root = Assert.IsType<FluentStorageContainer>(_fixture.ServerServices.GetRequiredService<RootManager>().Root);
         try
@@ -1442,7 +1461,7 @@ public class SubjectSetupDialogTests
             // Arrange
             var page = await _fixture.CreatePageAsync();
             await OpenDialogAsync(page);
-            await PickTypeAsync(page, "fluentstoragecontainer");
+            await PickTypeAsync(page, "failingconfigurationsubject");
             await NameInput(page).FillAsync(name);
             await Assertions.Expect(CreateButton(page)).ToBeEnabledAsync(new() { Timeout = ElementVisibilityTimeout });
 
@@ -1454,6 +1473,44 @@ public class SubjectSetupDialogTests
                 .ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
             await Assertions.Expect(Dialog(page)).Not.ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
             await AsyncTestHelpers.WaitUntilAsync(() => File.Exists(filePath));
+        }
+        finally
+        {
+            if (root.Children.TryGetValue(name, out var created))
+            {
+                await root.DeleteSubjectAsync(created, CancellationToken.None);
+            }
+
+            File.Delete(filePath);
+        }
+    }
+
+    [Fact]
+    public async Task WhenASubjectWithInjectedServicesIsCreated_ThenItsConfigurationIsStoredWithoutBeingAppliedWhileDetached()
+    {
+        var name = $"CreatedDetached{Guid.NewGuid():N}";
+        var filePath = Path.Combine(AppContext.BaseDirectory, "TestData", $"{name}.json");
+        var root = Assert.IsType<FluentStorageContainer>(_fixture.ServerServices.GetRequiredService<RootManager>().Root);
+        try
+        {
+            // Arrange
+            var page = await _fixture.CreatePageAsync();
+            await OpenDialogAsync(page);
+            await PickTypeAsync(page, "detachedfailingconfigurationsubject");
+            await NameInput(page).FillAsync(name);
+            await Dialog(page).GetByLabel("Label").FillAsync("Edited");
+            await Assertions.Expect(CreateButton(page)).ToBeEnabledAsync(new() { Timeout = ElementVisibilityTimeout });
+
+            // Act
+            await CreateButton(page).ClickAsync();
+
+            // Assert - a failed apply is reported before the dialog closes.
+            await Assertions.Expect(Dialog(page)).Not.ToBeVisibleAsync(new() { Timeout = ElementVisibilityTimeout });
+            await Assertions.Expect(page.GetByText("Error applying configuration")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => root.Children.TryGetValue(name, out var stored) && stored is DetachedFailingConfigurationSubject { Label: "Edited" },
+                message: "The created subject was not stored with the edited label.");
+            Assert.Contains("Edited", await File.ReadAllTextAsync(filePath));
         }
         finally
         {

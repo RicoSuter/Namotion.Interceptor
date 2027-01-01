@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Services.Components;
 using HomeBlaze.Services.Display;

@@ -1775,19 +1775,6 @@ public class FluentStorageContainerReconcileTests : StorageTestBase
         Directory.Move(movedDirectory, StorageDirectory.FullName);
     }
 
-    /// <summary>
-    /// Waits for something that passes started by the trigger bring about, with a clock that only the test moves.
-    /// </summary>
-    private static Task WaitWhileClockRunsAsync(ManualTimeProvider timeProvider, Func<bool> condition)
-        => AsyncTestHelpers.WaitUntilAsync(
-            () =>
-            {
-                // A quiet period per poll: a storage call is given up after thirty of them, which no call on a local disk takes.
-                timeProvider.Advance(ReconcileTrigger.QuietPeriod);
-                return condition();
-            },
-            WatcherTimeout);
-
     private sealed class CallbackLogger(Action<LogLevel, string> onLog) : ILogger<FluentStorageContainer>
     {
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;

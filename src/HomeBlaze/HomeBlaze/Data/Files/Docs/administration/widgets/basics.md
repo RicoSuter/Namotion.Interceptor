@@ -11,7 +11,7 @@ The rules that all widgets of a markdown page share. The [overview](overview.md)
 
 ## Type Names
 
-A block names its type with the full type name: the namespace and the name of the class, for example `HomeBlaze.Components.Card`. The namespace is the name of the library that ships the type. The widgets of this reference are in `HomeBlaze.Components`, except `HomeBlaze.History.Blazor.HistoryChart`, which ships with the history library. The sample motor is `HomeBlaze.Samples.Motor`, the sample lock `HomeBlaze.Samples.SimulatedDoorLock`, and a device has the namespace of its device library. The name is case-sensitive.
+A block names its type with the full type name: the namespace and the name of the class, for example `HomeBlaze.Components.Card`. The namespace is the name of the library that ships the type, and the page of each widget shows its full name. The name is case-sensitive.
 
 A block that fills a slot of a widget is written with the name of the slot instead, for example `Tab` inside a `TabLayout` or `Case` inside a `ValueMap`. Such a slot block is only allowed directly inside its widget, see [Slot Blocks](#slot-blocks).
 
@@ -106,7 +106,7 @@ The `Label` of a [ValueTile](value-tile.md), a [Gauge](gauge.md), a [Control](co
 `ValueList`, `ValueTile`, `Indicator`, `Progress`, `Gauge` and `SubjectTable` show values of properties, `ValueMap` says what text, color and icon a value gets, and `CalculatedValue` gives a calculation a name. The pages of these widgets refer to the rules in this section.
 
 - **The formatted value**: A value is shown in the [formatted form of an expression](../pages.md#pipes). A map can replace the text.
-- **Shown properties**: A widget shows the same properties as an expression. For a secret, the raw source of a page or a plain property without `[State]` it shows the dash of a [missing value](#missing-values), see [Properties Shown on Pages](../../development/building-subjects.md#properties-shown-on-pages).
+- **Shown properties**: A widget shows the same properties as an expression. For a secret, the raw source of a page or a plain property without `[State]` it shows the dash of a [missing value](#missing-values), see [Properties Shown on Pages](../../development/building-subjects/widgets.md#properties-shown-on-pages).
 - **Live**: A value changes on the page when the property changes.
 - **History**: A property whose values are recorded (see [Recording](../../architecture/design/history.md#recording)) opens its history in the history dialog on a click, as in the browser: the label of a `ValueList` row, of a `Gauge` and of a `ValueTile` box, and the whole of a `ValueTile` tile. The label looks like the text around it and is underlined under the mouse pointer. While the page is edited, a click selects the widget instead. Without a history store the dialog shows an empty history.
 
@@ -119,7 +119,7 @@ A value widget shows a dash in place of a value that is not set and for a path t
 A [Slider](slider.md), a [Gauge](gauge.md) and a [Progress](progress.md), and a [Control](control.md) that chooses a slider, show a number within a range. Each end of the range comes from the first of these that gives one:
 
 1. The `Minimum` or `Maximum` argument of the block.
-2. The attribute `Minimum` or `Maximum` of the property, when its value is a number. A type declares them for its properties, see [Range Attributes](../../development/building-subjects.md#range-attributes).
+2. The attribute `Minimum` or `Maximum` of the property, when its value is a number. A type declares them for its properties, see [Range Attributes](../../development/building-subjects/properties.md#range-attributes).
 3. For a property with the unit percent, 0 and 1.
 
 Rules for all ranges:

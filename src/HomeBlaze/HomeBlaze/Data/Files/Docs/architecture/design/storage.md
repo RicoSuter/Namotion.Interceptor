@@ -80,6 +80,7 @@ The subject tree follows the storage through reconcile passes. A pass lists the 
 - Every `reconcileIntervalSeconds`, which covers changes that no event reported. It also runs when file watching is off.
 - 5 seconds after a pass that failed, or sooner when an event arrives. That happens at most three times in a row. After that the next event or the periodic pass tries again. The first pass is retried the same way, also when the caller of the connect cancelled it.
 - At once when the storage answers again after it refused a call of a pass, which is when the last call that was given up has returned. The refused pass did not reach the storage, so it is not one of the three retries, and no timer retries it. An answer that no refused pass waits for starts nothing. A pass whose own call hit the limit is retried like any other pass that failed, so a storage whose calls always outlast the limit gets that pass and its three retries and then waits for the next event or the periodic pass.
+- At once after `TypesChanged` reported added types, for example because a [plugin provider](plugins.md#plugin-providers) loaded a plugin. That pass also loads what the types make a difference for, see [Unknown Types](#unknown-types).
 - An event or a request that arrives while a pass runs leads to one more pass after it, never to a second pass next to it.
 
 | Setting | Default | Meaning |
@@ -101,7 +102,7 @@ After a lost event every file counts as named, so the content of every file is c
 - **Exact names.** Paths are compared exactly as the storage reports them, on every platform. A rename is the old path gone and the new one present, which includes a rename that only changes the casing.
 - **Moved JSON subjects keep their instance.** A configurable JSON subject that is in the tree keeps its instance when its file moves to another folder or its folder is renamed: in the same pass, exactly one JSON subject with that content disappears and a new `.json` file with the same content appears in another folder. The subject is neither stopped nor recreated. A rename within the same folder creates a new instance.
 - **Ignored paths.** A path with a segment that starts with a dot (`.DS_Store`, `.idea`, `._*`) or has a temp name (`~` prefix or suffix, `.tmp` suffix, `.tmp.` in the name) never becomes a subject. That includes everything below a folder with such a name. A visible folder that holds only ignored files shows as an empty `VirtualFolder`.
-- **JSON files.** What a `.json` file is follows its content. A file that was first read as plain or invalid JSON becomes its subject once its content describes one, a subject whose file names another type is replaced by a subject of that type, and a subject whose file loses its type becomes a plain JSON file. A type that is not known counts as no type. A subject that keeps its type is updated in place, and a configuration key that its file no longer has gets the value of a new subject of that type, as after a restart. Content that is not valid JSON, such as a file that is still being written, leaves a subject as it is.
+- **JSON files.** What a `.json` file is follows its content. A file that was first read as plain or invalid JSON becomes its subject once its content describes one, a subject whose file names another type is replaced by a subject of that type, and a subject whose file loses its type becomes a plain JSON file. A `$type` that cannot be created gives an `UnknownSubject`, see [Unknown Types](#unknown-types). A subject that keeps its type is updated in place, and a configuration key that its file no longer has gets the value of a new subject of that type, as after a restart. Content that is not valid JSON, such as a file that is still being written, leaves a subject as it is.
 - **Plain files.** A generic file and a plain JSON file hold only size and time, which come from the listing without a call per file. A generic file is never opened.
 - **Subjects that are not placed.** A subject that the storage created and that does not reach the tree is taken out of the context again, which stops it when it is a hosted service: a subject whose key is taken, a subject whose file is gone or became something else before a pass placed it, and the subjects of a pass that ended early when its connection ends or the storage is stopped before a later pass placed them. The same holds for the subjects embedded in a markdown page that does not reach the tree.
 - **Keys.** A subject that is in the tree keeps its key. A file whose key is taken (the subject file `Docs.json` next to a `Docs` folder) is left out with a warning and loaded again in the first pass in which the key is free. The same holds for a folder. Its files are loaded in the pass that places it or in the one after it.
@@ -195,7 +196,8 @@ File subjects are created based on file extension via `FileExtensionAttribute`:
 | Type | Extension | Description |
 |------|-----------|-------------|
 | `MarkdownFile` | `.md` | Markdown with YAML frontmatter, widget blocks (`:: Full.Type.Name`) and live expressions (`{{ path }}`) |
-| `JsonFile` | `.json` | Plain JSON files (non-configurable subjects) |
+| `JsonFile` | `.json` | JSON data without `$type`, including invalid JSON without a `"$type"` marker |
+| `UnknownSubject` | `.json` | Placeholder for a file whose `$type` cannot be created, or invalid JSON that contains `"$type"` (see [Unknown Types](#unknown-types)) |
 | `GenericFile` | Other | Fallback for unknown extensions, metadata only |
 
 **Metadata files** (`.metadata.json` in a folder, `X.metadata.json` beside `X.json`) never become subjects. How the storage indexes, applies and writes them is in [Metadata](metadata.md).
@@ -204,7 +206,7 @@ Plugin authors can register additional file types via `[FileExtension]`. The sto
 
 ### Markdown Pages [Implemented]
 
-A `MarkdownFile` turns the blocks in its text into child subjects when the file is loaded and again each time it changes. [Markdown Pages](../../administration/pages.md) describes the syntax. The code is in `HomeBlaze.Storage`, and the rendering is in `HomeBlaze.Storage.Blazor`.
+A `MarkdownFile` turns the blocks in its text into child subjects when the file is loaded and again each time it changes. [Markdown Pages](../../administration/pages.md) describes the syntax. The code is in `HomeBlaze.Storage`, and the rendering is in `HomeBlaze.Storage.Components`.
 
 | Unit | Location | Responsibility |
 |------|----------|----------------|
@@ -215,9 +217,9 @@ A `MarkdownFile` turns the blocks in its text into child subjects when the file 
 | `SlotMap` | `HomeBlaze.Storage/Pages` | Reads the `[Slot]` declarations of a type for the content parser and reports a declaration that cannot be used |
 | `MarkdownFragment` | `HomeBlaze.Storage/Pages` | The subject that holds the content of one slot. Its `Children` have the same type as the `Children` of the page |
 | `MarkdownBlockWriter` | `HomeBlaze.Storage/Pages` | Writes the configuration of one block back into the page text. Replaces the head line and the `json` block and never touches the content of the block. A block without a closing line gets none. Also creates the text of a new block for the editor, which always has a closing line. What it adds gets the line ending of the page |
-| `MarkdownContentView` | `HomeBlaze.Storage.Blazor/Files` | Renders the children of a page or of a fragment. Each top-level block without an expression is a markup string, and each widget is rendered through `SubjectComponent`. A block with expressions is a list of frames, which `MarkupTemplateRenderer` renders element by element, so a value change changes only the text or the attribute that shows it. A block that `MarkupTemplateReader` cannot read is one markup string with its values, which a value change replaces (see [Updates in Place](#updates-in-place)). So is every block in the page editor, where a block of text is a widget. An HTML block stays joined with the block before it, and from the first top-level block whose raw HTML opens an element on, the rest of the page is only split at widgets. `MarkdownMarkup` in `HomeBlaze.Storage/Internal` does the joining, once per loaded page for all its views and once per view in the page editor: its segments hold the expressions and no values, which every render reads again, each path once (`MarkdownPathValues`) |
+| `MarkdownContentView` | `HomeBlaze.Storage.Components/Files` | Renders the children of a page or of a fragment. Each top-level block without an expression is a markup string, and each widget is rendered through `SubjectComponent`. A block with expressions is a list of frames, which `MarkupTemplateRenderer` renders element by element, so a value change changes only the text or the attribute that shows it. A block that `MarkupTemplateReader` cannot read is one markup string with its values, which a value change replaces (see [Updates in Place](#updates-in-place)). So is every block in the page editor, where a block of text is a widget. An HTML block stays joined with the block before it, and from the first top-level block whose raw HTML opens an element on, the rest of the page is only split at widgets. `MarkdownMarkup` in `HomeBlaze.Storage/Internal` does the joining, once per loaded page for all its views and once per view in the page editor: its segments hold the expressions and no values, which every render reads again, each path once (`MarkdownPathValues`) |
 | `MarkupTemplateReader` | `HomeBlaze.Storage/Internal/Templates` | Reads the markup of a block with expressions into frames. It accepts only markup that a browser builds exactly as written, because elements that are added one by one are not corrected by the HTML parser of the browser. `MarkupElementRules` lists the elements it knows, where they can stand and which can hold a value. Unknown elements are always refused, so one that is missing there costs an update in place and not the look of the page |
-| `MarkdownDecorationParser`, `BlockOutlineDecorations`, `MarkdownBlockMatcher`, `MarkdownBlockNames` | `HomeBlaze.Storage.Blazor/Models` | The regions that the editor marks and the outline of every block, which colors its fences by depth, labels its closing line and makes it foldable, the check that a block of the editor text is the same block as in the saved page, and the check of the name that the editor gives a new block |
+| `MarkdownDecorationParser`, `BlockOutlineDecorations`, `MarkdownBlockMatcher`, `MarkdownBlockNames` | `HomeBlaze.Storage.Components/Models` | The regions that the editor marks and the outline of every block, which colors its fences by depth, labels its closing line and makes it foldable, the check that a block of the editor text is the same block as in the saved page, and the check of the name that the editor gives a new block |
 
 The subjects of a page with a card and a named motor:
 
@@ -247,7 +249,7 @@ Page.md                     MarkdownFile
 - **Graph ahead of the snapshot.** A reload changes the subjects it reuses before it publishes its snapshot, so for that time, and after a reload that failed once it had begun, the slot values of the graph do not belong to the blocks of the snapshot. A reload marks that time with a flag, and a write-back that would insert or remove blocks then is refused until the page has been read again. A write-back publishes its page and writes the file only over the snapshot that it started from. When a reload published in between, its text would undo that change, so it writes nothing and returns `false`, and the change is saved again.
 - **On the worker.** A page is loaded and parsed on the worker of its storage, so what Following Changes in the Storage says about code on the worker holds for the content parser and for the subjects on a page. Nothing in a load calls an operation of that storage, and its size and time come from the listing of the pass and not from a call of the page. The read of the text is limited like a call on the storage. The parser creates, updates and releases a subject without the execution flow, and assigns the slots, the children of a fragment and the children of the page the same way, so that work a lifecycle handler starts there is not part of the pass.
 - **Release.** A subject gets its context when it is created, which also starts its hosted service, and it leaves the context when the property that holds it lets it go. A subject that a parse created and that never reaches the page would therefore run forever: the subject of a block that ends as an error box, the slot values collected for such a block, and everything a parse created before it failed or was cancelled. The content parser records what it creates and hands these subjects to `ConfigurableSubjectSerializer.Release`, which detaches them with everything below them. It gets a new subject through a callback of `Deserialize` before the configuration is set, so that it also knows a subject whose configuration could not be applied. A release that fails is logged and does not stop the others. The checks that need no instance, such as an unknown slot name or content for a type without a default slot, run before the instance is created, so the common mistakes create nothing. A new subject that was already put into a reused subject is not released, because it is on the page through that subject.
-- **Page scope.** `MarkdownFile` implements `IPathScope`. `SubjectPathResolverScopeExtensions` in `HomeBlaze.Services` resolves relative paths and names from the nearest scope above a subject. See [Paths](../../administration/paths.md).
+- **Page scope.** `MarkdownFile` implements `IPathScope`. `SubjectPathResolverScopeExtensions` in `HomeBlaze.Abstractions` resolves relative paths and names from the nearest scope above a subject. See [Paths](../../administration/paths.md).
 
 #### Updates in Place
 
@@ -264,6 +266,28 @@ Page.md                     MarkdownFile
 - **An expression with an error**.
 
 The page editor and the preview next to it replace the whole block on each change.
+
+### Unknown Types
+
+A `.json` file becomes:
+
+- the subject of its `$type` when that type can be created,
+- an `UnknownSubject` when its `$type` cannot be created, with a reason: the type is not loaded (for example because the plugin providing it has not loaded yet), the loaded type does not implement `IConfigurable`, or creating the subject failed, with the error,
+- an `UnknownSubject` with an empty type and the parse error and its line as reason when it is not valid JSON but contains `"$type"`,
+- a `JsonFile` otherwise, including invalid JSON without a `"$type"` marker.
+
+An `UnknownSubject` shows a warning icon, the `$type` value and the reason, in the browser, as a widget and on its own page, which is not listed in the navigation. It keeps the path the real subject would have (the file name without `.json`), so references to that path work once the type arrives. Third-party JSON files that use a `$type` property of their own also show as `UnknownSubject`.
+
+The configuration writer never writes the file of an `UnknownSubject`, so it stays as authored until the real subject takes over. Only plaintext secrets are still moved to the secret store when the type is loaded, as in any JSON file of a loaded type. Its raw JSON can be edited and the file deleted like any other file. Saving it, or changing it on disk, creates the subject from the file again, which yields the real subject when its type can now be created. When the file still gives a placeholder, the `UnknownSubject` keeps its instance and takes over the new type name and reason, so the tree does not change.
+
+When `TypeProvider` raises `TypesChanged` because types were added while HomeBlaze runs, for example by a [plugin provider](plugins.md#plugin-providers), each connected storage runs a pass (see [Following Changes in the Storage](#following-changes-in-the-storage)) that upgrades what the new types make a difference for, after it has looked at changed files:
+
+- An `UnknownSubject` with a type name is replaced by the real subject at the same path when its type can be created now. A placeholder with an empty type, from invalid JSON, only changes when its file changes.
+- A value that a subject skipped, see [Values That a Subject Did Not Take](#values-that-a-subject-did-not-take), is applied once all types it needs are loaded, and one whose constructor threw is tried again. The pass moves the plaintext secrets in the value to the secret store, sets that property and calls `ApplyConfigurationAsync`. It sets no other property, so unsaved changes and the subjects in the other properties stay. A change of the property itself that could not be saved is replaced by the value of the file.
+- A markdown page is parsed again when it has a block whose type is loaded now.
+- A file of an extension whose type is loaded now gets the subject of that type.
+
+A pass that fails is retried as any other, and the next pass then does the upgrade. A file that cannot be read during the upgrade, such as one that is in use, counts as such a failure: at most three retries, 5 seconds apart, and after them every further pass tries again. Until it can be read, each of these passes also reads the other placeholders again. The storage defers startup completion until the first of these passes has finished, so a subject that waits for startup sees the real subjects, see [Bootstrap Sequence](plugins.md#bootstrap-sequence). Once startup has completed, the log has one warning for each file that still misses a type.
 
 ### Subject Files vs Documents [Implemented]
 
@@ -283,6 +307,21 @@ The `[State]` attribute marks runtime-only properties that are not persisted.
 `IConfigurationWriter` forms a chain resolved via the subject's parent hierarchy: the nearest parent that implements `IConfigurationWriter` handles persistence. This allows different storage containers to own different subtrees.
 
 A storage container stores one subject per JSON file, so a subject nested in that file's configuration through `[Configuration]` properties, such as a cell of a grid layout, is written by rewriting the whole file. A markdown page rewrites the block of the subject instead, see Write-back under [Markdown Pages](#markdown-pages-implemented). A writer returns `false` when it wrote nothing, because it stores no configuration that contains the subject or is not connected, and its caller has to report that instead of success. `RootManager` writes the root configuration file one save at a time, so two saves of the root at once neither fail on the open file nor let the earlier state overwrite the later one.
+
+### Values That a Subject Did Not Take
+
+A configuration property is skipped as a whole, and keeps its default or, when the file is read again, its value, when the value in the file cannot be applied: it needs a type that is not loaded, such as a grid with a widget of a plugin, the constructor of a nested subject throws, the setter of the property rejects it, or it does not convert. The other properties are set, `ApplyConfigurationAsync` runs, and the log names each skipped value.
+
+What a subject did not take from its file stays in the file. Every save writes a skipped value back as it was read, after the other properties, for as long as its property has the value it had after the file was read. When the property was changed since, the file can hold only one of the two values:
+
+- **A value that does not convert or that the setter rejects** is replaced by the change, which is how it is corrected in the UI.
+- **A value that needs a missing type, or whose constructor threw,** may still be applied later, so the save throws and writes nothing. The UI shows the message, and an operation that saves fails or logs it. That includes a change inside the property: while a widget that was added to a grid by hand cannot be created, no change of another cell of that grid can be saved. Reading the file again does not reset this. Added types do, because the value is applied then, see [Unknown Types](#unknown-types).
+
+`Root.json` is kept the same way. It is read only at the start, so its skipped values can apply only after a restart, and a value of a plugin type never applies there. On a page, the block with a value that cannot be applied is an error, and its text stays as it is.
+
+The same holds when the subject is created, for a new file or after a restart: it is created without the skipped values, so a device whose password in the file is rejected starts without a password until the file is corrected. Only when the constructor of the file's own type throws does the file give an `UnknownSubject` instead, and it is not written.
+
+A subject must not fill a configuration property on its own after its configuration was read, such as with a default child when it starts. That counts as a change of the property.
 
 ## HA and Multi-Instance Storage [Planned]
 

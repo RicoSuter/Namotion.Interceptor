@@ -3,6 +3,7 @@
 @using System.Reactive.Linq
 @using HomeBlaze.Abstractions.Attributes
 @using HomeBlaze.Abstractions.Metadata
+@using HomeBlaze.Services.Lifecycle
 
 @if (!_configurationProperties.Any())
 {
@@ -31,7 +32,7 @@ else
     <MudForm @ref="_form" ValidationDelay="0" ErrorsChanged="OnFormErrorsChanged">
         @foreach (var prop in _configurationProperties)
         {
-            var isSecret = prop.GetConfigurationMetadata()?.IsSecret == true;
+            var isSecret = prop.TryGetConfigurationMetadata()?.IsSecret == true;
             <PropertyEditor Property="@prop"
                             Value="@_editValues[prop.Name]"
                             IsSecret="@isSecret"
@@ -114,12 +115,13 @@ else
 
     /// <summary>
     /// Returns the configuration properties of the subject that get a field, in display order: those with a setter
-    /// that hold no subjects.
+    /// that hold no subjects. A subject that is not in the registry, such as one created with injected services that is not
+    /// attached yet, gets the same fields and stays detached.
     /// </summary>
     internal static List<RegisteredSubjectProperty> GetEditableProperties(IInterceptorSubject subject) =>
         // A slot or a nested subject is edited through the subjects it holds, which this editor has no field for.
-        subject.GetConfigurationProperties()
-            .Where(p => p.HasSetter && !p.CanContainSubjects && !p.ReflectionAttributes.Any(attribute => attribute is SlotAttribute))
+        (subject.TryGetRegisteredSubject() ?? PropertyAttributeInitializer.DescribeDetachedSubject(subject)).Properties
+            .Where(p => p.IsConfigurationProperty() && p.HasSetter && !p.CanContainSubjects && !p.ReflectionAttributes.Any(attribute => attribute is SlotAttribute))
             .OrderBy(p => p.GetDisplayPosition())
             .ToList();
 
@@ -134,7 +136,7 @@ else
 
             _editValues = _configurationProperties.ToDictionary(
                 p => p.Name,
-                p => p.GetConfigurationMetadata()?.IsSecret == true ? (object?)"" : p.GetValue());
+                p => p.TryGetConfigurationMetadata()?.IsSecret == true ? (object?)"" : p.GetValue());
 
             SubscribeToPropertyChanges();
         }
@@ -202,7 +204,7 @@ else
         {
             // A secret is shown empty, so only one that the user entered is an edit.
             _errors = EditedPropertyValues.Apply(_configurationProperties
-                .Where(property => property.GetConfigurationMetadata()?.IsSecret != true || _modifiedSecrets.Contains(property.Name))
+                .Where(property => property.TryGetConfigurationMetadata()?.IsSecret != true || _modifiedSecrets.Contains(property.Name))
                 .Select(property => KeyValuePair.Create(property, _editValues[property.Name])));
         }
         finally
