@@ -84,7 +84,7 @@ internal sealed class ShellyVirtualEnergyCounters
         catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
         {
             // Firmware without Shelly.GetComponents; reads wait for the next configuration change, so this is logged once per revision.
-            _logger.LogWarning(exception, "Shelly device {HostAddress} does not support virtual components, retrying after the next configuration change", _device.HostAddress);
+            _logger.LogWarning(exception, "Shelly device {HostAddress} does not support virtual components, retrying after the next configuration change", authentication.HostAddress);
             lock (_updateLock)
             {
                 if (_device.EnergyMeter == energyMeter)
@@ -95,7 +95,7 @@ internal sealed class ShellyVirtualEnergyCounters
         {
             // Only the first failure of a streak is a warning, so a persistent failure does not log one per poll.
             _logger.Log(_isReadFailing ? LogLevel.Debug : LogLevel.Warning, exception,
-                "Shelly device {HostAddress} virtual components could not be read, retrying on next poll", _device.HostAddress);
+                "Shelly device {HostAddress} virtual components could not be read, retrying on next poll", authentication.HostAddress);
             _isReadFailing = true;
         }
     }

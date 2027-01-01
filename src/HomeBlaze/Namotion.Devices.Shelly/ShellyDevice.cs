@@ -413,7 +413,7 @@ public partial class ShellyDevice : BackgroundService,
             }
             catch (Exception exception)
             {
-                _logger.LogError(exception, "Shelly device {HostAddress} connection failed", HostAddress);
+                _logger.LogError(exception, "Shelly device {HostAddress} connection failed", authentication.HostAddress);
                 IsConnected = false;
                 IsThrottled = false;
                 Status = ServiceStatus.Error;
