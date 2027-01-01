@@ -1,5 +1,6 @@
 using Bunit;
 using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Cameras.Abstractions;
 using HomeBlaze.Cameras.Abstractions.Video;
 using HomeBlaze.Cameras.Components.FullScreen;
@@ -8,6 +9,7 @@ using HomeBlaze.Cameras.Components.LiveVideo;
 using HomeBlaze.Cameras.Components.Tests.LiveVideo;
 using HomeBlaze.Cameras.Components.Tests.Movement;
 using HomeBlaze.Components.Abstractions.TimeZones;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,11 +18,7 @@ using Microsoft.Extensions.Time.Testing;
 using MudBlazor;
 using MudBlazor.Services;
 using Namotion.Devices.RtspCameras;
-using Namotion.Interceptor;
-using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Parent;
 using Xunit;
 
 namespace HomeBlaze.Cameras.Components.Tests.FullScreen;
@@ -30,6 +28,7 @@ public class CameraViewerTests : IAsyncLifetime
 {
     private readonly BunitContext _context = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 1, 1, 14, 32, 0, TimeSpan.Zero));
+    private readonly TestUserPermissions _permissions = new();
     private readonly TestHome _home;
 
     public CameraViewerTests()
@@ -41,7 +40,8 @@ public class CameraViewerTests : IAsyncLifetime
         _context.Services.AddSingleton<TimeProvider>(_time);
         _context.Services.AddSingleton<ITimeZoneDisplay>(timeZone);
         _context.Services.AddCameraViewer();
-        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithParents().WithLifecycle();
+        _context.Services.AddSingleton<IUserPermissions>(_permissions);
+        var context = TestSubjects.CreateContext();
         _home = new TestHome(context);
         _context.Services.AddSingleton(new SubjectPathResolver(context, () => _home));
     }
@@ -252,7 +252,7 @@ public class CameraViewerTests : IAsyncLifetime
         var provider = _context.Render<MudDialogProvider>();
         var viewer = _context.Services.GetRequiredService<ICameraViewer>();
         Task? shown = null;
-        await provider.InvokeAsync(() => { shown = viewer.ShowAsync(source, title, cancellationToken); });
+        await provider.InvokeAsync(() => { shown = viewer.ShowAsync(TestSubjects.Register(source), title, cancellationToken); });
         await provider.WaitForAssertionAsync(() => provider.FindComponent<CameraDialog>(), TestTimeouts.Default);
         return (provider, shown!);
     }

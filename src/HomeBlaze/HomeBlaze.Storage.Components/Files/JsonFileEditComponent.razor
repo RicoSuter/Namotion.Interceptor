@@ -1,4 +1,6 @@
 @using BlazorMonaco.Editor
+@using HomeBlaze.Authorization.Abstractions
+@using HomeBlaze.Components.Abstractions.Access
 @using HomeBlaze.Components.Abstractions
 @using HomeBlaze.Components.Abstractions.Attributes
 @using HomeBlaze.Storage
@@ -10,6 +12,8 @@
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(JsonFile))]
 @attribute [SubjectComponent(SubjectComponentType.Edit, typeof(UnknownSubject))]
 @implements ISubjectEditComponent
+
+@inject IUserPermissions Permissions
 
 @* The editor takes its text once, when it is created, so one shown before the file was read would stay empty, and saving
    it would empty the file. *@
@@ -41,6 +45,7 @@ else
     public bool IsCreating { get; set; }
 
     private IStorageFile? File => Subject as IStorageFile;
+    private bool CanSave => Subject is { } subject && Permissions.CanAdministerFileContent(subject);
     private DisposeAwareCodeEditor? _editor;
     private bool _isLoaded;
     private string _originalContent = string.Empty;
@@ -98,11 +103,22 @@ else
         });
     }
 
+    /// <summary>Writes the text of the editor into the file.</summary>
+    /// <exception cref="InvalidOperationException">The viewer may not change the file, which the host shows; nothing is written.</exception>
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
-        if (File == null || _editor == null) return;
+        if (File == null) return;
+
+        if (!CanSave)
+            throw new InvalidOperationException(AccessDeniedTexts.Administer);
+
+        if (_editor == null) return;
 
         var content = await _editor.GetValue();
+
+        // The roles may have changed while the text was read.
+        if (!CanSave)
+            throw new InvalidOperationException(AccessDeniedTexts.Administer);
 
         await File.Storage.WriteBlobAsync(File.FullPath, System.Text.Encoding.UTF8.GetBytes(content), CancellationToken.None);
 

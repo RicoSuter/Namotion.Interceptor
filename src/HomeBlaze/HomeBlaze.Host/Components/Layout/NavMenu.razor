@@ -1,13 +1,14 @@
 @using HomeBlaze.Components.Abstractions.Pages
 
-@inject NavigationTreeService NavigationTreeService
+@inject ViewerNavigation ViewerNavigation
 @inject NavigationManager NavigationManager
 
-@implements IDisposable
+@inherits PermissionsComponentBase
 
 @{
-    // Read by this component's own render, not inside the content of MudNavMenu, so that a new tree renders it again.
-    var tree = Root is null ? NavigationTree.Empty : NavigationTreeService.GetTree(Root);
+    // Read by this component's own render, not inside the content of MudNavMenu, so that a new tree renders it again. The
+    // base renders it again when the permissions of the viewer change.
+    var tree = Root is null ? NavigationTree.Empty : ViewerNavigation.GetTree(Root);
 }
 
 <MudNavMenu>
@@ -48,6 +49,7 @@
 
     protected override void OnInitialized()
     {
+        base.OnInitialized();
         NavigationManager.LocationChanged += OnLocationChanged;
         UpdateCurrentPath();
     }
@@ -63,8 +65,13 @@
         _currentPath = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
     }
 
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        NavigationManager.LocationChanged -= OnLocationChanged;
+        if (disposing)
+        {
+            NavigationManager.LocationChanged -= OnLocationChanged;
+        }
+
+        base.Dispose(disposing);
     }
 }

@@ -45,7 +45,7 @@ internal sealed class FakeHueBridge : IAsyncDisposable
     {
         var bridge = new FakeHueBridge();
         bridge._server = await FakeHueBridgeServer.StartAsync(
-            response => response.WriteAsync($$"""{"bridgeid":"{{BridgeId}}"}"""), bridge.AnswerAsync);
+            response => response.WriteAsync($$"""{"bridgeid":"{{BridgeId}}"}"""), answerOther: bridge.AnswerAsync);
         return bridge;
     }
 

@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions;
-using Namotion.Interceptor.Expressions;
+using HomeBlaze.Authorization.Abstractions;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Expressions;
 using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Services.Display;
@@ -27,16 +28,20 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
     /// <summary>Whether the binding has no property, no value and no subject, as for a path that leads nowhere.</summary>
     public bool IsEmpty => Property is null && Value is null && Subject is null;
 
-    /// <summary>Binds the value of a property, or the subject it references.</summary>
-    public static ValueBinding FromProperty(RegisteredSubjectProperty property) =>
-        FromValue(property, property.GetValue());
+    /// <summary>
+    /// Binds the value of a property as the viewer is shown it, see <see cref="IUserPermissions.GetValue"/>, or the subject
+    /// it references. Whether the viewer may read the property is checked by the caller.
+    /// </summary>
+    public static ValueBinding FromProperty(RegisteredSubjectProperty property, IUserPermissions permissions) =>
+        FromValue(property, permissions.GetValue(property));
 
     /// <summary>
     /// Binds the path of a widget for its render: the value of the property it ends at, or the subject it leads to when it ends at no
     /// property, such as the name of a block or an entry of a collection. A path that is null, empty, malformed or leads
-    /// nowhere gives an empty binding.
+    /// nowhere gives an empty binding, and so does a path that ends at a property the viewer may not read, at a property of
+    /// a subject the viewer is not shown, or at such a subject.
     /// </summary>
-    public static ValueBinding FromPath(SubjectPathResolver resolver, IInterceptorSubject from, string? path)
+    public static ValueBinding FromPath(SubjectPathResolver resolver, IInterceptorSubject from, string? path, IUserPermissions permissions)
     {
         if (string.IsNullOrEmpty(path))
         {
@@ -45,12 +50,13 @@ public readonly struct ValueBinding(RegisteredSubjectProperty? property, object?
 
         try
         {
-            if (resolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, from) is { } property)
+            if (resolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, from, permissions) is { } property)
             {
-                return FromProperty(property);
+                // Not resolved as a subject instead, which would follow a reference the viewer may not read.
+                return permissions.CanRead(property) ? FromProperty(property, permissions) : default;
             }
 
-            return resolver.ResolveScopedSubject(path, PathStyle.Canonical, from) is { } subject
+            return resolver.ResolveScopedSubject(path, PathStyle.Canonical, from, permissions) is { } subject && permissions.CanRead(subject)
                 ? new ValueBinding(null, null, subject)
                 : default;
         }

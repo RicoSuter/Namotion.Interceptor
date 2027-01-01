@@ -36,6 +36,7 @@ public static class ParameterConverter
         TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
         PropertyNameCaseInsensitive = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        AllowDuplicateProperties = false,
         RespectRequiredConstructorParameters = true,
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
@@ -193,9 +194,9 @@ public static class ParameterConverter
     }
 
     /// <summary>
-    /// Tries to read an object from JSON text. Member names match in any case, an unknown member is rejected and enums
-    /// are read by name only. Empty text, and a JSON <c>null</c> literal, are null, which only a nullable parameter
-    /// accepts.
+    /// Tries to read an object from JSON text. Member names match in any case, an unknown or repeated member is rejected
+    /// and enums are read by name only. Empty text, and a JSON <c>null</c> literal, are null, which only a nullable
+    /// parameter accepts.
     /// </summary>
     public static bool TryParseJson(string? input, Type type, bool isNullable, out object? value, out string? error)
     {

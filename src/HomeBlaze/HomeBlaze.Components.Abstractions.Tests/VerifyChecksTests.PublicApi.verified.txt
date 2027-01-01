@@ -1,5 +1,16 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace HomeBlaze.Components.Abstractions.Access
+{
+    public static class AccessDeniedTexts
+    {
+        public const string Administer = "Your roles do not allow this change.";
+        public const string Invoke = "Your roles do not allow running this.";
+        public const string Title = "Not allowed";
+        public const string Tooltip = "Your roles do not allow this.";
+        public const string Write = "Your roles do not allow changing this.";
+    }
+}
 namespace HomeBlaze.Components.Abstractions.Attributes
 {
     [System.AttributeUsage(System.AttributeTargets.Class, AllowMultiple=true, Inherited=false)]
@@ -49,7 +60,6 @@ namespace HomeBlaze.Components.Abstractions
         bool IsDirty { get; }
         bool IsValid { get; }
         string PreferredDialogSize { get; }
-        Namotion.Interceptor.IInterceptorSubject? SavedSubject { get; }
         event System.Action<bool>? IsDirtyChanged;
         event System.Action<bool>? IsValidChanged;
         System.Threading.Tasks.Task SaveAsync(System.Threading.CancellationToken cancellationToken);
@@ -57,6 +67,24 @@ namespace HomeBlaze.Components.Abstractions
     public interface ISubjectEditService
     {
         System.Threading.Tasks.Task<bool> EditAsync(Namotion.Interceptor.IInterceptorSubject subject, string title, System.Collections.Generic.IReadOnlyDictionary<string, object?>? editorParameters = null);
+    }
+    public interface ISubjectOperationService
+    {
+        System.Threading.Tasks.Task<HomeBlaze.Authorization.Abstractions.PermittedOperationResult> InvokeAsync(Namotion.Interceptor.IInterceptorSubject subject, string methodName, object?[]? arguments, System.Threading.CancellationToken cancellationToken);
+    }
+    public abstract class PermissionsComponentBase : Microsoft.AspNetCore.Components.ComponentBase, System.IDisposable
+    {
+        protected PermissionsComponentBase() { }
+        [Microsoft.AspNetCore.Components.Inject]
+        protected HomeBlaze.Authorization.Abstractions.IUserPermissions Permissions { get; set; }
+        public void Dispose() { }
+        protected virtual void Dispose(bool disposing) { }
+        protected override void OnInitialized() { }
+        protected virtual void OnPermissionsChanged() { }
+    }
+    public sealed class ReportedSaveFailureException : System.Exception
+    {
+        public ReportedSaveFailureException(string message, System.Exception? innerException = null) { }
     }
 }
 namespace HomeBlaze.Components.Abstractions.Pages
@@ -73,6 +101,10 @@ namespace HomeBlaze.Components.Abstractions.Pages
         string? NavigationIconName { get; }
         string? NavigationTitle { get; }
         HomeBlaze.Components.Abstractions.Pages.NavigationLocation PageLocation { get; }
+    }
+    public static class LayoutFrame
+    {
+        public const string CascadingValueName = "HomeBlaze.LayoutFrameOnly";
     }
     public enum NavigationLocation
     {

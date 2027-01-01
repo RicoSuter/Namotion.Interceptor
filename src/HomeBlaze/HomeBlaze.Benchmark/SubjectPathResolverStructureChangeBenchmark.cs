@@ -1,6 +1,7 @@
 using System;
 using BenchmarkDotNet.Attributes;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Benchmark.Models;
 
 namespace HomeBlaze.Benchmark;
@@ -30,7 +31,7 @@ public class SubjectPathResolverStructureChangeBenchmark
         for (var index = 0; index < DerivedPathCount; index++)
         {
             var path = PathGraph.GetSensorPath(index);
-            _watchers[index] = _graph.CreateWatcher(() => resolver.ResolveSubject(path, PathStyle.Canonical));
+            _watchers[index] = _graph.CreateWatcher(() => resolver.ResolveSubject(path, PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted));
         }
 
         CheckWatchers();

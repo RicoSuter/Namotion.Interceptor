@@ -1,11 +1,13 @@
 using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Services;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Tracking.Recorder;
 
 namespace HomeBlaze.Storage.Tests.Pages;
@@ -52,7 +54,7 @@ public class MarkdownPageScopeTests
     private static Dictionary<PropertyReference, object?> GetReads(RenderExpression expression)
     {
         var scope = ReadPropertyRecorder.Start();
-        expression.GetText(timeZone: null);
+        expression.GetText(timeZone: null, FixedPermissions.Unrestricted);
         return scope.GetPropertiesAndDispose().ToDictionary(property => property, property => property.Metadata.GetValue!(property.Subject));
     }
 
@@ -99,7 +101,7 @@ public class MarkdownPageScopeTests
             """);
 
         // Assert
-        Assert.Equal("42", FindExpression(page.Children.Items, "leaf/Count").GetText(timeZone: null));
+        Assert.Equal("42", FindExpression(page.Children.Items, "leaf/Count").GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -119,8 +121,8 @@ public class MarkdownPageScopeTests
             """);
 
         // Assert
-        Assert.Equal("Top", FindExpression(page.Children.Items, "leaf/Name").GetText(timeZone: null));
-        Assert.Equal("Page", FindExpression(page.Children.Items, "Title").GetText(timeZone: null));
+        Assert.Equal("Top", FindExpression(page.Children.Items, "leaf/Name").GetText(timeZone: null, FixedPermissions.Unrestricted));
+        Assert.Equal("Page", FindExpression(page.Children.Items, "Title").GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -139,9 +141,9 @@ public class MarkdownPageScopeTests
         var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
 
         // Act
-        var sibling = resolver.ResolveScopedSubject("../other.md", PathStyle.Canonical, leaf);
-        var named = resolver.ResolveScopedSubject("panel", PathStyle.Canonical, leaf);
-        var absolute = resolver.ResolveScopedSubject("/other.md", PathStyle.Canonical, leaf);
+        var sibling = resolver.ResolveScopedSubject("../other.md", PathStyle.Canonical, leaf, FixedPermissions.Unrestricted);
+        var named = resolver.ResolveScopedSubject("panel", PathStyle.Canonical, leaf, FixedPermissions.Unrestricted);
+        var absolute = resolver.ResolveScopedSubject("/other.md", PathStyle.Canonical, leaf, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(other, sibling);
@@ -158,8 +160,8 @@ public class MarkdownPageScopeTests
         var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
 
         // Act
-        var scoped = resolver.ResolveScopedSubject("page.md", PathStyle.Canonical, fixture.Storage);
-        var unscoped = resolver.ResolveSubject("page.md", PathStyle.Canonical, fixture.Storage);
+        var scoped = resolver.ResolveScopedSubject("page.md", PathStyle.Canonical, fixture.Storage, FixedPermissions.Unrestricted);
+        var unscoped = resolver.ResolveSubject("page.md", PathStyle.Canonical, fixture.Storage, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(page, unscoped);
@@ -181,7 +183,7 @@ public class MarkdownPageScopeTests
             """);
 
         // Act
-        var evaluated = page.ReadEvaluatedContent();
+        var evaluated = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Contains("Count: 7", evaluated);
@@ -204,7 +206,7 @@ public class MarkdownPageScopeTests
             """);
 
         // Act
-        var evaluated = page.ReadEvaluatedContent();
+        var evaluated = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Contains("Count: 7\n", evaluated);
@@ -224,7 +226,7 @@ public class MarkdownPageScopeTests
             """);
 
         // Act
-        var evaluated = page.ReadEvaluatedContent();
+        var evaluated = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Contains("Write `{{ leaf/Count }}` or only `{{` to show 7 here.", evaluated);
@@ -282,7 +284,7 @@ public class MarkdownPageScopeTests
         var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
 
         // Act
-        var value = resolver.ResolveScopedValue(path, PathStyle.Canonical, FindReference(page, "inRow"));
+        var value = resolver.ResolveScopedValue(path, FindReference(page, "inRow"), FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(expected, value);
@@ -300,7 +302,7 @@ public class MarkdownPageScopeTests
         var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
 
         // Act
-        var value = resolver.ResolveScopedValue(path, PathStyle.Canonical, FindReference(page, "inRow"));
+        var value = resolver.ResolveScopedValue(path, FindReference(page, "inRow"), FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(value);
@@ -318,7 +320,7 @@ public class MarkdownPageScopeTests
         var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
 
         // Act
-        var property = resolver.ResolveScopedProperty("leaf/Count", PathStyle.Canonical, page);
+        var property = resolver.ResolveScopedProperty("leaf/Count", PathStyle.Canonical, page, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.NotNull(property);
@@ -342,7 +344,7 @@ public class MarkdownPageScopeTests
         var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
 
         // Act
-        var property = resolver.ResolveScopedProperty(path, PathStyle.Canonical, page);
+        var property = resolver.ResolveScopedProperty(path, PathStyle.Canonical, page, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(property);
@@ -362,8 +364,8 @@ public class MarkdownPageScopeTests
 
         // Assert
         Assert.Same(page, reference.Resolved);
-        Assert.Equal("Page", resolver.ResolveScopedValue("../page.md/Title", PathStyle.Canonical, reference));
-        Assert.Equal("Page", resolver.ResolveValue("../page.md/Title", PathStyle.Canonical, reference));
+        Assert.Equal("Page", resolver.ResolveScopedValue("../page.md/Title", reference, FixedPermissions.Unrestricted));
+        Assert.Equal("Page", resolver.ResolveSubject("../page.md", PathStyle.Canonical, reference, FixedPermissions.Unrestricted)?.TryGetRegisteredProperty("Title")?.GetValue());
     }
 
     [Fact]
@@ -400,8 +402,8 @@ public class MarkdownPageScopeTests
         var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
 
         // Act
-        var sibling = resolver.ResolveScopedSubject("../other.md", PathStyle.Canonical, leaf);
-        var named = resolver.ResolveScopedSubject("panel", PathStyle.Canonical, leaf);
+        var sibling = resolver.ResolveScopedSubject("../other.md", PathStyle.Canonical, leaf, FixedPermissions.Unrestricted);
+        var named = resolver.ResolveScopedSubject("panel", PathStyle.Canonical, leaf, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(other, sibling);
@@ -445,7 +447,7 @@ public class MarkdownPageScopeTests
         Assert.Same(expression, FindExpression(page.Children.Items, "leaf/Count"));
         Assert.Same(secondLeaf, reference.Resolved);
         Assert.Contains(nameof(TestReference.Resolved), referenceChanges);
-        Assert.Equal("99", expression.GetText(timeZone: null));
+        Assert.Equal("99", expression.GetText(timeZone: null, FixedPermissions.Unrestricted));
         Assert.Contains(readsBefore, read => !Equals(read.Value, read.Key.Metadata.GetValue!(read.Key.Subject)));
         Assert.Contains(new PropertyReference(secondLeaf, nameof(TestLeaf.Count)), readsAfter);
     }
@@ -477,7 +479,7 @@ public class MarkdownPageScopeTests
 
         // Assert
         Assert.Same(expression, FindExpression(page.Children.Items, "leaf/Count"));
-        Assert.Equal("99", expression.GetText(timeZone: null));
+        Assert.Equal("99", expression.GetText(timeZone: null, FixedPermissions.Unrestricted));
         Assert.Contains(readsBefore, read => !Equals(read.Value, read.Key.Metadata.GetValue!(read.Key.Subject)));
         Assert.Contains(new PropertyReference(secondLeaf, nameof(TestLeaf.Count)), readsAfter);
     }
@@ -496,7 +498,7 @@ public class MarkdownPageScopeTests
             // This change renders the page, and nothing would render it again after it.
             if (arguments.PropertyName == nameof(MarkdownFile.Children))
             {
-                texts.Add(expression.GetText(timeZone: null));
+                texts.Add(expression.GetText(timeZone: null, FixedPermissions.Unrestricted));
             }
         };
 
@@ -519,7 +521,7 @@ public class MarkdownPageScopeTests
         var page = await fixture.AddPageAsync("page.md", "Title: {{ ../a%7Bb%7D.md/Title }}");
 
         // Assert
-        Assert.Equal("Braces", FindExpression(page.Children.Items, "../a%7Bb%7D.md/Title").GetText(timeZone: null));
+        Assert.Equal("Braces", FindExpression(page.Children.Items, "../a%7Bb%7D.md/Title").GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -533,7 +535,7 @@ public class MarkdownPageScopeTests
         var page = await fixture.AddPageAsync("page.md", "Title: {{ ../a b.md/Title }}");
 
         // Assert
-        Assert.Equal("Space", FindExpression(page.Children.Items, "../a b.md/Title").GetText(timeZone: null));
+        Assert.Equal("Space", FindExpression(page.Children.Items, "../a b.md/Title").GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 
     [Theory]
@@ -570,7 +572,7 @@ public class MarkdownPageScopeTests
         // Assert
         Assert.Same(later, FindReference(page, "byPath").Resolved);
         Assert.Same(leaf, FindReference(page, "byName").Resolved);
-        Assert.Equal("5", FindExpression(page.Children.Items, "leaf/Count").GetText(timeZone: null));
+        Assert.Equal("5", FindExpression(page.Children.Items, "leaf/Count").GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -582,13 +584,13 @@ public class MarkdownPageScopeTests
         var expression = FindExpression(page.Children.Items, "/later.md/Title");
         var pathResolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
         var pathsVersionBefore = pathResolver.PathsVersion;
-        Assert.Equal(string.Empty, expression.GetText(timeZone: null));
+        Assert.Equal(string.Empty, expression.GetText(timeZone: null, FixedPermissions.Unrestricted));
 
         // Act
         await fixture.AddPageAsync("later.md", "---\ntitle: Later\n---\n\ntext");
 
         // Assert: a render reads the version of the paths and then the text, so it renders again.
         Assert.NotEqual(pathsVersionBefore, pathResolver.PathsVersion);
-        Assert.Equal("Later", expression.GetText(timeZone: null));
+        Assert.Equal("Later", expression.GetText(timeZone: null, FixedPermissions.Unrestricted));
     }
 }

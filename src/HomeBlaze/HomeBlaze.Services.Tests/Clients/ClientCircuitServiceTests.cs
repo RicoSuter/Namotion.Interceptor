@@ -1,6 +1,9 @@
 using HomeBlaze.Abstractions.Messaging;
 using HomeBlaze.Services.Clients;
+using HomeBlaze.Services.Tests.Attributes;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Services.Tests.Clients;
 
@@ -119,36 +122,43 @@ public class ClientCircuitServiceTests
     }
 
     [Fact]
-    public async Task WhenNoRenameHandlerIsSet_ThenRenamingThrows()
+    public void WhenNoRenameMemberResolverIsSet_ThenThereIsNoRenameMember()
     {
         // Arrange
         var service = CreateService();
         var circuit = service.Connect(null, ClientRequestDetails.None, new NoCallbacks());
 
-        // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RenameAsync(circuit, "Kitchen", CancellationToken.None));
+        // Act
+        var member = service.TryGetRenameMember(circuit);
+
+        // Assert
+        Assert.Null(member);
     }
 
     [Fact]
-    public async Task WhenARenameHandlerIsSetAndDisposed_ThenRenamingCallsItOnlyWhileSet()
+    public void WhenARenameMemberResolverIsSetAndDisposed_ThenItResolvesOnlyWhileSet()
     {
         // Arrange
         var service = CreateService();
         var circuit = service.Connect(null, ClientRequestDetails.None, new NoCallbacks());
-        string? renamed = null;
-        var registration = service.SetRenameHandler((_, name, _) =>
+        var subject = new SecretConfigTestSubject(InterceptorSubjectContext.Create().WithRegistry());
+        var renameMember = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(SecretConfigTestSubject.PublicConfig))!;
+        ClientCircuit? resolved = null;
+        var registration = service.SetRenameMemberResolver(resolvedCircuit =>
         {
-            renamed = name;
-            return Task.CompletedTask;
+            resolved = resolvedCircuit;
+            return renameMember;
         });
 
         // Act
-        await service.RenameAsync(circuit, "Kitchen", CancellationToken.None);
+        var memberWhileSet = service.TryGetRenameMember(circuit);
         registration.Dispose();
+        var memberAfterDispose = service.TryGetRenameMember(circuit);
 
         // Assert
-        Assert.Equal("Kitchen", renamed);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RenameAsync(circuit, "Hall", CancellationToken.None));
+        Assert.Same(renameMember, memberWhileSet);
+        Assert.Same(circuit, resolved);
+        Assert.Null(memberAfterDispose);
     }
 
     [Fact]

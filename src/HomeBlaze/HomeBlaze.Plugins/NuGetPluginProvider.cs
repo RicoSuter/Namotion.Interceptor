@@ -155,6 +155,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
     [Operation(
         Title = "Add Plugin",
         RequiresConfirmation = true,
+        RequiresAdministration = true,
         Description = "Loads a package from the feeds and saves it in the configuration. Replaces the entry of a plugin that failed to load.")]
     public async Task AddPluginAsync(string packageName, string version, CancellationToken cancellationToken)
     {
@@ -187,7 +188,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
         await SaveConfigurationAsync(linkedCts.Token);
     }
 
-    [Operation(Title = "Retry Failed Plugins")]
+    [Operation(Title = "Retry Failed Plugins", RequiresAdministration = true)]
     public async Task RetryAsync(CancellationToken cancellationToken)
     {
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, StoppingToken);
@@ -198,6 +199,7 @@ public partial class NuGetPluginProvider : BackgroundService, IConfigurable, ITi
         Title = "Clear Cache",
         Icon = "DeleteSweep",
         RequiresConfirmation = true,
+        RequiresAdministration = true,
         Description = "Deletes the unpacked plugin packages at the next start, so a rebuilt package with the same version is loaded again.")]
     public void ClearCache()
     {

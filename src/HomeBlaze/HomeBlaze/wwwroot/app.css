@@ -17,6 +17,12 @@ pre.mermaid[data-mermaid-state="pending"] {
     visibility: hidden;
 }
 
+/* The base styles of MudBlazor remove the padding of lists, which leaves their markers outside the text; this places them
+   flush with the text around the list. A class of a component that styles its own list wins over this. */
+ul, ol {
+    padding-inline-start: 0.9em;
+}
+
 /* A dialog with the class full-screen-on-phone, such as the edit and create dialogs of a subject (HomeBlaze.Components),
    fills the screen of a phone, so that an editor gets its full width; small dialogs such as a confirmation keep their
    size. The container in the selector outweighs the height rule of the create dialog. */

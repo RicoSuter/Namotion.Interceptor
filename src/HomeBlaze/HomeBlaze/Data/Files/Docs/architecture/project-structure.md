@@ -51,6 +51,8 @@ Storage.Abs.   Components.Abs.   Abstractions
              Namotion.Interceptor.*
 ```
 
+`HomeBlaze.Components.Abstractions` uses `HomeBlaze.Authorization.Abstractions` for `PermissionsComponentBase`, and `HomeBlaze.Authorization.Abstractions` uses `HomeBlaze.Abstractions`. `HomeBlaze.Authorization.Abstractions` never references `HomeBlaze.Components.Abstractions`.
+
 ## Naming
 
 The end of a name says what a project holds and who may reference it.
@@ -84,6 +86,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 | `HomeBlaze.Abstractions` | Microsoft.NET.Sdk | Core metadata interfaces (IIconProvider, ITitleProvider) |
 | `HomeBlaze.Storage.Abstractions` | Microsoft.NET.Sdk | Storage contracts and configuration attributes |
 | `HomeBlaze.Components.Abstractions` | Microsoft.NET.Sdk | UI component abstractions and attributes |
+| `HomeBlaze.Authorization.Abstractions` | Microsoft.NET.Sdk | What the viewer may see and do, and the operation gate |
 | `HomeBlaze.Cameras.Abstractions` | Microsoft.NET.Sdk | Camera contracts |
 | `HomeBlaze.Services` | Microsoft.NET.Sdk | Backend domain services (no UI) |
 | `HomeBlaze.Host.Services` | Microsoft.NET.Sdk | UI-agnostic services (no MudBlazor) |
@@ -162,11 +165,29 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 - `SubjectComponentType` - Component type enum (Page, Edit, Widget)
 - Navigation types (`NavigationLocation`, `AppBarAlignment`)
 - `ISubjectEditService` - Opens the edit dialog of a subject
+- `ISubjectOperationService` - Runs an operation of a subject for the viewer
 - `IPropertyHistoryViewer` - Opens the history of a property
+- `AccessDeniedTexts` - Texts of a control the viewer may not use
+- `PermissionsComponentBase` - A component outside a widget host that injects the permissions of the viewer and renders again when they change
 
-**Dependencies**: `HomeBlaze.Abstractions`, `Namotion.Interceptor`, `Namotion.Interceptor.Tracking`, `Namotion.Interceptor.Registry`
+**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Authorization.Abstractions`, `Microsoft.AspNetCore.Components`, `Namotion.Interceptor`, `Namotion.Interceptor.Tracking`, `Namotion.Interceptor.Registry`
 
 **Use when**: Building UI components for subjects.
+
+---
+
+### HomeBlaze.Authorization.Abstractions
+
+**Purpose**: What the person of a circuit may see and do.
+
+**Contents**:
+- `IUserPermissions` - Read, write, invoke, administer and history answers per member, scoped per circuit
+- `FixedPermissions` - `DenyAll` is the default without sign-in, `Unrestricted` the answer for tools without a person
+- `UserPermissionsExtensions` - Answers by subject and method name, and runs an operation only when the viewer may invoke it
+
+**Dependencies**: `HomeBlaze.Abstractions`, `Namotion.Interceptor.Registry`
+
+**Use when**: Building UI components that write properties or run operations.
 
 ---
 
@@ -207,7 +228,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 - **Display Helpers**: Subject titles and whether the browser shows a property as a value (`HomeBlaze.Services.Display`), and the URLs of the subject browser (`HomeBlaze.Services.Navigation`)
 - **Developer Mode**: Toggle developer features (`DeveloperModeService`)
 
-**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.Components.Abstractions`
+**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Authorization.Abstractions`
 
 **Use when**: Building headless applications or APIs.
 
@@ -218,7 +239,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 **Purpose**: UI rendering support without MudBlazor dependency.
 
 **Features**:
-- **Navigation Tree**: The items of the sidebar and the top bar from the subject graph (`NavigationTreeService`)
+- **Navigation Tree**: The items of the sidebar and the top bar from the subject graph (`NavigationTreeService`), filtered for the viewer (`ViewerNavigation`), see [Navigation](design/navigation.md)
 - **Property Panel Layout**: The row layout of the property panel that a browser chose (`PropertyRowLayoutService`) and the grouping of the values and methods of a subject by category (`SubjectMemberGrouping`), in the namespace `HomeBlaze.Host.Services.Display`
 - **Registration**: `AddHomeBlazeHostServices` adds these, the component registry and `MetadataLinkResolver` to the base services
 
@@ -305,7 +326,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 - **Movement Buttons**: Pan, tilt and zoom an `ICameraMovementController` from the full screen view
 - **Live Video**: Plays the video of a camera in the browser
 
-**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Services`, `HomeBlaze.Cameras.Abstractions`, `HomeBlaze.Components`, `HomeBlaze.Components.Abstractions`, `MudBlazor`
+**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Authorization.Abstractions`, `HomeBlaze.Services`, `HomeBlaze.Cameras.Abstractions`, `HomeBlaze.Components`, `HomeBlaze.Components.Abstractions`, `MudBlazor`
 
 **Use when**: A page or widget shows a camera.
 
@@ -378,7 +399,7 @@ services.AddHomeBlazeHost();
 | Method | Services |
 |--------|----------|
 | `AddHomeBlazeServices()` | `TypeProvider`, `SubjectTypeRegistry`, `ConfigurableSubjectSerializer`, `SubjectPathResolver` (also as `ISubjectPathResolver`), `RootManager` |
-| `AddHomeBlazeHostServices()` | `SubjectComponentRegistry`, `NavigationTreeService`, `DeveloperModeService` |
+| `AddHomeBlazeHostServices()` | `SubjectComponentRegistry`, `NavigationTreeService`, `ViewerNavigation`, `DeveloperModeService` |
 | `AddHomeBlazeHost()` | MudBlazor services + all above |
 
 ---

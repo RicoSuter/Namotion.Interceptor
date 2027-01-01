@@ -501,7 +501,7 @@ public class SonosConnectionTests
         // Arrange
         using var httpClient = new HttpClient();
         var connection = new SonosConnection(
-            new Uri($"http://127.0.0.1:{LoopbackPorts.GetFreePort()}/"), Uuid, httpClient);
+            new Uri($"http://{ConnectedSystem.UnreachableHost}/"), Uuid, httpClient);
 
         // Act & Assert
         await Assert.ThrowsAsync<HttpRequestException>(() => connection.SetVolumeAsync(50, CancellationToken.None));

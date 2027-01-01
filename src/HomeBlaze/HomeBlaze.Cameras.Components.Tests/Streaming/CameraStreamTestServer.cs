@@ -1,5 +1,7 @@
 using System.Net;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Cameras.Components.Streaming;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -8,10 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
-using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Parent;
 
 namespace HomeBlaze.Cameras.Components.Tests.Streaming;
 
@@ -24,9 +23,12 @@ internal sealed class CameraStreamTestServer : IAsyncDisposable
     private readonly RecordingLogger _logger = new();
     private readonly WebApplication _application;
 
+    /// <summary>What the browser may see.</summary>
+    public TestUserPermissions Permissions { get; } = new();
+
     private CameraStreamTestServer(IInterceptorSubject video, CameraStreamHandler handler, HttpProtocols protocols)
     {
-        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithParents().WithLifecycle();
+        var context = TestSubjects.CreateContext();
         var home = new TestHome(context) { Video = video, Garage = new TestHome(), Rooms = new() { [SpecialKey] = video } };
 
         var builder = WebApplication.CreateSlimBuilder();
@@ -34,6 +36,7 @@ internal sealed class CameraStreamTestServer : IAsyncDisposable
         builder.Logging.ClearProviders().AddProvider(new RecordingLoggerProvider(_logger));
         builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = Timeout.InfiniteTimeSpan); // Only the endpoint ends the requests
         builder.Services.AddSingleton(new SubjectPathResolver(context, () => home));
+        builder.Services.AddSingleton<IUserPermissions>(Permissions);
 
         _application = builder.Build();
         _application.UseWebSockets();

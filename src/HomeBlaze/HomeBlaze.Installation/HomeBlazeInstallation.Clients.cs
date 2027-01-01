@@ -3,9 +3,11 @@ using System.ComponentModel;
 using System.Runtime.ExceptionServices;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Messaging;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Clients;
 using HomeBlaze.Storage.Abstractions;
 using Microsoft.Extensions.Logging;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking.Parent;
 
 namespace HomeBlaze.Installation;
@@ -300,6 +302,12 @@ public partial class HomeBlazeInstallation
             _logger.LogWarning(exception, "Updating the clients of the installation failed");
         }
     }
+
+    // The UI runs the operation for the viewer, so that naming requires what the operation requires.
+    private RegisteredSubjectProperty? GetRenameMember(ClientCircuit openCircuit) =>
+        Circuits.TryGetValue(openCircuit.CircuitId, out var circuit)
+            ? circuit.TryGetMethodMember(nameof(HomeBlazeCircuit.RenameAsync))
+            : null;
 
     private ClientCircuit? FindOpenCircuit(string circuitId)
     {

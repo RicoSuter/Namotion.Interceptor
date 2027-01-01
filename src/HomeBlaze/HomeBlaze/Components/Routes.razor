@@ -1,14 +1,19 @@
-@* Inside the interactive tree, so that its head content reaches the interactive HeadOutlet of App.razor. *@
-<PluginStyleSheets />
-<Router AppAssembly="@typeof(Routes).Assembly" AdditionalAssemblies="new[] { typeof(HomeBlaze.Host.Components.HomeBlazorComponentBase).Assembly }">
-    <Found Context="routeData">
-        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
-        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
-    </Found>
-    <NotFound>
-        <PageTitle>Not found</PageTitle>
-        <LayoutView Layout="@typeof(MainLayout)">
-            <p role="alert">Sorry, there's nothing at this address.</p>
-        </LayoutView>
-    </NotFound>
-</Router>
+@* The gate renders the router only to a visitor who may use the app, and otherwise the frame of the layout with the dialog
+   that signs them in. *@
+<HomeBlaze.Authentication.Components.AccountGate ShellLayout="@typeof(MainLayout)">
+    @* Inside the interactive tree, so that its head content reaches the interactive HeadOutlet of App.razor, and inside the gate, so that
+       a visitor who may not use the app does not learn which plugins are installed. *@
+    <PluginStyleSheets />
+    <Router AppAssembly="@typeof(Routes).Assembly" AdditionalAssemblies="new[] { typeof(HomeBlaze.Host.Components.HomeBlazorComponentBase).Assembly }">
+        <Found Context="routeData">
+            <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        </Found>
+        <NotFound>
+            <PageTitle>Not found</PageTitle>
+            <LayoutView Layout="@typeof(MainLayout)">
+                <p role="alert">Sorry, there's nothing at this address.</p>
+            </LayoutView>
+        </NotFound>
+    </Router>
+</HomeBlaze.Authentication.Components.AccountGate>

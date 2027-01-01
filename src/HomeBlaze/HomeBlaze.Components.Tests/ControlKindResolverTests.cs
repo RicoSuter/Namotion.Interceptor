@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Controls;
 using HomeBlaze.Components.Tests.Models;
 using Xunit;
@@ -29,7 +30,7 @@ public class ControlKindResolverTests
         var property = ControlTestContext.GetProperty(_subject, propertyName);
 
         // Act
-        var kind = ControlKindResolver.Resolve(property, null, null, out _);
+        var kind = ControlKindResolver.Resolve(property, null, null, FixedPermissions.Unrestricted, out _);
 
         // Assert
         Assert.Equal(expected, (object)kind);
@@ -42,7 +43,7 @@ public class ControlKindResolverTests
         var property = ControlTestContext.GetProperty(_subject, nameof(ControlTargetSubject.Temperature));
 
         // Act
-        var kind = ControlKindResolver.Resolve(property, 0, 50, out var sliderRange);
+        var kind = ControlKindResolver.Resolve(property, 0, 50, FixedPermissions.Unrestricted, out var sliderRange);
 
         // Assert
         Assert.Equal(ControlKind.Slider, kind);
@@ -56,7 +57,7 @@ public class ControlKindResolverTests
         var property = ControlTestContext.GetProperty(_subject, nameof(ControlTargetSubject.Temperature));
 
         // Act
-        var kind = ControlKindResolver.Resolve(property, 50, 0, out var sliderRange);
+        var kind = ControlKindResolver.Resolve(property, 50, 0, FixedPermissions.Unrestricted, out var sliderRange);
 
         // Assert
         Assert.Equal(ControlKind.Slider, kind);
@@ -67,7 +68,7 @@ public class ControlKindResolverTests
     public void WhenThePathLeadsNowhere_ThenItIsAValueRow()
     {
         // Act
-        var kind = ControlKindResolver.Resolve(null, 0, 50, out _);
+        var kind = ControlKindResolver.Resolve(null, 0, 50, FixedPermissions.Unrestricted, out _);
 
         // Assert
         Assert.Equal(ControlKind.Value, kind);

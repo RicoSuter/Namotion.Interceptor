@@ -1,6 +1,9 @@
 using System.Globalization;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Registry.Paths;
 using Namotion.Interceptor.Tracking;
@@ -9,6 +12,81 @@ namespace HomeBlaze.Services;
 
 public static class SubjectPathResolverExtensions
 {
+    /// <summary>
+    /// Resolves the subject a path leads to for showing it to a viewer: the subject that
+    /// <see cref="SubjectPathResolver.ResolveSubject"/> finds
+    /// when the viewer may read every member the path reads through and the subject itself, see
+    /// <see cref="IUserPermissions.CanRead(RegisteredSubject)"/>; otherwise null, as for a path that leads nowhere. The one place where a path
+    /// that shows a subject to a viewer is checked, as the subject browser checks its path.
+    /// </summary>
+    /// <param name="resolver">The path resolver.</param>
+    /// <param name="path">The path of the subject.</param>
+    /// <param name="style">Path style (Canonical or Route).</param>
+    /// <param name="relativeTo">Base subject for relative paths.</param>
+    /// <param name="permissions">The permissions of the viewer.</param>
+    public static IInterceptorSubject? ResolveReadableSubject(
+        this SubjectPathResolver resolver,
+        string path,
+        PathStyle style,
+        IInterceptorSubject? relativeTo,
+        IUserPermissions permissions) =>
+        resolver.ResolveSubject(path, style, relativeTo, permissions) is { } subject && permissions.CanRead(subject) ? subject : null;
+
+    /// <summary>
+    /// Gets the first path to the subject that leads to it for the viewer, see <see cref="ResolveReadableSubject"/>, so that an
+    /// address shown to the viewer never names a branch the roles hide; null when there is none.
+    /// </summary>
+    /// <param name="resolver">The path resolver.</param>
+    /// <param name="subject">The subject.</param>
+    /// <param name="style">Path style (Canonical or Route).</param>
+    /// <param name="permissions">The permissions of the viewer.</param>
+    public static string? GetReadablePath(
+        this SubjectPathResolver resolver,
+        IInterceptorSubject subject,
+        PathStyle style,
+        IUserPermissions permissions)
+    {
+        foreach (var path in resolver.GetPaths(subject, style))
+        {
+            if (ReferenceEquals(resolver.ResolveReadableSubject(path, style, relativeTo: null, permissions), subject))
+            {
+                return path;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Resolves the property a canonical path ends at for showing its value to a viewer, relative to a subject itself and
+    /// not to the page that holds it: the last segment of the path is the property name, and the part before it is resolved
+    /// from <paramref name="from"/>. The property resolves when it is <see cref="PropertyMetadataExtensions.IsReadable"/>,
+    /// the viewer may read every member the path reads through, see
+    /// <see cref="SubjectPathResolver.ResolveSubject"/>, and is
+    /// shown its value, see <see cref="IUserPermissions.CanRead(RegisteredSubjectProperty)"/>; otherwise null.
+    /// </summary>
+    /// <remarks>Only for a render, see <see cref="PropertyMetadataExtensions.IsReadable"/>.</remarks>
+    /// <param name="resolver">The path resolver.</param>
+    /// <param name="path">The canonical path of the property.</param>
+    /// <param name="from">The subject the path is relative to.</param>
+    /// <param name="permissions">The permissions of the viewer.</param>
+    public static RegisteredSubjectProperty? ResolveReadablePropertyFrom(
+        this SubjectPathResolver resolver,
+        string path,
+        IInterceptorSubject from,
+        IUserPermissions permissions)
+    {
+        var lastSlash = path.LastIndexOf('/');
+        var name = lastSlash < 0 ? path : path[(lastSlash + 1)..];
+        if (name.Length == 0)
+        {
+            return null;
+        }
+
+        var owner = lastSlash < 0 ? from : resolver.ResolveSubject(lastSlash == 0 ? "/" : path[..lastSlash], PathStyle.Canonical, from, permissions);
+        return owner?.TryGetRegisteredProperty(name) is { } property && property.IsReadable() && permissions.CanRead(property) ? property : null;
+    }
+
     /// <summary>
     /// Finds a child subject by index in a collection/dictionary property.
     /// Used by SubjectBrowser and other navigation components.

@@ -2,12 +2,16 @@
 @implements IDisposable
 @inject PluginStaticAssets PluginStaticAssets
 
-<HeadContent>
-    @foreach (var styleSheet in PluginStaticAssets.StyleSheets)
-    {
-        <link @key="styleSheet" rel="stylesheet" href="@styleSheet"/>
-    }
-</HeadContent>
+@* Not on a static page, which the account gate also shows to a visitor who may not learn which plugins are installed. *@
+@if (AssignedRenderMode is not null)
+{
+    <HeadContent>
+        @foreach (var styleSheet in PluginStaticAssets.StyleSheets)
+        {
+            <link @key="styleSheet" rel="stylesheet" href="@styleSheet"/>
+        }
+    </HeadContent>
+}
 
 @code {
     protected override void OnInitialized()

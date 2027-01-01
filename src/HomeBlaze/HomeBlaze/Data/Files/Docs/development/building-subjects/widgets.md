@@ -47,22 +47,30 @@ Widgets are compact visual representations shown in dashboards and markdown page
 
 ```razor
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(Motor))]
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
-<MudPaper Class="pa-4" Elevation="2">
-    <MudText Typo="Typo.h6">@MotorSubject?.Name</MudText>
-    <MudText>Speed: @MotorSubject?.CurrentSpeed RPM</MudText>
+@if (Subject is Motor motor)
+{
+    <MudPaper Class="pa-4" Elevation="2">
+        <MudText Typo="Typo.h6">@(Permissions.Read(motor, static motor => motor.Name, "Motor"))</MudText>
 
-    @if (IsEditing && MotorSubject is not null)
-    {
-        <!-- Inline editing when page is in edit mode -->
-        <MudSlider T="int"
-                   Class="edit-mode-interactive"
-                   Value="@MotorSubject.TargetSpeed"
-                   ValueChanged="@OnSpeedChanged"
-                   Min="0" Max="3000" />
-    }
-</MudPaper>
+        @if (Permissions.TryRead(motor, static motor => motor.CurrentSpeed, out var currentSpeed))
+        {
+            <MudText>Speed: @currentSpeed RPM</MudText>
+        }
+
+        @if (IsEditing && Permissions.TryRead(motor, static motor => motor.TargetSpeed, out var targetSpeed))
+        {
+            <!-- Inline editing when page is in edit mode -->
+            <MudSlider T="int"
+                       Class="edit-mode-interactive"
+                       Value="@targetSpeed"
+                       ValueChanged="@(speed => motor.TargetSpeed = speed)"
+                       Min="0" Max="3000" />
+        }
+    </MudPaper>
+}
 
 @code {
     [Parameter]
@@ -70,16 +78,10 @@ Widgets are compact visual representations shown in dashboards and markdown page
 
     [CascadingParameter(Name = "IsEditing")]
     public bool IsEditing { get; set; }
-
-    private Motor? MotorSubject => Subject as Motor;
-
-    private void OnSpeedChanged(int speed)
-    {
-        if (MotorSubject != null)
-            MotorSubject.TargetSpeed = speed;
-    }
 }
 ```
+
+`Permissions.Read` and `TryRead` show a value only to a viewer who may read it, see [Permissions](#permissions). The sample sets the property without checking the viewer to stay short; `MotorWidgetComponent` shows the check.
 
 ### IsEditing Cascading Parameter
 
@@ -120,6 +122,48 @@ Three cases ask for a few lines:
 | The widget shows nothing on a viewed page | Render a `WidgetChip` while the page is edited inline, so that the widget has an area to click | `ValueMapWidget`, `CalculatedValueWidget`, a `Responsive` whose content the screen hides |
 | Parts of the widget become blocks of their own once it is selected | Derive from `SelectionContainingWidgetBase` and render those parts only while `ContainsSelection` is true | The rows of a `ValueList`, the cases of a `ValueMap` |
 | The widget has controls that act, such as a button or a switch | Disable them while `IsEditing` is true. The host takes the pointer from the content of a widget while the page is edited, but the keyboard still reaches a control | `DoorLockWidget` |
+
+### Permissions
+
+The person who views a page may not be allowed to do everything a widget offers. `IUserPermissions` from the package `HomeBlaze.Authorization.Abstractions`, injected per circuit, answers what they may do with a registered member: `CanRead`, `CanWrite` and `CanInvoke`, each false as well when they may not read the member or its subject, as every action needs read, except a secret, which an administrator writes when its subject can be reached. `CanRead` of a subject answers whether they see it at all. It raises `Changed` when the answers may have changed, such as after a role change. Without sign-in configured, the user may do nothing. A widget injects it with `@inject IUserPermissions Permissions` and needs no base class: `SubjectComponent`, which hosts every widget, renders it again on `Changed`. A component outside a widget host, such as a menu, derives from `PermissionsComponentBase` from `HomeBlaze.Components.Abstractions`, which renders it again on `Changed`; override `OnPermissionsChanged` to react otherwise, and call the base to keep rendering.
+
+A widget shows every member of a subject only when the viewer may read it, through the read methods of `IUserPermissions` in `UserPermissionsReadExtensions`. Without a subject, they answer as for a hidden property:
+
+| Method | Gives |
+|--------|-------|
+| `Permissions.Read(device, static device => device.Title, "Device")` | The value, or the fallback when the roles hide the property, its subject, or a subject that is the value |
+| `Permissions.TryRead(device, static device => device.IsConnected, out var isConnected)` | False when the roles hide the value, so that a hidden value differs from a null one |
+| `Permissions.ReadSubjects(device, static device => device.Pins)` | The child subjects of a collection or dictionary that the roles do not hide, empty when they hide the property |
+| `Permissions.TryReadSubjects(device, static device => device.Pins, out var pins)` | False when the roles hide the property, so that a hidden collection differs from an empty one |
+
+The getter is a lambda that reads one property of its parameter, such as `static device => device.Title`. The name of the property comes from its source text, which the compiler passes, so a getter written in any other form, such as a chain, a method call or a captured variable, throws an `ArgumentException`; never pass the text by hand. The getter runs only after the check. A single subject that is the value is also checked for being readable. A collection of subjects, also one typed as an interface that subjects implement such as `IPowerMeter[]`, goes through `ReadSubjects`, which checks each one and leaves out an item that is not a subject. `Read` throws for a collection of a type that derives from `IInterceptorSubject` and does not check the items of any other. A test scans the compiled code of every widget of HomeBlaze and fails on a read of a subject outside such a getter, on a getter that reads another property than its text names, and on a collection of subjects read with `Read` or `TryRead` (`WidgetReadGuardTests` in `HomeBlaze.Host.Tests`). A value must never look like another one because it is hidden:
+
+- **A value that can be missing** renders as missing, such as with a dash, when the roles hide it. Anything else is left out, such as the chip of a connection state, a count or a progress bar, which would otherwise show false or zero.
+- **What follows from a value** follows the checked value as well: icons, colors, texts, conditions and tooltips. The icon of an unknown lock state, for example, is neither a locked nor an unlocked lock.
+- **A control that shows a current value**, such as a switch or a slider, is left out when the roles hide the value, as it would show off or zero. `Permissions.CanRead(subject, propertyName)` answers whether the viewer is shown a property without its value, which is false as well when the viewer may not read the subject. A control that shows none, such as a button, only needs the check of its operation.
+
+`TeslaVehicleWidget`, `SonosPlayerWidget` and `LuxtronikHeatPumpWidget` are examples. Test a widget with a viewer who may not read one member, as their access tests do with `WidgetAccessTestBase`.
+
+A widget runs an operation of its subject by name through `ISubjectOperationService.InvokeAsync(subject, methodName, arguments, cancellationToken)` from `HomeBlaze.Components.Abstractions`, never by calling the method itself. It checks `CanInvoke` right before the method starts, shows a refusal, such as when the roles changed after the control rendered, in the message box titled `AccessDeniedTexts.Title`, and a failure in the error dialog, and never throws for a failing method. Disable a control the user may not use with the tooltip `AccessDeniedTexts.Tooltip` from `HomeBlaze.Components.Abstractions`:
+
+```razor
+@inject IUserPermissions Permissions
+@inject ISubjectOperationService OperationService
+
+@{
+    var canStop = MotorSubject is { } motor && Permissions.CanInvoke(motor, nameof(Motor.StopAsync));
+}
+<MudButton Disabled="@(!canStop)" title="@(canStop ? null : AccessDeniedTexts.Tooltip)" OnClick="StopAsync">Stop</MudButton>
+
+@code {
+    private Task StopAsync() =>
+        OperationService.InvokeAsync(MotorSubject!, nameof(Motor.StopAsync), null, CancellationToken.None);
+}
+```
+
+The arguments are the parameters of the method that require input, in their order, so `SetSpeedAsync(int speed, CancellationToken cancellationToken)` takes `[speed]`. A component that handles the outcome itself, without these dialogs, calls `TryInvokeAsync` of `UserPermissionsExtensions` from `HomeBlaze.Authorization.Abstractions`, which makes the same check and returns `PermittedOperationOutcome.Denied` on a refusal. A widget that sets a property checks `CanWrite` for its registered member before it writes. The components of HomeBlaze itself, such as the controls of a page, write through `PropertyWriter`, which persists a changed `[Configuration]` property through its owner. A plugin does not reference it and changes configuration through an operation of the subject instead. What a method writes itself is not checked again.
+
+A query that shows values of other members to its caller, as `ReadEvaluatedContent` of a page does, takes `[FromServices] IUserPermissions` and leaves out what they do not allow to read. The caller passes its own: the circuit of a person, and for an agent or an MCP client the permissions of its access policy. An operation that checks what its caller may do takes them the same way, such as `ReplaceContent`, which refuses without `CanInvoke` on its own member and `CanRead` on the `Content` of its page; through MCP an operation gets permissions that read only what the tools list, except the `Content` of the page whose operation runs, write no member, administer nothing, and forward `CanWriteMetadata`, `CanInvoke` and that read to the permissions of the agent or MCP client, see [Security Design](../../architecture/design/security.md#enforcement). Without a registered `IUserPermissions` the default registration denies everything, so treat a missing one as deny-all.
 
 A widget that shows nothing, with a chip while it is edited inline. `Selection` is only set while the page is edited inline, never in the Split preview:
 
@@ -242,7 +286,7 @@ A `{{ path }}` expression on a page and a [value widget](../../administration/wi
 
 A readable property whose value type holds a secret configuration member, such as a record with a property marked `[Configuration(IsSecret = true)]`, renders as empty text, since the text of a record shows its members.
 
-Every other configuration value of any subject is shown by design on a page, while the MCP tools themselves expose only state and refuse `ReadEvaluatedContent`. Mark a value that must not appear on a page as secret.
+Every other configuration value of any subject is shown by design, also to an AI agent that reads a page with `ReadEvaluatedContent`, while the MCP tools themselves expose only state. Mark a value that must not appear on a page as secret.
 
 ```csharp
 [ExcludeFromExpressions]
@@ -281,6 +325,7 @@ A widget or page draws values over time with `HistoryChartView` from `HomeBlaze.
 }
 ```
 
+- The chart shows every point it is given. Query only a history that the viewer may read, which `Permissions.CanReadHistory(property)` answers, see [Permissions](#permissions).
 - The chart draws again only for another instance of `HistoryChartData`, so create one when the values change and not in the markup.
 - A line takes the points as a history query returns them. A point without a number is a gap. Set `Bucket` when the points are buckets, so that the chart knows how long a single one lasts and accepts that the first one starts before the window.
 - The chart draws no legend for lines: their names appear only in the tooltips. Name several lines yourself in `LineLegend`, in the colors of the lines. Bands have a legend.

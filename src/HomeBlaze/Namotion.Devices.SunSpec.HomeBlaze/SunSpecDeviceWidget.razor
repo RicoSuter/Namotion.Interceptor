@@ -1,66 +1,72 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(SunSpecDevice))]
+@inject IUserPermissions Permissions
 @implements ISubjectComponent
 
-<MudPaper Class="pa-4">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.SolarPower" Class="mr-2" />
-            <MudText Typo="Typo.h6">@(Device?.Title ?? "SunSpec Device")</MudText>
-            <MudSpacer />
-            <MudChip T="string"
-                     Size="Size.Small"
-                     Color="@(Device?.IsConnected == true ? Color.Success : Color.Error)"
-                     Variant="Variant.Filled">
-                @(Device?.IsConnected == true ? "Connected" : "Disconnected")
-            </MudChip>
-        </MudStack>
+@if (Subject is SunSpecDevice device)
+{
+    // A value the roles hide is left out or renders as missing, and a unit, device or model they hide as absent.
+    var units = Permissions.ReadSubjects(device, static device => device.Units).OrderBy(unit => unit.UnitId);
+    <MudPaper Class="pa-4">
+        <MudStack Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.SolarPower" Class="mr-2" />
+                <MudText Typo="Typo.h6">@(Permissions.Read(device, static device => device.Title, "SunSpec Device"))</MudText>
+                <MudSpacer />
+                @if (Permissions.TryRead(device, static device => device.IsConnected, out var isConnected))
+                {
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Color="@(isConnected ? Color.Success : Color.Error)"
+                             Variant="Variant.Filled">
+                        @(isConnected ? "Connected" : "Disconnected")
+                    </MudChip>
+                }
+            </MudStack>
 
-        <MudDivider />
+            <MudDivider />
 
-        @if (Device is not null)
-        {
-            @foreach (var logicalDevice in Device.Units.OrderBy(pair => pair.Key).SelectMany(pair => pair.Value.Devices))
+            @foreach (var logicalDevice in units.SelectMany(unit => Permissions.ReadSubjects(unit, static unit => unit.Devices)))
             {
                 <MudStack Row="true" AlignItems="AlignItems.Center">
-                    <MudText Typo="Typo.body1">@logicalDevice.Title</MudText>
+                    <MudText Typo="Typo.body1">@(Permissions.Read(logicalDevice, static logicalDevice => logicalDevice.Title, "Device"))</MudText>
                     <MudSpacer />
                     <MudText Typo="Typo.h6">@(GetMainValue(logicalDevice) ?? "-")</MudText>
                 </MudStack>
             }
 
-            @if (Device.StatusMessage is { } statusMessage)
+            @if (Permissions.Read(device, static device => device.StatusMessage, null) is { } statusMessage)
             {
-                <MudAlert Severity="@GetSeverity(Device.Status)" Dense="true">@statusMessage</MudAlert>
+                ServiceStatus? status = Permissions.TryRead(device, static device => device.Status, out var shownStatus) ? shownStatus : null;
+                <MudAlert Severity="@GetSeverity(status)" Dense="true">@statusMessage</MudAlert>
             }
-        }
-    </MudStack>
-</MudPaper>
+        </MudStack>
+    </MudPaper>
+}
 
 @code {
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
-    private SunSpecDevice? Device => Subject as SunSpecDevice;
-
-    // While running, the status message only reports configured units that were not found.
-    private static Severity GetSeverity(ServiceStatus status) => status switch
+    // While running, the status message only reports configured units that were not found. A hidden status has no severity.
+    private static Severity GetSeverity(ServiceStatus? status) => status switch
     {
+        null => Severity.Normal,
         ServiceStatus.Error => Severity.Error,
         ServiceStatus.Running => Severity.Warning,
         _ => Severity.Info
     };
 
-    // The first power or battery value of a logical device, found through its capabilities.
-    private static string? GetMainValue(SunSpecLogicalDevice logicalDevice)
+    // The first power or battery value of a logical device, found through the capabilities of the models the viewer is shown.
+    private string? GetMainValue(SunSpecLogicalDevice logicalDevice)
     {
-        foreach (var model in logicalDevice.Models)
+        foreach (var model in Permissions.ReadSubjects(logicalDevice, static logicalDevice => logicalDevice.Models))
         {
-            if (model is IPowerMeter { MeasuredPower: { } power })
+            if (model is IPowerMeter powerMeter && Permissions.Read(powerMeter, static meter => meter.MeasuredPower, null) is { } power)
             {
                 return $"{power:F0} W";
             }
 
-            if (model is IBatteryState { BatteryLevel: { } level })
+            if (model is IBatteryState battery && Permissions.Read(battery, static battery => battery.BatteryLevel, null) is { } level)
             {
                 return $"{level * 100m:F0} %";
             }

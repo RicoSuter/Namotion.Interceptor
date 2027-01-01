@@ -1,6 +1,8 @@
 @* Shows an image source in full screen, with live video if it has any: the whole picture below a line with the title, the
    time or the state of the video, the error, and the button that closes the dialog. A camera that can be moved, or
-   says what it needs for that, has a toggle beside it, which shows the buttons or the hint over a corner of the picture. *@
+   says what it needs for that, has a toggle beside it for a person who may move it, which shows the buttons or the hint over a
+   corner of the picture. The dialog closes when the person may no longer see the source. *@
+@inherits PermissionsComponentBase
 @inject ITimeZoneDisplay TimeZone
 @inject TimeProvider TimeProvider
 
@@ -34,7 +36,7 @@
                     {
                         <span class="camera-dialog-note" data-testid="camera-dialog-note">@caption.Note</span>
                     }
-                    @if (Source is ICameraMovementController controller && status.Video?.State != CameraVideoState.Gone)
+                    @if (Source is ICameraMovementController controller && status.Video?.State != CameraVideoState.Gone && Permissions.CanMove(controller))
                     {
                         <CameraMovementControls Controller="@controller" />
                     }
@@ -60,20 +62,25 @@
     public string Title { get; set; } = null!;
 
     /// <summary>
-    /// Shows the source and returns once the dialog shows. Without a title it is called by the title of the source.
+    /// Shows the source and returns once the dialog shows.
     /// </summary>
-    public static Task<IDialogReference> ShowAsync(IDialogService dialogService, IImageProvider source, string? title)
-    {
-        if (string.IsNullOrEmpty(title))
-        {
-            title = (source as IInterceptorSubject)?.GetTitle() ?? "Camera";
-        }
-
-        return dialogService.ShowAsync<CameraDialog>(
+    public static Task<IDialogReference> ShowAsync(IDialogService dialogService, IImageProvider source, string title) =>
+        dialogService.ShowAsync<CameraDialog>(
             title,
             new DialogParameters<CameraDialog> { { dialog => dialog.Source, source }, { dialog => dialog.Title, title } },
             new DialogOptions { FullScreen = true, NoHeader = true, CloseOnEscapeKey = true });
-    }
+
+    protected override void OnPermissionsChanged() => _ = InvokeAsync(() =>
+    {
+        if (Permissions.CanView(Source))
+        {
+            StateHasChanged();
+        }
+        else
+        {
+            Close();
+        }
+    });
 
     private void Close() => Dialog.Close();
 }

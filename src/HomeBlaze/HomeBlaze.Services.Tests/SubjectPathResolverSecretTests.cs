@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Lifecycle;
 using HomeBlaze.Services.Tests.Attributes;
 using Namotion.Interceptor;
@@ -88,6 +89,30 @@ public class SubjectPathResolverSecretTests
         // Assert
         Assert.Equal(expected, value);
         Assert.Equal(expected, scopedValue);
+    }
+
+    [Theory]
+    [InlineData("SecretKey", null)]
+    [InlineData("RawSource", null)]
+    [InlineData("PlainText", null)]
+    [InlineData("PublicConfig", "visible")]
+    [InlineData("DerivedText", "visible!")]
+    [InlineData("StateText", "visible state")]
+    public void WhenAPropertyIsResolvedForAViewerWithoutRestrictions_ThenOnlyAReadableOneIsResolved(string name, string? expected)
+    {
+        // Arrange
+        var (resolver, root) = CreateResolver();
+        root.RawSource = "Password=s3cr3t";
+        var path = "/" + name;
+
+        // Act
+        var property = resolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, root, FixedPermissions.Unrestricted);
+        var value = resolver.ResolveScopedValue(path, root, FixedPermissions.Unrestricted);
+
+        // Assert
+        Assert.NotNull(resolver.ResolveScopedProperty(path, PathStyle.Canonical, root, FixedPermissions.Unrestricted));
+        Assert.Equal(expected is not null, property is not null);
+        Assert.Equal(expected, value);
     }
 
     private static (SubjectPathResolver Resolver, SecretConfigTestSubject Root) CreateResolver()

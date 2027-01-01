@@ -101,6 +101,7 @@ Everything a device library can offer. Go through the list before you design one
 
 - **Operations and queries**: actions and requests for the UI, automations and agents. Needed for everything a device can be told to do. See [Operations](building-subjects/operations-and-events.md#operations).
 - **Confirmation and user interface requirements**: needed for actions that a person must decide on, such as unlocking or installing firmware, or that only a person can complete. See [Operations](building-subjects/operations-and-events.md#operations).
+- **Administration**: `RequiresAdministration`, needed for an operation that only an administrator may run, `IsUnfiltered`, needed for a query whose result cannot be filtered by the roles of its caller, and `OperationPurpose.Edit`, needed for an operation that saves what the edit component edits. See [Operations](building-subjects/operations-and-events.md#operations).
 - **Delete button**: `OperationPurpose.Delete`. Needed for an operation that removes the subject, such as unpairing a device. See [Operations](building-subjects/operations-and-events.md#operations).
 - **Parameter units**: `[OperationParameter(Unit = ...)]`. Needed for a parameter that has a unit, such as a percentage. See [Operations](building-subjects/operations-and-events.md#operations).
 - **Internal parts**: `[Browsable(false)]` keeps a method or a type out of the lists of the UI. Needed for a method that only agents call and for a subject that is an internal part of another one. See [Operations](building-subjects/operations-and-events.md#operations).
@@ -121,6 +122,7 @@ Everything a device library can offer. Go through the list before you design one
 ### Pages and UI
 
 - **Widget**: a compact view for Markdown pages and dashboards. Needed for every device that a user puts on a page. See [Widget Components](building-subjects/widgets.md#widget-components).
+- **Permissions**: showing values and running operations only as the viewer may. Needed for every widget, page and edit component. See [Permissions](building-subjects/widgets.md#permissions).
 - **Page component**: a full-page view. Needed when the property panel and a widget cannot show the subject. See [Page Components](building-subjects/widgets.md#page-components).
 - **Editing on pages**: how a widget behaves while a page is edited. Needed for a widget that has controls or can show nothing. See [Editor Support](building-subjects/widgets.md#editor-support).
 - **Values shown on pages**: which properties expressions and value widgets show. Needed to keep a value that can hold secrets off pages. See [Properties Shown on Pages](building-subjects/widgets.md#properties-shown-on-pages).

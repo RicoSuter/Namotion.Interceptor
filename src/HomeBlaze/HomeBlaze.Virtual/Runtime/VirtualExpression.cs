@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Expressions;
@@ -63,7 +64,8 @@ public static class VirtualExpression
 
         try
         {
-            var subject = separator < 0 ? scope : resolver.ResolveSubject(path[..(separator + 1)], PathStyle.Canonical, scope);
+            // Resolved for the server, not for a viewer, as the values of the automation runtime are.
+            var subject = separator < 0 ? scope : resolver.ResolveSubject(path[..(separator + 1)], PathStyle.Canonical, scope, FixedPermissions.Unrestricted);
             return subject?.TryGetRegisteredSubject()?.TryGetProperty(name) is { } property && property.IsExpressionReadable() ? property : null;
         }
         catch (Exception)

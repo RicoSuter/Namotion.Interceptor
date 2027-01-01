@@ -91,7 +91,7 @@ namespace HomeBlaze.History.Components
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
     }
     [HomeBlaze.Components.Abstractions.Attributes.SubjectComponent(HomeBlaze.Components.Abstractions.Attributes.SubjectComponentType.Widget, typeof(HomeBlaze.History.Components.HistoryChart))]
-    public class HistoryChartWidget : Microsoft.AspNetCore.Components.ComponentBase, HomeBlaze.Components.Abstractions.ISubjectComponent, System.IDisposable
+    public class HistoryChartWidget : HomeBlaze.Components.Abstractions.PermissionsComponentBase, HomeBlaze.Components.Abstractions.ISubjectComponent
     {
         public HistoryChartWidget() { }
         [Microsoft.AspNetCore.Components.CascadingParameter(Name="IsEditing")]
@@ -99,9 +99,10 @@ namespace HomeBlaze.History.Components
         [Microsoft.AspNetCore.Components.Parameter]
         public Namotion.Interceptor.IInterceptorSubject? Subject { get; set; }
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
-        public void Dispose() { }
+        protected override void Dispose(bool disposing) { }
         protected override void OnAfterRender(bool firstRender) { }
         protected override void OnInitialized() { }
+        protected override void OnPermissionsChanged() { }
     }
     public static class PropertyHistoryChartModel
     {
@@ -130,7 +131,7 @@ namespace HomeBlaze.History.Components
             public string ShortName { get; init; }
         }
     }
-    public class PropertyHistoryDialog : Microsoft.AspNetCore.Components.ComponentBase, System.IDisposable
+    public class PropertyHistoryDialog : HomeBlaze.Components.Abstractions.PermissionsComponentBase
     {
         public PropertyHistoryDialog() { }
         [Microsoft.AspNetCore.Components.Parameter]
@@ -150,10 +151,10 @@ namespace HomeBlaze.History.Components
         [Microsoft.AspNetCore.Components.Parameter]
         public HomeBlaze.Abstractions.Attributes.StateUnit Unit { get; set; }
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
-        public void Dispose() { }
+        protected override void Dispose(bool disposing) { }
         protected override System.Threading.Tasks.Task OnInitializedAsync() { }
-        public static System.Threading.Tasks.Task<MudBlazor.IDialogReference?> ShowAsync(MudBlazor.IDialogService dialogService, Namotion.Interceptor.Registry.Abstractions.ISubjectRegistry registry, HomeBlaze.Abstractions.ISubjectPathResolver pathResolver, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, string displayName, HomeBlaze.History.Components.PropertyHistoryDialogSettings? settings = null) { }
-        public static System.Threading.Tasks.Task<MudBlazor.IDialogReference> ShowAsync(MudBlazor.IDialogService dialogService, Namotion.Interceptor.Registry.Abstractions.ISubjectRegistry registry, string propertyPath, string displayName, System.Type propertyType, bool isCumulative, HomeBlaze.Abstractions.Attributes.StateUnit unit = 0, bool isDiscreteState = false, HomeBlaze.History.Components.PropertyHistoryDialogSettings? settings = null) { }
+        protected override void OnPermissionsChanged() { }
+        public static System.Threading.Tasks.Task<MudBlazor.IDialogReference?> ShowAsync(MudBlazor.IDialogService dialogService, Namotion.Interceptor.Registry.Abstractions.ISubjectRegistry registry, HomeBlaze.Services.SubjectPathResolver pathResolver, HomeBlaze.Authorization.Abstractions.IUserPermissions permissions, Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty property, string displayName, HomeBlaze.History.Components.PropertyHistoryDialogSettings? settings = null) { }
     }
     public sealed class PropertyHistoryDialogSettings : System.IEquatable<HomeBlaze.History.Components.PropertyHistoryDialogSettings>
     {

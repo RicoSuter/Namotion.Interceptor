@@ -345,7 +345,7 @@ public partial class HomeBlazeInstallation : BackgroundService,
     /// <summary>
     /// Stops HomeBlaze gracefully, which exits with code 0.
     /// </summary>
-    [Operation(Title = "Shut down", Icon = "PowerSettingsNew", RequiresConfirmation = true,
+    [Operation(Title = "Shut down", Icon = "PowerSettingsNew", RequiresConfirmation = true, RequiresAdministration = true,
         Description = "Stops HomeBlaze gracefully. A container with restart: always or unless-stopped starts it again.")]
     public void ShutDown()
     {
@@ -372,8 +372,7 @@ public partial class HomeBlazeInstallation : BackgroundService,
         {
             _developerModeService.OnChange += RefreshDeveloperMode;
             _clientCircuitService.Changed += OnClientCircuitsChanged;
-            renameRegistration = _clientCircuitService.SetRenameHandler(
-                (openCircuit, name, cancellationToken) => NameCircuitAsync(openCircuit.CircuitId, name, cancellationToken));
+            renameRegistration = _clientCircuitService.SetRenameMemberResolver(GetRenameMember);
 
             // Read after subscribing, so a change in between is not missed.
             RefreshDeveloperMode();

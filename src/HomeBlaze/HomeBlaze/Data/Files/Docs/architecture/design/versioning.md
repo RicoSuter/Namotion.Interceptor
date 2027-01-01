@@ -30,6 +30,8 @@ HomeBlaze.History.Abstractions          <- IHistoryStore, history queries across
 
 HomeBlaze.Cameras.Abstractions          <- camera contracts
 
+HomeBlaze.Authorization.Abstractions    <- what the viewer may see and do
+
 Planned:
   HomeBlaze.Devices.Abstractions        <- all plain device interfaces
 
@@ -62,7 +64,7 @@ The host provides its own version of every abstractions package, whatever versio
 
 ## Breaking Change Detection [Implemented]
 
-Tests compare the public API of `HomeBlaze.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.History.Abstractions`, `HomeBlaze.Cameras.Abstractions` and `HomeBlaze.History.Components.Shared` with a snapshot (`VerifyChecksTests.PublicApi.verified.txt`), so every removal and signature change shows in the diff of a pull request, which lists it with its migration step.
+Tests compare the public API of `HomeBlaze.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.History.Abstractions`, `HomeBlaze.Cameras.Abstractions`, `HomeBlaze.Authorization.Abstractions` and `HomeBlaze.History.Components.Shared` with a snapshot (`VerifyChecksTests.PublicApi.verified.txt`), so every removal and signature change shows in the diff of a pull request, which lists it with its migration step.
 
 ## Versioning Rules [Planned]
 

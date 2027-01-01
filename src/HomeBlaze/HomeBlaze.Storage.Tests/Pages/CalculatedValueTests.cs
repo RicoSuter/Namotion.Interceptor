@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
@@ -16,7 +17,7 @@ namespace HomeBlaze.Storage.Tests.Pages;
 
 public class CalculatedValueTests
 {
-    private static string GetLastLine(MarkdownFile page) => page.ReadEvaluatedContent()!.TrimEnd().Split('\n')[^1];
+    private static string GetLastLine(MarkdownFile page) => page.ReadEvaluatedContent(FixedPermissions.Unrestricted)!.TrimEnd().Split('\n')[^1];
 
     [Theory]
     [InlineData("Sum {{ solar/Value }}", "Sum 1.5 kW")]
@@ -54,7 +55,7 @@ public class CalculatedValueTests
         var page = await AddPageAsync(Meters, Calculate("solar", "a/Power", "Unit=Watt"), "{{ solar/Value }} of {{ a/Power }}");
 
         // Act
-        var text = page.ReadEvaluatedContent(includeSourcePaths: true)!;
+        var text = page.ReadEvaluatedContent(FixedPermissions.Unrestricted, includeSourcePaths: true)!;
 
         // Assert
         Assert.EndsWith("1.2 kW of 1.2 kW (/page.md/a/Power)", text.TrimEnd());
@@ -70,7 +71,7 @@ public class CalculatedValueTests
 
         // Act
         var text = new WidgetText("Label", ExpressionUse.WidgetText)
-            .Render("{{ subject/Value }}", resolver, page, "solar", null, out _);
+            .Render("{{ subject/Value }}", resolver, page, "solar", null, FixedPermissions.Unrestricted, out _);
 
         // Assert
         Assert.Equal("1.2 kW", text);
@@ -94,7 +95,7 @@ public class CalculatedValueTests
             "::");
 
         // Assert
-        var text = page.ReadEvaluatedContent()!;
+        var text = page.ReadEvaluatedContent(FixedPermissions.Unrestricted)!;
         Assert.Contains("Before 1.8 kW", text);
         Assert.Contains("Nested 1.8 kW and 900", text);
     }
@@ -117,7 +118,7 @@ public class CalculatedValueTests
         var page = await fixture.AddPageAsync("page.md", Meters + "\n" + Calculate("solar", expression, arguments));
 
         // Act
-        var reading = ValueReader.Read(fixture.Services.GetRequiredService<SubjectPathResolver>(), page, "solar/Value", null, null);
+        var reading = ValueReader.Read(fixture.Services.GetRequiredService<SubjectPathResolver>(), page, "solar/Value", null, null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(expected, reading.Text);
@@ -149,7 +150,7 @@ public class CalculatedValueTests
             "::"));
 
         // Act
-        var reading = ValueReader.Read(fixture.Services.GetRequiredService<SubjectPathResolver>(), page, "isbusy/Value", "show", null);
+        var reading = ValueReader.Read(fixture.Services.GetRequiredService<SubjectPathResolver>(), page, "isbusy/Value", "show", null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("busy Yes", reading.Text);
@@ -172,7 +173,7 @@ public class CalculatedValueTests
         // Act
         meter.Power = 700;
         var scope = ReadPropertyRecorder.Start();
-        var text = page.ReadEvaluatedContent();
+        var text = page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
         var recorded = scope.GetPropertiesAndDispose();
 
         // Assert
@@ -211,7 +212,7 @@ public class CalculatedValueTests
         var fixture = await CreateFixtureAsync();
         var page = await fixture.AddPageAsync("page.md", Calculate("solar", "../Meter/Power + 1") + "\nSum {{ solar/Value }}");
         var scope = ReadPropertyRecorder.Start();
-        page.ReadEvaluatedContent();
+        page.ReadEvaluatedContent(FixedPermissions.Unrestricted);
         var recorded = scope.GetPropertiesAndDispose().ToArray();
         var before = recorded.Select(property => property.Metadata.GetValue?.Invoke(property.Subject)).ToArray();
 
@@ -569,6 +570,6 @@ public class CalculatedValueTests
         Assert.Equal(StateUnit.Watt, property.TryGetStateMetadata()!.Unit);
         Assert.True(property.IsReadable());
         Assert.False(property.IsExpressionReadable());
-        Assert.Null(resolver.ResolveScopedValue("solar/Value", PathStyle.Canonical, page));
+        Assert.Null(resolver.ResolveScopedValue("solar/Value", page, FixedPermissions.Unrestricted));
     }
 }

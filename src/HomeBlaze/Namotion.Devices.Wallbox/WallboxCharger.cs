@@ -477,7 +477,7 @@ public partial class WallboxCharger : BackgroundService,
     public Task SetEnergyPriceAsync(decimal pricePerKwh, CancellationToken cancellationToken) =>
         SendCommandAsync((client, serialNumber) => client.SetEnergyPriceAsync(serialNumber, pricePerKwh, cancellationToken), cancellationToken);
 
-    [Operation(Title = "Set ICP Max Current", RequiresConfirmation = true)]
+    [Operation(Title = "Set ICP Max Current", RequiresConfirmation = true, RequiresAdministration = true)]
     [Category("Charging")]
     public Task SetIcpMaxCurrentAsync(int amperes, CancellationToken cancellationToken) =>
         SendCommandAsync((client, serialNumber) => client.SetIcpMaxCurrentAsync(serialNumber, amperes, cancellationToken), cancellationToken);
@@ -487,12 +487,12 @@ public partial class WallboxCharger : BackgroundService,
     public Task SetEcoSmartAsync(WallboxEcoSmartMode mode, CancellationToken cancellationToken) =>
         SendCommandAsync((client, serialNumber) => client.SetEcoSmartAsync(serialNumber, mode, cancellationToken), cancellationToken);
 
-    [Operation(Title = "Reboot", RequiresConfirmation = true)]
+    [Operation(Title = "Reboot", RequiresConfirmation = true, RequiresAdministration = true)]
     [Category("Device")]
     public Task RebootAsync(CancellationToken cancellationToken) =>
         SendCommandAsync((client, serialNumber) => client.RebootAsync(serialNumber, cancellationToken), cancellationToken);
 
-    [Operation(Title = "Update Firmware", RequiresConfirmation = true)]
+    [Operation(Title = "Update Firmware", RequiresConfirmation = true, RequiresAdministration = true)]
     [Category("Device")]
     public Task UpdateFirmwareAsync(CancellationToken cancellationToken) =>
         SendCommandAsync((client, serialNumber) => client.UpdateFirmwareAsync(serialNumber, cancellationToken), cancellationToken);

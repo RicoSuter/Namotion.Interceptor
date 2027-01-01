@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Tests.Models;
@@ -33,6 +34,7 @@ public class SubjectComponentNamePropertiesTests : IAsyncLifetime
         typeProvider.AddTypes([componentType]);
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         _context.Services.AddMudServices();
+        _context.Services.AddSingleton<IUserPermissions>(FixedPermissions.Unrestricted);
         _context.Services.AddSingleton(new SubjectComponentRegistry(typeProvider));
         _context.Services.AddSingleton(Mock.Of<ISubjectEditService>());
         _context.Services.AddSingleton(new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null));

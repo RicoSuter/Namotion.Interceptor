@@ -17,11 +17,11 @@ public class AnthropicProviderCompactionTests
             provider.HistoryTokenBudget = 1000;
             provider.MaxTokens = 20000;
         });
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
         test.Provider.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello again"), Usage(5000)];
 
         // Act
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
         await test.Agent.WaitForTurnGateAsync();
 
         // Assert
@@ -41,7 +41,7 @@ public class AnthropicProviderCompactionTests
     {
         // Arrange
         await using var test = await StartAsync((agent, provider) => provider.HistoryTokenBudget = 1000);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
         test.Provider.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello again"), Usage(5000)];
         string? lastEntryWhileSummarizing = null;
         bool? isBusyWhileSummarizing = null;
@@ -53,7 +53,7 @@ public class AnthropicProviderCompactionTests
         };
 
         // Act
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
         await test.Agent.WaitForTurnGateAsync();
 
         // Assert
@@ -74,7 +74,7 @@ public class AnthropicProviderCompactionTests
                 agent.TurnTimeout = TimeSpan.FromMinutes(5);
             },
             timeProvider: time);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
         test.Provider.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello again"), Usage(5000)];
         test.Provider.Client.Summarize = () =>
         {
@@ -83,7 +83,7 @@ public class AnthropicProviderCompactionTests
         };
 
         // Act
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
         await test.Agent.WaitForTurnGateAsync();
 
         // Assert
@@ -96,13 +96,13 @@ public class AnthropicProviderCompactionTests
     {
         // Arrange
         await using var test = await StartAsync((agent, provider) => provider.HistoryTokenBudget = 1000);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
         test.Provider.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello again"), Usage(5000)];
         test.Provider.Client.SummaryUsage = new UsageDetails { InputTokenCount = 300, OutputTokenCount = 40 };
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Act
-        await test.Agent.SendMessageAsync("third", CancellationToken.None);
+        await test.Agent.ChatAsync("third", CancellationToken.None);
         await test.Agent.WaitForTurnGateAsync();
 
         // Assert
@@ -122,11 +122,11 @@ public class AnthropicProviderCompactionTests
             provider.HistoryTokenBudget = 1000;
             provider.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello"), Usage(5000)];
         });
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Act
-        await test.Agent.SendMessageAsync("third", CancellationToken.None);
+        await test.Agent.ChatAsync("third", CancellationToken.None);
         await test.Agent.WaitForTurnGateAsync();
 
         // Assert
@@ -145,11 +145,11 @@ public class AnthropicProviderCompactionTests
             provider.Client.Respond = (messages, _) =>
                 [new ChatResponseUpdate(ChatRole.Assistant, messages[^1].Text == "second" ? largeAnswer : "Hello"), Usage(5000)];
         });
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Act
-        await test.Agent.SendMessageAsync("third", CancellationToken.None);
+        await test.Agent.ChatAsync("third", CancellationToken.None);
         await test.Agent.WaitForTurnGateAsync();
 
         // Assert
@@ -162,7 +162,7 @@ public class AnthropicProviderCompactionTests
     {
         // Arrange
         await using var test = await StartAsync((agent, provider) => provider.HistoryTokenBudget = 1000);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
         using var cancellation = new CancellationTokenSource();
         test.Provider.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello again"), Usage(5000)];
         test.Provider.Client.Summarize = () =>
@@ -172,7 +172,7 @@ public class AnthropicProviderCompactionTests
         };
 
         // Act
-        await test.Agent.SendMessageAsync("second", cancellation.Token);
+        await test.Agent.ChatAsync("second", cancellation.Token);
         await test.Agent.WaitForTurnGateAsync();
 
         // Assert
@@ -186,7 +186,7 @@ public class AnthropicProviderCompactionTests
     {
         // Arrange
         await using var test = await StartAsync((agent, provider) => provider.HistoryTokenBudget = 1000);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
         var summarizing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         test.ReleaseOnDispose(release);
@@ -197,7 +197,7 @@ public class AnthropicProviderCompactionTests
             release.Task.Wait();
             return "summary";
         };
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
         await summarizing.Task.WaitAsync(TestTimeouts.Default);
 
         // Act
@@ -217,13 +217,13 @@ public class AnthropicProviderCompactionTests
     {
         // Arrange
         await using var test = await StartAsync((agent, provider) => provider.HistoryTokenBudget = 1000);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
         test.Provider.Client.Respond = (_, _) => [new ChatResponseUpdate(ChatRole.Assistant, "Hello again"), Usage(5000)];
         test.Provider.Client.Summarize = () => throw new HttpRequestException("summary failed");
 
         // Act
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
-        await test.Agent.SendMessageAsync("third", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("third", CancellationToken.None);
         await test.Agent.WaitForTurnGateAsync();
 
         // Assert
@@ -247,14 +247,14 @@ public class AnthropicProviderCompactionTests
             provider.Client.Respond = (messages, _) =>
                 [new ChatResponseUpdate(ChatRole.Assistant, messages[^1].Text == "second" ? largeAnswer : "Hello"), Usage(5000)];
         });
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
         await test.Agent.WaitForTurnGateAsync();
         test.Provider.Client.Summarize = () => throw new HttpRequestException("summary failed");
-        await test.Agent.SendMessageAsync("third", CancellationToken.None);
+        await test.Agent.ChatAsync("third", CancellationToken.None);
 
         // Act
-        await test.Agent.SendMessageAsync("fourth", CancellationToken.None);
+        await test.Agent.ChatAsync("fourth", CancellationToken.None);
         await test.Agent.WaitForTurnGateAsync();
 
         // Assert

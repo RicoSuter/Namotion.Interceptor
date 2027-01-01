@@ -510,6 +510,21 @@ public class ParameterConverterTests
     }
 
     [Theory]
+    [InlineData("""{"text":"Hi","text":"Ho"}""")]
+    [InlineData("""{"text":"Hi","Text":"Ho"}""")]
+    [InlineData("""{"text":"Hi","inner":{"value":1,"VALUE":2}}""")]
+    public void WhenAMemberIsRepeated_ThenParsingFails(string json)
+    {
+        // Act
+        var success = ParameterConverter.TryParseJson(json, typeof(TestEnvelope), isNullable: false, out var value, out var error);
+
+        // Assert
+        Assert.False(success);
+        Assert.Null(value);
+        Assert.Contains("Duplicate property", error);
+    }
+
+    [Theory]
     [InlineData("  ", false, false)]
     [InlineData("  ", true, true)]
     [InlineData("null", false, false)]

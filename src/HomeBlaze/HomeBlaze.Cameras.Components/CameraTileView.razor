@@ -3,18 +3,23 @@
 @inject ITimeZoneDisplay TimeZone
 @inject TimeProvider TimeProvider
 @inject ICameraViewer Viewer
+@inject IUserPermissions Permissions
+
+@{
+    var message = Source is null ? MissingMessage : CameraAccess.DeniedMessage;
+}
 
 <div class="camera-tile place-filler" data-testid="camera-tile">
-    @if (Source is null)
+    @if (Source is null || !Permissions.CanView(Source))
     {
         @* As text, because a tooltip needs a mouse, and the content of a tile gets no pointer while the page is edited. *@
-        <div class="camera-tile-missing" title="@MissingMessage">
+        <div class="camera-tile-missing" title="@message">
             <MudIcon Icon="@Icons.Material.Filled.VideocamOff" />
             @if (!string.IsNullOrEmpty(Label))
             {
                 <strong data-testid="camera-tile-label">@Label</strong>
             }
-            <span data-testid="camera-tile-message">@MissingMessage</span>
+            <span data-testid="camera-tile-message">@message</span>
         </div>
     }
     else

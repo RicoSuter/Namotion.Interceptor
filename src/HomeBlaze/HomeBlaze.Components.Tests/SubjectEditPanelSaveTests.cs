@@ -1,4 +1,5 @@
 using Bunit;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Editors;
 using HomeBlaze.Components.Tests.Models;
@@ -28,6 +29,7 @@ public class SubjectEditPanelSaveTests : IAsyncLifetime
         _context.Services.AddMudServices();
         _context.Services.AddSingleton<ISnackbar>(_snackbar.Snackbar);
         _context.Services.AddSingleton(new SubjectComponentRegistry(typeProvider));
+        _context.Services.AddSingleton<IUserPermissions>(FixedPermissions.Unrestricted);
         _context.Services.AddSingleton(_graph.RootManager);
         _context.Services.AddSingleton(new SubjectPathResolver(_graph.Context, () => null));
         _context.Services.AddSingleton(Mock.Of<ISubjectEditService>());

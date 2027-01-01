@@ -66,6 +66,14 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 
 ## Using the Camera
 
+### Who May See and Move a Camera
+
+The [roles](../administration/authorization.md) of a person decide:
+
+- **See**: Pictures and live video need the right to read `LatestImage`, which `reader` has. It is also enough for a tile or the full screen view to make the camera take a new picture. Who sees the pictures also sees why one could not be taken, which can name the address of the camera. **Capture image** shows a picture to everybody who may run it, also when only `LatestImage` is denied. To hide a camera completely, deny `read` on its path, such as `Devices/Driveway/**`. Live video that is already playing ends within a few seconds when a change of the roles hides the camera, or when the person is locked or removed or their password changes.
+- **Move**: The buttons need the right to run `Move`, which `operator` has.
+- **Visitors who are not signed in**, such as a tablet on the wall, see the cameras that the roles of `anonymous` allow. They cannot move a camera, whatever these roles are, because `Move` asks for confirmation.
+
 ### Live Video
 
 A camera opens in full screen with live video from `StreamUrl`. A [CameraTile](../administration/widgets/camera-tile.md#live-video) with `Mode=Live` plays the video from `LowResolutionStreamUrl`, or from `StreamUrl` without one. HomeBlaze passes the video on without decoding it, so this works on a small device as well. There is no sound.
@@ -83,7 +91,7 @@ The full screen view of such a camera has a **Move the camera** button to the le
 - **Hold and release**: The camera moves while a button is held and stops when it is released. It also stops when the finger or the mouse leaves the button, a second finger touches the screen, the buttons are hidden, or the page is left.
 - **Keyboard**: Move the focus to a button with the Tab key and hold the Space or Enter key.
 - **A move fails**: The cause shows above the buttons until they are hidden or one is pressed again, and the camera is asked again only when a button is pressed again.
-- **No "Move the camera" button**: The camera says that it cannot be moved, or it did not say what it can do, for example because it is off. In the last case, the log names the cause. Open the view again to repeat it.
+- **No "Move the camera" button**: Your roles do not allow [moving the camera](#who-may-see-and-move-a-camera), the camera says that it cannot be moved, or it did not say what it can do, for example because it is off. In the last case, the log names the cause. Open the view again to repeat it.
 
 The camera moves for 2 seconds at a time, which a held button repeats every second, so it also stops when HomeBlaze, the browser or the network fails. Moving does not change the `Status` of the camera.
 
@@ -191,7 +199,7 @@ The icon of the camera is red when the status is `Unavailable` or `Error`, gray 
 
 | Operation | Description |
 |---|---|
-| `View` | **View**: Shows the camera in full screen with live video, or with a new picture every 15 seconds in a browser that cannot play it, and with [buttons to move it](#pan-tilt-and-zoom) if the camera supports that. Only for people: agents and automations cannot use it. |
+| `View` | **View**: Shows the camera in full screen to a person who [may see it](#who-may-see-and-move-a-camera), with live video, or with a new picture every 15 seconds in a browser that cannot play it, and with [buttons to move it](#pan-tilt-and-zoom) if the camera supports that. Only for people: agents and automations cannot use it. |
 | `CaptureImage` | **Capture image**: Takes a new picture and shows it. It waits up to 15 seconds for the camera. Decoding the picture comes on top. HomeBlaze decodes one picture at a time, and a small device needs longer for it. |
 | `Move` | **Move**: Pans, tilts and zooms at the given speeds for 2 seconds, or until it is called again or stopped. The dialog takes each speed as -100 to 100 %. Positive is right, up and in. Disabled without `OnvifPort`. Only for people: agents and automations cannot use it. |
 | `StopMovement` | **Stop**: Stops the movement. Disabled without `OnvifPort`. |

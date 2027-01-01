@@ -1,12 +1,16 @@
 @attribute [SubjectComponent(SubjectComponentType.Page, typeof(HostSystem))]
 @implements ISubjectComponent
-@implements IDisposable
+@inherits PermissionsComponentBase
 @using System.Globalization
+@using HomeBlaze.Authorization.Abstractions
+@using HomeBlaze.Components.Abstractions.Access
 @using HomeBlaze.Components.Abstractions.TimeZones
 @using HomeBlaze.Services.Diagnostics
 
 @if (Subject is HostSystem hostSystem)
 {
+    _isLogsTabShown = CanShowLogs(hostSystem);
+    _isEventsTabShown = CanShowEvents(hostSystem);
     @* Fills the viewport below the app bar, so the header, the tabs and the filters stay in view and only the body of a table scrolls. *@
     <div class="d-flex flex-column gap-2 pt-2 pt-sm-4 pb-2" data-testid="host-system-page"
          style="height: calc(100vh - var(--mud-appbar-height)); height: calc(100dvh - var(--mud-appbar-height)); max-height: 100%;">
@@ -23,13 +27,27 @@
             <MudTabPanel Text="Logs">
                 <TabContent><span data-testid="host-system-tab-logs">Logs</span></TabContent>
                 <ChildContent>
-                    <RecentLogsTab @ref="_logsTab" HostSystem="hostSystem" />
+                    @if (_isLogsTabShown)
+                    {
+                        <RecentLogsTab @ref="_logsTab" HostSystem="hostSystem" />
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="recent-logs-denied">@AccessDeniedTexts.Invoke</MudText>
+                    }
                 </ChildContent>
             </MudTabPanel>
             <MudTabPanel Text="Events">
                 <TabContent><span data-testid="host-system-tab-events">Events</span></TabContent>
                 <ChildContent>
-                    <RecentEventsTab @ref="_eventsTab" HostSystem="hostSystem" />
+                    @if (_isEventsTabShown)
+                    {
+                        <RecentEventsTab @ref="_eventsTab" HostSystem="hostSystem" />
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="recent-events-denied">@AccessDeniedTexts.Invoke</MudText>
+                    }
                 </ChildContent>
             </MudTabPanel>
         </MudTabs>
@@ -44,6 +62,8 @@
     private readonly PeriodicTimer _refreshTimer = new(RefreshInterval);
     private RecentLogsTab? _logsTab;
     private RecentEventsTab? _eventsTab;
+    private bool _isLogsTabShown;
+    private bool _isEventsTabShown;
     private int _activeTabIndex;
     private bool _isDisposed;
 
@@ -81,21 +101,33 @@
 
     private void RefreshVisibleTab()
     {
-        if (_isDisposed)
+        if (_isDisposed || Subject is not HostSystem hostSystem)
         {
             return;
         }
 
         switch (_activeTabIndex)
         {
-            case LogsTabIndex:
+            // Asked again before each query, as a move of the subject changes the answer without raising Permissions.Changed.
+            case LogsTabIndex when CanShowLogs(hostSystem) != _isLogsTabShown:
+            case EventsTabIndex when CanShowEvents(hostSystem) != _isEventsTabShown:
+                StateHasChanged();
+                break;
+            case LogsTabIndex when _isLogsTabShown:
                 _logsTab?.Refresh();
                 break;
-            case EventsTabIndex:
+            case EventsTabIndex when _isEventsTabShown:
                 _eventsTab?.Refresh();
                 break;
         }
     }
+
+    // The query returns entries of every subject, so the viewer must be shown the logs or events and may run it.
+    private bool CanShowLogs(HostSystem hostSystem) =>
+        Permissions.TryRead(hostSystem, static host => host.Logs, out var logs) && Permissions.CanInvoke(logs, nameof(HostLogs.GetRecentLogs));
+
+    private bool CanShowEvents(HostSystem hostSystem) =>
+        Permissions.TryRead(hostSystem, static host => host.Events, out var events) && Permissions.CanInvoke(events, nameof(HostEvents.GetRecentEvents));
 
     private void OnActiveTabChanged(int index)
     {
@@ -107,9 +139,10 @@
     internal static string FormatTime(ITimeZoneDisplay timeZone, DateTimeOffset timestamp) =>
         timeZone.IsResolved ? timeZone.ToZoned(timestamp).ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) : timeZone.Placeholder;
 
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
         _isDisposed = true;
         _refreshTimer.Dispose();
+        base.Dispose(disposing);
     }
 }

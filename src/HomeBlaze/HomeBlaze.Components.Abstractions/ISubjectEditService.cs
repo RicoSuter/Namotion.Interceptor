@@ -19,6 +19,10 @@ public interface ISubjectEditService
     /// <returns>
     /// A task that completes when the dialog is closed, with true when the changes were saved and false when they were discarded.
     /// </returns>
+    /// <remarks>
+    /// The dialog shows the configuration to whoever opens it and refuses only to save it. Offer it only to a user who may
+    /// administer the configuration of the subject, run its edit operation or, for a file, change its content.
+    /// </remarks>
     Task<bool> EditAsync(
         IInterceptorSubject subject, string title, IReadOnlyDictionary<string, object?>? editorParameters = null);
 }

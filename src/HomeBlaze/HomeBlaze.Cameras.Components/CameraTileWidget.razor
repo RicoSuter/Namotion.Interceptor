@@ -1,5 +1,6 @@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(CameraTile))]
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 @inject SubjectPathResolver PathResolver
 
 @if (Subject is CameraTile tile)
@@ -13,7 +14,7 @@
     else
     {
         var path = tile.Path;
-        var source = string.IsNullOrEmpty(path) ? null : ValueReader.ResolveSubject(PathResolver, tile, path) as IImageProvider;
+        var source = string.IsNullOrEmpty(path) ? null : ValueReader.ResolveSubject(PathResolver, tile, path, Permissions) as IImageProvider;
         var mode = tile.Mode;
         var isWithoutVideo = mode == CameraTileMode.Live && source is not (null or IVideoStreamProvider);
 
@@ -33,6 +34,6 @@
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
-    private static string? GetTitle(IImageProvider source) =>
-        source is ITitleProvider { Title: { Length: > 0 } title } ? title : null;
+    private string? GetTitle(IImageProvider source) =>
+        Permissions.Read(source as ITitleProvider, static provider => provider.Title, null) is { Length: > 0 } title ? title : null;
 }

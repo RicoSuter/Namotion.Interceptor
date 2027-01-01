@@ -1,8 +1,10 @@
 using AngleSharp.Dom;
 using Bunit;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Inputs;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,10 +33,13 @@ internal sealed class EditorTestContext : IAsyncDisposable
         _context.Services.AddScoped<ITimeZoneDisplay, TimeZoneDisplayService>();
         Resolver = new SubjectPathResolver(InterceptorSubjectContext.Create(), () => null);
         _context.Services.AddSingleton(Resolver);
+        _context.Services.AddSingleton<IUserPermissions>(Permissions);
         _popovers = _context.Render<MudPopoverProvider>();
     }
 
     public SubjectPathResolver Resolver { get; }
+
+    public TestUserPermissions Permissions { get; } = new();
 
     public IRenderedComponent<TComponent> Render<TComponent>(IInterceptorSubject subject)
         where TComponent : IComponent, ISubjectEditComponent =>

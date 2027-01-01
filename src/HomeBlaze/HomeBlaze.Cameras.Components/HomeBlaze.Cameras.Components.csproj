@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="HomeBlaze.Authentication.Components.Tests" />
     <InternalsVisibleTo Include="HomeBlaze.Cameras.Components.Tests" />
   </ItemGroup>
 
@@ -17,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HomeBlaze.Abstractions\HomeBlaze.Abstractions.csproj" />
+    <ProjectReference Include="..\HomeBlaze.Authorization.Abstractions\HomeBlaze.Authorization.Abstractions.csproj" />
     <ProjectReference Include="..\HomeBlaze.Cameras.Abstractions\HomeBlaze.Cameras.Abstractions.csproj" />
     <ProjectReference Include="..\HomeBlaze.Components\HomeBlaze.Components.csproj" />
     <ProjectReference Include="..\HomeBlaze.Components.Abstractions\HomeBlaze.Components.Abstractions.csproj" />

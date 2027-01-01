@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using Microsoft.Extensions.Hosting;
 using Namotion.Interceptor;
@@ -464,7 +465,7 @@ public partial class TestReference : IConfigurable
     public partial string Path { get; set; }
 
     [Derived]
-    public IInterceptorSubject? Resolved => _pathResolver.ResolveScopedSubject(Path, PathStyle.Canonical, this);
+    public IInterceptorSubject? Resolved => _pathResolver.ResolveScopedSubject(Path, PathStyle.Canonical, this, FixedPermissions.Unrestricted);
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
@@ -815,7 +816,7 @@ public partial class TestRelay : IConfigurable, ILifecycleHandler
         if (ReferenceEquals(change.Subject, this) && change.IsContextAttach &&
             this.TryGetRegisteredSubject() is { } registered && registered.TryGetProperty("Output") is null)
         {
-            registered.AddDerivedProperty("Output", typeof(decimal?), _ => _pathResolver.ResolveScopedReadableProperty(Path!, PathStyle.Canonical, this)?.GetValue() as decimal?);
+            registered.AddDerivedProperty("Output", typeof(decimal?), _ => _pathResolver.ResolveReadableProperty(Path!, this, FixedPermissions.Unrestricted)?.GetValue() as decimal?);
         }
     }
 }

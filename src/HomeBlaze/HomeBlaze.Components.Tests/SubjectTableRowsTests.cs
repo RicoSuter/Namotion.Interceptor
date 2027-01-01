@@ -1,7 +1,10 @@
 using System.Reflection;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Components.Tests.Models;
 using HomeBlaze.Services;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Lifecycle;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -51,7 +54,7 @@ public class SubjectTableRowsTests
     }
 
     private static string[] GetNames(IEnumerable<SubjectPropertyChild> rows) =>
-        rows.Select(SubjectTableRows.GetTitle).Order(StringComparer.Ordinal).ToArray();
+        rows.Select(row => SubjectTableRows.GetName(row, (row.Subject as ITitleProvider)?.Title)).Order(StringComparer.Ordinal).ToArray();
 
     [Fact]
     public void WhenSourceIsAFolder_ThenRowsAreItsChildren()
@@ -60,7 +63,7 @@ public class SubjectTableRowsTests
         var graph = CreateGraph();
 
         // Act
-        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", null, out var rows, out var error);
+        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", null, FixedPermissions.Unrestricted, out var rows, out var error);
 
         // Assert
         Assert.True(found);
@@ -78,7 +81,7 @@ public class SubjectTableRowsTests
         var graph = CreateGraph();
 
         // Act
-        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, source, null, out var rows, out var error);
+        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, source, null, FixedPermissions.Unrestricted, out var rows, out var error);
 
         // Assert
         Assert.True(found);
@@ -97,7 +100,47 @@ public class SubjectTableRowsTests
         var graph = CreateGraph();
 
         // Act
-        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, source, null, out var rows, out var error);
+        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, source, null, FixedPermissions.Unrestricted, out var rows, out var error);
+
+        // Assert
+        Assert.False(found);
+        Assert.Empty(rows);
+        Assert.Equal($"Cannot list subjects of: {source}", error);
+    }
+
+    [Theory]
+    [InlineData("../devices/Devices", "Devices")]
+    [InlineData("../devices/Main", "Main")]
+    [InlineData("../devices", "Children")]
+    public void WhenTheSourceOrItsInlinePathsPropertyIsHidden_ThenItLeadsNowhere(string source, string hiddenPropertyName)
+    {
+        // Arrange
+        var graph = CreateGraph();
+        var devices = graph.Resolver.ResolveSubject("/devices", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted)!;
+        var permissions = new TestUserPermissions { CannotRead = [devices.TryGetRegisteredSubject()!.TryGetProperty(hiddenPropertyName)!] };
+
+        // Act
+        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, source, null, permissions, out var rows, out var error);
+
+        // Assert
+        Assert.False(found);
+        Assert.Empty(rows);
+        Assert.Equal($"Cannot list subjects of: {source}", error);
+    }
+
+    [Theory]
+    [InlineData("../devices/Devices")]
+    [InlineData("../devices")]
+    [InlineData("/devices/Devices")]
+    public void WhenAMemberTheSourceReadsThroughIsHidden_ThenItLeadsNowhere(string source)
+    {
+        // Arrange
+        var graph = CreateGraph();
+        var root = graph.Resolver.ResolveSubject("/", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted)!;
+        var permissions = new TestUserPermissions { CannotRead = [root.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestFolder.Children))!] };
+
+        // Act
+        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, source, null, permissions, out var rows, out var error);
 
         // Assert
         Assert.False(found);
@@ -114,7 +157,7 @@ public class SubjectTableRowsTests
         var graph = CreateGraph();
 
         // Act
-        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, source, null, out _, out var error);
+        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, source, null, FixedPermissions.Unrestricted, out _, out var error);
 
         // Assert
         Assert.False(found);
@@ -133,7 +176,7 @@ public class SubjectTableRowsTests
         var graph = CreateGraph();
 
         // Act
-        SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", type.FullName, out var rows, out _);
+        SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", type.FullName, FixedPermissions.Unrestricted, out var rows, out _);
 
         // Assert
         Assert.Equal(["Fan", "Pump"], GetNames(rows));
@@ -149,7 +192,7 @@ public class SubjectTableRowsTests
         var graph = CreateGraph();
 
         // Act
-        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", typeName, out var rows, out var error);
+        var found = SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", typeName, FixedPermissions.Unrestricted, out var rows, out var error);
 
         // Assert
         Assert.True(found);
@@ -165,9 +208,9 @@ public class SubjectTableRowsTests
         var untitled = new TestDevice(_context);
 
         // Act
-        var byTitle = SubjectTableRows.GetTitle(new SubjectPropertyChild { Subject = titled, Index = "pump" });
-        var byKey = SubjectTableRows.GetTitle(new SubjectPropertyChild { Subject = untitled, Index = "spare" });
-        var byType = SubjectTableRows.GetTitle(new SubjectPropertyChild { Subject = untitled, Index = null });
+        var byTitle = SubjectTableRows.GetName(new SubjectPropertyChild { Subject = titled, Index = "pump" }, "Pump");
+        var byKey = SubjectTableRows.GetName(new SubjectPropertyChild { Subject = untitled, Index = "spare" }, title: null);
+        var byType = SubjectTableRows.GetName(new SubjectPropertyChild { Subject = untitled, Index = null }, string.Empty);
 
         // Assert
         Assert.Equal("Pump", byTitle);
@@ -180,7 +223,7 @@ public class SubjectTableRowsTests
     {
         // Arrange
         var graph = CreateGraph();
-        SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", typeof(TestDevice).FullName, out var rows, out _);
+        SubjectTableRows.TryGetRows(graph.Resolver, graph.Table, "../devices", typeof(TestDevice).FullName, FixedPermissions.Unrestricted, out var rows, out _);
         var labeled = new SubjectTableColumn(_context) { Property = nameof(TestDevice.Speed), Label = "Speed" };
         var titled = new SubjectTableColumn(_context) { Property = nameof(TestDevice.Speed) };
         var unknown = new SubjectTableColumn(_context) { Property = "Missing" };
@@ -205,9 +248,9 @@ public class SubjectTableRowsTests
         var graph = CreateGraph();
 
         // Act
-        var pumpLink = SubjectTableRows.GetLink(graph.Resolver, graph.Pump);
-        var fanLink = SubjectTableRows.GetLink(graph.Resolver, graph.Fan);
-        var detachedLink = SubjectTableRows.GetLink(graph.Resolver, new TestDevice(_context));
+        var pumpLink = SubjectTableRows.GetLink(graph.Resolver, graph.Pump, FixedPermissions.Unrestricted);
+        var fanLink = SubjectTableRows.GetLink(graph.Resolver, graph.Fan, FixedPermissions.Unrestricted);
+        var detachedLink = SubjectTableRows.GetLink(graph.Resolver, new TestDevice(_context), FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("/browser/devices/Pump", pumpLink);
@@ -220,13 +263,32 @@ public class SubjectTableRowsTests
     {
         // Arrange
         var graph = CreateGraph();
-        var first = SubjectTableRows.GetLink(graph.Resolver, graph.Fan);
+        var first = SubjectTableRows.GetLink(graph.Resolver, graph.Fan, FixedPermissions.Unrestricted);
 
         // Act
-        var second = SubjectTableRows.GetLink(graph.Resolver, graph.Fan);
+        var second = SubjectTableRows.GetLink(graph.Resolver, graph.Fan, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(first, second);
+    }
+
+    [Fact]
+    public void WhenTheFirstPathOfARowGoesThroughAMemberTheViewerMayNotRead_ThenTheLinkNamesAnotherPathForThatViewerOnly()
+    {
+        // Arrange
+        var pump = new TestDevice(_context) { Name = "Pump" };
+        var devices = new TestFolder(_context) { Children = new Dictionary<string, IInterceptorSubject> { ["Pump"] = pump } };
+        var root = new TestFolder(_context) { Main = pump, Children = new Dictionary<string, IInterceptorSubject> { ["devices"] = devices } };
+        var resolver = new SubjectPathResolver(_context, () => root);
+        var restricted = new TestUserPermissions { CannotRead = { root.TryGetRegisteredProperty(nameof(TestFolder.Main))! } };
+
+        // Act
+        var restrictedLink = SubjectTableRows.GetLink(resolver, pump, restricted);
+        var unrestrictedLink = SubjectTableRows.GetLink(resolver, pump, FixedPermissions.Unrestricted);
+
+        // Assert
+        Assert.Equal("/browser/devices/Pump", restrictedLink);
+        Assert.Equal("/browser/Main", unrestrictedLink);
     }
 
     [Fact]

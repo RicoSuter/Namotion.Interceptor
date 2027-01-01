@@ -71,7 +71,8 @@ public partial class Motor
 | `Position` | Sort position in operations list | `1`, `2`, `3` |
 | `RequiresConfirmation` | Show confirmation dialog before executing | `true` |
 | `RequiresUserInterface` | Only a person at a user interface can complete the operation, for example because it opens a dialog | `true` |
-| `Purpose` | What the operation is for. `OperationPurpose.Delete` makes it the subject's Delete button in the browser instead of an operation button | `OperationPurpose.Delete` |
+| `RequiresAdministration` | The operation changes what the application is or who may use it, such as creating subjects or managing users. Only a full administrator runs it, and agents and MCP clients never do. Inherited like confirmation | `true` |
+| `Purpose` | What the operation is for. `OperationPurpose.Delete` makes it the subject's Delete button in the browser and `OperationPurpose.Edit` its Edit button instead of an operation button | `OperationPurpose.Delete` |
 
 **Key points:**
 - Operations appear as buttons in the subject's property panel, grouped by [category](properties.md#categories)
@@ -84,13 +85,24 @@ public partial class Motor
 - Confirmation is inherited: an implementation of an interface operation or an override of a base class operation that requires confirmation requires it too, also with its own `[Operation]`, and a `[Query]` in its place becomes an operation that requires confirmation
 - Do not require confirmation for safety actions such as an emergency stop; agents must be able to call them
 - Operations with `RequiresUserInterface = true` run from the UI as usual, but MCP and agents neither list nor call them, and automations neither offer nor call them, such as **Create** of a storage and its folders, which opens the create dialog. The requirement is inherited like confirmation
-- An operation with `Purpose = OperationPurpose.Delete` deletes or removes the subject. The subject browser shows it as the Delete button of the subject's pane, asks for confirmation before it runs it, whether or not it sets `RequiresConfirmation`, and leaves it out of the operation buttons. The confirmation asks "Delete '<name>'?", followed by the operation's `Description` when it has one, so the description should read as a sentence and can name a consequence of the delete. The button is disabled while the operation's `IsEnabled` attribute is false. Agents see it as an ordinary operation, so `RequiresConfirmation` and `RequiresUserInterface` still decide whether they may call it. It must take no parameter that requires input, otherwise the purpose is ignored. `Purpose` comes from the `[Operation]` attribute of the method itself and, unlike `RequiresConfirmation`, is not inherited: an override or implementation with its own `[Operation]` has only the purpose it sets itself. A subject stored in a file of a storage gets a `Delete` operation from the storage, which requires confirmation, unless it has a delete operation of its own, and so does a folder of a storage, which is enabled only while the folder is empty
+- An operation with `Purpose = OperationPurpose.Delete` deletes or removes the subject. The subject browser shows it as the Delete button of the subject's pane, asks for confirmation before it runs it, whether or not it sets `RequiresConfirmation`, and leaves it out of the operation buttons. The confirmation asks "Delete '<name>'?", followed by the operation's `Description` when it has one, so the description should read as a sentence and can name a consequence of the delete. The button is disabled while the operation is, see [Conditional Operations](#conditional-operations-isenabled). Agents see it as an ordinary operation, so `RequiresConfirmation` and `RequiresUserInterface` still decide whether they may call it. It must take no parameter that requires input, otherwise the purpose is ignored. `Purpose` comes from the `[Operation]` attribute of the method itself and, unlike `RequiresConfirmation`, is not inherited: an override or implementation with its own `[Operation]` has only the purpose it sets itself. A subject stored in a file of a storage gets a `Delete` operation from the storage, which requires confirmation, unless it has a delete operation of its own, and so does a folder of a storage, which is enabled only while the folder is empty
+- An operation with `Purpose = OperationPurpose.Edit` saves what the subject's [Edit component](creating-and-editing.md#edit-components) edits, which it takes as its parameters. The subject browser shows the Edit button to a person who may run it while it is enabled, the button opens the Edit component, and the component saves by running it through `TryInvokeAsync`, see [Permissions](widgets.md#permissions). The Edit component writes only through the operation and never assigns a member itself. When it has shown a refusal or failure itself, such as through `ISubjectOperationService`, its `SaveAsync` throws `ReportedSaveFailureException`, so that the edit panel keeps the dialog open without reporting it again; the panel reports any other exception. The operation must also persist the subject itself, such as through a store it takes from services: after a save through it, the edit panel does not persist the configuration that contains the subject. It is left out of the operation buttons. Use it for a subject without `[Configuration]` properties whose Edit component changes other members: a subject with `[Configuration]` properties needs a full administrator who may write every one of them to be edited, whatever its Edit operation allows
+
+**Query attribute options:**
+
+`[Query]` takes `Title`, `Description`, `Icon` and `Position` as an operation does, and:
+
+| Option | Description | Example |
+|--------|-------------|---------|
+| `IsUnfiltered` | The query returns data of other subjects that it cannot filter by the roles of its caller, such as `Get Recent Logs` and `Get Recent Events` of the host system. It is tagged with the opt-in tag `unfiltered`, so only a role that names that tag runs it, see [Unfiltered Queries](../../administration/authorization.md#unfiltered-queries). Inherited like confirmation, so an override keeps it | `true` |
+
+- Prefer a query that filters: one that returns values of other members takes `[FromServices] IUserPermissions` and leaves out what its caller may not read, see [Permissions](widgets.md#permissions). Set `IsUnfiltered` only when its result cannot be filtered that way, such as log lines whose text may hold any value
 
 **Browsable:**
 
 `[Browsable(false)]` from `System.ComponentModel` keeps a method or a subject type out of the lists of user interfaces, and is no access control:
 
-- On an `[Operation]` or `[Query]`, also on an interface method it implements or a method it overrides, the method is not shown as a button and not offered by the path picker, the widget pickers or the operation picker of automations. It stays part of the subject's API: agents list and call it, and a typed path still runs it. Use it for a method that gives an agent what a person does through other controls, such as `GetOrder` and `SetOrder` of a folder, whose order people change by dragging. Besides the roles of the agent, see [Authorization](../../administration/authorization.md), only `RequiresConfirmation` and `RequiresUserInterface` keep an operation from agents
+- On an `[Operation]` or `[Query]`, also on an interface method it implements or a method it overrides, the method is not shown as a button and not offered by the path picker, the widget pickers or the operation picker of automations. It stays part of the subject's API: agents list and call it, and a path that a person types into a widget still runs it. Who may run it is decided by roles, see [Authorization](../../administration/authorization.md). Use `[Browsable(false)]` for a method that gives an agent what a person does through other controls, such as `GetOrder` and `SetOrder` of a folder, whose order people change by dragging. Besides the roles of the agent, only `RequiresConfirmation`, `RequiresAdministration` and `RequiresUserInterface` keep an operation from agents
 - On a subject class, the subjects of that type and of the types derived from it are internal parts of another subject. They are not listed or counted as children in the browser, not offered by the pickers, not walked by the navigation, and not listed by MCP `browse`, `search` and `list_types`, but are still reached by their path
 
 **Supported parameter types:**
@@ -110,6 +122,12 @@ public Task SetVolumeAsync([OperationParameter(Unit = StateUnit.Percent)] decima
 ```
 
 A `Percent` parameter is a fraction from 0 to 1, as described under [units](properties.md#state-properties): the dialog takes 0 to 100 and divides by 100, while agents pass the fraction. The description is shown to both, so it leaves the numeric range to the unit instead of stating "0 to 1".
+
+**Parameter editors:**
+
+`[OperationParameter(Editor = "...")]` names the editor the operation dialog enters the parameter with, in place of the field of its type, such as `AuthorizationParameterEditors.RoleNames`, the role picker of "Add User" and "Set Roles". An editor is a component derived from `MethodParameterEditor` and registered with `services.AddMethodParameterEditor<TEditor>(name)`; it reports the value of the parameter type through `ValueChanged`. Without an editor registered under the name, the dialog shows the field of the type. Agents never see the editor and pass the value as for its type.
+
+`[OperationParameter(InitialValueProperty = nameof(...))]` names a property of the same subject whose current value prefills the parameter when the operation is run from the user interface, such as the current roles of a user in "Set Roles" and their display name in "Set Display Name". The value is prefilled only when the person may read the property; a collection prefills an array parameter with its items. Agents are not affected.
 
 **Operations vs Configuration:**
 - Use `[Configuration]` for values that should persist and can be edited at any time
@@ -152,6 +170,7 @@ public partial class Server
 - When `IsEnabled` is `false`, the button is disabled in the UI
 - The attribute name is `IsEnabled`, without the `HomeBlaze:` prefix of the HomeBlaze metadata: it describes the operation itself, so an external source can provide it and a connector that exports attributes shows it under this name
 - The button renders again by itself when the derived property changes, because its render read it
+- A `[PropertyAttribute("Start", KnownAttributes.DisabledReason)]` string property, also `[Derived]`, says why an operation is disabled: the button shows it as its tooltip. A reason disables the operation by itself, so an operation with a reason needs no `IsEnabled` property. Return null while the operation is enabled
 
 ## Services as Operation Parameters
 

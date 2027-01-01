@@ -24,7 +24,7 @@ public interface ISubjectPathResolver
     IReadOnlyList<string> GetPaths(IInterceptorSubject subject, PathStyle style);
 
     /// <summary>
-    /// Resolves a subject from a path.
+    /// Resolves a subject from a path for no viewer, so that it checks no permission.
     /// </summary>
     /// <param name="path">The path. A leading <c>/</c> starts at the root, <c>./</c> or no prefix at <paramref name="relativeTo"/>
     /// and <c>../</c> at its parent. Each segment is unescaped, so a path from a URL must still be escaped. A route value of

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
 using HomeBlaze.Storage.Internal.Templates;
@@ -17,7 +18,7 @@ public class MarkdownMarkupTests
 
     private static string?[] GetMarkup(params HtmlSegment[] segments) =>
         MarkdownMarkup.GetRenderSegments(new MarkdownContent(new Dictionary<string, IInterceptorSubject>(), [.. segments]))
-            .Select(segment => segment.GetMarkup(null)).ToArray();
+            .Select(segment => segment.GetMarkup(null, FixedPermissions.Unrestricted)).ToArray();
 
     private static async Task<MarkdownFile> AddPageAsync(string text)
     {
@@ -31,7 +32,7 @@ public class MarkdownMarkupTests
     }
 
     private static string GetPowerText(MarkdownFile page) =>
-        WebUtility.HtmlEncode(page.Children.Items.OfType<RenderExpression>().Single().GetText(null));
+        WebUtility.HtmlEncode(page.Children.Items.OfType<RenderExpression>().Single().GetText(null, FixedPermissions.Unrestricted));
 
     [Fact]
     public void WhenABlockStartsAtTheStartOfASegment_ThenTheHtmlBeforeIsMarkupOfItsOwn()
@@ -90,7 +91,7 @@ public class MarkdownMarkupTests
         // Assert
         Assert.Equal(
             new[] { null, "\n<p>First.</p>\n", $"<p>Second {GetPowerText(page)} end.</p>\n", "<p>Third.</p>\n" },
-            segments.Select(segment => segment.GetMarkup(null)));
+            segments.Select(segment => segment.GetMarkup(null, FixedPermissions.Unrestricted)));
         Assert.IsType<TestMeter>(segments[0].Widget);
     }
 
@@ -106,7 +107,7 @@ public class MarkdownMarkupTests
         // Assert
         Assert.Equal(
             new[] { null, "\n<p>First.</p>\n<!-- note -->\n", $"<p>Second {GetPowerText(page)}.</p>\n" },
-            segments.Select(segment => segment.GetMarkup(null)));
+            segments.Select(segment => segment.GetMarkup(null, FixedPermissions.Unrestricted)));
     }
 
     [Fact]
@@ -122,7 +123,7 @@ public class MarkdownMarkupTests
         // Assert
         Assert.Equal(
             new[] { "<p>Changed.</p>\n<!-- note -->\n", "<p>Second.</p>\n" },
-            MarkdownMarkup.GetRenderSegments(page.Children).Select(segment => segment.GetMarkup(null)));
+            MarkdownMarkup.GetRenderSegments(page.Children).Select(segment => segment.GetMarkup(null, FixedPermissions.Unrestricted)));
     }
 
     [Fact]
@@ -137,7 +138,7 @@ public class MarkdownMarkupTests
         // Assert
         Assert.Equal(
             new[] { null, $"\n<p>An <img alt=\"{GetPowerText(page)}\"> image.</p>\n", "<p>After.</p>\n" },
-            markup.Select(segment => segment.GetMarkup(null)));
+            markup.Select(segment => segment.GetMarkup(null, FixedPermissions.Unrestricted)));
     }
 
     [Fact]
@@ -160,14 +161,14 @@ public class MarkdownMarkupTests
                 MarkupTemplateFrameKind.Markup, MarkupTemplateFrameKind.CloseElement, MarkupTemplateFrameKind.Markup
             },
             frames.Select(frame => frame.Kind));
-        Assert.Equal("1234.5", frames[2].GetText(null));
+        Assert.Equal("1234.5", frames[2].GetText(null, FixedPermissions.Unrestricted));
 
         // Act: the same segments are rendered again.
         page.Children.Values.OfType<TestMeter>().Single().Power = 8;
 
         // Assert
-        Assert.Equal("8", frames[2].GetText(null));
-        Assert.Equal("<p>Second 8 end.</p>\n", segments[2].GetMarkup(null));
+        Assert.Equal("8", frames[2].GetText(null, FixedPermissions.Unrestricted));
+        Assert.Equal("<p>Second 8 end.</p>\n", segments[2].GetMarkup(null, FixedPermissions.Unrestricted));
     }
 
     [Fact]
@@ -182,7 +183,7 @@ public class MarkdownMarkupTests
         // Assert
         var frames = segments.Single(segment => !segment.Frames.IsDefault).Frames;
         var attribute = frames.Single(frame => frame.Kind == MarkupTemplateFrameKind.Attribute);
-        Assert.Equal("<1234.5>1234.5", attribute.GetText(null));
+        Assert.Equal("<1234.5>1234.5", attribute.GetText(null, FixedPermissions.Unrestricted));
     }
 
     [Theory]
@@ -200,7 +201,7 @@ public class MarkdownMarkupTests
 
         // Assert
         Assert.All(segments, segment => Assert.True(segment.Frames.IsDefault));
-        Assert.Contains(expected, string.Concat(segments.Select(segment => segment.GetMarkup(null))));
+        Assert.Contains(expected, string.Concat(segments.Select(segment => segment.GetMarkup(null, FixedPermissions.Unrestricted))));
     }
 
     [Fact]
@@ -215,7 +216,7 @@ public class MarkdownMarkupTests
 
         // Assert
         Assert.All(segments, segment => Assert.True(segment.Frames.IsDefault));
-        Assert.Equal(2, segments.Count(segment => segment.GetMarkup(null)?.Contains("1234.5", StringComparison.Ordinal) == true));
+        Assert.Equal(2, segments.Count(segment => segment.GetMarkup(null, FixedPermissions.Unrestricted)?.Contains("1234.5", StringComparison.Ordinal) == true));
         Assert.Equal(2, segments.Count(segment => segment.Widget is TestMeter));
     }
 
@@ -230,7 +231,7 @@ public class MarkdownMarkupTests
 
         // Assert
         Assert.All(segments, segment => Assert.True(segment.Frames.IsDefault));
-        Assert.Contains(segments, segment => segment.GetMarkup(null)?.Contains("Power 1234.5 W.", StringComparison.Ordinal) == true);
+        Assert.Contains(segments, segment => segment.GetMarkup(null, FixedPermissions.Unrestricted)?.Contains("Power 1234.5 W.", StringComparison.Ordinal) == true);
     }
 
     [Fact]
@@ -259,11 +260,11 @@ public class MarkdownMarkupTests
         var values = new MarkdownPathValues();
 
         // Act
-        var first = expressions[0].GetText(null, values);
+        var first = expressions[0].GetText(null, FixedPermissions.Unrestricted, values);
         meter.Power = 8;
-        var second = expressions[1].GetText(null, values);
+        var second = expressions[1].GetText(null, FixedPermissions.Unrestricted, values);
         values.Clear();
-        var next = expressions[1].GetText(null, values);
+        var next = expressions[1].GetText(null, FixedPermissions.Unrestricted, values);
 
         // Assert
         Assert.Equal(new[] { "1234.5", "1235.5", "9" }, new[] { first, second, next });
@@ -279,16 +280,16 @@ public class MarkdownMarkupTests
         // Arrange
         var page = await AddPageAsync(text);
         var values = new MarkdownPathValues();
-        page.Children.Items.OfType<RenderExpression>().Single().GetText(null, values);
+        page.Children.Items.OfType<RenderExpression>().Single().GetText(null, FixedPermissions.Unrestricted, values);
         page.Children.Values.OfType<TestMeter>().Single().Power = 8;
 
         // Act
         var segments = MarkdownMarkup.GetRenderSegments(page.Children);
-        var markup = string.Concat(segments.Select(segment => segment.GetMarkup(null, values)));
+        var markup = string.Concat(segments.Select(segment => segment.GetMarkup(null, FixedPermissions.Unrestricted, values)));
         var frameTexts = segments
             .Where(segment => !segment.Frames.IsDefault).SelectMany(segment => segment.Frames)
             .Where(frame => !frame.Parts.IsDefaultOrEmpty && frame.Parts.Any(part => part.Expression is not null))
-            .Select(frame => frame.GetText(null, values));
+            .Select(frame => frame.GetText(null, FixedPermissions.Unrestricted, values));
 
         // Assert
         Assert.Contains("1234.5", markup);
@@ -321,7 +322,7 @@ public class MarkdownMarkupTests
         (string Markup, IEnumerable<PropertyReference> Properties) ReadAndRecord(MarkdownPathValues? values)
         {
             var scope = ReadPropertyRecorder.Start();
-            var markup = string.Concat(segments.Select(segment => segment.GetMarkup(null, values)));
+            var markup = string.Concat(segments.Select(segment => segment.GetMarkup(null, FixedPermissions.Unrestricted, values)));
             return (markup, scope.GetPropertiesAndDispose());
         }
     }
@@ -334,13 +335,13 @@ public class MarkdownMarkupTests
         var page = await fixture.AddPageAsync("page.md", "{{ /later.md/Title }}");
         var expression = page.Children.Items.OfType<RenderExpression>().Single();
         var values = new MarkdownPathValues();
-        var before = expression.GetText(null, values);
+        var before = expression.GetText(null, FixedPermissions.Unrestricted, values);
 
         // Act
         await fixture.AddPageAsync("later.md", "---\ntitle: Later\n---\n\ntext");
-        var sameRender = expression.GetText(null, values);
+        var sameRender = expression.GetText(null, FixedPermissions.Unrestricted, values);
         values.Clear();
-        var nextRender = expression.GetText(null, values);
+        var nextRender = expression.GetText(null, FixedPermissions.Unrestricted, values);
 
         // Assert
         Assert.Equal(new[] { "", "", "Later" }, new[] { before, sameRender, nextRender });
@@ -363,7 +364,7 @@ public class MarkdownMarkupTests
         // Assert: two of these arrays are equal when they are the same array.
         Assert.True(first == second);
         Assert.False(first == grouped);
-        Assert.Contains("Changed", Assert.Single(reloaded).GetMarkup(null));
+        Assert.Contains("Changed", Assert.Single(reloaded).GetMarkup(null, FixedPermissions.Unrestricted));
     }
 
     [Fact]

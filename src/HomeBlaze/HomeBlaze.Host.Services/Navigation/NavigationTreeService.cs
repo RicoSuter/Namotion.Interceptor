@@ -15,7 +15,8 @@ namespace HomeBlaze.Host.Services.Navigation;
 /// <summary>
 /// Keeps one navigation tree of the root for all readers: builds it again shortly after a change of something the last
 /// build read, and publishes it only when it shows something else. Nothing runs while nothing changes. A build walks
-/// the whole graph only after its structure changed.
+/// the whole graph only after its structure changed. The tree is built for no viewer and holds every page, so this class
+/// gives it to nobody outside the assembly; a component gets what its viewer may see from <see cref="ViewerNavigation"/>.
 /// </summary>
 /// <remarks>
 /// Follows the intercepted properties a build reads, and the structure of the graph through
@@ -68,6 +69,10 @@ public sealed partial class NavigationTreeService : IDisposable
     private int _isScheduled;
     private long _firstChangeTicks;
     private long _lastChangeTicks;
+
+    // Written under the build lock and read by renders without it. Set before the readers are told of a failed build and
+    // cleared before they are told of one that succeeded, so that the render that follows sees it.
+    private volatile bool _isFailing;
 
     private volatile bool _isDisposed;
     private int _buildCount;
@@ -128,13 +133,14 @@ public sealed partial class NavigationTreeService : IDisposable
     }
 
     /// <summary>
-    /// Gets the tree of <paramref name="root"/>, which the service follows for its lifetime from the first call on. A
+    /// Gets the unfiltered tree of <paramref name="root"/>, which only <see cref="ViewerNavigation"/> reads, to filter it
+    /// for its viewer. The service follows the root for its lifetime from the first call on. A
     /// render that reads it renders again when a new tree is published. The first call builds the tree on the calling
     /// thread. Returns <see cref="NavigationTree.Empty"/> until a build of the root is published; after the service is
     /// disposed, the last tree. Does not throw for the root it follows.
     /// </summary>
     /// <exception cref="InvalidOperationException"><paramref name="root"/> is not the root of the first call.</exception>
-    public NavigationTree GetTree(IInterceptorSubject root)
+    internal NavigationTree GetTree(IInterceptorSubject root)
     {
         ArgumentNullException.ThrowIfNull(root);
 
@@ -165,6 +171,28 @@ public sealed partial class NavigationTreeService : IDisposable
             }
 
             return _tree;
+        }
+    }
+
+    /// <summary>
+    /// Makes a render that calls this, and <see cref="GetTree"/>, render again after every build, also after one that
+    /// publishes no tree and after one that throws, which leaves the last tree to filter. A build follows every change of
+    /// the structure of the graph, on which what a viewer may read depends as well. While builds fail, the render follows
+    /// the structure itself, because the next build can be the longest back-off away.
+    /// </summary>
+    /// <remarks>
+    /// Call it after <see cref="GetTree"/> and before filtering. When called after the filter, a render that does not
+    /// follow the structure yet misses a change during the filter, and can keep showing an entry the viewer may no longer
+    /// read. When called before <see cref="GetTree"/>, a build that succeeds in between can leave the render following the
+    /// structure until it renders again.
+    /// </remarks>
+    internal void TrackBuilds()
+    {
+        // Before the flag, so that a build that changes the flag after it is read makes the render run again.
+        _ = _holder.UnpublishedBuildNumber;
+        if (_isFailing)
+        {
+            _ = _pathResolver.PathsVersion;
         }
     }
 
@@ -263,12 +291,12 @@ public sealed partial class NavigationTreeService : IDisposable
         var isTorn = false;
         var isPublished = false;
         var isWalked = false;
+        Interlocked.Increment(ref _buildCount);
         try
         {
             var registry = _root!.Context.TryGetService<ISubjectRegistry>();
             var structureVersion = registry?.StructureVersion ?? 0;
             var structureBuildCount = _builder.StructureBuildCount;
-            Interlocked.Increment(ref _buildCount);
 
             NavigationTree tree;
             using (ReadPropertyRecorder.RecordOnCurrentThread(_follower))
@@ -293,6 +321,7 @@ public sealed partial class NavigationTreeService : IDisposable
                 MarkChanged();
             }
 
+            _isFailing = false;
             if (!ReferenceEquals(tree, _tree))
             {
                 // Outside the recording of the build, so that the service does not follow its own holder. Written
@@ -302,6 +331,10 @@ public sealed partial class NavigationTreeService : IDisposable
                 Interlocked.Increment(ref _publishCount);
                 isPublished = true;
             }
+            else
+            {
+                _holder.UnpublishedBuildNumber = _buildCount;
+            }
 
             _backOffTicks = 0;
         }
@@ -309,6 +342,8 @@ public sealed partial class NavigationTreeService : IDisposable
         {
             failure = exception;
             _isBuildRequired = true;
+            _isFailing = true;
+            NotifyOfFailedBuild();
         }
 
         _lastBuildEndTicks = GetNowTicks();
@@ -337,6 +372,21 @@ public sealed partial class NavigationTreeService : IDisposable
                 TimeSpan.FromTicks(Math.Max(GetGapTicks(), _backOffTicks)));
 
             Schedule(_lastBuildEndTicks);
+        }
+    }
+
+    // Under the build lock. The change that started the build can have made a page unreadable, so readers filter the last
+    // tree again although it stays.
+    private void NotifyOfFailedBuild()
+    {
+        try
+        {
+            _holder.UnpublishedBuildNumber = _buildCount;
+        }
+        catch (Exception exception)
+        {
+            // Publishing may be what threw. The build is retried, which notifies the readers again.
+            _logger.LogWarning(exception, "The readers of the navigation tree could not be told of a failed build.");
         }
     }
 

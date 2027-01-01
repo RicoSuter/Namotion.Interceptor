@@ -125,7 +125,7 @@ Core platform interfaces and attributes:
 |------|----------|
 | Attributes | `[Configuration]`, `[State]`, `[Operation]`, `[Query]`, `[Slot]`, `[SubjectPath]`, `[SubjectIcon]`, `[ExcludeFromCreation]`, `[SingleInstance]`, `StateUnit` |
 | Display | `ITitleProvider`, `IIconProvider` |
-| Paths | `ISubjectPathResolver` with `ResolveSubject`, `GetPath`, `ResolveReadableProperty` for a property whose value is read or shown, `ResolveValue` for a value, and `ResolveProperty` for any property, also a secret one. `ResolveScopedSubject`, `ResolveScopedReadableProperty`, `ResolveScopedValue` and `ResolveScopedProperty` do the same from the page a subject is on |
+| Paths | For a subject that reads for itself, not for what a person is shown, see [Referencing Other Subjects](paths-and-services.md#referencing-other-subjects): `ISubjectPathResolver` with `ResolveSubject`, `GetPath`, `ResolveReadableProperty` for a property whose value is read, `ResolveValue` for a value, and `ResolveProperty` for any property, also a secret one. `ResolveScopedSubject`, `ResolveScopedReadableProperty`, `ResolveScopedValue` and `ResolveScopedProperty` do the same from the page a subject is on |
 | Metadata of properties | `TryGetStateMetadata`, `TryGetConfigurationMetadata`, `GetDisplayName`, `IsConfigurationProperty`, `IsReadable`, which says whether a value may be read and shown, and `IsExpressionReadable`, which says whether it also publishes its changes |
 | Files | `AtomicFile`, which replaces a file as a whole |
 | Images | `IImageProvider`, a subject of any kind that gives a picture on demand, and `Image`, the data of a picture with its content type |
@@ -159,7 +159,11 @@ Cameras: `ICamera` composes `ICameraState`, the last picture, and `ICameraContro
 
 ### HomeBlaze.Components.Abstractions
 
-UI component contracts: `ISubjectComponent`, `ISubjectEditComponent`, `[SubjectComponent]`, `SubjectComponentType`. A component injects `ISubjectEditService` to let the user edit a subject in the dialog of HomeBlaze, and `IPropertyHistoryViewer` to show the history of a property.
+UI component contracts: `ISubjectComponent`, `ISubjectEditComponent`, `[SubjectComponent]`, `SubjectComponentType`, `AccessDeniedTexts`, the texts of a control the user may not use, and `PermissionsComponentBase`, the base of a component outside a widget host that renders again when the permissions of the user change. It references `HomeBlaze.Authorization.Abstractions`, so a widget library gets `IUserPermissions` through it. A component injects `ISubjectEditService` to let the user edit a subject in the dialog of HomeBlaze, `ISubjectOperationService` to run an operation for the user, and `IPropertyHistoryViewer` to show the history of a property.
+
+### HomeBlaze.Authorization.Abstractions
+
+What the user may do: `IUserPermissions` and `UserPermissionsExtensions`, see [Permissions](widgets.md#permissions).
 
 ### HomeBlaze.History.Components.Shared
 

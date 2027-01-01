@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Storage.Components.Files;
 using HomeBlaze.Storage.Files;
 using Microsoft.AspNetCore.Components;
@@ -17,7 +18,8 @@ public class JsonFileEditComponentTests
         // Arrange
         var readGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var file = new JsonFile(new FakeStorageContainer("{}"u8.ToArray()) { ReadGate = readGate.Task }, "Plain.json");
-        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, UnusedJsRuntime>().BuildServiceProvider();
+        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, UnusedJsRuntime>()
+            .AddSingleton<IUserPermissions>(FixedPermissions.Unrestricted).BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
 
         await renderer.Dispatcher.InvokeAsync(async () =>

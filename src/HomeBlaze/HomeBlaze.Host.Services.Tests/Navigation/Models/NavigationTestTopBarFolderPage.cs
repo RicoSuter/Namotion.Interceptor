@@ -15,7 +15,7 @@ public partial class NavigationTestTopBarFolderPage : IPage
 
     public string? NavigationIconName => null;
 
-    public NavigationLocation PageLocation => NavigationLocation.AppBar;
+    public NavigationLocation PageLocation { get; init; } = NavigationLocation.AppBar;
 
     public AppBarAlignment AppBarAlignment => AppBarAlignment.Left;
 

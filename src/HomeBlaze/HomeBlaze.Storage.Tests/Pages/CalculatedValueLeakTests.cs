@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
@@ -113,7 +114,7 @@ public class CalculatedValueLeakTests
             new WeakReference(FindValue(page, "double")),
             new WeakReference(FindValue(page, "sum"))]);
 
-        return string.Concat(MarkdownMarkup.GetRenderSegments(page.Children).Select(segment => segment.GetMarkup(null, view)));
+        return string.Concat(MarkdownMarkup.GetRenderSegments(page.Children).Select(segment => segment.GetMarkup(null, FixedPermissions.Unrestricted, view)));
     }
 
     // The text of the page as last read, which its syntax tree holds too.

@@ -2,6 +2,7 @@
 @implements ISubjectEditComponent
 @implements IDisposable
 @inject SubjectPathResolver PathResolver
+@inject IUserPermissions Permissions
 
 @if (_state is { } state)
 {
@@ -314,6 +315,14 @@
     private async Task FetchAsync(HttpSourceDraft source)
     {
         DropAnswer(source);
+
+        // The dialog stays open when the viewer loses the administration it was opened with.
+        if (!Permissions.IsFullAdministrator)
+        {
+            _answers[source] = new HttpSourceAnswer(AccessDeniedTexts.Invoke);
+            return;
+        }
+
         using var fetch = new CancellationTokenSource();
         _fetches[source] = fetch;
         try

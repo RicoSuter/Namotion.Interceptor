@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor.Expressions;
 using HomeBlaze.Services.Lifecycle;
@@ -31,7 +32,7 @@ public class ValueBindingTests
         var property = charger.TryGetRegisteredProperty(nameof(BindingCharger.IsCharging))!;
 
         // Act
-        var binding = ValueBinding.FromProperty(property);
+        var binding = ValueBinding.FromProperty(property, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(property, binding.Property);
@@ -49,7 +50,7 @@ public class ValueBindingTests
         var property = charger.TryGetRegisteredProperty(nameof(BindingCharger.Session))!;
 
         // Act
-        var binding = ValueBinding.FromProperty(property);
+        var binding = ValueBinding.FromProperty(property, FixedPermissions.Unrestricted);
         var fromResult = ValueBinding.FromExpressionValue(ExpressionValue.FromProperty(property, session));
 
         // Assert
@@ -67,7 +68,7 @@ public class ValueBindingTests
         var property = charger.TryGetRegisteredProperty(nameof(BindingCharger.Session))!;
 
         // Act
-        var binding = ValueBinding.FromProperty(property);
+        var binding = ValueBinding.FromProperty(property, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(binding.Subject);
@@ -82,7 +83,7 @@ public class ValueBindingTests
         var property = subject.TryGetRegisteredProperty(nameof(BindingResult.Result))!;
 
         // Act
-        var binding = ValueBinding.FromProperty(property);
+        var binding = ValueBinding.FromProperty(property, FixedPermissions.Unrestricted);
         var fromResult = ValueBinding.FromExpressionValue(ExpressionValue.FromProperty(property, 5m));
 
         // Assert
@@ -101,7 +102,7 @@ public class ValueBindingTests
         var property = new BindingResult(context) { Result = session }.TryGetRegisteredProperty(nameof(BindingResult.Result))!;
 
         // Act
-        var binding = ValueBinding.FromProperty(property);
+        var binding = ValueBinding.FromProperty(property, FixedPermissions.Unrestricted);
         var fromResult = ValueBinding.FromExpressionValue(ExpressionValue.FromProperty(property, session));
 
         // Assert

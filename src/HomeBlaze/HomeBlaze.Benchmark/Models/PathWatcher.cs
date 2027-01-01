@@ -3,7 +3,7 @@ using Namotion.Interceptor.Attributes;
 
 namespace HomeBlaze.Benchmark.Models;
 
-/// <summary>A derived property that resolves a path, as a widget or a page expression does.</summary>
+/// <summary>A derived property that resolves a path, as a virtual subject does.</summary>
 [InterceptorSubject]
 public partial class PathWatcher
 {

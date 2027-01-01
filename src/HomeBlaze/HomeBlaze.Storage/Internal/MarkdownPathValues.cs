@@ -7,7 +7,7 @@ namespace HomeBlaze.Storage.Internal;
 /// once and shows the same value in every place.
 /// </summary>
 /// <remarks>
-/// Pass it only to expressions of one page, from which their paths resolve, and call <see cref="Clear"/> before each render.
+/// Pass it only to expressions of one page, from which their paths resolve, that are read for one viewer, and call <see cref="Clear"/> before each render.
 /// Not thread safe.
 /// </remarks>
 public sealed class MarkdownPathValues

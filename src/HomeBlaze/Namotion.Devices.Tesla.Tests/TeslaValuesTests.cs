@@ -202,7 +202,7 @@ public class TeslaValuesTests
         // Act & Assert
         Assert.Null(TeslaValues.Coordinate(47m, null));
         Assert.Null(TeslaValues.Coordinate(null, 8m));
-        Assert.Equal(new HomeBlaze.Abstractions.Common.GeoCoordinate(47.0, 8.0), TeslaValues.Coordinate(47m, 8m));
+        Assert.Equal(new global::HomeBlaze.Abstractions.Common.GeoCoordinate(47.0, 8.0), TeslaValues.Coordinate(47m, 8m));
     }
 
     [Fact]

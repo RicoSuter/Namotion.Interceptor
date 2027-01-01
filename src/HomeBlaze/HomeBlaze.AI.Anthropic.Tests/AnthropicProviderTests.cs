@@ -107,8 +107,8 @@ public class AnthropicProviderTests
         await using var test = await StartAsync();
 
         // Act
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Assert
         var second = test.Provider.Client.Requests[1];
@@ -124,11 +124,11 @@ public class AnthropicProviderTests
     {
         // Arrange
         await using var test = await StartAsync();
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
         await test.RestartAgentAsync();
 
         // Act
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Assert
         Assert.Contains(test.Provider.Client.Requests[1], message => message.Text == "first");
@@ -145,7 +145,7 @@ public class AnthropicProviderTests
         await test.RestartAgentAsync();
 
         // Act
-        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+        await test.Agent.ChatAsync("hello", CancellationToken.None);
 
         // Assert
         Assert.Equal(2, test.Provider.Client.Requests[0].Count);
@@ -157,11 +157,11 @@ public class AnthropicProviderTests
     {
         // Arrange
         await using var test = await StartAsync();
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
 
         // Act
         await test.Agent.NewConversationAsync(CancellationToken.None);
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Assert
         var second = test.Provider.Client.Requests[1];
@@ -182,7 +182,7 @@ public class AnthropicProviderTests
         test.Root.Temperature = 21.5m;
 
         // Act
-        await test.Agent.SendMessageAsync("How warm is it?", CancellationToken.None);
+        await test.Agent.ChatAsync("How warm is it?", CancellationToken.None);
 
         // Assert
         var reply = test.Agent.Timeline.Entries[^1];
@@ -237,7 +237,7 @@ public class AnthropicProviderTests
         };
 
         // Act
-        await test.Agent.SendMessageAsync("Log both sensors.", CancellationToken.None);
+        await test.Agent.ChatAsync("Log both sensors.", CancellationToken.None);
 
         // Assert
         var reply = test.Agent.Timeline.Entries[^1];
@@ -310,7 +310,7 @@ public class AnthropicProviderTests
         });
 
         // Act
-        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+        await test.Agent.ChatAsync("hello", CancellationToken.None);
 
         // Assert
         var body = JsonDocument.Parse(Assert.Single(handler.Requests).Body).RootElement;
@@ -357,7 +357,7 @@ public class AnthropicProviderTests
 
         // Act
         await test.RunNowAndWaitAsync();
-        await test.Agent.SendMessageAsync("chat", CancellationToken.None);
+        await test.Agent.ChatAsync("chat", CancellationToken.None);
 
         // Assert
         var chat = test.Provider.Client.Requests[1];
@@ -379,7 +379,7 @@ public class AnthropicProviderTests
         await using var test = await StartAsync((agent, provider) => provider.HttpHandler = handler);
 
         // Act
-        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+        await test.Agent.ChatAsync("hello", CancellationToken.None);
 
         // Assert
         var entry = test.Agent.Timeline.Entries[^1];
@@ -405,7 +405,7 @@ public class AnthropicProviderTests
         });
 
         // Act
-        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+        await test.Agent.ChatAsync("hello", CancellationToken.None);
 
         // Assert
         var body = JsonDocument.Parse(Assert.Single(handler.Requests).Body).RootElement;
@@ -420,12 +420,12 @@ public class AnthropicProviderTests
         // Arrange
         var handler = new AnthropicStubHandler(HttpStatusCode.InternalServerError, AnthropicStubHandler.ErrorBody("api_error", "failed"));
         await using var test = await StartAsync((agent, provider) => provider.HttpHandler = handler);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Act
         test.Provider.ApiKey = "sk-ant-other-key";
-        await test.Agent.SendMessageAsync("third", CancellationToken.None);
+        await test.Agent.ChatAsync("third", CancellationToken.None);
 
         // Assert
         Assert.Equal(2, test.Provider.CreatedClientCount);
@@ -442,11 +442,11 @@ public class AnthropicProviderTests
             provider.HttpHandler = handler;
             provider.MaxTokens = 3000;
         });
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
 
         // Act
         test.Provider.MaxTokens = 5000;
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Assert
         Assert.Equal(1, test.Provider.CreatedClientCount);
@@ -463,7 +463,7 @@ public class AnthropicProviderTests
         await using var test = await StartAsync((agent, provider) => provider.HttpHandler = handler);
 
         // Act
-        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+        await test.Agent.ChatAsync("hello", CancellationToken.None);
 
         // Assert
         var entry = test.Agent.Timeline.Entries[^1];
@@ -483,7 +483,7 @@ public class AnthropicProviderTests
         await using var test = await StartAsync((agent, provider) => provider.HttpHandler = handler);
 
         // Act
-        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+        await test.Agent.ChatAsync("hello", CancellationToken.None);
 
         // Assert
         var entry = test.Agent.Timeline.Entries[^1];
@@ -522,7 +522,7 @@ public class AnthropicProviderTests
         });
 
         // Act
-        await test.Agent.SendMessageAsync("Which SDK?", CancellationToken.None);
+        await test.Agent.ChatAsync("Which SDK?", CancellationToken.None);
 
         // Assert
         Assert.Equal(2, handler.Requests.Count);
@@ -576,7 +576,7 @@ public class AnthropicProviderTests
         });
 
         // Act
-        await test.Agent.SendMessageAsync("Which SDK?", CancellationToken.None);
+        await test.Agent.ChatAsync("Which SDK?", CancellationToken.None);
 
         // Assert
         Assert.Equal(2, handler.Requests.Count);
@@ -613,7 +613,7 @@ public class AnthropicProviderTests
         });
 
         // Act
-        await test.Agent.SendMessageAsync("Which SDK?", CancellationToken.None);
+        await test.Agent.ChatAsync("Which SDK?", CancellationToken.None);
 
         // Assert
         Assert.Equal(6, handler.Requests.Count);
@@ -651,7 +651,7 @@ public class AnthropicProviderTests
         });
 
         // Act
-        await test.Agent.SendMessageAsync("Which SDK?", CancellationToken.None);
+        await test.Agent.ChatAsync("Which SDK?", CancellationToken.None);
 
         // Assert
         Assert.Equal(2, handler.Requests.Count);
@@ -687,7 +687,7 @@ public class AnthropicProviderTests
         });
 
         // Act
-        await test.Agent.SendMessageAsync("Which SDK?", CancellationToken.None);
+        await test.Agent.ChatAsync("Which SDK?", CancellationToken.None);
 
         // Assert
         Assert.Equal(2, handler.Requests.Count);
@@ -734,7 +734,7 @@ public class AnthropicProviderTests
         });
 
         // Act
-        await test.Agent.SendMessageAsync("Which SDK?", CancellationToken.None);
+        await test.Agent.ChatAsync("Which SDK?", CancellationToken.None);
 
         // Assert
         Assert.Equal(3, handler.Requests.Count);
@@ -759,7 +759,7 @@ public class AnthropicProviderTests
             provider.Client.Respond = (_, _) => throw new InvalidOperationException($"Unexpected state of request with key {ApiKey}"));
 
         // Act
-        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+        await test.Agent.ChatAsync("hello", CancellationToken.None);
 
         // Assert
         var entry = test.Agent.Timeline.Entries[^1];
@@ -779,7 +779,7 @@ public class AnthropicProviderTests
             logger);
 
         // Act
-        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+        await test.Agent.ChatAsync("hello", CancellationToken.None);
 
         // Assert
         Assert.Contains(logger.Errors, message =>
@@ -806,7 +806,7 @@ public class AnthropicProviderTests
             logger);
 
         // Act
-        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+        await test.Agent.ChatAsync("hello", CancellationToken.None);
 
         // Assert
         Assert.Contains(logger.Errors, message =>
@@ -846,7 +846,7 @@ public class AnthropicProviderTests
         });
 
         // Act
-        await test.Agent.SendMessageAsync("Fetch it", CancellationToken.None);
+        await test.Agent.ChatAsync("Fetch it", CancellationToken.None);
 
         // Assert
         Assert.Equal(2, handler.Requests.Count);
@@ -875,7 +875,7 @@ public class AnthropicProviderTests
         });
 
         // Act
-        await test.Agent.SendMessageAsync("Search", CancellationToken.None);
+        await test.Agent.ChatAsync("Search", CancellationToken.None);
 
         // Assert
         Assert.Equal([5L, 5L], GetServerToolMaxUses(handler.Requests[0].Body));
@@ -895,7 +895,7 @@ public class AnthropicProviderTests
         });
 
         // Act
-        await test.Agent.SendMessageAsync("Search", CancellationToken.None);
+        await test.Agent.ChatAsync("Search", CancellationToken.None);
 
         // Assert
         Assert.Equal([1L], GetServerToolMaxUses(handler.Requests[1].Body));
@@ -918,7 +918,7 @@ public class AnthropicProviderTests
         });
 
         // Act
-        await test.Agent.SendMessageAsync("Search", CancellationToken.None);
+        await test.Agent.ChatAsync("Search", CancellationToken.None);
 
         // Assert
         Assert.Equal([1L], GetServerToolMaxUses(Assert.Single(handler.Requests).Body));
@@ -947,7 +947,7 @@ public class AnthropicProviderTests
         await using var test = await StartAsync((agent, provider) => provider.HttpHandler = handler);
 
         // Act
-        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        await test.Agent.ChatAsync("Hello", CancellationToken.None);
 
         // Assert
         var body = JsonDocument.Parse(Assert.Single(handler.Requests).Body).RootElement;
@@ -1077,7 +1077,7 @@ public class AnthropicProviderProfileTests
             Environment.SetEnvironmentVariable(variable.Name, variable.Value);
             await using var test = await AnthropicProviderTests.StartAsync((_, provider) => provider.HttpHandler = handler);
 
-            await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+            await test.Agent.ChatAsync("hello", CancellationToken.None);
         }
         finally
         {

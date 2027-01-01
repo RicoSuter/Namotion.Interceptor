@@ -9,6 +9,10 @@ namespace HomeBlaze.Abstractions;
 /// <summary>
 /// Path resolution that starts at the nearest <see cref="IPathScope"/> of a subject.
 /// </summary>
+/// <remarks>
+/// For a subject that reads for itself: there is no viewer, so no permission is checked. What a person is shown is resolved
+/// with their permissions, by the methods of the same names in <c>HomeBlaze.Services</c>.
+/// </remarks>
 public static class SubjectPathResolverScopeExtensions
 {
     /// <summary>

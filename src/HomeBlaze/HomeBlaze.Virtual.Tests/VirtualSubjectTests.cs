@@ -3,6 +3,7 @@ using System.Reactive.Concurrency;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Virtual.Model;
 using HomeBlaze.Virtual.Runtime;
@@ -281,7 +282,7 @@ public class VirtualSubjectTests
         AddSolar(graph, ("Pv", new VirtualProperty { Properties = Entries(("Double", Expression("2"))) }));
 
         // Assert
-        var node = graph.Resolver.ResolveSubject("/Solar/Pv", PathStyle.Canonical);
+        var node = graph.Resolver.ResolveSubject("/Solar/Pv", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
         Assert.Equal("Pv", Assert.IsAssignableFrom<ITitleProvider>(node).Title);
     }
 
@@ -348,7 +349,7 @@ public class VirtualSubjectTests
         Assert.Contains("IconName: ", solar.StatusMessage);
         Assert.Contains("Pv/Title: ", solar.StatusMessage);
         Assert.Equal("AccountTree", solar.TryGetRegisteredProperty("IconName")!.GetValue());
-        var pv = graph.Resolver.ResolveSubject("/Solar/Pv", PathStyle.Canonical)!;
+        var pv = graph.Resolver.ResolveSubject("/Solar/Pv", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted)!;
         Assert.Equal("Pv", pv.TryGetRegisteredProperty("Title")!.GetValue());
         Assert.Null(pv.TryGetRegisteredProperty("Title")!.TryGetAttribute(KnownAttributes.State));
     }

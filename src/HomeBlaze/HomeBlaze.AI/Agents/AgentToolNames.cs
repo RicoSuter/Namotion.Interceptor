@@ -89,11 +89,4 @@ public static class AgentToolNames
     /// <summary>Whether at least one Markdown tool is among the tool names of a turn.</summary>
     public static bool HasMarkdownTool(IReadOnlyCollection<string> tools) =>
         HomeBlazeMarkdownToolProvider.ToolNames.Any(tools.Contains);
-
-    /// <summary>
-    /// Whether the graph tools of a turn with these tool names must run in read-only mode, i.e. none of the
-    /// <see cref="StateChangingTools"/> is among them.
-    /// </summary>
-    public static bool IsReadOnly(IReadOnlyCollection<string> tools) =>
-        !StateChangingTools.Any(tools.Contains);
 }

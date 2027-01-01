@@ -37,8 +37,8 @@ public class ClaudeCliProviderTests
         await using var test = await StartAsync(cli, agent => agent.Model = "opus");
 
         // Act
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Assert
         Assert.Null(ResumedSessionId(cli.Invocations[0]));
@@ -56,8 +56,8 @@ public class ClaudeCliProviderTests
         await using var test = await StartAsync(cli);
 
         // Act
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
         var countWhileRunning = test.Provider.ActiveAgentCount;
         await test.StopAgentAsync();
 
@@ -84,7 +84,7 @@ public class ClaudeCliProviderTests
         };
 
         // Act
-        await test.Agent.SendMessageAsync("Log both sensors.", CancellationToken.None);
+        await test.Agent.ChatAsync("Log both sensors.", CancellationToken.None);
 
         // Assert
         var reply = test.Agent.Timeline.Entries[^1];
@@ -116,13 +116,13 @@ public class ClaudeCliProviderTests
         // Arrange
         using var cli = FakeClaudeCli.Create("success.jsonl");
         await using var test = await StartAsync(cli);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
         await test.StopAgentAsync();
         await File.WriteAllTextAsync(SessionPath(test), """{"sessionId":"stored-session"}""");
         await test.RestartAgentAsync();
 
         // Act
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Assert
         Assert.Equal("stored-session", ResumedSessionId(cli.Invocations[1]));
@@ -134,13 +134,13 @@ public class ClaudeCliProviderTests
         // Arrange
         using var cli = FakeClaudeCli.Create("success.jsonl");
         await using var test = await StartAsync(cli);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
         await test.StopAgentAsync();
         await File.WriteAllTextAsync(SessionPath(test), "not json");
         await test.RestartAgentAsync();
 
         // Act
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Assert
         Assert.Null(ResumedSessionId(cli.Invocations[1]));
@@ -153,14 +153,14 @@ public class ClaudeCliProviderTests
         // Arrange
         using var cli = FakeClaudeCli.Create("success.jsonl");
         await using var test = await StartAsync(cli);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
         await test.StopAgentAsync();
         ReplaceSessionFileWithDirectory(test);
         await test.RestartAgentAsync();
 
         // Act
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
-        await test.Agent.SendMessageAsync("third", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("third", CancellationToken.None);
 
         // Assert
         Assert.Null(ResumedSessionId(cli.Invocations[1]));
@@ -175,12 +175,12 @@ public class ClaudeCliProviderTests
         // Arrange
         using var cli = FakeClaudeCli.Create("success.jsonl");
         await using var test = await StartAsync(cli);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
         ReplaceSessionFileWithDirectory(test);
 
         // Act
         await test.Agent.NewConversationAsync(CancellationToken.None);
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Assert
         Assert.Contains(test.Agent.Timeline.Entries, entry => entry is { Kind: AgentTimelineEntryKind.Divider, Text: "New conversation" });
@@ -196,7 +196,7 @@ public class ClaudeCliProviderTests
         await using var test = await StartAsync(cli);
 
         // Act
-        await test.Agent.SendMessageAsync("hello", CancellationToken.None);
+        await test.Agent.ChatAsync("hello", CancellationToken.None);
 
         // Assert
         Assert.Equal("600", cli.LastMcpConfigurationMode);
@@ -217,11 +217,11 @@ public class ClaudeCliProviderTests
         // Arrange
         using var cli = FakeClaudeCli.Create("success.jsonl");
         await using var test = await StartAsync(cli);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
 
         // Act
         await test.Agent.NewConversationAsync(CancellationToken.None);
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Assert
         Assert.Null(ResumedSessionId(cli.Invocations[1]));
@@ -317,10 +317,10 @@ public class ClaudeCliProviderTests
         // Arrange
         using var cli = FakeClaudeCli.Create("success.jsonl", resumeFixture: "resume-missing.jsonl");
         await using var test = await StartAsync(cli);
-        await test.Agent.SendMessageAsync("first", CancellationToken.None);
+        await test.Agent.ChatAsync("first", CancellationToken.None);
 
         // Act
-        await test.Agent.SendMessageAsync("second", CancellationToken.None);
+        await test.Agent.ChatAsync("second", CancellationToken.None);
 
         // Assert
         Assert.Equal(3, cli.Invocations.Count);
@@ -371,7 +371,7 @@ public class ClaudeCliProviderTests
         await using var test = await StartAsync(cli, agent => agent.AllowedTools = ["web_search"]);
 
         // Act
-        await test.Agent.SendMessageAsync("Which .NET SDK is the newest?", CancellationToken.None);
+        await test.Agent.ChatAsync("Which .NET SDK is the newest?", CancellationToken.None);
 
         // Assert
         var arguments = Assert.Single(cli.Invocations);
@@ -396,7 +396,7 @@ public class ClaudeCliProviderTests
         await using var test = await StartAsync(cli);
 
         // Act
-        await test.Agent.SendMessageAsync("Which .NET SDK is the newest?", CancellationToken.None);
+        await test.Agent.ChatAsync("Which .NET SDK is the newest?", CancellationToken.None);
 
         // Assert
         var reply = test.Agent.Timeline.Entries[^1];
@@ -412,7 +412,7 @@ public class ClaudeCliProviderTests
         await using var test = await StartAsync(cli);
 
         // Act
-        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        await test.Agent.ChatAsync("Hello", CancellationToken.None);
 
         // Assert
         var arguments = Assert.Single(cli.Invocations);
@@ -429,7 +429,7 @@ public class ClaudeCliProviderTests
         await using var test = await StartAsync(cli, agent => agent.MaxToolCallsPerTurn = 7);
 
         // Act
-        await test.Agent.SendMessageAsync("Hello", CancellationToken.None);
+        await test.Agent.ChatAsync("Hello", CancellationToken.None);
 
         // Assert
         Assert.Equal("17", ValueAfter(Assert.Single(cli.Invocations), "--max-turns"));

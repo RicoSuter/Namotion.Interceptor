@@ -1,20 +1,22 @@
 @* Shows the last picture of an image source and gets a new one when it is older than the interval, only while the view is
    visible: its script watches that and asks for each picture, so a browser that is gone causes no request. It fills the
-   nearest positioned element around it. The view is made for one source, so give it the source as @key. *@
+   nearest positioned element around it. The view is made for one source, so give it the source as @key.
+   The browser gets no picture while the viewer may not see the source. *@
 @using System.Runtime.InteropServices
 @implements IAsyncDisposable
 @inject IJSRuntime JavaScript
 @inject TimeProvider TimeProvider
 @inject ITimeZoneDisplay TimeZone
 @inject ILogger<CameraImageView> Logger
+@inject IUserPermissions Permissions
 
 @{
     // Read here so that the view renders when the image of the camera changes, for example because another viewer got a
     // new one or the camera got another address, and when its status changes, which ends the wait after a failure. The
     // script asks for the image after each render.
-    _ = (Source as ICameraState)?.LatestImage;
-    _ = (Source as IMonitoredService)?.Status;
-    var title = (Source as IInterceptorSubject)?.GetTitle() ?? "the camera";
+    _ = Permissions.Read(Source as ICameraState, static camera => camera.LatestImage, null);
+    _ = Permissions.Read(Source as IMonitoredService, static service => service.Status, default);
+    var title = Permissions.GetSourceTitle(Source);
 }
 
 <div @ref="_container" class="camera-image">
@@ -74,11 +76,14 @@
     /// current picture, and only once the browser shows that one, asks the source for a new one when it is due.
     /// </summary>
     /// <param name="shownId">The <see cref="CameraImageUpdate.Id"/> of the picture that the browser shows, 0 for none.</param>
-    /// <returns>The current picture, or null when the view is paused or gone, or shows only the latest one and has done so.</returns>
+    /// <returns>
+    /// The current picture, or null when the view is paused or gone, shows only the latest one and has done so, or the viewer may
+    /// not see the source.
+    /// </returns>
     [JSInvokable]
     public async Task<CameraImageUpdate?> RefreshAsync(int shownId)
     {
-        if (_lifetime.IsCancellationRequested || IsPaused)
+        if (!IsAvailable || IsPaused)
         {
             return null;
         }
@@ -103,7 +108,7 @@
                 return null;
             }
 
-            if (_lifetime.IsCancellationRequested)
+            if (!IsAvailable)
             {
                 return null;
             }
@@ -126,7 +131,7 @@
     /// <summary>Called by the script to get a picture that <see cref="RefreshAsync"/> told it about.</summary>
     /// <param name="id">The <see cref="CameraImageUpdate.Id"/> of the picture.</param>
     /// <returns>
-    /// The bytes of the picture, or null when the view has another one by now or is gone. Can be the array of the picture itself, so
+    /// The bytes of the picture, or null when the view has another one by now or is gone, or the viewer may not see the source. Can be the array of the picture itself, so
     /// it must not be changed.
     /// </returns>
     // Must stay synchronous. Blazor numbers the byte arrays of a circuit without a lock, and the result of an asynchronous
@@ -135,9 +140,12 @@
     [JSInvokable]
     public byte[]? GetPicture(int id)
     {
-        var image = _lifetime.IsCancellationRequested ? null : _refresh?.GetCurrent(Source);
+        var image = IsAvailable ? _refresh?.GetCurrent(Source) : null;
         return image is not null && GetId(image) == id ? GetBytes(image.Data) : null;
     }
+
+    // Asked on every call of the script, because the roles can change while the view shows.
+    private bool IsAvailable => !_lifetime.IsCancellationRequested && Permissions.CanView(Source);
 
     protected override void OnParametersSet() =>
         ArgumentOutOfRangeException.ThrowIfLessThan(Interval, CameraTile.MinimumInterval);

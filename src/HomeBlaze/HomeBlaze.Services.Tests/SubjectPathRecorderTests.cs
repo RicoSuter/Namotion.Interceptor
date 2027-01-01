@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Tests.Models;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -141,12 +142,12 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
         RootManager.Root = root;
 
         // Act
-        var subject = Resolver.ResolveSubject("/", PathStyle.Canonical, null, recorder: null);
+        var subject = Resolver.ResolveSubject("/", PathStyle.Canonical, null, FixedPermissions.Unrestricted, recorder: null);
         var paths = Resolver.GetPaths(root, PathStyle.Canonical, recorder: null);
         var path = Resolver.GetPath(root, PathStyle.Canonical, recorder: null);
 
         // Assert
-        Assert.Same(Resolver.ResolveSubject("/", PathStyle.Canonical), subject);
+        Assert.Same(Resolver.ResolveSubject("/", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted), subject);
         Assert.Equal(Resolver.GetPaths(root, PathStyle.Canonical), paths);
         Assert.Equal(Resolver.GetPath(root, PathStyle.Canonical), path);
     }
@@ -367,7 +368,7 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
         var child = new TestContainer(Context) { Name = "Child" };
         var root = new TestContainer(Context) { Name = "Root", Child = child };
         RootManager.Root = root;
-        var withoutRecorder = Resolver.ResolveSubject("/Child", PathStyle.Canonical);
+        var withoutRecorder = Resolver.ResolveSubject("/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Act
         var (subject, route) = ResolveSubject("/Child");
@@ -385,7 +386,7 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
         var child = new TestContainer(Context) { Name = "Child" };
         var root = new TestContainer(Context) { Name = "Root", Child = child };
         RootManager.Root = root;
-        Resolver.ResolveSubject("/Child", PathStyle.Canonical);
+        Resolver.ResolveSubject("/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
         Resolver.GetPath(child, PathStyle.Canonical);
 
         // Act
@@ -393,7 +394,7 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
         string? path = null;
         var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() =>
         {
-            subject = Resolver.ResolveSubject("/Child", PathStyle.Canonical);
+            subject = Resolver.ResolveSubject("/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
             path = Resolver.GetPath(child, PathStyle.Canonical);
         });
 
@@ -428,9 +429,9 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
             {
                 child.Child = index % 2 == 0 ? other : null;
                 var before = GC.GetAllocatedBytesForCurrentThread();
-                recorded.ResolveSubject("/Child/Child", PathStyle.Canonical, null, recorder);
+                recorded.ResolveSubject("/Child/Child", PathStyle.Canonical, null, FixedPermissions.Unrestricted, recorder);
                 var between = GC.GetAllocatedBytesForCurrentThread();
-                unrecorded.ResolveSubject("/Child/Child", PathStyle.Canonical);
+                unrecorded.ResolveSubject("/Child/Child", PathStyle.Canonical, relativeTo: null, FixedPermissions.Unrestricted);
                 var after = GC.GetAllocatedBytesForCurrentThread();
                 if (index >= 20)
                 {
@@ -455,12 +456,12 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
         RootManager.Root = root;
         var resolver = new SubjectPathResolver(Context, () => root);
         var routeBefore = new RecordedRoute();
-        resolver.ResolveSubject("/Child/Garden", PathStyle.Canonical, null, routeBefore);
+        resolver.ResolveSubject("/Child/Garden", PathStyle.Canonical, null, FixedPermissions.Unrestricted, routeBefore);
         var route = new RecordedRoute();
 
         // Act
         root.Child = child;
-        var subject = resolver.ResolveSubject("/Child/Garden", PathStyle.Canonical, null, route);
+        var subject = resolver.ResolveSubject("/Child/Garden", PathStyle.Canonical, null, FixedPermissions.Unrestricted, route);
 
         // Assert
         Assert.Null(subject);
@@ -703,8 +704,8 @@ public class SubjectPathRecorderTests : SubjectPathResolverTestBase
     private (IInterceptorSubject? Subject, RecordedRoute Route) ResolveSubject(string path, IInterceptorSubject? relativeTo = null)
     {
         var route = new RecordedRoute();
-        var subject = Resolver.ResolveSubject(path, PathStyle.Canonical, relativeTo, route);
-        Assert.Same(Resolver.ResolveSubject(path, PathStyle.Canonical, relativeTo), subject);
+        var subject = Resolver.ResolveSubject(path, PathStyle.Canonical, relativeTo, FixedPermissions.Unrestricted, route);
+        Assert.Same(Resolver.ResolveSubject(path, PathStyle.Canonical, relativeTo, FixedPermissions.Unrestricted), subject);
         return (subject, route);
     }
 

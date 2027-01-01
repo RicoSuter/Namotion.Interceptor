@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Secrets;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
@@ -817,11 +818,11 @@ public class SecretConversionTests : StorageTestBase
         // Act
         if (replacesAll)
         {
-            await page.ReplaceContentAsync($"# Gate\n\n:: {DeviceType}#gateway Password=***\n::\n", CancellationToken.None);
+            await page.ReplaceContentAsync($"# Gate\n\n:: {DeviceType}#gateway Password=***\n::\n", FixedPermissions.Unrestricted, CancellationToken.None);
         }
         else
         {
-            await page.ReplaceTextAsync("# Gateway", "# Gate", CancellationToken.None);
+            await page.ReplaceTextAsync("# Gateway", "# Gate", FixedPermissions.Unrestricted, CancellationToken.None);
         }
 
         // Assert

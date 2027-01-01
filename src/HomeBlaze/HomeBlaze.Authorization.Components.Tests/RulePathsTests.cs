@@ -1,3 +1,4 @@
+using Namotion.Interceptor;
 using Namotion.Interceptor.Authorization;
 using Namotion.Interceptor.Registry;
 using Xunit;
@@ -28,6 +29,43 @@ public sealed class RulePathsTests : IDisposable
         Assert.Equal(expectedPattern, pattern);
     }
 
+    [Fact]
+    public void WhenTheFirstParentIsOutsideTheRoot_ThenThePickedPatternAndTheMemberPathStartAtTheRoot()
+    {
+        // Arrange
+        var context = ((IInterceptorSubject)_graph.Root).Context;
+        var lamp = new TestDevice();
+        _ = new TestDevice(context) { Child = lamp };
+        _graph.Root.Children = new Dictionary<string, IInterceptorSubject>(_graph.Root.Children) { ["Lamp"] = lamp };
+        var temperature = lamp.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestDevice.Temperature))!;
+
+        // Act
+        var pattern = RulePaths.GetPickedPattern("/Lamp", _graph.PathResolver, _graph.Service.PathProvider);
+        var memberPath = RulePaths.GetMemberPath(temperature, _graph.Service.PathProvider, _graph.Root);
+
+        // Assert
+        Assert.Equal("Lamp/**", pattern);
+        Assert.Equal("Lamp/Temperature", memberPath);
+    }
+
+    [Fact]
+    public void WhenTheFirstParentIsBelowTheSubjectItself_ThenThePathsDoNotPassTheSubject()
+    {
+        // Arrange
+        var lamp = new TestDevice(((IInterceptorSubject)_graph.Root).Context) { Child = new TestDevice() };
+        lamp.Child.Child = lamp;
+        _graph.Root.Children = new Dictionary<string, IInterceptorSubject>(_graph.Root.Children) { ["Lamp"] = lamp };
+        var temperature = lamp.TryGetRegisteredSubject()!.TryGetProperty(nameof(TestDevice.Temperature))!;
+
+        // Act
+        var pattern = RulePaths.GetPickedPattern("/Lamp", _graph.PathResolver, _graph.Service.PathProvider);
+        var memberPath = RulePaths.GetMemberPath(temperature, _graph.Service.PathProvider, _graph.Root);
+
+        // Assert
+        Assert.Equal("Lamp/**", pattern);
+        Assert.Equal("Lamp/Temperature", memberPath);
+    }
+
     [Theory]
     [InlineData("**", true)]
     [InlineData("**/*", true)]
@@ -55,7 +93,7 @@ public sealed class RulePathsTests : IDisposable
         var members = _graph.Devices.Child!.TryGetRegisteredSubject()!.Properties;
 
         // Act
-        var paths = members.Select(member => RulePaths.GetMemberPath(member, _graph.Service.PathProvider)).ToList();
+        var paths = members.Select(member => RulePaths.GetMemberPath(member, _graph.Service.PathProvider, _graph.Root)).ToList();
 
         // Assert
         for (var index = 0; index < members.Length; index++)
@@ -65,7 +103,7 @@ public sealed class RulePathsTests : IDisposable
                 Name = "kitchen",
                 Allow = [new PermissionRule { Paths = [paths[index]!], Actions = [PermissionAction.Read] }]
             };
-            var policy = _graph.Service.PreviewPolicy(role).Policy;
+            var policy = _graph.Service.PreviewPolicy(role, PrincipalKind.NonHuman).Policy;
             var decision = policy.Explain(members[index], PermissionAction.Read);
             // A path matches a secret too, but does not cover it, as secret is an opt-in tag.
             Assert.True(

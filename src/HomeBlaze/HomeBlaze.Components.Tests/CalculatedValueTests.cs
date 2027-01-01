@@ -1,6 +1,7 @@
 using Bunit;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Components.Components;
@@ -32,6 +33,7 @@ public class CalculatedValueTests : IAsyncLifetime
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         _context.Services.AddMudServices();
+        _context.Services.AddSingleton<IUserPermissions>(FixedPermissions.Unrestricted);
         _context.Services.AddSingleton(TimeProvider.System);
         _context.Services.AddSingleton(_resolver);
         _context.Services.AddScoped<PreviewTicker>();
@@ -185,7 +187,7 @@ public class CalculatedValueTests : IAsyncLifetime
         card.Content = new CalculatedValue(resolver) { Expression = "20 + 1", Unit = StateUnit.Watt };
 
         // Act
-        var reading = ValueReader.ReadProperty(resolver, card.Content, nameof(CalculatedValue.Value), valueMap: null, timeZone: null);
+        var reading = ValueReader.ReadProperty(resolver, card.Content, nameof(CalculatedValue.Value), valueMap: null, timeZone: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("21 W", reading.Text);

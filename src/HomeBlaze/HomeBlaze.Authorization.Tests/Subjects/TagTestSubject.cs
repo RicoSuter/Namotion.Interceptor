@@ -36,11 +36,17 @@ public partial class TagTestSubject
     [Query]
     public int GetCount() => 1;
 
+    [Query(IsUnfiltered = true)]
+    public int GetEntries() => 1;
+
     [Operation]
     public Task StartAsync() => Task.CompletedTask;
 
     [Operation(RequiresConfirmation = true)]
     public Task ResetAsync() => Task.CompletedTask;
+
+    [Operation(RequiresAdministration = true)]
+    public Task ConfigureAsync() => Task.CompletedTask;
 
     [Operation]
     public Task RewriteAsync(string text) => Task.CompletedTask;

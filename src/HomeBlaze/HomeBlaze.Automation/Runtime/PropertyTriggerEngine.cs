@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Services;
 using Microsoft.Extensions.Logging;
@@ -572,7 +573,7 @@ internal sealed class PropertyTriggerEngine(
 
     private TriggerObservation Observe(CompiledPropertyTrigger trigger, DateTimeOffset now)
     {
-        var evaluation = new AutomationEvaluation(resolver, trigger.Rule.Rule, now, timeProvider.LocalTimeZone, capturedEvent: null, _values);
+        var evaluation = new AutomationEvaluation(resolver, trigger.Rule.Rule, now, timeProvider.LocalTimeZone, FixedPermissions.Unrestricted, capturedEvent: null, _values);
         var value = evaluation.EvaluateCondition(trigger.Expression);
         IReadOnlyList<string> missingPaths = value is null ? [.. evaluation.MissingPaths] : [];
         if (trigger.Rearm is not { } rearmExpression || !ReadsRearm(trigger.State.Phase, value))

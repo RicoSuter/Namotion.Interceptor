@@ -17,6 +17,8 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<ProjectReference Include="..\HomeBlaze.Authorization\HomeBlaze.Authorization.csproj" />
+		<ProjectReference Include="..\HomeBlaze.Host.Services\HomeBlaze.Host.Services.csproj" />
 		<ProjectReference Include="..\HomeBlaze.Services\HomeBlaze.Services.csproj" />
 		<ProjectReference Include="..\Namotion.Interceptor.Authorization\Namotion.Interceptor.Authorization.csproj" />
 		<ProjectReference Include="..\Namotion.Devices.RtspCameras\Namotion.Devices.RtspCameras.csproj" />

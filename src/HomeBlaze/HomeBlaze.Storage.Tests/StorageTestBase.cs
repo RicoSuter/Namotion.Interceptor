@@ -10,6 +10,8 @@ using HomeBlaze.Storage.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
+using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Lifecycle;
 
@@ -47,6 +49,14 @@ public abstract class StorageTestBase : IAsyncLifetime
 
     /// <summary>The type provider of the storage created last.</summary>
     protected TypeProvider? TypeProvider { get; private set; }
+
+    /// <summary>The members of the subjects of the graph of <see cref="Context"/> that <paramref name="predicate"/> selects.</summary>
+    protected HashSet<RegisteredSubjectProperty> GetMembers(Func<RegisteredSubjectProperty, bool> predicate) =>
+        [.. Context!.GetService<ISubjectRegistry>().KnownSubjects.Values.SelectMany(subject => subject.Properties).Where(predicate)];
+
+    /// <summary>The subjects of type <typeparamref name="T"/> in the graph of <see cref="Context"/>.</summary>
+    protected IInterceptorSubject[] GetSubjects<T>() =>
+        [.. Context!.GetService<ISubjectRegistry>().KnownSubjects.Keys.Where(subject => subject is T)];
 
     /// <summary>The file of a secret store for the storage created next, or null for a storage without one.</summary>
     protected string? SecretsPath { get; set; }

@@ -3,6 +3,7 @@ using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Controls;
 using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Inputs;
+using HomeBlaze.Components.Operations;
 using HomeBlaze.History.Components;
 using HomeBlaze.Host.Clients;
 using HomeBlaze.Host.Preferences;
@@ -47,6 +48,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<CurrentClientCircuit>();
         services.AddScoped<PropertyWriter>();
         services.AddScoped<ISubjectEditService, SubjectEditService>();
+        services.AddScoped<ISubjectOperationService, SubjectOperationService>();
 
         // One ticker per circuit: every live preview of the circuit is refreshed by the same timer in one dispatch.
         services.AddScoped<PreviewTicker>();

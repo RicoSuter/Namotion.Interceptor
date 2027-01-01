@@ -1,10 +1,11 @@
 @* A camera of any library, as a tile with the default values. *@
 @attribute [SubjectComponent(SubjectComponentType.Widget, typeof(ICamera))]
 @implements ISubjectComponent
+@inject IUserPermissions Permissions
 
 @if (Subject is ICamera camera)
 {
-    <CameraTileView Source="@camera" Label="@Subject.GetTitle()" />
+    <CameraTileView Source="@camera" Label="@Permissions.GetSourceTitle(camera)" />
 }
 
 @code {

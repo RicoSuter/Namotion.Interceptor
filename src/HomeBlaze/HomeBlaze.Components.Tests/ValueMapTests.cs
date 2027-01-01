@@ -1,4 +1,5 @@
 using HomeBlaze.Services;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Display;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Testing;
@@ -11,7 +12,7 @@ public class ValueMapTests
     private static readonly SubjectPathResolver Resolver = new(InterceptorSubjectContext.Create(), () => null);
 
     private static ValueMapCase? Find(ValueMap map, object? value) =>
-        map.FindCase(new ValueBinding(null, value, null), Resolver);
+        map.FindCase(new ValueBinding(null, value, null), Resolver, FixedPermissions.Unrestricted);
 
     [Theory]
     [InlineData(6000, "high")]
@@ -53,7 +54,7 @@ public class ValueMapTests
         };
 
         // Act
-        var matched = map.FindCase(new ValueBinding(null, state, null), Resolver);
+        var matched = map.FindCase(new ValueBinding(null, state, null), Resolver, FixedPermissions.Unrestricted);
 
         // Assert: without a subject, subject/ChargingPower is missing and the condition is unknown
         Assert.Equal(expected, matched?.Text);
@@ -76,7 +77,7 @@ public class ValueMapTests
         };
 
         // Act
-        var matched = map.FindCase(new ValueBinding(null, state, null), Resolver);
+        var matched = map.FindCase(new ValueBinding(null, state, null), Resolver, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal(expected, matched?.Text);
@@ -111,7 +112,7 @@ public class ValueMapTests
         var binding = new ValueBinding(null, 1234.567m, null);
 
         // Act
-        var text = map.GetText(binding, Resolver, null);
+        var text = map.GetText(binding, Resolver, null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("Power: 1234.57 (1234.567)", text);
@@ -125,7 +126,7 @@ public class ValueMapTests
         var binding = new ValueBinding(null, 242.56m, null);
 
         // Act
-        var text = map.GetText(binding, Resolver, null);
+        var text = map.GetText(binding, Resolver, null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Equal("243 W", text);
@@ -138,7 +139,7 @@ public class ValueMapTests
         var map = new ValueMap { Cases = [new ValueMapCase { Value = "True", Color = "Success" }] };
 
         // Act
-        var text = map.GetText(new ValueBinding(null, true, null), Resolver, null);
+        var text = map.GetText(new ValueBinding(null, true, null), Resolver, null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Null(text);
@@ -203,10 +204,10 @@ public class ValueMapTests
             Cases = [new ValueMapCase { When = "value > 5000", Text = "high" }, new ValueMapCase { When = "value > 1000", Text = "medium" }]
         };
         var binding = new ValueBinding(null, true, null);
-        map.FindCase(binding, Resolver);
+        map.FindCase(binding, Resolver, FixedPermissions.Unrestricted);
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => map.FindCase(binding, Resolver));
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => map.FindCase(binding, Resolver, FixedPermissions.Unrestricted));
 
         // Assert
         Assert.Equal(0, allocated);
@@ -221,10 +222,10 @@ public class ValueMapTests
             Cases = [new ValueMapCase { When = "value > 5000", Text = "high" }, new ValueMapCase { When = "value > 1000", Text = "medium" }]
         };
         var binding = new ValueBinding(null, 7400m, null);
-        map.FindCase(binding, Resolver);
+        map.FindCase(binding, Resolver, FixedPermissions.Unrestricted);
 
         // Act
-        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => map.FindCase(binding, Resolver));
+        var allocated = AllocationTestHelpers.MeasureAllocatedBytes(() => map.FindCase(binding, Resolver, FixedPermissions.Unrestricted));
 
         // Assert
         Assert.Equal(0, allocated);

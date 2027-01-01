@@ -196,7 +196,7 @@ public partial class TeslaVehicle :
     /// Wakes the vehicle, waits until it is online and reads its data. This is the only call that wakes the vehicle.
     /// </summary>
     /// <exception cref="InvalidOperationException">A wake up of this vehicle already runs.</exception>
-    [Operation(Title = "Wake Up", Icon = "Alarm", Description = "Wakes the vehicle so that its data is read. Waking costs battery; the vehicle falls asleep again by itself.")]
+    [Operation(Title = "Wake Up", Icon = "Alarm", RequiresConfirmation = true, Description = "Wakes the vehicle so that its data is read. Waking costs battery; the vehicle falls asleep again by itself.")]
     public async Task WakeUpAsync(CancellationToken cancellationToken)
     {
         if (_wakeUp is null)

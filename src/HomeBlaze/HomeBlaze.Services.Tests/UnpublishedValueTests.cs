@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry;
@@ -41,13 +42,11 @@ public class UnpublishedValueTests
         const string path = "/" + nameof(UnpublishedValueSubject.Unpublished);
 
         // Act
-        var value = resolver.ResolveValue(path, PathStyle.Canonical);
-        var scopedValue = resolver.ResolveScopedValue(path, PathStyle.Canonical, subject);
-        var rendered = resolver.ResolveScopedReadableProperty(path, PathStyle.Canonical, subject);
-        var member = resolver.ResolveReadableProperty(nameof(UnpublishedValueSubject.Unpublished), PathStyle.Canonical, subject);
+        var scopedValue = resolver.ResolveScopedValue(path, subject, FixedPermissions.Unrestricted);
+        var rendered = resolver.ResolveReadableProperty(path, subject, FixedPermissions.Unrestricted);
+        var member = resolver.ResolveReadablePropertyFrom(nameof(UnpublishedValueSubject.Unpublished), subject, FixedPermissions.Unrestricted);
 
         // Assert
-        Assert.Null(value);
         Assert.Null(scopedValue);
         Assert.Equal(2m, rendered?.GetValue());
         Assert.Equal(2m, member?.GetValue());

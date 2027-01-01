@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Files;
@@ -458,11 +459,11 @@ public partial class DocumentationSamplesTests
     {
         if (!path.IsExpression)
         {
-            return resolver.ResolveScopedSubject(path.Text, PathStyle.Canonical, page) is not null;
+            return resolver.ResolveScopedSubject(path.Text, PathStyle.Canonical, page, FixedPermissions.Unrestricted) is not null;
         }
 
         var lastSlash = path.Text.LastIndexOf('/');
-        IInterceptorSubject? owner = lastSlash < 0 ? page : resolver.ResolveScopedSubject(path.Text[..lastSlash], PathStyle.Canonical, page);
+        IInterceptorSubject? owner = lastSlash < 0 ? page : resolver.ResolveScopedSubject(path.Text[..lastSlash], PathStyle.Canonical, page, FixedPermissions.Unrestricted);
         return owner?.TryGetRegisteredProperty(path.Text[(lastSlash + 1)..]) is not null;
     }
 

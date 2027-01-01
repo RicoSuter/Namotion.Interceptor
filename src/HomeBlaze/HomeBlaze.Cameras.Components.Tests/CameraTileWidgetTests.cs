@@ -1,5 +1,6 @@
 using Bunit;
 using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Cameras.Abstractions;
 using HomeBlaze.Cameras.Abstractions.Video;
 using HomeBlaze.Cameras.Components.Images;
@@ -7,6 +8,7 @@ using HomeBlaze.Cameras.Components.LiveVideo;
 using HomeBlaze.Cameras.Components.Tests.LiveVideo;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Abstractions.TimeZones;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -16,10 +18,6 @@ using Microsoft.Extensions.Time.Testing;
 using MudBlazor.Services;
 using Namotion.Devices.RtspCameras;
 using Namotion.Devices.RtspCameras.Tests.Testing;
-using Namotion.Interceptor;
-using Namotion.Interceptor.Registry;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Parent;
 using Xunit;
 
 namespace HomeBlaze.Cameras.Components.Tests;
@@ -29,11 +27,12 @@ public class CameraTileWidgetTests : BunitContext
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 1, 1, 14, 32, 0, TimeSpan.Zero));
     private readonly TimeZoneDisplayService _timeZone = new();
     private readonly TestCameraViewer _viewer = new();
+    private readonly TestUserPermissions _permissions = new();
     private readonly TestHome _home;
 
     public CameraTileWidgetTests()
     {
-        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithParents().WithLifecycle();
+        var context = TestSubjects.CreateContext();
         _home = new TestHome(context) { Camera = new TestCamera(), Doorbell = new TestImageProvider(), Garage = new TestHome() };
         _timeZone.SetResolved(TimeZonePreference.Automatic, TimeZoneInfo.Utc);
 
@@ -43,6 +42,7 @@ public class CameraTileWidgetTests : BunitContext
         Services.AddSingleton<TimeProvider>(_time);
         Services.AddSingleton<ITimeZoneDisplay>(_timeZone);
         Services.AddSingleton<ICameraViewer>(_viewer);
+        Services.AddSingleton<IUserPermissions>(_permissions);
         Services.AddSingleton(new SubjectPathResolver(context, () => _home));
     }
 
@@ -324,7 +324,7 @@ public class CameraTileWidgetTests : BunitContext
     public async Task WhenCameraIsStopped_ThenTheTileShowsThatLikeAnyOtherFailure()
     {
         // Arrange
-        var camera = new RtspCamera(NullLogger<RtspCamera>.Instance);
+        var camera = TestSubjects.Register(new RtspCamera(NullLogger<RtspCamera>.Instance));
         var widget = Render<CameraWidget>(parameters => parameters.Add(component => component.Subject, camera));
         var view = widget.FindComponent<CameraImageView>().Instance;
 
@@ -354,7 +354,7 @@ public class CameraTileWidgetTests : BunitContext
     public async Task WhenCameraItselfIsShown_ThenItLooksLikeATileWithAnIntervalOf15Seconds()
     {
         // Arrange
-        var camera = new RtspCamera(NullLogger<RtspCamera>.Instance) { Name = "Garden" };
+        var camera = TestSubjects.Register(new RtspCamera(NullLogger<RtspCamera>.Instance) { Name = "Garden" });
 
         // Act
         var widget = Render<CameraWidget>(parameters => parameters.Add(component => component.Subject, camera));
@@ -376,7 +376,7 @@ public class CameraTileWidgetTests : BunitContext
 
         // Act
         var registration = registry.GetComponent(typeof(TestCamera), SubjectComponentType.Widget);
-        var widget = Render<CameraWidget>(parameters => parameters.Add(component => component.Subject, new TestCamera()));
+        var widget = Render<CameraWidget>(parameters => parameters.Add(component => component.Subject, TestSubjects.Register(new TestCamera())));
 
         // Assert
         Assert.Equal(typeof(CameraWidget), registration?.ComponentType);
@@ -389,7 +389,7 @@ public class CameraTileWidgetTests : BunitContext
     public void WhenCameraHasNoTitle_ThenItsWidgetShowsTheNameOfItsType(string? title)
     {
         // Act
-        var widget = Render<CameraWidget>(parameters => parameters.Add(component => component.Subject, new TestCamera { Title = title }));
+        var widget = Render<CameraWidget>(parameters => parameters.Add(component => component.Subject, TestSubjects.Register(new TestCamera { Title = title })));
 
         // Assert
         Assert.Equal("TestCamera", widget.Find("[data-testid=camera-tile-label]").TextContent);

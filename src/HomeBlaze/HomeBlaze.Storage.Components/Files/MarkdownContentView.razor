@@ -1,13 +1,15 @@
 @using System.Collections.Immutable
 @using HomeBlaze.Components
+@using HomeBlaze.Components.Abstractions
 @using HomeBlaze.Components.Abstractions.Attributes
 @using HomeBlaze.Components.Abstractions.TimeZones
 @using HomeBlaze.Components.Components
+@using HomeBlaze.Authorization.Abstractions
 @using HomeBlaze.Storage.Internal
 @using HomeBlaze.Storage.Pages
 @using Namotion.Interceptor
 @inject ITimeZoneDisplay TimeZone
-@implements IDisposable
+@inherits PermissionsComponentBase
 
 @{
     _pathValues.Clear();
@@ -61,16 +63,16 @@ else
                               Subject="@text"
                               Type="SubjectComponentType.Widget"
                               IsSelectionEnabled="@_isAtSelection"
-                              AdditionalParameters="@GetTextParameters(text, segment.GetMarkup(TimeZone, _pathValues)!)" />
+                              AdditionalParameters="@GetTextParameters(text, segment.GetMarkup(TimeZone, Permissions, _pathValues)!)" />
         }
         else if (!segment.Frames.IsDefault)
         {
             @* Runs as part of this render, so that the render records the values. *@
-            @(builder => MarkupTemplateRenderer.Render(builder, segment.Frames, TimeZone, _pathValues))
+            @(builder => MarkupTemplateRenderer.Render(builder, segment.Frames, TimeZone, Permissions, _pathValues))
         }
         else
         {
-            @((MarkupString)segment.GetMarkup(TimeZone, _pathValues)!)
+            @((MarkupString)segment.GetMarkup(TimeZone, Permissions, _pathValues)!)
         }
     }
 
@@ -247,5 +249,13 @@ else
         }
     }
 
-    public void Dispose() => Unsubscribe();
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            Unsubscribe();
+        }
+
+        base.Dispose(disposing);
+    }
 }

@@ -2,8 +2,9 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Namotion.Devices.ZWave.Tests" />
-    <!-- The E2E smoke tests give a hub that never connects its nodes and devices, which otherwise only a connection sets. -->
+    <!-- The E2E smoke tests and the edit dialog tests give a hub that never connects its nodes and devices, which otherwise only a connection sets. -->
     <InternalsVisibleTo Include="HomeBlaze.E2E.Tests" />
+    <InternalsVisibleTo Include="HomeBlaze.Host.Tests" />
   </ItemGroup>
 
   <ItemGroup>

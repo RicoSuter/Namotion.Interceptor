@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.E2E.Tests.Models;
 using HomeBlaze.Storage.Files;
@@ -59,7 +60,7 @@ public class InPlaceMarkupTests
         var file = (MarkdownFile)_fixture.GetDemoFolder().Children[PageName];
         var segments = MarkdownMarkup.GetRenderSegments(file.Children);
         Assert.Contains(segments, segment => !segment.Frames.IsDefault);
-        var markups = segments.Select(segment => segment.GetMarkup(null)!).ToArray();
+        var markups = segments.Select(segment => segment.GetMarkup(null, FixedPermissions.Unrestricted)!).ToArray();
 
         // Act
         var result = await page.EvaluateAsync<string[]>(

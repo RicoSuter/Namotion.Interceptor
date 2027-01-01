@@ -1,5 +1,7 @@
 using System.Device.Gpio;
+using System.Reflection;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Storage.Abstractions;
 using Namotion.Devices.Gpio.Configuration;
 using Namotion.Devices.Gpio.Simulation;
@@ -13,6 +15,17 @@ namespace Namotion.Devices.Gpio.Tests;
 
 public class GpioRaspberryPiDefaultsTests
 {
+    [Fact]
+    public void WhenTheOperationIsDeclared_ThenItRequiresAdministration()
+    {
+        // Act
+        var attribute = typeof(GpioSubject).GetMethod(nameof(GpioSubject.ApplyRaspberryPiDefaultsAsync))!.GetCustomAttribute<OperationAttribute>();
+
+        // Assert
+        Assert.NotNull(attribute);
+        Assert.True(attribute.RequiresAdministration);
+    }
+
     [Theory]
     [InlineData(0, "ID_SD (HAT EEPROM)")]
     [InlineData(1, "ID_SC (HAT EEPROM)")]

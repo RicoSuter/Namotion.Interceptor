@@ -1,10 +1,13 @@
 using HomeBlaze.AI;
 using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Mcp;
+using HomeBlaze.Authentication;
+using HomeBlaze.Authentication.Components;
 using HomeBlaze.Automation;
 using HomeBlaze.Cameras.Components;
 using HomeBlaze.Cameras.Components.Streaming;
 using HomeBlaze.Components;
+using HomeBlaze.Components.Operations;
 using HomeBlaze.History.Components;
 using HomeBlaze.History.InMemory.Components;
 using HomeBlaze.History.Mcp;
@@ -59,7 +62,8 @@ using Namotion.Devices.ZWave;
 using Namotion.Devices.ZWave.HomeBlaze;
 using Toolbelt.Blazor.Extensions.DependencyInjection;
 
-var builder = WebApplication.CreateBuilder(args);
+var configurationArguments = AuthenticationServiceProviderExtensions.RemoveResetAdminSwitch(args, out var isResetAdminRequested);
+var builder = WebApplication.CreateBuilder(configurationArguments);
 builder.AddServiceDefaults();
 
 // Add all HomeBlaze services (cascades: Host -> Host.Services -> Services)
@@ -76,6 +80,15 @@ var seedDirectory = builder.Configuration[HomeBlazePaths.SeedDirectoryKey];
 var seededFileCount = DataDirectorySeeder.SeedIfMissing(rootConfigurationPath, seedDirectory);
 
 builder.Services.AddHomeBlazeDataProtection(builder.Configuration);
+builder.Services.AddHomeBlazeAuthentication(builder.Configuration);
+builder.Services.AddHomeBlazeWebAuthentication();
+builder.Services.AddMethodParameterEditor<HomeBlaze.Authorization.Components.RoleNamesParameterEditor>(
+    HomeBlaze.Authorization.AuthorizationParameterEditors.RoleNames);
+builder.Services.Configure<HomeBlazeHostOptions>(options =>
+{
+    options.AppBarEndComponents.Add(typeof(UserMenu));
+    options.BannerComponents.Add(typeof(AuthenticationBanners));
+});
 
 builder.Services.AddHotKeys2();
 builder.Services.AddScoped<HomeBlaze.Components.Pages.PageEditModeChoice>();
@@ -89,13 +102,14 @@ builder.Services.AddHomeBlazeMcpToolProvider(context => new HistoryMcpToolProvid
 builder.Services.AddHomeBlazeAgents();
 builder.Services.AddHomeBlazeAutomation();
 
-// The external MCP server at /mcp (default: off, enabled in Development). The built-in agents do not use it.
+// The external MCP server at /mcp (default: off, enabled in Development), closed until the MCP user has a key. The
+// built-in agents do not use it.
 var mcpEnabled = builder.Configuration.GetValue("McpServer:Enabled", false);
 if (mcpEnabled)
 {
     builder.Services.AddMcpServer()
         .WithHttpTransport(options => options.Stateless = true)
-        .WithHomeBlazeMcpTools(isReadOnly: builder.Configuration.GetValue("McpServer:ReadOnly", true));
+        .WithHomeBlazeMcpTools();
 }
 
 // Add services to the container.
@@ -110,6 +124,13 @@ var app = builder.Build();
 if (seededFileCount > 0)
 {
     app.Logger.LogInformation("Seeded the data directory with {Count} default files.", seededFileCount);
+}
+
+// Resets the administrator and exits without starting the host, so that it can run while no one can sign in.
+if (isResetAdminRequested)
+{
+    Environment.ExitCode = await app.Services.ResetAdminAsync() ? 0 : 1;
+    return;
 }
 
 if (!string.IsNullOrEmpty(app.Configuration["PluginConfigurationPath"]))
@@ -206,10 +227,14 @@ LogSkippedTypes(typeProvider.AddAssemblies(
     typeof(HomeBlaze.AI.Components.AgentPage).Assembly,                                // HomeBlaze.AI.Components
     typeof(HomeBlaze.Authorization.Role).Assembly,                                 // HomeBlaze.Authorization
     typeof(HomeBlaze.Authorization.Components.RoleSelector).Assembly,                  // HomeBlaze.Authorization.Components
+    typeof(UserStore).Assembly,                                                    // HomeBlaze.Authentication
+    typeof(AuthenticationWebExtensions).Assembly,                                  // HomeBlaze.Authentication.Components
     typeof(NuGetPluginProvider).Assembly,                                          // HomeBlaze.Plugins
 ]));
 
 // Configure the HTTP request pipeline.
+app.UseHomeBlazeForwardedHeaders();
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
@@ -217,22 +242,27 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+// The external MCP server endpoint, if enabled, is not signed in with the session cookie: the key of the MCP user guards
+// it, and the policy of that user's roles decides what its tools may do.
+app.UseHomeBlazeWebAuthentication(mcpEnabled ? "/mcp" : null);
 app.UseWebSockets();
 app.UseAntiforgery();
 
-// Map the external MCP server endpoint if enabled
 if (mcpEnabled)
 {
-    app.MapMcp("/mcp");
+    app.MapMcp("/mcp").AllowAnonymous();
 }
 
 app.MapDefaultEndpoints();
-app.MapStaticAssets();
+app.MapStaticAssets().AllowAnonymous();
+// Keeps the fallback policy: only the app behind the account gate loads files of plugins.
 app.MapPluginStaticAssets();
+app.MapHomeBlazeAccountEndpoints();
 app.MapStorageFiles();
 app.MapCameraStreams();
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
+    .AddInteractiveServerRenderMode()
+    .WithHomeBlazeAccountGate();
 
 app.Run();
 

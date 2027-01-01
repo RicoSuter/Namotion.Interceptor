@@ -1,6 +1,7 @@
 @page "/pages/{*Path}"
 
 @using HomeBlaze.Abstractions
+@using HomeBlaze.Authorization.Abstractions
 @using HomeBlaze.Components.Abstractions
 @using HomeBlaze.Components.Abstractions.Attributes
 @using HomeBlaze.Components.Abstractions.TimeZones
@@ -8,6 +9,7 @@
 @using HomeBlaze.Services.Components
 @using HomeBlaze.Services.Navigation
 @using HomeBlaze.Storage.Abstractions
+@using HomeBlaze.Storage.Components
 @using HomeBlaze.Storage.Files
 @using Microsoft.AspNetCore.Components.Sections
 @using Microsoft.JSInterop
@@ -26,6 +28,7 @@
 @inject PageEditModeChoice EditModeChoice
 @inject ITimeZoneDisplay TimeZone
 @inject IDialogService DialogService
+@inject IUserPermissions Permissions
 
 <PageTitle>@_title - HomeBlaze</PageTitle>
 
@@ -258,7 +261,26 @@ else
     protected override void OnInitialized()
     {
         _clearSelectionCallback = EventCallback.Factory.Create<MouseEventArgs>(_widgetSelection, _widgetSelection.Clear);
+        Permissions.Changed += OnPermissionsChanged;
     }
+
+    // A viewer who may no longer see the page gets "not found", and one who may no longer edit it leaves its editing modes,
+    // whose unsaved text the save would refuse anyway.
+    private void OnPermissionsChanged() => _ = InvokeAsync(() =>
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        LoadSubject();
+        if (IsEditing && !CanEdit())
+        {
+            SetEditMode(PageEditMode.View);
+        }
+
+        StateHasChanged();
+    });
 
     /// <summary>
     /// Shows the block of the subject in the source editor of the Split mode and returns whether it found it. In Inline mode
@@ -369,8 +391,8 @@ else
         if (string.IsNullOrEmpty(path) || Root is null)
             return;
 
-        var subject = PathResolver.ResolveSubject(path, PathStyle.Route);
-        if (subject != null)
+        // A page the viewer may not see is not found, like a path that leads nowhere.
+        if (PathResolver.ResolveReadableSubject(path, PathStyle.Route, relativeTo: null, Permissions) is { } subject)
         {
             _title = GetTitle(subject);
             _subject = subject;
@@ -409,13 +431,21 @@ else
     private SubjectComponentType ViewComponentType =>
         _subject is UnknownSubject ? SubjectComponentType.Widget : SubjectComponentType.Page;
 
-    private bool CanEdit() => _subject != null && ComponentRegistry.HasEditDialog(_subject);
+    private bool CanEdit() =>
+        _subject != null &&
+        ComponentRegistry.HasEditDialog(_subject) &&
+        Permissions.CanOpenEditor(_subject, ComponentRegistry.HasComponent(_subject.GetType(), SubjectComponentType.Edit));
 
     private PageEditMode GetStartMode() =>
         EditModeChoice.Mode != PageEditMode.View && CanEdit() ? EditModeChoice.Mode : PageEditMode.View;
 
     private async Task ChooseEditModeAsync(PageEditMode mode)
     {
+        if (mode != PageEditMode.View && !CanEdit())
+        {
+            return;
+        }
+
         if (mode == _editMode)
         {
             EditModeChoice.Mode = mode;
@@ -604,6 +634,7 @@ else
     public async ValueTask DisposeAsync()
     {
         _isDisposed = true;
+        Permissions.Changed -= OnPermissionsChanged;
         WatchEditComponent(null);
 
         if (_hotKeysContext != null)

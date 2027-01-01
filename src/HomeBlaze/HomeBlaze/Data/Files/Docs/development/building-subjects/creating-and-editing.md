@@ -101,7 +101,7 @@ public partial class GridCell : IConfigurable
 
 ## Edit Components
 
-An edit component is a configuration form of your own for one subject type, registered with `[SubjectComponent]` as described in [Registration](widgets.md#registration). The complete pattern, with local fields and dirty tracking, is shown [below](#edit-component-lifecycle-oninitialized-vs-onparametersset).
+An edit component is a configuration form of your own for one subject type, registered with `[SubjectComponent]` as described in [Registration](widgets.md#registration). The complete pattern, with local fields and dirty tracking, is shown [below](#edit-component-lifecycle-oninitialized-vs-onparametersset). The Edit button and the save of an Edit component require that the person may administer every `[Configuration]` property of the subject, so a subject without any has no Edit button, unless the component saves through an [edit operation](operations-and-events.md#operations).
 
 **ISubjectEditComponent contract:**
 
@@ -113,7 +113,6 @@ An edit component is a configuration form of your own for one subject type, regi
 | `IsDirtyChanged` | Event fired when dirty state changes |
 | `IsCreating` | Set by the hosting panel: `true` while the subject is being created, `false` while it is edited |
 | `SaveAsync` | Persist changes |
-| `SavedSubject` | The subject whose configuration the host writes after `SaveAsync`; null, the default, for the edited subject. Only a component that replaces the edited subject sets it |
 
 A component raises `IsValidChanged` whenever `IsValid` changes. The remarks on `ISubjectEditComponent.IsValidChanged` describe what the dialogs and the page editor do with it. The handler of `@bind-Value:after` runs each time the bound value is committed, whichever way it changed (typing, pasting, autofill), which a key handler such as `OnKeyUp` does not cover. A text field commits its value when it loses focus, and with `Immediate="true"` on every keystroke.
 

@@ -25,19 +25,20 @@ internal sealed class RulePathProvider : StateAttributePathProvider
 
     public override bool TryGetPropertySegment(RegisteredSubjectProperty property, [NotNullWhen(true)] out string? segment)
     {
-        if (base.TryGetPropertySegment(property, out segment))
+        // The base is not asked, as it reads the values of metadata and of the state attribute: a component would follow
+        // them for every member that is checked while it renders, and a remembered answer would depend on a value that no
+        // version counts. A value that does not publish its changes has no path in the tools, but a rule must still find it.
+        if (property.IsMetadata())
         {
-            return true;
+            segment = property.IsAttribute ? GetAttributeName(property) : property.Name;
         }
-
-        if (property.IsAttribute)
+        else if (property.TryGetAttribute(KnownAttributes.State) is not null || property.CanContainSubjects)
         {
-            segment = GetAttributeName(property);
+            segment = property.Name;
         }
         else
         {
-            // A value that does not publish its changes has no path in the tools, but a rule must still find it.
-            segment = property.IsMetadata() || property.TryGetAttribute(KnownAttributes.State) is not null ? property.Name : null;
+            segment = property.IsAttribute ? GetAttributeName(property) : null;
         }
 
         return segment is not null;

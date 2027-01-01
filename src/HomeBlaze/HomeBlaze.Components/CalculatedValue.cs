@@ -2,6 +2,7 @@ using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Calculations;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
@@ -88,6 +89,9 @@ public partial class CalculatedValue : IConfigurable, ITitleProvider
 
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
+    /// <summary>Gets the permissions the operands are read with: those of the server, not of a viewer, as the value is the same for every viewer.</summary>
+    internal IUserPermissions GetReadPermissions() => FixedPermissions.Unrestricted;
+
     internal ParsedCalculation GetCalculation()
     {
         var text = Expression;
@@ -138,5 +142,5 @@ public partial class CalculatedValue : IConfigurable, ITitleProvider
 
     /// <summary>Gets the calculated value whose <see cref="Value"/> a path of an expression of this value leads to, or null.</summary>
     internal CalculatedValue? FindCalculatedValue(string path) =>
-        ValueReader.ResolveProperty(_pathResolver, this, path)?.Subject as CalculatedValue;
+        ValueReader.ResolveProperty(_pathResolver, this, path, GetReadPermissions())?.Subject as CalculatedValue;
 }

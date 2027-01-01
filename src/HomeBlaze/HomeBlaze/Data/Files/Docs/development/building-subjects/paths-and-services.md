@@ -99,13 +99,13 @@ Subjects can inject services via constructor. The system uses `ActivatorUtilitie
 [InterceptorSubject]
 public partial class Widget : IConfigurable
 {
-    private readonly ISubjectPathResolver _pathResolver;
+    private readonly SubjectPathResolver _pathResolver;
     private readonly ILogger<Widget> _logger;
 
     [Configuration]
     public partial string Path { get; set; }
 
-    public Widget(ISubjectPathResolver pathResolver, ILogger<Widget> logger)
+    public Widget(SubjectPathResolver pathResolver, ILogger<Widget> logger)
     {
         _pathResolver = pathResolver;
         _logger = logger;
@@ -123,8 +123,8 @@ public partial class Widget : IConfigurable
 
 | Service | Purpose |
 |---------|---------|
-| `ISubjectPathResolver` | Resolve subjects, properties and values from paths, also relative to a page, and get the paths of subjects |
-| `SubjectPathResolver` | The same in `HomeBlaze.Services`, with `PathsVersion` for a component that keeps what it resolved instead of resolving it in each render. Not for plugins without UI |
+| `ISubjectPathResolver` | Resolve subjects, properties and values from paths for a subject that reads for itself, also relative to a page, and get the paths of subjects |
+| `SubjectPathResolver` | The same in `HomeBlaze.Services` with the permissions of the viewer, for everything a person is shown, and with `PathsVersion` for a component that keeps what it resolved instead of resolving it in each render. Not for plugins without UI |
 | `RootManager` | Access root subject. In `HomeBlaze.Services`, not for device libraries |
 | `SubjectTypeRegistry` | Resolve types by name. In `HomeBlaze.Services`, not for device libraries |
 | `ConfigurableSubjectSerializer` | Serialize/deserialize subjects. In `HomeBlaze.Services`, not for device libraries |
@@ -155,25 +155,26 @@ Use paths to reference subjects in the object graph. See [Paths](../../administr
 | `../` (parent) | `../Sibling/Property` |
 | Brackets | `/Devices[0]` (for non-inlined collection indices) |
 
-Use `ISubjectPathResolver` to resolve paths in code. A subject that takes a path from its configuration calls `ResolveScopedSubject` and passes itself:
+Use `SubjectPathResolver` to resolve a path for a viewer. A subject that takes the path from its configuration calls `ResolveScopedSubject`, passes itself and resolves for each viewer with the permissions of that viewer, which its component has as `Permissions`:
 
 ```csharp
-[Derived]
-public IInterceptorSubject? ResolvedSubject => ResolveSubject();
-
-private IInterceptorSubject? ResolveSubject()
+public IInterceptorSubject? ResolveSubject(IUserPermissions permissions)
 {
     if (string.IsNullOrEmpty(Path))
         return null;
 
     // Handles /, ./, ../, relative paths and the names of blocks on a markdown page
-    return _pathResolver.ResolveScopedSubject(Path, PathStyle.Canonical, this);
+    return _pathResolver.ResolveScopedSubject(Path, PathStyle.Canonical, this, permissions) is { } subject && permissions.CanRead(subject)
+        ? subject
+        : null;
 }
 ```
 
-`ResolveScopedSubject` and `ResolveScopedValue` are extension methods in `HomeBlaze.Abstractions`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` and `ResolveValue` with the subject as the third argument. `ResolveScopedValue` gives null for a value that only pages can read, such as the `Value` of a [CalculatedValue](../../administration/widgets/calculated-value.md), whose state metadata has `PublishesChanges = false`. A component that shows a value in its render uses `ResolveScopedReadableProperty` instead, which finds it.
+`ResolveScopedSubject` and `ResolveScopedValue` with the permissions of the viewer are extension methods in `HomeBlaze.Services`. When the subject is on a markdown page, a relative path starts at the page and its first segment can be the name of a block on that page, as [Paths](../../administration/paths.md) describes for page authors. When the subject is not on a page, they resolve relative to the subject, like `ResolveSubject` with the subject as the third argument. They return null unless the viewer may read every member the path reads through, and `ResolveScopedValue` also the property it ends at. `ResolveScopedValue` also gives null for a value that only pages can read, such as the `Value` of a [CalculatedValue](../../administration/widgets/calculated-value.md), whose state metadata has `PublishesChanges = false`. A component that shows a value in its render uses `ResolveReadableProperty` instead, which finds it. A resolved subject is checked with `CanRead` before it is shown, as `ValueReader.ResolveSubject` does. Do not keep the result in a `[Derived]` or other public property: it is the same for every viewer, and page expressions and the MCP tools read it, so it would show a subject or value to a viewer who may not read it.
 
-In a `[Derived]` getter, a resolution depends on what its path passes through: the property is computed again when a subject or property on the path changes, or when a target appears where the path stopped resolving, such as a property added at run time, but not when subjects are attached, moved or detached elsewhere in the graph, unless the search for a path meets a cycle, a subject outside the root or a property that is not intercepted, or an absolute path or a subject's path is resolved while no root is set, where it is computed again on every such change. A resolution in a component's render depends on `PathsVersion` instead, which changes on every such change.
+A subject that reads for itself, such as a controller that follows a sensor, has no viewer. It uses the methods of the same names in `HomeBlaze.Abstractions` on `ISubjectPathResolver`, which take no permissions and check none. Never use them for what a component shows.
+
+In a `[Derived]` getter, a resolution depends on what its path passes through: the property is computed again when a subject or property on the path changes, or when a target appears where the path stopped resolving, such as a property added at run time, but not when subjects are attached, moved or detached elsewhere in the graph, unless the search for a path meets a cycle, a subject outside the root or a property that is not intercepted, or an absolute path or a subject's path is resolved while no root is set, where it is computed again on every such change. A resolution in a component's render depends on `PathsVersion` instead, which changes on every such change. So does a `[Derived]` getter while its permissions refuse a member the path reads through, because what ends a refusal, such as other policies, may not be on the path. A refusal of only the property that `ResolveScopedValue` ends at adds no such dependency.
 
 The resolver unescapes each segment of a path, so a path from a URL must still be escaped. A page component gets it with `UrlPaths.GetEscapedPathBelow`. An endpoint with a `{**path}` parameter passes the route value, which ASP.NET Core has already unescaped, through `UrlPaths.EscapeRouteValue`. Without it, a key such as `100%25` is not found. Both are in `HomeBlaze.Services`.
 

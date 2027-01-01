@@ -86,6 +86,7 @@ public partial class Plugin : ITitleProvider, IIconProvider, IMonitoredService
     [Operation(
         Title = "Remove Plugin",
         RequiresConfirmation = true,
+        RequiresAdministration = true,
         Purpose = OperationPurpose.Delete,
         Description = "A plugin that is loaded stays in use until HomeBlaze restarts.")]
     public Task RemovePluginAsync() => _provider.RemovePluginAsync(Name);

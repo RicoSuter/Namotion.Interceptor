@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services.Navigation;
 using HomeBlaze.Services.Tests.Models;
 using Xunit;
@@ -38,7 +39,7 @@ public class UrlPathsTests : SubjectPathResolverTestBase
 
         // Act
         var path = UrlPaths.GetEscapedPathBelow($"pages/{Uri.EscapeDataString(key)}", "pages");
-        var resolved = Resolver.ResolveSubject(path!, PathStyle.Route);
+        var resolved = Resolver.ResolveSubject(path!, PathStyle.Route, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(subject, resolved);
@@ -69,7 +70,7 @@ public class UrlPathsTests : SubjectPathResolverTestBase
         RootManager.Root = new TestContainerWithChildren(Context) { Children = new() { [key] = subject } };
 
         // Act
-        var resolved = Resolver.ResolveSubject(UrlPaths.EscapeRouteValue(routeValue), PathStyle.Route);
+        var resolved = Resolver.ResolveSubject(UrlPaths.EscapeRouteValue(routeValue), PathStyle.Route, relativeTo: null, FixedPermissions.Unrestricted);
 
         // Assert
         Assert.Same(subject, resolved);

@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Services.Diagnostics;
 using HomeBlaze.Services.Metadata;
+using Microsoft.Extensions.Logging.Abstractions;
 using HomeBlaze.Authorization.Tests.Subjects;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
@@ -18,8 +20,10 @@ public class HomeBlazeMemberTagProviderTests
     [InlineData(nameof(TagTestSubject.Host), MemberTags.Configuration)]
     [InlineData(nameof(TagTestSubject.Password), MemberTags.Configuration, MemberTags.Secret)]
     [InlineData("GetCount", MemberTags.Query)]
+    [InlineData("GetEntries", MemberTags.Query, MemberTags.Unfiltered)]
     [InlineData("Start", MemberTags.Operation)]
     [InlineData("Reset", MemberTags.Operation, MemberTags.RequiresConfirmation)]
+    [InlineData("Configure", MemberTags.Operation, MemberTags.Administration)]
     [InlineData("Rewrite", MemberTags.Operation)]
     [InlineData("Pair", MemberTags.Operation, MemberTags.RequiresUserInterface)]
     [InlineData(nameof(TagTestSubject.Child), MemberTags.Subjects)]
@@ -51,6 +55,38 @@ public class HomeBlazeMemberTagProviderTests
         // Assert
         Assert.Null(member.TryGetAttribute(KnownAttributes.Configuration));
         AssertTags(expectedTags, tags);
+    }
+
+    [Fact]
+    public void WhenGetRecentLogsIsTagged_ThenItCarriesQueryAndUnfiltered()
+    {
+        // Arrange
+        var hostSystem = new HostSystem(NullLogger<HostSystem>.Instance);
+        ((IInterceptorSubject)hostSystem).Context.AddFallbackContext(TestContext.Create());
+        var logs = hostSystem.Logs.TryGetRegisteredSubject()!.TryGetProperty(nameof(HostLogs.GetRecentLogs))!;
+        var events = hostSystem.Events.TryGetRegisteredSubject()!.TryGetProperty(nameof(HostEvents.GetRecentEvents))!;
+
+        // Act
+        var logsTags = _provider.GetTags(logs);
+        var eventsTags = _provider.GetTags(events);
+
+        // Assert
+        AssertTags([MemberTags.Query, MemberTags.Unfiltered], logsTags);
+        AssertTags([MemberTags.Query, MemberTags.Unfiltered], eventsTags);
+    }
+
+    [Fact]
+    public void WhenASubclassOverridesGetRecentLogsWithoutTheMarker_ThenItIsStillUnfiltered()
+    {
+        // Arrange
+        var subject = new UnfilteredLogsOverrideTestSubject(TestContext.Create()).TryGetRegisteredSubject()!;
+        var member = subject.TryGetProperty("GetRecentLogs")!;
+
+        // Act
+        var tags = _provider.GetTags(member);
+
+        // Assert
+        AssertTags([MemberTags.Query, MemberTags.Unfiltered], tags);
     }
 
     [Fact]
@@ -182,16 +218,18 @@ public class HomeBlazeMemberTagProviderTests
     }
 
     [Fact]
-    public void WhenTheTagsAreDeclared_ThenSecretAndAccessControlAreTheOptInTags()
+    public void WhenTheTagsAreDeclared_ThenSecretAccessControlAgentChatAndUnfilteredAreTheOptInTags()
     {
         // Act
         var optOutTags = _provider.OptOutTags;
         var optInTags = _provider.OptInTags;
 
         // Assert
-        Assert.Equal<string>([MemberTags.Secret, MemberTags.AccessControl], optInTags);
+        Assert.Equal<string>([MemberTags.Secret, MemberTags.AccessControl, MemberTags.AgentChat, MemberTags.Unfiltered], optInTags);
         Assert.DoesNotContain(MemberTags.Secret, optOutTags);
         Assert.DoesNotContain(MemberTags.AccessControl, optOutTags);
+        Assert.DoesNotContain(MemberTags.AgentChat, optOutTags);
+        Assert.DoesNotContain(MemberTags.Unfiltered, optOutTags);
         Assert.Equal<string>(MemberTags.All, [.. optOutTags, .. optInTags]);
     }
 
@@ -241,7 +279,8 @@ public class HomeBlazeMemberTagProviderTests
                 role,
                 new TagTestSubject(context).TryGetRegisteredSubject()!,
                 new TestAgent(context).TryGetRegisteredSubject()!,
-                new TestPrincipal(context).TryGetRegisteredSubject()!
+                new TestPrincipal(context).TryGetRegisteredSubject()!,
+                new User(context).TryGetRegisteredSubject()!
             }
             .SelectMany(GetMembersWithMetadata)
             .ToList();
@@ -251,6 +290,24 @@ public class HomeBlazeMemberTagProviderTests
 
         // Assert
         Assert.All(optInTagCounts, count => Assert.InRange(count, 0, 1));
+        Assert.All(_provider.OptInTags, tag => Assert.Contains(members, member => _provider.GetTags(member).Contains(tag)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenTheMetadataOfAnAuthorizationOrRoleDoesNotExistYet_ThenItsTagsIncludeAccessControl(bool isAttribute)
+    {
+        // Arrange
+        var (authorization, role) = CreateAuthorization();
+
+        // Act
+        var authorizationTags = HomeBlazeMemberTagProvider.GetMetadataTags(authorization, isAttribute);
+        var roleTags = HomeBlazeMemberTagProvider.GetMetadataTags(role, isAttribute);
+
+        // Assert
+        Assert.Contains(MemberTags.AccessControl, authorizationTags);
+        Assert.Contains(MemberTags.AccessControl, roleTags);
     }
 
     private static (RegisteredSubject Authorization, RegisteredSubject Role) CreateAuthorization()

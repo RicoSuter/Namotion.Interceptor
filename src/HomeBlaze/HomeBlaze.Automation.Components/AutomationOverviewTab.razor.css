@@ -1,4 +1,8 @@
-.automation-rule-row:hover td {
+.automation-rule-openable {
+    cursor: pointer;
+}
+
+.automation-rule-openable:hover td {
     background: var(--mud-palette-action-default-hover);
 }
 
@@ -18,10 +22,13 @@
     line-height: var(--mud-typography-body2-lineheight);
     text-align: start;
     overflow-wrap: anywhere;
+}
+
+button.automation-rule-name {
     cursor: pointer;
 }
 
-.automation-rule-name:hover {
+button.automation-rule-name:hover {
     text-decoration: underline;
 }
 

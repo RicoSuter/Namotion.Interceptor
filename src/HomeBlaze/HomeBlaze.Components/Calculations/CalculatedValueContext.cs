@@ -16,7 +16,8 @@ internal readonly struct CalculatedValueContext(
 {
     public ExpressionValue ResolvePath(string path)
     {
-        if (ValueReader.ResolveProperty(resolver, scope, path) is not { } property)
+        var permissions = scope.GetReadPermissions();
+        if (ValueReader.ResolveProperty(resolver, scope, path, permissions) is not { } property)
         {
             return ExpressionValue.Missing;
         }
@@ -25,7 +26,7 @@ internal readonly struct CalculatedValueContext(
         {
             var value = graph is not null && property is { Subject: CalculatedValue used, Name: nameof(CalculatedValue.Value) }
                 ? graph.GetResult(used)
-                : property.GetValue();
+                : permissions.GetValue(property);
 
             // As on every path that shows a value: the text of a value that holds a secret member could show the secret.
             return value is not null && SecretValueTypes.HoldsSecret(value) ? ExpressionValue.Missing : ExpressionValue.FromProperty(property, value);

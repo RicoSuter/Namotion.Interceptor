@@ -1,32 +1,77 @@
 @page "/"
 
+@using HomeBlaze.Authorization.Abstractions
 @using HomeBlaze.Components.Abstractions.Pages
+@using Microsoft.Extensions.Logging
+@using Namotion.Interceptor.Registry
 
 @inherits HomeBlazorComponentBase
 
-@inject NavigationTreeService NavigationTreeService
+@implements IDisposable
+
+@inject ViewerNavigation ViewerNavigation
 @inject NavigationManager Navigation
+@inject ILogger<Home> Logger
+@inject IUserPermissions Permissions
+
+@if (_showsNothing)
+{
+    <PageTitle>HomeBlaze</PageTitle>
+    <MudAlert Severity="Severity.Info" data-testid="no-roles">No roles yet. Ask an administrator.</MudAlert>
+}
 
 @code {
+    // Whether the viewer may see nothing at all, such as a person whose roles are none or compile into no policy.
+    private bool _showsNothing;
+
     protected override void OnInitialized()
     {
         base.OnInitialized();
+        Permissions.Changed += OnPermissionsChanged;
         RedirectToDefaultPage();
     }
+
+    // Roles given while the message shows lead on to the default page.
+    private void OnPermissionsChanged() => _ = InvokeAsync(() =>
+    {
+        if (_showsNothing)
+        {
+            RedirectToDefaultPage();
+            StateHasChanged();
+        }
+    });
 
     private void RedirectToDefaultPage()
     {
         if (Root == null)
             return;
 
+        _showsNothing = !IsRootReadable(Root);
+        if (_showsNothing)
+            return;
+
         Navigation.NavigateTo(GetDefaultPageUrl(Root), replace: true);
+    }
+
+    private bool IsRootReadable(IInterceptorSubject root)
+    {
+        try
+        {
+            return root.TryGetRegisteredSubject() is not { } registered || Permissions.CanRead(registered);
+        }
+        catch (Exception exception)
+        {
+            // The graph changes on other threads while this reads it; the next change of the permissions checks again.
+            Logger.LogWarning(exception, "Error checking whether the viewer may see the root");
+            return false;
+        }
     }
 
     private string GetDefaultPageUrl(IInterceptorSubject root)
     {
-        // The first page of the top bar as it shows it: left aligned first, then right, then the menu, each in
-        // navigation order.
-        var tree = NavigationTreeService.GetTree(root);
+        // The first page of the top bar as it shows it to the viewer: left aligned first, then right, then the menu, each
+        // in navigation order.
+        var tree = ViewerNavigation.GetTree(root);
         var appBarItems = tree.AppBarItems;
         var appBarPage = appBarItems.FirstOrDefault(i => i.Alignment == AppBarAlignment.Left) ??
             appBarItems.FirstOrDefault(i => i.Alignment == AppBarAlignment.Right) ??
@@ -37,7 +82,12 @@
         var navBarPage = tree.Items.Select(node => node.Item)
             .FirstOrDefault(i => i is { IsPage: true, Location: NavigationLocation.NavBar });
 
-        // The browser opens when the tree has no page.
+        // The browser opens when the viewer is shown no page.
         return navBarPage?.PageUrl ?? "/browser";
+    }
+
+    public void Dispose()
+    {
+        Permissions.Changed -= OnPermissionsChanged;
     }
 }

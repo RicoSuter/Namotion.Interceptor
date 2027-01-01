@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text;
 using System.Web;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Storage.Internal.Templates;
 using Namotion.Interceptor;
@@ -29,8 +30,9 @@ public readonly record struct MarkdownRenderSegment(
     /// the values it reads.
     /// </summary>
     /// <param name="timeZone">The time zone of the viewer for dates, or null for the time zone of the server.</param>
+    /// <param name="permissions">The permissions of the viewer the values are shown to.</param>
     /// <param name="values">The values that the render has read so far, or null to read every value again.</param>
-    public string? GetMarkup(ITimeZoneDisplay? timeZone, MarkdownPathValues? values = null)
+    public string? GetMarkup(ITimeZoneDisplay? timeZone, IUserPermissions permissions, MarkdownPathValues? values = null)
     {
         if (Parts.IsDefault)
         {
@@ -52,7 +54,7 @@ public readonly record struct MarkdownRenderSegment(
             }
             else
             {
-                markup.Append(HttpUtility.HtmlEncode(part.GetText(timeZone, values)));
+                markup.Append(HttpUtility.HtmlEncode(part.GetText(timeZone, permissions, values)));
             }
         }
 

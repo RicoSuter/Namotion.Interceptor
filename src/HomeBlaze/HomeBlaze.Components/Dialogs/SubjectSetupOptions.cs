@@ -1,5 +1,7 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Storage.Abstractions;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry.Abstractions;
 
 namespace HomeBlaze.Components.Dialogs;
 
@@ -17,6 +19,12 @@ public sealed record SubjectSetupOptions
     /// is discarded when the dialog closes, although it is still returned in the result of the dialog.
     /// </remarks>
     public Action<IInterceptorSubject>? BeforeSave { get; init; }
+
+    /// <summary>
+    /// Detaches the subject again that <see cref="BeforeSave"/> attached, called when persisting it is refused, so that no
+    /// subject stays attached without being saved. Set it together with <see cref="BeforeSave"/>.
+    /// </summary>
+    public Action<IInterceptorSubject>? RevertBeforeSave { get; init; }
 
     /// <summary>
     /// Optional callback that stores each created subject while the dialog stays open, invoked after the edits and the
@@ -39,4 +47,15 @@ public sealed record SubjectSetupOptions
     /// The type to create, which skips the picker and has no way back to it, or null to pick the type in the dialog.
     /// </summary>
     public Type? Type { get; init; }
+
+    /// <summary>
+    /// The member that will hold the subject, such as the content of a page or the nodes of a layout, or the method that
+    /// creates it where the caller puts it, such as the <c>Create</c> operation of a folder: Create requires
+    /// <see cref="IUserPermissions.CanAdminister"/> on it, and is refused without it.
+    /// </summary>
+    /// <remarks>
+    /// Checked when Create is clicked, before anything is applied, and again right before <see cref="BeforeSave"/> or
+    /// <see cref="OnCreatedAsync"/>.
+    /// </remarks>
+    public RegisteredSubjectProperty? AdministerMember { get; init; }
 }

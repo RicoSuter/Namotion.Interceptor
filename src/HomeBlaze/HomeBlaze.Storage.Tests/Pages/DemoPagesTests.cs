@@ -1,6 +1,7 @@
 using System.Reflection;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Cameras.Components;
 using HomeBlaze.Components;
 using HomeBlaze.History.Components;
@@ -105,7 +106,8 @@ public class DemoPagesTests
         var ownTab = PageErrorBoxes.Flatten([dashboard.Tabs[2]]).ToList();
         var motor = Assert.Single(ownTab.OfType<Motor>());
         Assert.Equal("Dashboard Motor", motor.Name);
-        Assert.Same(motor, Assert.Single(ownTab.OfType<Widget>()).ResolvedSubject);
+        var widget = Assert.Single(ownTab.OfType<Widget>());
+        Assert.Same(motor, widget.ResolveSubject(widget.Path, FixedPermissions.Unrestricted));
     }
 
     [Fact]

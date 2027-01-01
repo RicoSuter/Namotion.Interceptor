@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Messaging;
+using HomeBlaze.Authorization.Abstractions;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 
@@ -64,6 +65,9 @@ public partial class TestBlinds
 
     public bool IsDisconnecting => _isDisconnecting;
 
+    /// <summary>The permissions <see cref="Inspect"/> was called with last.</summary>
+    public IUserPermissions? InspectedPermissions { get; private set; }
+
     [Derived]
     [PropertyAttribute(nameof(Open), KnownAttributes.IsEnabled)]
     public bool Open_IsEnabled => !IsLocked;
@@ -89,6 +93,9 @@ public partial class TestBlinds
 
     [Operation]
     public void Jam() => throw new InvalidOperationException("The motor is jammed.");
+
+    [Operation]
+    public void Inspect([FromServices] IUserPermissions permissions) => InspectedPermissions = permissions;
 
     [Operation]
     public Task HangAsync(CancellationToken cancellationToken) => Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);

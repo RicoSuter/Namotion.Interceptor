@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Storage;
 using HomeBlaze.Storage.Files;
@@ -407,7 +408,7 @@ public class CameraTileTests : IAsyncLifetime
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => page.ReplaceTextAsync("Some text.", CreateTileBlock(LongInterval), CancellationToken.None));
+            () => page.ReplaceTextAsync("Some text.", CreateTileBlock(LongInterval), FixedPermissions.Unrestricted, CancellationToken.None));
         Assert.Contains("layout block", exception.Message);
     }
 

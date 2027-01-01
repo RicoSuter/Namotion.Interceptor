@@ -18,7 +18,7 @@ public static class BuiltInRoles
     /// <summary>
     /// The built-in role <see cref="ReaderName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply, see <see cref="SystemDenyRules"/>.
     /// </summary>
-    public static AuthorizationRole Reader { get; } = new()
+    private static AuthorizationRole Reader { get; } = new()
     {
         Name = ReaderName,
         // Without selectors an allow rule covers every member without an opt-in tag, also one without a marker, such as a
@@ -33,7 +33,7 @@ public static class BuiltInRoles
     /// <summary>
     /// The built-in role <see cref="OperatorName"/>; <see cref="GetDescription"/> says what it allows. The system rules still apply, see <see cref="SystemDenyRules"/>.
     /// </summary>
-    public static AuthorizationRole Operator { get; } = new()
+    private static AuthorizationRole Operator { get; } = new()
     {
         Name = OperatorName,
         Includes = [ReaderName],

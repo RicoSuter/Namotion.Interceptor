@@ -7,7 +7,7 @@ namespace HomeBlaze.Components.Controls;
 /// The diagram of a canvas layout, which can be removed, by a switch of tabs or a navigation, while it still measures its
 /// element without ending the circuit.
 /// </summary>
-public sealed class CanvasDiagram : Diagram, IDisposable
+public class CanvasDiagram : Diagram, IDisposable
 {
     // Set and read on the dispatcher of the renderer only.
     private bool _isDisposed;
