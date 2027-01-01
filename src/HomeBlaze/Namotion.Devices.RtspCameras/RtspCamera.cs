@@ -54,6 +54,7 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
         Authentication = RtspAuthentication.Digest;
         ImageResolution = VideoResolution.Full;
         StreamIdleTimeout = TimeSpan.FromSeconds(10);
+        OnvifPort = null;
 
         LatestImage = null;
         IsStreaming = false;
@@ -88,6 +89,10 @@ public partial class RtspCamera : IHostedService, ICamera, IVideoStreamProvider,
     /// <summary>How long a connection for live video stays open after the last viewer left, so that the next one does not wait for a new one.</summary>
     [Configuration]
     public partial TimeSpan StreamIdleTimeout { get; set; }
+
+    /// <summary>The port of ONVIF on the host of <see cref="StreamUrl"/>, or null when it is not known. Video and images do not need it.</summary>
+    [Configuration]
+    public partial int? OnvifPort { get; set; }
 
     [State]
     public partial Image? LatestImage { get; internal set; }

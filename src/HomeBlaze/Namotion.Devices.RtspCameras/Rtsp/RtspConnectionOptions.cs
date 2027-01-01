@@ -3,6 +3,9 @@ namespace Namotion.Devices.RtspCameras.Rtsp;
 /// <summary>Where a stream is and how to log in. The text form contains only the host and the port.</summary>
 internal sealed record RtspConnectionOptions(Uri Url, string? Username, string? Password, RtspAuthentication Authentication)
 {
+    /// <summary>The longest address or session that is sent to a camera, which chooses most of both.</summary>
+    public const int MaximumEchoedLength = 2 * 1024;
+
     /// <summary>
     /// How long a connection may go without a complete picture, from the start of its opening. The limits of the connection
     /// itself do not notice a camera whose pictures always have missing parts.

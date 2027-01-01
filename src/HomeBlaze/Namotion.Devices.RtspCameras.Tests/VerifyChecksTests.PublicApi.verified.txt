@@ -39,6 +39,8 @@ namespace Namotion.Devices.RtspCameras
         public string? LowResolutionStreamUrl { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string Name { get; set; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public int? OnvifPort { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
         public string? Password { get; set; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
@@ -77,5 +79,39 @@ namespace Namotion.Devices.RtspCameras
     public static class StreamAddress
     {
         public static bool TryParse(string? input, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out System.Uri? url, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? error) { }
+    }
+}
+namespace Namotion.Devices.RtspCameras.Discovery
+{
+    public sealed class RtspCameraDiscovery : HomeBlaze.Abstractions.Discovery.SubjectDiscovery<Namotion.Devices.RtspCameras.RtspCamera, Namotion.Devices.RtspCameras.Discovery.RtspCameraDiscoveryResult>
+    {
+        public RtspCameraDiscovery(HomeBlaze.Abstractions.Discovery.IUdpDiscovery udpDiscovery) { }
+        [System.Runtime.CompilerServices.AsyncIteratorStateMachine(typeof(Namotion.Devices.RtspCameras.Discovery.RtspCameraDiscovery.<DiscoverAsync>d__5))]
+        protected override System.Collections.Generic.IAsyncEnumerable<Namotion.Devices.RtspCameras.Discovery.RtspCameraDiscoveryResult> DiscoverAsync([System.Runtime.CompilerServices.EnumeratorCancellation] System.Threading.CancellationToken cancellationToken) { }
+    }
+    public sealed class RtspCameraDiscoveryResult : HomeBlaze.Abstractions.Discovery.IDiscoveryResult, HomeBlaze.Abstractions.Discovery.IDiscoveryResult<Namotion.Devices.RtspCameras.RtspCamera>, System.IEquatable<Namotion.Devices.RtspCameras.Discovery.RtspCameraDiscoveryResult>
+    {
+        public RtspCameraDiscoveryResult(string HostAddress, int OnvifPort, string? Name, string? Model) { }
+        public string? Detail { get; }
+        public string DisplayName { get; }
+        public string HostAddress { get; init; }
+        public string Key { get; }
+        public string? Model { get; init; }
+        public string? Name { get; init; }
+        public int OnvifPort { get; init; }
+        public bool Matches(Namotion.Devices.RtspCameras.RtspCamera subject) { }
+    }
+}
+namespace Namotion.Devices.RtspCameras.Onvif
+{
+    public static class RtspCameraSetup
+    {
+        public static System.Threading.Tasks.Task<Namotion.Devices.RtspCameras.Onvif.RtspCameraStreams> ReadStreamsAsync(string hostAddress, int onvifPort, string? username, string? password, System.Threading.CancellationToken cancellationToken) { }
+    }
+    public sealed class RtspCameraStreams : System.IEquatable<Namotion.Devices.RtspCameras.Onvif.RtspCameraStreams>
+    {
+        public RtspCameraStreams(string Full, string? Low) { }
+        public string Full { get; init; }
+        public string? Low { get; init; }
     }
 }
