@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.Shelly.Authentication;
 
 namespace Namotion.Devices.Shelly.Status;
 
@@ -44,7 +45,7 @@ internal sealed class ShellyVirtualEnergyCounters
     /// Reads the names and values of the virtual energy counters when the device has an energy meter and a read is required.
     /// A failed read is logged and never thrown, except on cancellation.
     /// </summary>
-    public async Task ReadAsync(HttpClient client, CancellationToken cancellationToken)
+    public async Task ReadAsync(HttpClient client, ShellyAuthentication authentication, CancellationToken cancellationToken)
     {
         ShellyEnergyMeter? energyMeter;
         lock (_updateLock)
@@ -60,11 +61,11 @@ internal sealed class ShellyVirtualEnergyCounters
 
             // The first page's revision is recorded: if the configuration changes while paging, the newer revision
             // observed in the next status differs from it and triggers another read.
-            var (offset, total, configurationRevision) = await ReadVirtualNumbersPageAsync(client, 0, numbers, cancellationToken);
+            var (offset, total, configurationRevision) = await ReadVirtualNumbersPageAsync(client, authentication, 0, numbers, cancellationToken);
             while (offset < total)
             {
                 var requestedOffset = offset;
-                (offset, total, _) = await ReadVirtualNumbersPageAsync(client, offset, numbers, cancellationToken);
+                (offset, total, _) = await ReadVirtualNumbersPageAsync(client, authentication, offset, numbers, cancellationToken);
 
                 // Requiring progress stops a device that ignores the offset parameter from repeating the same page forever.
                 if (offset <= requestedOffset)
@@ -100,10 +101,11 @@ internal sealed class ShellyVirtualEnergyCounters
     }
 
     private async Task<(int NextOffset, int Total, int? ConfigurationRevision)> ReadVirtualNumbersPageAsync(
-        HttpClient client, int offset, List<ShellyVirtualNumber> numbers, CancellationToken cancellationToken)
+        HttpClient client, ShellyAuthentication authentication, int offset, List<ShellyVirtualNumber> numbers,
+        CancellationToken cancellationToken)
     {
         // The comma is escaped because the digest authentication requires it.
-        using var response = await _device.GetAuthentication().SendPollAsync(
+        using var response = await authentication.SendPollAsync(
             client,
             $"/rpc/Shelly.GetComponents?dynamic_only=true&include=%5B%22config%22%2C%22status%22%5D&offset={offset}",
             cancellationToken);
