@@ -59,6 +59,26 @@ public class SubjectPaneOperationTests
     }
 
     [Fact]
+    public async Task WhenADialogThatAnOperationOpenedCloses_ThenItsButtonHasTheFocusAgain()
+    {
+        // Arrange
+        var (page, pane) = await OpenPaneAsync("Demo");
+        var operation = Method(pane, "Create");
+        await Assertions.Expect(operation).ToBeEnabledAsync(new() { Timeout = PageLoadTimeout });
+        await operation.FocusAsync();
+        await page.Keyboard.PressAsync("Enter");
+        var dialog = page.GetByRole(AriaRole.Dialog);
+        await dialog.WaitForDialogFocusAsync();
+
+        // Act
+        await page.Keyboard.PressAsync("Escape");
+
+        // Assert
+        await Assertions.Expect(dialog).ToHaveCountAsync(0);
+        await Assertions.Expect(operation).ToBeFocusedAsync();
+    }
+
+    [Fact]
     public async Task WhenAConfirmationOpensOnAPhone_ThenItKeepsItsSize()
     {
         // Arrange

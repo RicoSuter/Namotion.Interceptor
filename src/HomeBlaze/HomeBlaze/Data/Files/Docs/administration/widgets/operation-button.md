@@ -92,14 +92,14 @@ Rules of a tile:
 - **Size of the content**: In a grid cell or a canvas node the icon and the text grow with a large place, and a place that is too low for the icon leaves it out, see [Spacing](basics.md#spacing).
 - **Without a label**: A tile without `Label` shows the icon of the operation alone, and its accessible name is the title of the operation. A path that leads to no operation shows the path in place of the label, and a tile without a path, a label and an icon shows a dash, so the tile is never empty. With a `Label` it shows the label, and `Subtitle` below it.
 - **The fill**: `Color` and `Variant` give the fill. `Filled` fills the tile with the color, `Outlined` draws a border in the color on the surface, and `Text` shows colored text on the surface.
-- **Disabled**: A tile is disabled while its operation is not enabled or is running, as the button is, and is then dimmed with its fill kept, its icon and text more than its fill. The two tiles above are enabled in turn, because `PowerOn` is enabled only while the pump is off and `PowerOff` only while it is powered. A device can limit its operations in the same way, so that for example the open and close tiles of a cover are disabled at the end position they move to.
+- **Disabled**: A tile is disabled while its operation is not enabled or is running, as the button is (see [Behavior and Limits](#behavior-and-limits) for the exception), and is then dimmed with its fill kept, its icon and text more than its fill. The two tiles above are enabled in turn, because `PowerOn` is enabled only while the pump is off and `PowerOff` only while it is powered. A device can limit its operations in the same way, so that for example the open and close tiles of a cover are disabled at the end position they move to.
 - **Badge**: A badge shows over the top right corner of a tile only, and a click on it reaches the tile.
 
 ## Behavior and Limits
 
 - **As in the property panel**: The button invokes the method the same way the property panel of a subject does. A method with parameters shows a dialog for them, a method that asks for confirmation shows the confirmation dialog, a result is shown in a dialog, and a failure shows an error dialog, also a request to a device that timed out.
 - **Operations and queries**: Both work. A query shows its result.
-- **Running**: While the method runs, the button is disabled and shows a spinner in place of its icon, so a second click has to wait for the first to end.
+- **Running**: While the method runs, the button is disabled and shows a spinner in place of its icon, so a second click has to wait for the first to end. An operation that opens a dialog itself, which is marked with `RequiresUserInterface`, such as `Create` of a folder, keeps its button enabled and without a spinner, so that the button has the focus again when the dialog closes. A second click is ignored while the operation runs.
 - **Enabled state**: The button is disabled while the method is not enabled, and when the path leads nowhere. A path that leads nowhere is also the tooltip of the button.
 - **Leaving the page**: An operation that has started runs to its end when the page is left or reloaded. Its result dialog is not shown then.
 

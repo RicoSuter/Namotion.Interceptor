@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Metadata;
+using HomeBlaze.Cameras.Abstractions;
 using HomeBlaze.Services.Lifecycle;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Attributes;
@@ -80,6 +81,22 @@ public class HistoryEligibilityTests
         Assert.Equal(0, allocated);
     }
 
+    [Fact]
+    public void WhenLatestImageIsRead_ThenItIsNotHistorized()
+    {
+        // Arrange
+        var subject = new EligibilityTestCamera(CreateContext());
+        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(ICameraState.LatestImage))!;
+
+        // Act
+        var hasHistory = property.HasHistory();
+        var state = property.TryGetAttribute(KnownAttributes.State)?.GetValue() as StateMetadata;
+
+        // Assert: the image type is not historizable either, so the metadata is checked too
+        Assert.False(hasHistory);
+        Assert.False(state!.IsHistorized);
+    }
+
     // The type decisions that recording one change makes.
     private static void Check(RegisteredSubjectProperty property)
     {
@@ -91,18 +108,19 @@ public class HistoryEligibilityTests
 
     private static RegisteredSubjectProperty GetRegisteredProperty(string propertyName)
     {
-        var context = InterceptorSubjectContext.Create()
+        var subject = new EligibilityTestSubject(CreateContext());
+        var registered = subject.TryGetRegisteredSubject()!;
+        return registered.TryGetProperty(propertyName)!;
+    }
+
+    private static IInterceptorSubjectContext CreateContext() =>
+        InterceptorSubjectContext.Create()
             .WithFullPropertyTracking()
             .WithRegistry()
             .WithLifecycle()
             .WithService<IPropertyLifecycleHandler>(
                 () => new PropertyAttributeInitializer(),
                 handler => handler is PropertyAttributeInitializer);
-
-        var subject = new EligibilityTestSubject(context);
-        var registered = subject.TryGetRegisteredSubject()!;
-        return registered.TryGetProperty(propertyName)!;
-    }
 }
 
 [InterceptorSubject]
@@ -136,6 +154,12 @@ public partial class EligibilityTestSubject
     [Derived]
     [PropertyAttribute(nameof(Unpublished), KnownAttributes.State)]
     public StateMetadata Unpublished_State => new() { PublishesChanges = false };
+}
+
+[InterceptorSubject]
+public partial class EligibilityTestCamera : ICameraState
+{
+    public partial Image? LatestImage { get; set; }
 }
 
 public enum EligibilityTestEnum

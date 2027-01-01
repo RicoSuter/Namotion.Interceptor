@@ -33,7 +33,7 @@ public class ShellyDeviceComponentParsingTests
     private static async Task ReadVirtualComponentsAsync(ShellyDevice device, string json)
     {
         using var client = new HttpClient(new StubHttpMessageHandler(_ => JsonResponse(json)));
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
     }
 
     private static string ComponentsWithValues(decimal importedValue, decimal exportedValue, int configurationRevision = 7) => $$"""
@@ -443,7 +443,7 @@ public class ShellyDeviceComponentParsingTests
             device.StatusMapper.Apply(Json(DeviceCountersStatus(configurationRevision: 7, deviceImported: 1000.0m, deviceExported: 200.0m)));
             return JsonResponse(NoComponents);
         }));
-        await device.VirtualEnergyCounters.ReadAsync(racingClient, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(racingClient, device.GetAuthentication(), CancellationToken.None);
 
         // Act
         await ReadVirtualComponentsAsync(device, NoComponents);
@@ -857,10 +857,10 @@ public class ShellyDeviceComponentParsingTests
         using var client = new HttpClient(handler);
 
         // Act
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
         var importedAfterFirstRead = device.EnergyMeter!.TotalImportedEnergy;
         var exportedAfterFirstRead = device.EnergyMeter.TotalExportedEnergy;
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Assert
         Assert.Equal(2, handler.RequestUris.Count);
@@ -1155,11 +1155,11 @@ public class ShellyDeviceComponentParsingTests
         using var client = new HttpClient(handler);
 
         // Act
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
         var requestCountBeforeConfigurationChange = handler.RequestUris.Count;
         device.StatusMapper.Apply(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Assert
         Assert.Equal(1, requestCountBeforeConfigurationChange);
@@ -1178,8 +1178,8 @@ public class ShellyDeviceComponentParsingTests
         using var client = new HttpClient(handler);
 
         // Act
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Assert
         Assert.Equal(2, handler.RequestUris.Count);
@@ -1194,8 +1194,8 @@ public class ShellyDeviceComponentParsingTests
         using var client = new HttpClient(handler);
 
         // Act
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Assert
         Assert.Equal(2, handler.RequestUris.Count);
@@ -1218,8 +1218,8 @@ public class ShellyDeviceComponentParsingTests
         using var client = new HttpClient(handler);
 
         // Act
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Assert
         Assert.Equal(2, handler.RequestUris.Count);
@@ -1237,8 +1237,8 @@ public class ShellyDeviceComponentParsingTests
         using var client = new HttpClient(handler);
 
         // Act
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Assert
         Assert.Equal(2, handler.RequestUris.Count);
@@ -1255,8 +1255,8 @@ public class ShellyDeviceComponentParsingTests
         using var client = new HttpClient(handler);
 
         // Act
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Assert
         Assert.Single(handler.RequestUris);
@@ -1275,11 +1275,11 @@ public class ShellyDeviceComponentParsingTests
             ? new HttpResponseMessage(HttpStatusCode.NotFound)
             : JsonResponse(ComponentsWithValues(1000.5m, 200.5m, configurationRevision: 8)));
         using var client = new HttpClient(handler);
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Act
         device.StatusMapper.Apply(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Assert
         Assert.Equal(2, handler.RequestUris.Count);
@@ -1298,7 +1298,7 @@ public class ShellyDeviceComponentParsingTests
         using var client = new HttpClient(handler);
 
         // Act
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Assert
         Assert.Null(device.EnergyMeter!.IsTotalEnergyPhaseNetted);
@@ -1330,7 +1330,7 @@ public class ShellyDeviceComponentParsingTests
         using var client = new HttpClient(handler);
 
         // Act
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Assert
         Assert.Equal([0, 1], handler.RequestUris.Select(GetOffset));
@@ -1355,7 +1355,7 @@ public class ShellyDeviceComponentParsingTests
         using var client = new HttpClient(handler);
 
         // Act
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Assert
         Assert.Equal(2, handler.RequestUris.Count);
@@ -1376,11 +1376,11 @@ public class ShellyDeviceComponentParsingTests
         using var client = new HttpClient(handler);
 
         // Act
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
         var requestCountBeforeConfigurationChange = handler.RequestUris.Count;
         device.StatusMapper.Apply(Json("""{ "sys": { "cfg_rev": 8 } }"""), isPartialUpdate: true);
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Assert
         Assert.Equal(2, requestCountBeforeConfigurationChange);
@@ -1396,8 +1396,8 @@ public class ShellyDeviceComponentParsingTests
         using var client = new HttpClient(handler);
 
         // Act
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Assert
         Assert.Single(handler.RequestUris);
@@ -1414,7 +1414,7 @@ public class ShellyDeviceComponentParsingTests
         using var client = new HttpClient(handler);
 
         // Act
-        await device.VirtualEnergyCounters.ReadAsync(client, CancellationToken.None);
+        await device.VirtualEnergyCounters.ReadAsync(client, device.GetAuthentication(), CancellationToken.None);
 
         // Assert
         Assert.Empty(handler.RequestUris);

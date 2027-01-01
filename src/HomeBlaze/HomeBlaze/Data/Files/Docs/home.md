@@ -67,6 +67,7 @@ Per-device documentation and setup guides.
 - [NUT](devices/Nut.md): UPS through a Network UPS Tools server: battery, runtime, power and status, read only
 - [Pushover](devices/Pushover.md): Push notifications to phones and desktops, one target per user or group key
 - [Philips Hue](devices/PhilipsHue.md): Hue Bridge: lights, rooms, motion and button sensors
+- [RTSP Camera](devices/RtspCamera.md): IP cameras that send H.264 video over RTSP, such as Tapo: live video, pictures, pan, tilt and zoom, and motion
 - [Shelly](devices/Shelly.md): Shelly Gen2+ devices via the RPC API
 - [Shelly BLU](devices/ShellyBlu.md): Shelly BLU buttons over Bluetooth LE, relayed by Shelly devices
 - [Sonos](devices/Sonos.md): Sonos households over the local UPnP API: rooms with their satellites, groups, playback, favorites and live events
