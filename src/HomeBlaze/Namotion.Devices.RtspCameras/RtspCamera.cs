@@ -128,6 +128,11 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
     [Operation(Title = "Capture image", Description = "Takes a new image from the camera.", Icon = "PhotoCamera", Position = 1)]
     public Task<Image?> CaptureImageAsync(CancellationToken cancellationToken) => CaptureAsync(FullSize, cancellationToken);
 
+    /// <summary>Shows the camera in full screen to the person who runs the operation, until the view is closed.</summary>
+    [Operation(Title = "View", Description = "Shows the camera in full screen.", Icon = "Fullscreen", RequiresUserInterface = true)]
+    public Task ViewAsync([FromServices] ICameraViewer viewer, CancellationToken cancellationToken) =>
+        viewer.ShowAsync(this, null, cancellationToken);
+
     Task<Image?> IImageProvider.GetImageAsync(ImageRequest request, CancellationToken cancellationToken) => CaptureAsync(request, cancellationToken);
 
     /// <inheritdoc />
@@ -152,7 +157,7 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         return Task.CompletedTask;
     }
 
-    /// <summary>Cancels a running capture, without waiting for it. The next one uses the new configuration.</summary>
+    /// <summary>A running capture starts again with the new configuration, without waiting for the old one.</summary>
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
         lock (_lock)
@@ -246,11 +251,14 @@ public partial class RtspCamera : IHostedService, ICamera, IConfigurable, IMonit
         {
             return await image.WaitAsync(leaving.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException exception)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || capture.CancellationToken.IsCancellationRequested)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            throw new CameraException("The capture was canceled, because the camera was changed, stopped or removed.", exception);
         }
+
+        // The settings were changed or the camera was stopped, so nobody wants the old picture or its failure. This cannot
+        // loop, because each repetition needs another change.
+        return await CaptureAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<Image> CreateImageAsync(ImageCapture capture, ImageRequest request)

@@ -12,7 +12,8 @@ namespace HomeBlaze.Cameras.Abstractions;
 public interface ICameraState
 {
     /// <summary>
-    /// The last image that was captured, which can be old. <see cref="Image.CapturedAt"/> says how old.
+    /// The last image that was captured, which can be old. <see cref="Image.CapturedAt"/> says how old. An image of
+    /// <see cref="ICameraController.CaptureImageAsync"/> becomes the latest one before that call returns.
     /// </summary>
     [State(Position = 270, IsHistorized = false)]
     Image? LatestImage { get; }

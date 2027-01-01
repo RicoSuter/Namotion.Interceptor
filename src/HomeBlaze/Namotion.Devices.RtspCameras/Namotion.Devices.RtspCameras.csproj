@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Namotion.Devices.RtspCameras.Tests" />
+    <InternalsVisibleTo Include="HomeBlaze.E2E.Tests" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,31 @@
+/* Black like a video player in both themes, so that what is drawn over the picture can always be white. */
+.camera-image {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: #000;
+    color: #fff;
+}
+
+.camera-image > img:not([hidden]) {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.camera-image-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.6;
+}
+
+.camera-image > img:not([hidden]) + .camera-image-placeholder {
+    display: none;
+}
+
+.camera-image-placeholder ::deep .mud-icon-root {
+    font-size: var(--place-icon, 2.5rem);
+}

@@ -490,7 +490,8 @@
     // The method whose prompt, run or result is under way, so that a second click starts nothing.
     private MethodMetadata? _invokingMethod;
 
-    // The method that runs, which shows the spinner. Not set while its prompt or result dialog is open.
+    // The method that runs, which shows the spinner. Not set while its prompt or result dialog is open, or for a method that
+    // opens a dialog itself: the spinner disables the button, which then cannot take the focus back from the dialog.
     private MethodMetadata? _executingMethod;
 
     // True while a move is written. A move meanwhile is ignored, as its target comes from the order before the move.
@@ -1421,7 +1422,7 @@
         {
             await OperationInvoker.InvokeAsync(DialogService, ServiceProvider, method, _lifetime.Token, isRunning =>
             {
-                _executingMethod = isRunning ? method : null;
+                _executingMethod = isRunning && !method.RequiresUserInterface ? method : null;
                 StateHasChanged();
             });
         }

@@ -1,0 +1,55 @@
+.camera-dialog {
+    position: relative;
+    height: 100%;
+}
+
+/* The header stands above the picture instead of over it, so that it covers neither the picture nor the time that many
+   cameras write into its corner. The header is the last child and comes to the top by the reversed column. With
+   "order" Firefox would paint it first, below the placeholder, which then takes the clicks on the close button. */
+.camera-dialog ::deep .camera-image {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+}
+
+.camera-dialog ::deep .camera-image > img {
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+.camera-dialog-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+    padding-left: 16px;
+    line-height: 1.25;
+}
+
+.camera-dialog-title {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+}
+
+/* A line of its own below the title, where an error of any length can be read without a tooltip. */
+.camera-dialog-warning {
+    order: 1;
+    flex: 1 0 100%;
+    padding: 0 16px 8px 0;
+    overflow-wrap: anywhere;
+}
+
+/* The color is explained in CameraTileView.razor.css. */
+.camera-dialog-warning ::deep .mud-icon-root {
+    vertical-align: middle;
+    color: #ffa800;
+}
+
+.camera-dialog-header ::deep .camera-dialog-close:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -4px;
+}

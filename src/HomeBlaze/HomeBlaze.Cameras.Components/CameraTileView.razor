@@ -1,0 +1,96 @@
+@* The picture of an image source with its label and time. Outside edit mode a click shows the source in full screen, and the
+   tile pauses meanwhile. *@
+@inject ITimeZoneDisplay TimeZone
+@inject TimeProvider TimeProvider
+@inject ICameraViewer Viewer
+
+<div class="camera-tile place-filler" data-testid="camera-tile">
+    @if (Source is null)
+    {
+        @* As text, because a tooltip needs a mouse, and the content of a tile gets no pointer while the page is edited. *@
+        <div class="camera-tile-missing" title="@MissingMessage">
+            <MudIcon Icon="@Icons.Material.Filled.VideocamOff" />
+            @if (!string.IsNullOrEmpty(Label))
+            {
+                <strong data-testid="camera-tile-label">@Label</strong>
+            }
+            <span data-testid="camera-tile-message">@MissingMessage</span>
+        </div>
+    }
+    else
+    {
+        <CameraImageView @key="Source" Source="@Source" Interval="@Interval" Fit="@Fit" IsPaused="_isShownInFullScreen" Context="status">
+            @{
+                var caption = CameraImageCaption.Create(status, TimeZone, TimeProvider);
+            }
+            <div class="camera-tile-caption">
+                <span class="camera-tile-label" data-testid="camera-tile-label">@Label</span>
+                @if (caption.Warning is not null)
+                {
+                    <span class="camera-tile-warning" role="img" aria-label="@caption.Warning" data-testid="camera-tile-warning">
+                        <MudIcon Icon="@Icons.Material.Filled.Warning" />
+                    </span>
+                }
+                @if (caption.Time is not null)
+                {
+                    <span class="@(caption.IsToday ? "camera-tile-time" : "camera-tile-time camera-tile-date")" data-testid="camera-tile-time">@caption.Time</span>
+                }
+            </div>
+            @if (!IsEditing)
+            {
+                @* Covers the caption, so a tooltip there would never show. *@
+                <button type="button"
+                        class="camera-tile-button"
+                        aria-label="@($"Show {Label} in full screen")"
+                        title="@(caption.Warning ?? Label)"
+                        data-testid="camera-tile-button"
+                        @onclick="ShowInFullScreenAsync">
+                </button>
+            }
+        </CameraImageView>
+    }
+</div>
+
+@code {
+    private bool _isShownInFullScreen;
+
+    /// <summary>The image source, or null to show <see cref="MissingMessage"/>.</summary>
+    [Parameter]
+    public IImageProvider? Source { get; set; }
+
+    /// <summary>Why there is no source.</summary>
+    [Parameter]
+    public string? MissingMessage { get; set; }
+
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <inheritdoc cref="CameraImageView.Interval"/>
+    [Parameter]
+    public TimeSpan Interval { get; set; } = CameraTile.DefaultInterval;
+
+    [Parameter]
+    public ImageFit Fit { get; set; }
+
+    [CascadingParameter(Name = "IsEditing")]
+    public bool IsEditing { get; set; }
+
+    private async Task ShowInFullScreenAsync()
+    {
+        // A second click can arrive before the dialog covers the tile.
+        if (Source is null || IsEditing || _isShownInFullScreen)
+        {
+            return;
+        }
+
+        _isShownInFullScreen = true;
+        try
+        {
+            await Viewer.ShowAsync(Source, Label, CancellationToken.None);
+        }
+        finally
+        {
+            _isShownInFullScreen = false;
+        }
+    }
+}

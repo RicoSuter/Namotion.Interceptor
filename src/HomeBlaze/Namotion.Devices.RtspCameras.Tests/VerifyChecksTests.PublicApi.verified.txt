@@ -1,4 +1,5 @@
 ﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HomeBlaze.E2E.Tests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Namotion.Devices.RtspCameras.Tests")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace Namotion.Devices.RtspCameras
@@ -58,6 +59,8 @@ namespace Namotion.Devices.RtspCameras
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         public System.Threading.Tasks.Task StartAsync(System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task StopAsync(System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Shows the camera in full screen.", Icon="Fullscreen", RequiresUserInterface=true, Title="View")]
+        public System.Threading.Tasks.Task ViewAsync([HomeBlaze.Abstractions.Attributes.FromServices] HomeBlaze.Cameras.Abstractions.ICameraViewer viewer, System.Threading.CancellationToken cancellationToken) { }
         public static System.Threading.Tasks.Task<HomeBlaze.Abstractions.Common.Image> CaptureOnceAsync(string streamUrl, string? username, string? password, Namotion.Devices.RtspCameras.RtspAuthentication authentication, System.Threading.CancellationToken cancellationToken) { }
     }
     public static class RtspCameraServiceCollectionExtensions
