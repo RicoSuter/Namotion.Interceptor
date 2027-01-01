@@ -172,7 +172,7 @@ The navigation follows pages that are added, removed or changed while a browser 
 
 - **Sidebar.** The menu updates right after a page is added, removed or changed, including the contents of every expanded folder. A folder appears once it contains a page for the sidebar, at any depth.
 - **Top bar.** The top bar, including the entries of its menu, updates right after a page is added, removed or changed. It shows the pages with `location: AppBar` and the subjects whose metadata sets `location` to `AppBar`, from every folder.
-- **Open page.** A page that is open under `/pages/...` follows a subject that is added or replaced at its path, such as a placeholder that is upgraded once the plugin of its type has loaded, and shows the new subject without a reload. Unsaved text in the page editor is kept, see [Editing in the Page Editor](#editing-in-the-page-editor), and values typed into the form of a device are discarded.
+- **Open page.** A page that is open under `/pages/...` follows a subject that is added or replaced at its path, such as a placeholder that is upgraded once the plugin of its type has loaded, and shows the new subject without a reload. Unsaved text in the page editor is kept, see [Editing in the Page Editor](#editing-in-the-page-editor). Unsaved values in the edit form of a device stay visible but can no longer be saved, and values in a generated form are discarded.
 
 How the navigation follows changes, how quickly, and what it does not follow is described in [Navigation](../architecture/design/navigation.md).
 
@@ -1028,7 +1028,7 @@ The page editor shows the text of the page. It marks the head line of every widg
 
 The page editor saves with "Save" or Ctrl+S (Cmd+S on a Mac), and it asks before unsaved text is discarded. The mode chosen in the menu at the top right of a page stays for the next pages of the browser tab.
 
-An open page notices when its file is deleted or replaced. After a deletion the page shows "Subject not found", and a new file of the same name is shown as soon as it is there. Unsaved text in the page editor stays until you save, discard or undo it, and saving it writes the file again, also over a new file of the same name. A page whose address ends with the position in a list, such as `/pages/Demo/Items/0`, shows the next item when that item is removed.
+An open page notices when its file is deleted or replaced. After a deletion the page shows "Subject not found", and a new file of the same name is shown as soon as it is there. Unsaved text in the page editor stays until you save, discard or undo it, and saving it writes the file again, also over a new file of the same name. A page whose address ends with the position in a list, such as `/pages/Demo/Items/0`, shows the next item when that item is removed. A subject that only moves, such as when an item is inserted before it, stays shown until the page is opened again.
 
 - **Edit a block**: With the cursor on a marked head line, the toolbar shows a button "Edit" followed by the name of the block, or by its type when it has no name. It opens the edit dialog of the subject. Saving the dialog writes the configuration back into the block and saves the page. Only the head line and the `json` block change, the content of the block stays as it is, and a block without a closing line gets none.
 - **Edit an expression**: With the cursor in an expression, the toolbar shows the button "Edit Expression". It opens a dialog to choose another path, writes the path into the expression and saves the page.

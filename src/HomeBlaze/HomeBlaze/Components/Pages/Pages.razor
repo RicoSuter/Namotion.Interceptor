@@ -385,8 +385,8 @@ else
     }
 
     // Shows what the path leads to now once the shown subject has left the graph, such as with a removed or replaced file,
-    // or when there was none. A subject that only moved stays shown, and unsaved text keeps its page until it is saved,
-    // discarded or undone. Called on the renderer.
+    // or when there was none. A subject that only moved stays shown with its current title, and unsaved text keeps its page
+    // until it is saved, discarded or undone. Called on the renderer.
     private void FollowPath()
     {
         if (_isDisposed)
