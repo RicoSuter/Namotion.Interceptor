@@ -18,8 +18,14 @@ https://github.com/dotnet
 - Aspire.Seq
 - Iot.Device.Bindings
 - Microsoft.AspNetCore.App.Internal.Assets
+- Microsoft.AspNetCore.Identity.EntityFrameworkCore
 - Microsoft.Data.Sqlite
 - Microsoft.Data.Sqlite.Core
+- Microsoft.EntityFrameworkCore
+- Microsoft.EntityFrameworkCore.Abstractions
+- Microsoft.EntityFrameworkCore.Relational
+- Microsoft.EntityFrameworkCore.Sqlite
+- Microsoft.EntityFrameworkCore.Sqlite.Core
 - Microsoft.Extensions.AI
 - Microsoft.Extensions.AI.Abstractions
 - Microsoft.Extensions.AI.OpenAI
