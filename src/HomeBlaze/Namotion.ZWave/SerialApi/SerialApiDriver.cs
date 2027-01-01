@@ -10,6 +10,9 @@ namespace Namotion.ZWave.SerialApi;
 /// </summary>
 internal sealed class SerialApiDriver : IAsyncDisposable
 {
+    /// <summary>How long a diagnostic request waits for its response.</summary>
+    internal static readonly TimeSpan DiagnosticResponseTimeout = TimeSpan.FromSeconds(1);
+
     private readonly FrameStream _frames;
     private readonly ZWaveControllerOptions _options;
     private readonly ILogger _logger;
@@ -77,6 +80,16 @@ internal sealed class SerialApiDriver : IAsyncDisposable
         Enqueue(new SerialApiTransaction(function, payload, callback: null, cancellationToken));
 
     /// <summary>
+    /// Sends a request like <see cref="SendRequestAsync"/> in the lowest lane: it is written only when no other request is
+    /// queued and never preempts the transaction in flight. It takes the usual acknowledgment attempts, and once the
+    /// controller acknowledged it, waits <see cref="DiagnosticResponseTimeout"/> for its response.
+    /// </summary>
+    /// <exception cref="ZWaveTimeoutException">The ACK or the response did not arrive in time; the connection stays up.</exception>
+    /// <exception cref="ZWaveControllerException">The controller answered every attempt with a NAK or CAN.</exception>
+    public Task<DataFrame> SendDiagnosticRequestAsync(byte function, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken) =>
+        Enqueue(new SerialApiTransaction(function, payload, callback: null, cancellationToken) { Lane = TransactionLane.Diagnostic });
+
+    /// <summary>
     /// Sends a request that is answered with a response and then a callback, and returns the callback, or <c>null</c> when
     /// the response says the controller did not accept the request (no callback follows then). The next request is written
     /// only once the callback arrived or timed out, also when the caller canceled. An <paramref name="immediate"/> request is
@@ -85,7 +98,10 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     /// <exception cref="ZWaveTimeoutException">The ACK, the response or the callback did not arrive in time; the connection stays up.</exception>
     public async Task<DataFrame?> SendCallbackRequestAsync(byte function, ReadOnlyMemory<byte> payload, SerialApiCallback callback, bool immediate, CancellationToken cancellationToken)
     {
-        var transaction = new SerialApiTransaction(function, payload, callback, cancellationToken) { IsImmediate = immediate };
+        var transaction = new SerialApiTransaction(function, payload, callback, cancellationToken)
+        {
+            Lane = immediate ? TransactionLane.Immediate : TransactionLane.Normal
+        };
         var frame = await Enqueue(transaction).ConfigureAwait(false);
         return frame.Type == FrameType.Response ? null : frame;
     }
@@ -105,7 +121,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     public Task SendWithoutResponseAsync(byte function, ReadOnlyMemory<byte> payload, RequestClaim? claim, CancellationToken cancellationToken) =>
         Enqueue(new SerialApiTransaction(function, payload, callback: null, cancellationToken)
         {
-            IsImmediate = true,
+            Lane = TransactionLane.Immediate,
             IsCompletedByAcknowledgement = true,
             Claim = claim
         });
@@ -119,7 +135,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
     /// <exception cref="ZWaveTimeoutException">The ACK, the response or the callback did not arrive in time; the connection stays up.</exception>
     /// <exception cref="ZWaveControllerException">The controller answered every attempt with a NAK or CAN.</exception>
     public Task<DataFrame> SendClaimedRequestAsync(byte function, ReadOnlyMemory<byte> payload, SerialApiCallback callback, RequestClaim claim) =>
-        Enqueue(new SerialApiTransaction(function, payload, callback, CancellationToken.None) { IsImmediate = true, Claim = claim });
+        Enqueue(new SerialApiTransaction(function, payload, callback, CancellationToken.None) { Lane = TransactionLane.Immediate, Claim = claim });
 
     private Task<DataFrame> Enqueue(SerialApiTransaction transaction)
     {
@@ -267,7 +283,7 @@ internal sealed class SerialApiDriver : IAsyncDisposable
             return null;
         }
 
-        var response = await WaitOrDefaultAsync(transaction.Response, _options.ResponseTimeout, stopping).ConfigureAwait(false);
+        var response = await WaitOrDefaultAsync(transaction.Response, transaction.Lane == TransactionLane.Diagnostic ? DiagnosticResponseTimeout : _options.ResponseTimeout, stopping).ConfigureAwait(false);
         return response is { } refusal && transaction.MayRefuseOnlyRepetition(refusal) ? null : response;
     }
 

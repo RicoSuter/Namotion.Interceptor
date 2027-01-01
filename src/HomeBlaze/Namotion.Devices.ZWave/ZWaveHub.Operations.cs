@@ -8,7 +8,8 @@ using Namotion.ZWave;
 
 namespace Namotion.Devices.ZWave;
 
-// Adding and removing devices. The logic is in ZWaveHubOperations, which also writes the state.
+// Adding and removing devices, whose logic is in ZWaveHubOperations, which also writes the state, and reading the link
+// diagnostics of all devices.
 public partial class ZWaveHub : IPairingController
 {
     /// <inheritdoc />
@@ -70,6 +71,11 @@ public partial class ZWaveHub : IPairingController
     [PropertyAttribute("StopRemovingDevice", KnownAttributes.IsEnabled)]
     public bool StopRemovingDevice_IsEnabled => CurrentOperation == ZWaveHubOperationKind.RemovingDevice;
 
+    [Derived]
+    [PropertyAttribute("ReadAllLinkDiagnostics", KnownAttributes.IsEnabled)]
+    // Follows the connection, not the configured flag, which a change applies only at the reconnect.
+    public bool ReadAllLinkDiagnostics_IsEnabled => IsConnected && Devices.Values.Any(static device => device.Link is not null);
+
     /// <summary>Gets or sets the connected controller, or null; tracked, unlike <see cref="Controller"/>, for the derived properties.</summary>
     internal partial ZWaveController? OperationController { get; set; }
 
@@ -130,6 +136,41 @@ public partial class ZWaveHub : IPairingController
     [Operation(Title = "Stop Removing Device", Icon = "Stop", Position = 5, Description = "Stops waiting for a device to remove. A device that was already found is still finished.")]
     [Category("Pairing")]
     public Task StopRemovingDeviceAsync(CancellationToken cancellationToken) => Operations.StopAsync(ZWaveHubOperationKind.RemovingDevice, cancellationToken);
+
+    /// <summary>
+    /// Reads the route and the neighbors of every device that has <see cref="ZWaveDevice.Link"/> from the stick's memory,
+    /// as <see cref="ZWaveDevice.ReadLinkDiagnosticsAsync"/> does: the reads of all devices are requested at once, the stick
+    /// reads them one after another, and this returns when all ended, with true when the read of at least one device
+    /// returned true. When reads fail, the others still run and the first failure is thrown.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The stick is not connected, no device has a link because link diagnostics are off or every device is hidden, a device was removed meanwhile, or the reads of this connection stopped after an unexpected error, which is logged.</exception>
+    /// <exception cref="ObjectDisposedException">The hub closed the connection while the reads ran, as it reconnected or stopped.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed while the reads ran.</exception>
+    [Operation(Title = "Read Link Diagnostics", Icon = "Route", Position = 6, Description = "Reads the routes and the neighbors of all devices from the stick's memory, without sending anything to the devices. The result is false when the stick provides neither.")]
+    [Category("Diagnostics")]
+    public async Task<bool> ReadAllLinkDiagnosticsAsync(CancellationToken cancellationToken)
+    {
+        if (Controller is null)
+        {
+            throw new InvalidOperationException("The Z-Wave stick is not connected.");
+        }
+
+        var reads = new List<Task<bool>>(Devices.Count);
+        foreach (var device in Devices.Values)
+        {
+            if (device.Link is not null)
+            {
+                reads.Add(device.ReadLinkDiagnosticsAsync(cancellationToken));
+            }
+        }
+
+        if (reads.Count == 0)
+        {
+            throw new InvalidOperationException("No device has link diagnostics: they are off, the stick has not connected yet, or every device is hidden.");
+        }
+
+        return (await Task.WhenAll(reads)).Contains(true);
+    }
 
     private void OnNetworkManagementStateChanged(object? sender, EventArgs eventArgs) => Operations.RefreshState();
 }

@@ -16,6 +16,7 @@ internal sealed record ZWaveHubSettings(
     int Port,
     bool SetWakeUpDestination,
     bool ConfigureLifeline,
+    bool ReadLinkDiagnostics,
     uint? HomeId,
     ImmutableArray<byte> HiddenNodeIds)
 {
@@ -28,6 +29,7 @@ internal sealed record ZWaveHubSettings(
         hub.Port,
         hub.SetWakeUpDestination,
         hub.ConfigureLifeline,
+        hub.ReadLinkDiagnostics,
         hub.HomeId,
         [.. hub.DeviceConfigurations
             .Where(entry => entry.Value.IsHidden && entry.Key is >= 1 and <= MaximumNodeId)
@@ -57,6 +59,7 @@ internal sealed record ZWaveHubSettings(
             : null,
         SetWakeUpDestination = SetWakeUpDestination,
         ConfigureLifeline = ConfigureLifeline,
+        ReadLinkDiagnostics = ReadLinkDiagnostics,
         StopNetworkManagementOnConnect = true,
         NodeCache = nodeCache,
         TimeProvider = timeProvider
@@ -70,11 +73,12 @@ internal sealed record ZWaveHubSettings(
         Port == other.Port &&
         SetWakeUpDestination == other.SetWakeUpDestination &&
         ConfigureLifeline == other.ConfigureLifeline &&
+        ReadLinkDiagnostics == other.ReadLinkDiagnostics &&
         HomeId == other.HomeId &&
         HiddenNodeIds.SequenceEqual(other.HiddenNodeIds);
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(PortName, Host, Port, SetWakeUpDestination, ConfigureLifeline, HomeId, HiddenNodeIds.Length);
+    public override int GetHashCode() => HashCode.Combine(PortName, Host, Port, SetWakeUpDestination, ConfigureLifeline, ReadLinkDiagnostics, HomeId, HiddenNodeIds.Length);
 
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

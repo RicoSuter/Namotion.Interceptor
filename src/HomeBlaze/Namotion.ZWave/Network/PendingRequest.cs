@@ -45,6 +45,13 @@ internal sealed class PendingRequest
     /// <summary>The position of the request in its node's queue, counted from 1; set when it is queued.</summary>
     public long Sequence { get; set; }
 
+    /// <summary>
+    /// Whether a transmission attempt of the request failed, was counted in the link statistics and had no transmit report,
+    /// so that the node's route is read once the request completes; set on the dispatch loop by the work item that the
+    /// sender awaits.
+    /// </summary>
+    public bool ReadsRouteAfterCompletion { get; set; }
+
     /// <summary>Whether a Get whose report does not arrive in time completes with null instead of failing.</summary>
     public bool ReturnsNullOnTimeout { get; init; }
 

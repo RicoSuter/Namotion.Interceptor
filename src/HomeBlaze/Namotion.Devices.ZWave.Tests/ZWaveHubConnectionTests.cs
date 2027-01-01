@@ -175,7 +175,13 @@ public class ZWaveHubConnectionTests
             }
 
             var simulator = new SimulatedController(TestNodes.SceneSwitch(40));
-            var hub = ZWaveTestHost.CreateHub(simulator, dataDirectory.FullName, hub => hub.HomeId = SimulatedController.HomeId);
+            // Without link diagnostics: the hook waits for the dispatch loop under the dispatch lock, which a link event of
+            // the connect's route reads would hold at the lock before the press.
+            var hub = ZWaveTestHost.CreateHub(simulator, dataDirectory.FullName, hub =>
+            {
+                hub.HomeId = SimulatedController.HomeId;
+                hub.ReadLinkDiagnostics = false;
+            });
             hub.DevicesBound = controller =>
             {
                 // The SDK marks the restored node alive from the press before it raises the press.

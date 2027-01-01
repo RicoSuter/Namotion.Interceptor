@@ -85,6 +85,7 @@ internal sealed class FrameHandler
                 LogUnknownCommand(node, item.Endpoint, unknown);
             }
 
+            node.Link?.OnReceived(item.Command is UnknownCommand { Reason: UnknownCommandReason.Malformed });
             node.SendQueue.CompleteWaiter(item);
             var args = new ZWaveCommandReceivedEventArgs(node, item);
             node.OnCommandReceived(args);
@@ -135,6 +136,10 @@ internal sealed class FrameHandler
             {
                 result = await _network.Driver.SendDataAsync(node.Id, bytes, CommandEncoding.DefaultTransmitOptions, immediate: true, _network.Stopping).ConfigureAwait(false);
                 attempt++;
+                if (result.IsAccepted && node.Link is not null)
+                {
+                    PostTransmitted(node, result);
+                }
             }
             while (result.IsAccepted && result.TransmitStatus != ZWaveTransmitStatus.Ok && attempt < attempts);
 
@@ -156,6 +161,18 @@ internal sealed class FrameHandler
             LogAnswerFailure(node, answer, exception.Message, exception);
         }
     }
+
+    // Posted, not awaited, so that a retry does not wait for the dispatch loop. A method of its own, so that the closure is
+    // allocated only when the attempt is counted, not per attempt of the async loop.
+    // A NoAck of a node that can sleep and is asleep is not counted: it missed the answer because it sleeps.
+    private void PostTransmitted(ZWaveNode node, SendDataResult result) =>
+        _network.TryPost(() =>
+        {
+            if (result.TransmitStatus != ZWaveTransmitStatus.NoAck || !node.ProtocolInfo.CanSleep || node.Status != ZWaveNodeStatus.Asleep)
+            {
+                node.Link!.OnTransmitted(result);
+            }
+        });
 
     private void LogAnswerFailure(ZWaveNode node, ZWaveSupervisionAnswer answer, string reason, Exception? exception)
     {

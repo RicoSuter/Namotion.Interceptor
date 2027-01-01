@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@inject ITimeZoneDisplay TimeZone
 @using Namotion.ZWave.DeviceDatabase
 
 <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4">
@@ -82,6 +83,45 @@
                 }
             </div>
         </MudTabPanel>
+        <MudTabPanel Text="Link">
+            <div data-testid="zwave-device-edit-link-tab">
+                @if (Device.Link is { } link)
+                {
+                    @if (!Device.ReadLinkDiagnostics_IsEnabled)
+                    {
+                        <MudText Typo="Typo.caption" Class="d-block mb-2 mud-text-secondary">These are the last known values: the stick is not connected, or the device is no longer part of the hub.</MudText>
+                    }
+                    <MudText Typo="Typo.subtitle2">Route</MudText>
+                    <MudText Typo="Typo.body2">@(link.Route ?? "-")</MudText>
+                    <MudText Typo="Typo.body2" Class="mt-1">Speed: @(link.RouteSpeed ?? "-"), failed hop: @(link.FailedHop ?? "-")</MudText>
+                    <MudText Typo="Typo.body2" Class="mt-1">Neighbors: @(link.Neighbors ?? "-")</MudText>
+                    <MudText Typo="Typo.body2" Class="mt-1">Signal strength: @(link.SignalStrengthText ?? "-")</MudText>
+                    <MudText Typo="Typo.body2" Class="mt-1">Last read: @(link.LastReadTime is { } lastReadTime ? TimeZone.Format(lastReadTime) : "-")</MudText>
+
+                    <MudText Typo="Typo.subtitle2" Class="mt-3">Counts (not saved)</MudText>
+                    <MudText Typo="Typo.body2">Acknowledged: @FormatCount(link.TransmitCount), failed attempts: @FormatCount(link.TransmitFailureCount)</MudText>
+                    <MudText Typo="Typo.body2">Commands failed: @FormatCount(link.CommandFailureCount), response timeouts: @FormatCount(link.ResponseTimeoutCount)</MudText>
+                    <MudText Typo="Typo.body2">Received: @FormatCount(link.ReceivedCount), receive errors: @FormatCount(link.ReceiveErrorCount)</MudText>
+                    <MudText Typo="Typo.body2">Last transmit status: @(link.LastTransmitStatusText ?? "-")</MudText>
+
+                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-3">
+                        <MudButton Variant="Variant.Outlined" Disabled="@(_isReadingLink || !Device.ReadLinkDiagnostics_IsEnabled)" OnClick="ReadLinkDiagnosticsAsync">Read Link Diagnostics</MudButton>
+                        @if (_isReadingLink)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                        }
+                    </MudStack>
+                    @if (_linkError is { } linkError)
+                    {
+                        <MudAlert Severity="Severity.Error" Dense="true" Class="mt-2">@linkError</MudAlert>
+                    }
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2">Link diagnostics are off, or the stick has not connected yet. Turn them on with "Read link diagnostics" in the hub's settings.</MudText>
+                }
+            </div>
+        </MudTabPanel>
     }
 </MudTabs>
 
@@ -96,6 +136,8 @@
     private int _parameterSize = 1;
     private bool _isBusy;
     private bool _isSettingParameter;
+    private bool _isReadingLink;
+    private string? _linkError;
 
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
@@ -223,6 +265,42 @@
         {
             _isBusy = false;
             _isSettingParameter = false;
+        }
+    }
+
+    private static string FormatCount(long? count) => count is { } value ? value.ToString(CultureInfo.CurrentCulture) : "-";
+
+    private async Task ReadLinkDiagnosticsAsync()
+    {
+        if (_isReadingLink || Device is not { } device)
+        {
+            return;
+        }
+
+        _isReadingLink = true;
+        _linkError = null;
+        try
+        {
+            if (await device.ReadLinkDiagnosticsAsync(_disposeCancellation.Token))
+            {
+                Snackbar.Add("Link diagnostics read.", Severity.Info);
+            }
+            else
+            {
+                Snackbar.Add("Nothing was read: the stick does not provide routes or neighbors, see the log.", Severity.Warning);
+            }
+        }
+        catch (OperationCanceledException) when (_disposeCancellation.IsCancellationRequested)
+        {
+            // The dialog was closed while the read ran.
+        }
+        catch (Exception exception)
+        {
+            _linkError = GetErrorMessage(exception);
+        }
+        finally
+        {
+            _isReadingLink = false;
         }
     }
 

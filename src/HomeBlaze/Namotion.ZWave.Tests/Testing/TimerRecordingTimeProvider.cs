@@ -15,6 +15,7 @@ internal sealed class TimerRecordingTimeProvider : TimeProvider
     private readonly List<RecordedTimer> _timers = [];
     private readonly HashSet<ActiveTimer> _activeTimers = [];
     private (TimeSpan DueTime, Exception Exception)? _failure;
+    private Exception? _utcNowFailure;
 
     public TimerRecordingTimeProvider()
     {
@@ -41,7 +42,19 @@ internal sealed class TimerRecordingTimeProvider : TimeProvider
 
     public override TimeZoneInfo LocalTimeZone => _time.LocalTimeZone;
 
-    public override DateTimeOffset GetUtcNow() => _time.GetUtcNow();
+    public override DateTimeOffset GetUtcNow()
+    {
+        lock (_lock)
+        {
+            if (_utcNowFailure is { } failure)
+            {
+                _utcNowFailure = null;
+                throw failure;
+            }
+        }
+
+        return _time.GetUtcNow();
+    }
 
     public override long GetTimestamp() => _time.GetTimestamp();
 
@@ -89,6 +102,18 @@ internal sealed class TimerRecordingTimeProvider : TimeProvider
         lock (_lock)
         {
             _failure = (dueTime, exception);
+        }
+    }
+
+    /// <summary>
+    /// Makes the next call of <see cref="GetUtcNow"/> throw <paramref name="exception"/>, as an unexpected fault of the code
+    /// that reads the time.
+    /// </summary>
+    public void FailNextUtcNow(Exception exception)
+    {
+        lock (_lock)
+        {
+            _utcNowFailure = exception;
         }
     }
 

@@ -59,21 +59,29 @@ internal sealed class DispatchLoop : IDisposable
     public Task InvokeAsync(Action work)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        bool isQueued;
-        lock (_forwarding)
-        {
-            // The forwarder may lag behind the frames, such as a report that preceded the transmit report whose result
-            // queues this work item, and the work item must see that report.
-            ForwardReadableFrames();
-            isQueued = _items.Writer.TryWrite(new DispatchItem(default, work, completion));
-        }
-
-        if (!isQueued)
+        if (!TryQueue(work, completion))
         {
             completion.TrySetException(_createStoppedException());
         }
 
         return completion.Task;
+    }
+
+    /// <summary>
+    /// Queues a work item on the loop like <see cref="InvokeAsync"/>, without a task to await. Returns false, and runs
+    /// nothing, when the loop stopped. An exception of the work item is logged at Warning.
+    /// </summary>
+    public bool TryPost(Action work) => TryQueue(work, null);
+
+    private bool TryQueue(Action work, TaskCompletionSource? completion)
+    {
+        lock (_forwarding)
+        {
+            // The forwarder may lag behind the frames, such as a report that preceded the transmit report whose result
+            // queues this work item, and the work item must see that report.
+            ForwardReadableFrames();
+            return _items.Writer.TryWrite(new DispatchItem(default, work, completion));
+        }
     }
 
     private async Task ForwardFramesAsync()
@@ -105,7 +113,7 @@ internal sealed class DispatchLoop : IDisposable
         {
             if (item.Work is { } work)
             {
-                RunWork(work, item.Completion!);
+                RunWork(work, item.Completion);
             }
             else
             {
@@ -126,16 +134,20 @@ internal sealed class DispatchLoop : IDisposable
         }
     }
 
-    private static void RunWork(Action work, TaskCompletionSource completion)
+    private void RunWork(Action work, TaskCompletionSource? completion)
     {
         try
         {
             work();
-            completion.TrySetResult();
+            completion?.TrySetResult();
+        }
+        catch (Exception exception) when (completion is not null)
+        {
+            completion.TrySetException(exception);
         }
         catch (Exception exception)
         {
-            completion.TrySetException(exception);
+            _logger.TryLog(LogLevel.Warning, exception, "A work item of the dispatch loop failed.");
         }
     }
 

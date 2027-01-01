@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Namotion.ZWave.Diagnostics;
 using Namotion.ZWave.Network;
 using Namotion.ZWave.Transport;
 
@@ -54,6 +55,9 @@ internal static class ControllerStartup
             await controller.Network.InitializeNodesAsync(info.NodeIds, cancellationToken).ConfigureAwait(false);
             await DeviceDescriptionLookup.ApplyOwnIdentityAsync(controller.Network, info.SerialApiCapabilities.ManufacturerId, info.SerialApiCapabilities.ProductType, info.SerialApiCapabilities.ProductId).ConfigureAwait(false);
             await controller.Network.OpenNodeCacheAsync(info.HomeId, cancellationToken).ConfigureAwait(false);
+
+            // Not awaited: the reads run in the lowest lane of the serial line while the controller is in use.
+            controller.LinkDiagnostics?.Start();
 
             logger.TryLog(
                 LogLevel.Information,
@@ -116,6 +120,11 @@ internal static class ControllerStartup
         var id = StartupResponses.ParseControllerId(await RequestAsync(FunctionId.GetControllerId).ConfigureAwait(false));
         var serialApiCapabilities = StartupResponses.ParseSerialApiCapabilities(await RequestAsync(FunctionId.GetSerialApiCapabilities).ConfigureAwait(false));
         var isStopConfirmed = options.StopNetworkManagementOnConnect && await TryStopAsync(driver, serialApiCapabilities, options, logger, cancellationToken).ConfigureAwait(false);
+        if (options.ReadLinkDiagnostics && options.StopNetworkManagementOnConnect)
+        {
+            await TransmitReportSetup.EnableAsync(driver, serialApiCapabilities, logger, cancellationToken).ConfigureAwait(false);
+        }
+
         var nodeIds = StartupResponses.ParseNodeIds(await RequestAsync(FunctionId.GetSerialApiInitData).ConfigureAwait(false));
         var capabilities = StartupResponses.ParseControllerCapabilities(await RequestAsync(FunctionId.GetControllerCapabilities).ConfigureAwait(false));
         return new ControllerInfo(version.LibraryVersion, version.LibraryType, id.HomeId, id.OwnNodeId, serialApiCapabilities, nodeIds, capabilities, isStopConfirmed);

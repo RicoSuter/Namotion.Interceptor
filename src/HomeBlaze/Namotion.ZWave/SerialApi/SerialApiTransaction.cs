@@ -62,11 +62,8 @@ internal sealed class SerialApiTransaction
 
     public byte Function { get; }
 
-    /// <summary>
-    /// Whether the send loop takes the transaction before the queued ones that are not immediate, such as a reply a device
-    /// waits for; the transaction in flight is never preempted.
-    /// </summary>
-    public bool IsImmediate { get; init; }
+    /// <summary>The lane in which the send loop takes the transaction; the transaction in flight is never preempted.</summary>
+    public TransactionLane Lane { get; init; }
 
     /// <summary>Whether the request has no response, so that its ACK completes it.</summary>
     public bool IsCompletedByAcknowledgement { get; init; }

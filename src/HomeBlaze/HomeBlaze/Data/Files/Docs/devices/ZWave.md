@@ -36,6 +36,7 @@ The hub connects as soon as it is saved. On the first connect it reads the stick
 | `Port` | int | 0 | TCP port of the network bridge, 1 to 65535 |
 | `SetWakeUpDestination` | bool | true | The interview makes the controller the wake-up destination of sleeping devices |
 | `ConfigureLifeline` | bool | true | The interview adds the controller to the lifeline of a Z-Wave Plus device when it is missing |
+| `ReadLinkDiagnostics` | bool | true | The hub reads and counts the link of each device, see [Link Diagnostics](#link-diagnostics) |
 | `HomeId` | uint? | null | Home ID of the network the device configurations belong to; set from the stick at the first connect |
 | `DeviceConfigurations` | dictionary | empty | Per node ID: `Name` (the title instead of the model) and `IsHidden` |
 
@@ -53,6 +54,7 @@ A changed `Name` applies at once. A changed connection, option, home ID or `IsHi
   "port": 0,
   "setWakeUpDestination": true,
   "configureLifeline": true,
+  "readLinkDiagnostics": true,
   "homeId": null,
   "deviceConfigurations": {
     "20": { "name": "Washing machine plug", "isHidden": false },
@@ -103,6 +105,7 @@ The hub widget shows the connection, the counts and the warnings.
 | Stop Pairing | Stops waiting, also when **Start Pairing** is about to start again. A device that was already found is still finished |
 | Start Removing Device | Asks for confirmation, then waits 60 seconds for a device to remove, see [Removing a Device](#removing-a-device) |
 | Stop Removing Device | Stops waiting. A device that was already found is still finished |
+| Read Link Diagnostics | Reads the route and the neighbors of every device from the stick's memory, one device after another, see [Link Diagnostics](#link-diagnostics). The result is false when the stick provides neither routes nor neighbors. Available while the stick is connected and a device has a link, which follows the connection: a changed `ReadLinkDiagnostics` applies at the reconnect |
 
 ## Adding and Removing Devices
 
@@ -190,18 +193,46 @@ Each node of the network except the controller and the hidden ones is a `ZWaveDe
 | Refresh | Reads the current values again; a sleeping device answers at its next wake-up. Available once the interview of the device is complete, as only then are its values known |
 | Interview Again | Starts the interview of the device again, for example after a firmware update, and returns once it started; `InterviewStage` and `InterviewOutcome` show its progress |
 | Set Configuration Parameter | Writes a configuration parameter as the device's manual describes it: number 0 to 255, a signed value, size 1, 2 or 4 bytes. The pane asks for these values and then writes them without another confirmation; the form in the edit dialog of the device asks for one |
+| Read Link Diagnostics | Reads the route and the neighbors of the device from the stick's memory, see [Link Diagnostics](#link-diagnostics). Available while the stick is connected and the device has a link |
 
 A configuration value is signed: 1 byte holds -128 to 127, 2 bytes -32768 to 32767 and 4 bytes -2147483648 to 2147483647. A manual that lists an unsigned value above that range, such as 200 for 1 byte, means the same bytes, which are entered minus 256 for 1 byte (200 becomes -56), minus 65536 for 2 bytes and minus 4294967296 for 4 bytes. A value that does not fit its size is refused before anything is sent.
 
 **Remove Failed Device** removes a device that is lost or broken after a confirmation, see [Removing a Failed Device](#removing-a-failed-device).
 
-The operations are in the pane of the device in the subject browser, and are available while the stick is connected. The edit dialog of a device has three tabs:
+The operations are in the pane of the device in the subject browser, and are available while the stick is connected. The edit dialog of a device has four tabs:
 
 - **General**: the name and the hidden flag.
 - **Device**: the product code and firmware, the device database entry (manufacturer, model, manual, and the inclusion, exclusion, reset and wake-up instructions) and the lifeline warning.
 - **Configuration**: a form to set a configuration parameter, which checks the number and the value for the size and asks for confirmation before it writes. While the write waits for a sleeping device, the tab says so. Closing the dialog cancels the write.
+- **Link**: the link diagnostics of the device and a **Read Link Diagnostics** button, which confirms a read, says "Nothing was read" when the stick provides neither routes nor neighbors, and shows its error when the read fails. While the stick is not connected, the tab says that it shows the last known values. Without link diagnostics, or before the stick connected, the tab says so.
 
 A request to a sleeping device waits for its next wake-up, at most 10 minutes, and then fails. A request to a dead device is still sent, so that a device that was powered again can be reached; when it fails, the error says that the device is presumed dead.
+
+### Link Diagnostics
+
+While the hub option `ReadLinkDiagnostics` is on, each device has a `Link` subject that shows how well the stick reaches the device. It is null when the option is off. Values that are not known are listed under "No value" in the subject browser and show as "-" in the edit dialog.
+
+| Property | Description |
+|----------|-------------|
+| `Route` | The relays of the route by name, such as "via Hallway Plug (3), Node 7 (hidden)", or "Direct" without relay; a relay that is not in the network is shown as "not in network" |
+| `RepeaterNodeIds`, `RouteSpeed` | The node IDs of the relays and the speed of the route |
+| `FailedHop` | The hop at which the last transmission with a transmit report failed by name, such as "between Hallway Plug (3) and Node 7 (hidden)"; only on sticks with transmit reports |
+| `Neighbors`, `NeighborNodeIds` | The nodes that the device reaches directly by name, or "None", as the stick recorded them when the device was added or at the last network rebuild by another tool; they do not follow a move |
+| `LastReadTime` | When the route or the neighbors were last read |
+| `TransmitCount`, `TransmitFailureCount` | The acknowledged transmission attempts, and the attempts that failed. A command that was acknowledged at the third attempt counts 2 failures and 1 transmission |
+| `CommandFailureCount` | The commands and pings that failed after all attempts; a command that the stick did not accept or did not report back on is not counted, nor are answers to the device's Supervision requests and the message that sends a device back to sleep |
+| `ResponseTimeoutCount` | The acknowledged Get requests that got no report in time. A Get that is never acknowledged counts as transmit failures and a command failure instead |
+| `ReceivedCount`, `ReceiveErrorCount` | The commands that were received from the device, and those received with an error |
+| `LastTransmitStatus`, `LastTransmitStatusText` | The result of the last transmission, and as text, such as "Acknowledged" or "No acknowledgment" |
+| `SignalStrength`, `SignalStrengthText` | The signal strength in dBm and as text, averaged over recent transmissions. "Receiver saturated" and "No signal detected" are shown as text only, never as dBm |
+
+The device widget shows the route, **Failed transmissions** as "failed of all attempts", such as "2 of 40", once there are some, and the signal strength when known. The **Link** tab of the device's edit dialog shows every value.
+
+**When the values are read.** The route and the neighbors are read from the stick's memory, never from the device, so nothing is sent over the radio and a sleeping device is not woken up. They are read when the hub connects, for a device that is added while the hub is connected, after a command or a ping with a failed attempt that was counted as a transmit failure (unless the stick's transmit report of that attempt gave the route), and by the **Read Link Diagnostics** operations of the hub and the device. A failed answer to a Supervision request and a failed Wake Up No More Information count as transmit failures but read no route. A missed acknowledgment of a device that is presumed asleep is not counted and reads nothing, and neither does a command that the stick did not accept or did not report back on. There is no timer, so the values can be stale between reads. After moving a device, first send it a command, for example with **Refresh**, so that the stick finds and stores its new route, then run **Read Link Diagnostics**. On sticks with transmit reports, the route also changes with each transmission, while `LastReadTime` only moves when the stick's memory is read.
+
+**The counts** are totals since HomeBlaze started, only while link diagnostics are read. They are kept when the stick reconnects, but not saved, so they start at 0 after a restart. They also start at 0 when a device is hidden and shown again, when the stick of another network was connected in between, and when `ReadLinkDiagnostics` is turned off and on again. For commands and pings, a missed acknowledgment of a device that can sleep is not counted when the device is presumed asleep, that is, any missed acknowledgment it did not follow with a frame. Wake Up No More Information, the message that sends the device back to sleep, is the exception: its missed acknowledgment counts as a transmit failure. The answer to a Supervision request of the device has no such rule: its missed acknowledgment is not counted only when the device is already marked asleep. The history records the four failure counts (transmit failures, command failures, response timeouts and receive errors) and the route; the other values are not recorded. The recorded route holds the names of the relays, so renaming or hiding a relay writes a new row.
+
+**The signal strength** is known only on sticks that list the Serial API function SerialApiSetup and send transmit reports, typically 700 and 800 series sticks. It is the strength of the acknowledgment as the stick received it, so for a device reached through relays it is the signal from the last relay, not from the device. A 500 series stick such as the Aeotec Z-Stick Gen5 shows routes, neighbors and counts, but no signal strength, and its route is the last working route that the stick stored, not the route of each transmission. If a stick does not list a function, or lists one that it does not support, that value stays empty and the log says so once per connection. A read that the stick does not answer within 1 s after acknowledging it, or rejects on every attempt, counts as not supported.
 
 ### Removed Devices
 
@@ -315,6 +346,8 @@ These features are not supported yet and may follow later:
 - **Replacing a failed device** with a new one that takes over its node ID. Add the new device on its own instead. It gets its own node ID, so set its name again and update what points to the old device, such as pages and automations.
 - **Rebuilding routes** (healing the network), for example after devices were moved. The hub sends its commands with automatic routing, so the stick tries other routes when it cannot reach a device on the known one.
 - **S0 and S2 encryption**, see [Supported Devices](#supported-devices).
+- **Link diagnostics:** no signal strength and only the stored route on sticks without transmit reports, values can be stale between reads, and counts are not saved, see [Link Diagnostics](#link-diagnostics).
+- **Failure counts of battery devices:** a missed acknowledgment while such a device is awake is taken as the device going to sleep, so its failure counts mostly show Wake Up No More Information. Use `ResponseTimeoutCount` and the route for it, see [Link Diagnostics](#link-diagnostics).
 - **Values of other command classes are read only.** Setting them needs typed support.
 - **Labels of these values** come from the Z-Wave definitions and can read technically, such as `Local Protection State`.
 
@@ -351,6 +384,10 @@ Check `IsLifelineMissing`. When it is true, turn on the lifeline option of the h
 ### A device stays at an interview stage
 
 A sleeping device continues its interview when it wakes up; wake it up with its button, as its manual describes. A device that is out of range or without power shows Dead; bring it back and use **Interview Again**.
+
+### A device is unreliable
+
+Open the **Link** tab of the device. Compare **failed attempts** with **Acknowledged**: many failed attempts mean the stick often does not reach the device. Check **Route** for a relay that is unplugged, far away, hidden or "not in network", and check **Neighbors**: a device with few or no neighbors is hard to reach. For a battery device, look at **response timeouts** and **Route** instead, as its failed attempts mostly show the message that sends it back to sleep, see [Known Limitations](#known-limitations). After you moved a device, send it a command first, for example with **Refresh**, then run **Read Link Diagnostics** to see its new route; its neighbors do not follow a move. Rebuilding routes is not supported yet, see [Known Limitations](#known-limitations).
 
 ### The hub says the stick belongs to another network
 

@@ -11,8 +11,9 @@ internal static class NodePublisher
 
     /// <summary>
     /// Waits for the <paramref name="assignment"/>, which is the caller's work on the assigned ID and returns whether it
-    /// succeeded, reads the protocol info of the node and publishes it. Returns false, with a Warning, when one of them
-    /// fails: the node then appears only in the next connection.
+    /// succeeded, reads the protocol info of the node and publishes it, then requests its route and neighbors when link
+    /// diagnostics are read. Returns false, with a Warning, when one of them fails: the node then appears only in the next
+    /// connection.
     /// </summary>
     public static async Task<bool> TryPublishAsync(ZWaveNetwork network, byte nodeId, Task<bool> assignment, CancellationToken aborted)
     {
@@ -47,6 +48,7 @@ internal static class NodePublisher
         network.Management.InterviewGate.BeginPriority(node);
         network.Controller.OnNodeAdded(new ZWaveNodeAddedEventArgs(node));
         node.SendQueue.Start();
+        network.Controller.LinkDiagnostics?.RequestAll(node);
         return true;
     }
 

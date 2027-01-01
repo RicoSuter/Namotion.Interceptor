@@ -11,6 +11,7 @@ using Namotion.Interceptor.Registry.Attributes;
 using Namotion.ZWave;
 using Namotion.ZWave.CommandClasses;
 using Namotion.ZWave.DeviceDatabase;
+using Namotion.ZWave.Diagnostics;
 
 namespace Namotion.Devices.ZWave;
 
@@ -39,6 +40,10 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     private ZWaveComponentPlan? _plan;
     private byte? _lastSceneSequenceNumber;
 
+    // The node whose statistics Link took last, so that its counts after the last handled event reach the totals. Cleared
+    // once the connection does not read link diagnostics, so that it does not keep its disposed controller alive.
+    private ZWaveNode? _linkNode;
+
     internal ZWaveDevice(ZWaveHub hub, byte nodeId)
     {
         _hub = hub;
@@ -59,6 +64,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
         FirmwareVersion = null;
         DeviceDescription = null;
         LastUpdated = null;
+        Link = null;
 
         Battery = null;
         Tamper = null;
@@ -136,6 +142,10 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     /// <inheritdoc />
     [State(Position = 950)]
     public partial DateTimeOffset? LastUpdated { get; internal set; }
+
+    /// <summary>Gets the link to the node: transmission counts, signal strength, route and neighbors; null while the hub does not read link diagnostics.</summary>
+    [State]
+    public partial ZWaveLinkDiagnostics? Link { get; internal set; }
 
     /// <summary>Gets or sets whether the device was added while the hub was connected and its first interview is not complete.</summary>
     internal partial bool IsBeingSetUp { get; set; }
@@ -270,6 +280,10 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     [PropertyAttribute("RemoveFailedDevice", KnownAttributes.IsEnabled)]
     public bool RemoveFailedDevice_IsEnabled => IsInHub && _hub.CanRemoveFailedDevice && Status is ZWaveNodeStatus.Dead or ZWaveNodeStatus.Asleep;
 
+    [Derived]
+    [PropertyAttribute("ReadLinkDiagnostics", KnownAttributes.IsEnabled)]
+    public bool ReadLinkDiagnostics_IsEnabled => IsHubConnected && Link is not null;
+
     internal ZWaveHub Hub => _hub;
 
     /// <summary>
@@ -382,6 +396,27 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     }
 
     /// <summary>
+    /// Reads the node's route and neighbors from the stick's memory into <see cref="Link"/>, without sending anything to
+    /// the node, so a sleeping node is read as well. Returns when the reads are done, with true when at least one of them
+    /// was read and false when the stick provides neither, as it does not list the function or stopped answering it in
+    /// this connection; <see cref="Link"/> shows them right after.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The device is no longer part of the hub, the stick is not connected, the device has no link because the connection does not read link diagnostics, or the reads of this connection stopped after an unexpected error, which is logged.</exception>
+    /// <exception cref="ObjectDisposedException">The hub closed the connection while the reads ran, as it reconnected or stopped.</exception>
+    /// <exception cref="ZWaveConnectionException">The connection failed while the reads ran.</exception>
+    [Operation(Title = "Read Link Diagnostics", Icon = "Route", Position = 6, Description = "Reads the route and the neighbors of the device from the stick's memory, without sending anything to the device. The result is false when the stick provides neither.")]
+    public async Task<bool> ReadLinkDiagnosticsAsync(CancellationToken cancellationToken)
+    {
+        var node = GetNode();
+        if (Link is null)
+        {
+            throw new InvalidOperationException("The hub does not read link diagnostics.");
+        }
+
+        return await node.ReadLinkDiagnosticsAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Sets the name and whether the device is hidden, writes the hub's configuration and applies it: a name applies at
     /// once, hiding or showing the device reconnects the hub.
     /// </summary>
@@ -408,6 +443,7 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     internal void Bind(ZWaveNode node)
     {
         _lastSceneSequenceNumber = null;
+        BindLink(node);
         if (node.InterviewOutcome == ZWaveInterviewOutcome.Complete)
         {
             Complete(node);
@@ -451,6 +487,40 @@ public partial class ZWaveDevice : IDeviceInfo, ISoftwareState, IConnectionState
     {
         _isControllerInLifeline = isControllerInLifeline == true;
         IsLifelineMissing = isControllerInLifeline is { } isInLifeline ? !isInLifeline : null;
+    }
+
+    // The statistics are null exactly when the connection does not read link diagnostics; a link created again starts its
+    // totals at 0. Each step runs in its own TryRun, so that an observer that throws cannot stop the bind. The previous
+    // node's snapshot stays readable after its controller was disposed.
+    private void BindLink(ZWaveNode node)
+    {
+        if (node.LinkStatistics is { } current)
+        {
+            var link = Link ?? new ZWaveLinkDiagnostics(_hub);
+            var previous = _linkNode;
+            _linkNode = node;
+            if (ReferenceEquals(previous, node))
+            {
+                // The same connection: binding it again would add its counts to the totals twice.
+                _hub.TryRun(() => link.Apply(current));
+            }
+            else
+            {
+                if (previous?.LinkStatistics is { } final)
+                {
+                    _hub.TryRun(() => link.Apply(final));
+                }
+
+                _hub.TryRun(() => link.Bind(current));
+            }
+
+            _hub.TryRun(() => Link = link);
+        }
+        else
+        {
+            _linkNode = null;
+            _hub.TryRun(() => Link = null);
+        }
     }
 
     // Identity and facts are taken only at bind and at Complete: a re-interview clears the root's state meanwhile, and

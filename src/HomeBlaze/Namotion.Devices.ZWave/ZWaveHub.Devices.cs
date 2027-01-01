@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using Namotion.ZWave;
 
 namespace Namotion.Devices.ZWave;
@@ -10,6 +11,47 @@ public partial class ZWaveHub
     // never held across an await, and nothing under it does I/O or waits for the SDK: a handler that waited for the dispatch
     // loop it runs on, or a bind that waited for a handler, would deadlock.
     private readonly Lock _dispatchLock = new();
+
+    /// <summary>
+    /// Gets the name of a node for a text, such as "Hallway Plug (3)": "Controller" for the own node, the device's title
+    /// with the node ID, "Node 7 (hidden)", "Node 7 (not in network)" or "Node 7". Reads only tracked properties, so that a
+    /// derived property that calls it changes with the names.
+    /// </summary>
+    internal string GetNodeName(int nodeId)
+    {
+        if (nodeId == OwnNodeId)
+        {
+            return "Controller";
+        }
+
+        if (Devices.TryGetValue(nodeId, out var device))
+        {
+            return GetDeviceName(device.Title, nodeId);
+        }
+
+        if (!NetworkNodeIds.Contains(nodeId))
+        {
+            return $"Node {nodeId} (not in network)";
+        }
+
+        return GetDeviceConfiguration(nodeId)?.IsHidden == true ? $"Node {nodeId} (hidden)" : $"Node {nodeId}";
+    }
+
+    private static string GetDeviceName(string? title, int nodeId)
+    {
+        if (title is null)
+        {
+            return $"Node {nodeId}";
+        }
+
+        // The default title "Node 7" and the title "Model (7)" name the node ID already; compared on the stack, so that only
+        // the result is allocated.
+        Span<char> buffer = stackalloc char[32];
+        var namesNodeId =
+            (buffer.TryWrite(CultureInfo.InvariantCulture, $" ({nodeId})", out var written) && title.AsSpan().EndsWith(buffer[..written], StringComparison.Ordinal)) ||
+            (buffer.TryWrite(CultureInfo.InvariantCulture, $"Node {nodeId}", out written) && title.AsSpan().SequenceEqual(buffer[..written]));
+        return namesNodeId ? title : $"{title} ({nodeId})";
+    }
 
     // Runs under _dispatchLock. Keeps the device of each node that is still in the network, and disposes the devices of
     // nodes that left it or are hidden now.
@@ -74,6 +116,7 @@ public partial class ZWaveHub
         controller.NodeStatusChanged += OnNodeStatusChanged;
         controller.InterviewStageChanged += OnInterviewStageChanged;
         controller.InterviewOutcomeChanged += OnInterviewOutcomeChanged;
+        controller.LinkStatisticsChanged += OnLinkStatisticsChanged;
     }
 
     private void Unsubscribe(ZWaveController controller)
@@ -84,6 +127,7 @@ public partial class ZWaveHub
         controller.NodeStatusChanged -= OnNodeStatusChanged;
         controller.InterviewStageChanged -= OnInterviewStageChanged;
         controller.InterviewOutcomeChanged -= OnInterviewOutcomeChanged;
+        controller.LinkStatisticsChanged -= OnLinkStatisticsChanged;
     }
 
     // The handlers run on the SDK's dispatch loop, one at a time; they never wait for an SDK request or a save. An added
@@ -129,6 +173,18 @@ public partial class ZWaveHub
             if (Devices.TryGetValue(eventArgs.Node.Id, out var device))
             {
                 device.Complete(eventArgs.Node);
+            }
+        }
+    }
+
+    private void OnLinkStatisticsChanged(object? sender, ZWaveLinkStatisticsChangedEventArgs eventArgs)
+    {
+        lock (_dispatchLock)
+        {
+            if (eventArgs.Node.LinkStatistics is { } statistics &&
+                Devices.TryGetValue(eventArgs.Node.Id, out var device))
+            {
+                device.Link?.Apply(statistics);
             }
         }
     }

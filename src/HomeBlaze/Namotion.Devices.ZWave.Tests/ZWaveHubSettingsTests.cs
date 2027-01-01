@@ -102,6 +102,7 @@ public class ZWaveHubSettingsTests
         // Assert
         Assert.False(options.ConfigureLifeline);
         Assert.False(options.SetWakeUpDestination);
+        Assert.True(options.ReadLinkDiagnostics);
     }
 
     [Fact]
