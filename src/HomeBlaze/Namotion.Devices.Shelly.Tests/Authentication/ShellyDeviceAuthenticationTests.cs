@@ -458,7 +458,8 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
         _server.Password = Password;
         _device.Password = Password;
         await _device.StartAsync(CancellationToken.None);
-        await AsyncTestHelpers.WaitUntilAsync(() => _device is { IsConnected: true, Covers.Length: 1 });
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            _device is { IsConnected: true, Covers.Length: 1 } && _server.Executed.Contains("Shelly.GetStatus"));
         _server.ThrottleNextRequests(1);
         await WaitForErrorAsync("429");
         var deviceInfoCount = _server.Requests.Count(request => request.Target == "/shelly");
