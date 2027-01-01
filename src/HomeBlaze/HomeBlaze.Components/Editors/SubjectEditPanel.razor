@@ -277,6 +277,10 @@
     /// </returns>
     public async Task<bool> SaveAsync(CancellationToken cancellationToken)
     {
+        // Read before the edits are applied: writing a file can make the storage replace its subject, and persisting the new
+        // one would write the file again from its configuration, without the formatting and the unknown properties.
+        var subject = Subject;
+
         bool isApplied;
         try
         {
@@ -294,7 +298,7 @@
             return false;
         }
 
-        await PersistAsync(cancellationToken);
+        await PersistSubjectAsync(subject, cancellationToken);
         return true;
     }
 
@@ -329,9 +333,10 @@
     /// configuration, such as a file, which its edit component has saved. Warns when the writer wrote nothing,
     /// in which case the edits are applied but not saved.
     /// </summary>
-    public async Task PersistAsync(CancellationToken cancellationToken)
+    public Task PersistAsync(CancellationToken cancellationToken) => PersistSubjectAsync(Subject, cancellationToken);
+
+    private async Task PersistSubjectAsync(IInterceptorSubject? subject, CancellationToken cancellationToken)
     {
-        var subject = Subject;
         if (subject == null) return;
 
         try
