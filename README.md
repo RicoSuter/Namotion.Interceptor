@@ -20,6 +20,10 @@ The library supports **bidirectional synchronization** with external systems. Wh
 - **Clean domain models** - Your classes stay as POCOs with simple attributes
 - **INotifyPropertyChanged built-in** - Generated classes implement it automatically for UI data binding, including derived properties when derived property change detection is enabled
 
+## HomeBlaze
+
+[HomeBlaze](src/HomeBlaze/README.md) is an application built with these libraries and developed in this repository. It brings your home, or anything else with devices and data, into one live model with pages, history, automations and AI agents. [Try it with Docker](src/HomeBlaze/README.md#try-it), or [add a device](src/HomeBlaze/README.md#add-a-device) as a plugin.
+
 ## Packages
 
 Namotion.Interceptor is structured as Core, Tracking, Validation, Registry, Connectors, and Integrations. Each builds on the previous, so you can adopt only what you need.

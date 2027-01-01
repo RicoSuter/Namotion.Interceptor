@@ -5,9 +5,15 @@ navTitle: Home
 
 # HomeBlaze Documentation
 
-HomeBlaze is a modular .NET platform for building real-time digital twins. It models physical and virtual systems as trackable object graphs built from **subjects** with properties, operations, and metadata, and keeps them synchronized with external systems via protocol connectors (OPC UA, MQTT, WebSocket).
+HomeBlaze turns your home, or anything else with devices and data, into one live model that you and your AI can read and build on.
 
-Multiple HomeBlaze instances can form a distributed topology: satellites connect to field devices, a central instance aggregates them into a Unified Namespace, and active-standby pairs provide high availability. Both human operators (via Blazor UI) and AI agents (via MCP) can browse, query, and act on the knowledge graph.
+The model is made of live objects, which we call **subjects**. A lamp, a page, an automation and an AI agent are all subjects, with values you can watch and operations you can run. Nothing in it assumes a house, so a workshop or a greenhouse fits as well.
+
+- **Pages** are Markdown files with live values and widgets in them. The page that shows a device can also explain it, so your dashboard and your wiki are the same thing. See [Markdown Pages](administration/pages.md).
+- **Devices** are C# classes, and one class is enough for a device. Pages, history, automations and agents can all use it from there. See [Building Subjects](development/building-subjects.md).
+- **AI agents** work on the same model as you. Some run inside HomeBlaze, and any other agent can connect over MCP. The built-in ones only read until you allow more. See [AI Agents](administration/ai-agents.md).
+
+New here? [Install HomeBlaze](administration/installation.md), then read the [Concepts](concepts.md). If something is unclear or missing, [tell us](https://github.com/RicoSuter/Namotion.Interceptor/issues).
 
 ## Documentation Sections
 
@@ -81,7 +87,7 @@ Per-device documentation and setup guides.
 
 ### Architecture
 
-System architecture, scaling stages, deployment topology, and design decisions. Start here to understand how HomeBlaze works as a system.
+System architecture, scaling stages and design decisions. Start here to understand how HomeBlaze works as a system. The overview describes the target architecture, including a topology of several instances that share one Unified Namespace. The implementation state says which parts of it exist.
 
 - [Architecture Overview](architecture/overview.md): Arc42 system architecture
 - [Runtime Scenarios](architecture/runtime-scenarios.md): Step-by-step system flows

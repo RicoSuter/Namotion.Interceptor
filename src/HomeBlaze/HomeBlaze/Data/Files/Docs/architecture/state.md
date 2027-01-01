@@ -22,7 +22,7 @@ Tracks the implementation status of building blocks described in [Architecture O
 | WebSocket sync (SubjectUpdate) | Implemented | Including Welcome/Hello, structural sync |
 | OPC UA client/server (core) | Implemented | `Namotion.Interceptor.OpcUa` |
 | OPC UA server subject (HomeBlaze) | Implemented | `HomeBlaze.OpcUa` |
-| OPC UA client subject (HomeBlaze) | Planned | Auto-discovery of remote subjects |
+| OPC UA client subject (HomeBlaze) | Implemented | `HomeBlaze.OpcUa`, discovers the nodes of the server. See [OPC UA](../administration/opc-ua.md) |
 | MQTT client/server (core) | Implemented | `Namotion.Interceptor.Mqtt` |
 | MQTT server subject (HomeBlaze) | Planned | |
 
@@ -69,9 +69,9 @@ Tracks the implementation status of building blocks described in [Architecture O
 | Plugin system (build-time NuGet) | Implemented | Standard package references |
 | Plugin system (runtime loading) | Implemented | Plugin provider subjects load NuGet packages at runtime. See [Plugin System](design/plugins.md) |
 | Blazor operator UI | Implemented | Subject browser, dashboards, editors |
-| Multi-instance topology | Implemented | Satellite/central via WebSocket |
+| Multi-instance topology | Partial | The WebSocket connector is implemented in `Namotion.Interceptor.WebSocket`; HomeBlaze subjects that connect satellites to a central instance are planned |
 | High availability (active-standby) | Planned | Failover with fencing |
-| Authorization | In Progress | Graph-level access control, [PR #137](https://github.com/RicoSuter/Namotion.Interceptor/pull/137) |
+| Authorization | Implemented | Sign-in, users, and roles that decide what people, agents, automations and MCP clients may read, change, run and read the history of. See [Authorization](../administration/authorization.md) |
 | Observability (OpenTelemetry, health endpoints) | Implemented | OTLP export, optional Seq, `/health` and `/alive`. See [Monitoring](../administration/monitoring.md) |
 | Observability (HomeBlaze metrics and traces) | Planned | See [Observability](design/observability.md) |
 | Observability (health subjects) | Planned | |

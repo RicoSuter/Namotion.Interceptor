@@ -18,7 +18,7 @@ HomeBlaze v2 is a complete rewrite that treats your file system as the source of
 | **Live Tracking** | Property changes propagate instantly to the UI |
 | **Auto-Persistence** | `[Configuration]` properties save automatically |
 | **File Watching** | External file edits show up within seconds |
-| **Protocol Exposure** | *Planned:* OPC UA and MQTT integration |
+| **Protocol Exposure** | [OPC UA](Docs/administration/opc-ua.md) server and client, and an [MCP server](Docs/administration/configuration.md#mcpserver) for AI agents |
 | **Markdown Docs** | Write docs in markdown, view them beautifully |
 
 ---
@@ -34,7 +34,7 @@ Root.json          -->         FluentStorageContainer
   Files/
     motor.json     -->           Motor (BackgroundService)
     Readme.md      -->           MarkdownFile
-    docs/          -->           Folder
+    docs/          -->           VirtualFolder
       setup.md     -->             MarkdownFile
 ```
 
@@ -77,7 +77,7 @@ Create JSON files with a `$type` discriminator:
 
 ### Step 3: Add Documentation
 
-Create markdown files anywhere in the data folder. They'll appear in the navigation automatically!
+Create markdown files anywhere in the `Files` folder. They'll appear in the navigation automatically!
 
 ---
 
@@ -104,7 +104,7 @@ Use these attributes to control property behavior:
 
 ```csharp
 [InterceptorSubject]
-public partial class Motor : BackgroundService
+public partial class Motor : BackgroundService, IConfigurable
 {
     [Configuration]
     public partial string Name { get; set; }
@@ -117,6 +117,8 @@ public partial class Motor : BackgroundService
 
     [Derived]
     public int SpeedDelta => TargetSpeed - CurrentSpeed;
+
+    // ...
 }
 ```
 
@@ -132,7 +134,7 @@ The **Object Browser** shows your entire object graph:
 
 ### Object Path Notation
 
-Paths use familiar C# syntax:
+Paths use slashes, like the path of a file:
 
 | Path | Description |
 |------|-------------|
@@ -160,11 +162,12 @@ Paths use familiar C# syntax:
 
 ## Storage Backends
 
-HomeBlaze supports multiple storage backends via FluentStorage:
+HomeBlaze stores its files through FluentStorage:
 
 | Backend | Status | Change Detection |
 |---------|--------|------------------|
 | Local Disk | Supported | FileSystemWatcher and a periodic check |
+| In-memory | Supported, for testing | Periodic check |
 | Azure Blob | Planned | Polling |
 | FTP/SFTP | Planned | Polling |
 | SMB Share | Planned | FileSystemWatcher |
