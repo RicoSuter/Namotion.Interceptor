@@ -532,6 +532,43 @@ public class RtspCameraSetupTests
             (stored.Subject.StreamUrl, stored.Subject.LowResolutionStreamUrl, stored.Subject.OnvifPort));
     }
 
+    [Fact]
+    public async Task WhenReportingMotionIsTurnedOn_ThenTheCameraReportsItAfterSaving()
+    {
+        // Arrange
+        await using var server = CreateServer();
+        await using var onvif = CreateOnvifServer(server);
+        await using var stored = await _fixture.AddStoredSubjectAsync<RtspCamera>(camera =>
+        {
+            camera.StreamUrl = server.Url.ToString();
+            camera.Username = Username;
+            camera.Password = Password;
+        });
+        var (page, dialog) = await OpenEditDialogAsync(stored.Name);
+        var motion = dialog.GetByRole(AriaRole.Switch, new() { Name = "Report motion" });
+        await Assertions.Expect(motion).ToBeDisabledAsync();
+        await dialog.GetByLabel("ONVIF port (optional)", new() { Exact = true }).FillAsync($"{onvif.Port}");
+
+        await Assertions.Expect(motion).ToBeEnabledAsync();
+
+        // Act
+        await motion.CheckAsync(new() { Force = true });
+        foreach (var (width, height) in new[] { (390, 844), (1440, 900) })
+        {
+            await page.SetViewportSizeAsync(width, height);
+            await motion.ScrollIntoViewIfNeededAsync();
+            await SaveScreenshotAsync(page, $"{width}x{height}-motion");
+        }
+
+        Assert.False(stored.Subject.DetectMotion);
+        await SaveAsync(dialog);
+        onvif.Notify(TestOnvifServer.CreateNotification("tns1:RuleEngine/CellMotionDetector/Motion", "IsMotion", "true"));
+
+        // Assert
+        Assert.True(stored.Subject.DetectMotion);
+        await AsyncTestHelpers.WaitUntilAsync(() => stored.Subject.IsPresent == true, () => $"No motion: {stored.Subject.MotionStatusMessage}");
+    }
+
     [Theory]
     [InlineData("", "")]
     [InlineData("rtsp://127.0.0.1/typed-low", " The low resolution address below was not changed.")]

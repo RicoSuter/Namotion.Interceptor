@@ -56,7 +56,7 @@
             <MudNumericField @bind-Value="_onvifPort"
                              @bind-Value:after="OnFieldChanged"
                              Label="ONVIF port (optional)"
-                             HelperText="@(_discovered is null ? "To read the stream addresses and move the camera. Reading needs at least rtsp:// and the IP address below. Tapo: 2020" : "To read the stream addresses and move the camera. Tapo: 2020")"
+                             HelperText="@(_discovered is null ? "To read the stream addresses, move the camera and report motion. Reading needs at least rtsp:// and the IP address below. Tapo: 2020" : "To read the stream addresses, move the camera and report motion. Tapo: 2020")"
                              Min="1"
                              Max="65535"
                              HideSpinButtons="true"
@@ -151,6 +151,18 @@
         </MudItem>
 
         <MudItem xs="12">
+            @* It can be turned off without a port, but not on. *@
+            <MudSwitch @bind-Value="_detectMotion"
+                       @bind-Value:after="OnFieldChanged"
+                       Label="Report motion"
+                       Color="Color.Primary"
+                       Disabled="@(_onvifPort is null && !_detectMotion)" />
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                HomeBlaze then asks the camera all the time whether it sees motion. Needs the ONVIF port and motion detection turned on in the app of the camera.
+            </MudText>
+        </MudItem>
+
+        <MudItem xs="12">
             <MudButton Variant="Variant.Outlined"
                        Color="Color.Primary"
                        StartIcon="@Icons.Material.Filled.PhotoCamera"
@@ -218,6 +230,7 @@
     private VideoResolution _imageResolution;
     private int? _streamIdleTimeoutSeconds;
     private int? _onvifPort;
+    private bool _detectMotion;
     private Settings? _original;
 
     // One activity at a time. The result of one that is not the running one anymore is discarded.
@@ -232,7 +245,7 @@
 
     // The password is not part of it, because the stored one is never loaded here.
     private Settings Current => new(
-        Normalize(_name) ?? string.Empty, Normalize(_streamUrl), Normalize(_lowResolutionStreamUrl), Normalize(_username), _authentication, _imageResolution, _streamIdleTimeoutSeconds, _onvifPort);
+        Normalize(_name) ?? string.Empty, Normalize(_streamUrl), Normalize(_lowResolutionStreamUrl), Normalize(_username), _authentication, _imageResolution, _streamIdleTimeoutSeconds, _onvifPort, _detectMotion);
 
     private string? EnteredPassword => string.IsNullOrEmpty(_password) ? null : _password;
 
@@ -287,6 +300,7 @@
             _imageResolution = camera.ImageResolution;
             _streamIdleTimeoutSeconds = (int)camera.StreamIdleTimeout.TotalSeconds;
             _onvifPort = camera.OnvifPort;
+            _detectMotion = camera.DetectMotion;
         }
 
         _original = Current;
@@ -451,6 +465,7 @@
             Write(current.ImageResolution, original.ImageResolution, value => camera.ImageResolution = value);
             Write(current.StreamIdleTimeoutSeconds, original.StreamIdleTimeoutSeconds, value => camera.StreamIdleTimeout = TimeSpan.FromSeconds(value!.Value));
             Write(current.OnvifPort, original.OnvifPort, value => camera.OnvifPort = value);
+            Write(current.DetectMotion, original.DetectMotion, value => camera.DetectMotion = value);
 
             _password = null;
             _original = current;
@@ -478,7 +493,8 @@
         RtspAuthentication Authentication,
         VideoResolution ImageResolution,
         int? StreamIdleTimeoutSeconds,
-        int? OnvifPort);
+        int? OnvifPort,
+        bool DetectMotion);
 
     private enum Activity
     {

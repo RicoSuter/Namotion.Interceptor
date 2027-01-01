@@ -36,11 +36,7 @@ internal sealed class OnvifMovement
         _options = options;
         _timeProvider = timeProvider;
         _stopping = stopping;
-        if (port is >= 1 and <= 65535)
-        {
-            var deviceAddress = OnvifClient.CreateDeviceAddress(options.Url.Host, port.Value);
-            _client = new OnvifClient(deviceAddress, options.Username, options.Password, timeProvider);
-        }
+        _client = OnvifClient.Create(options, port, timeProvider);
     }
 
     public async Task<CameraMovementCapabilities> GetCapabilitiesAsync(CancellationToken cancellationToken)
@@ -109,7 +105,7 @@ internal sealed class OnvifMovement
             {
                 var target = await reading.ConfigureAwait(false);
                 var (client, address, token) = target.Profile ?? throw new InvalidOperationException(
-                    _client is null ? "The camera has no valid ONVIF port." : "The camera offers no pan, tilt or zoom over ONVIF.");
+                    _client is null ? OnvifClient.InvalidPortMessage : "The camera offers no pan, tilt or zoom over ONVIF.");
                 var request = createRequest(target, token);
                 if (!cancellationToken.IsCancellationRequested && command == Volatile.Read(ref _latestCommand))
                 {

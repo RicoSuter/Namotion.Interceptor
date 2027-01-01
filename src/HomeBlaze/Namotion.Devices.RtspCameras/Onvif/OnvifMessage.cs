@@ -14,22 +14,39 @@ internal static class OnvifMessage
     private const int MaximumDepth = 32;
 
     private static readonly XNamespace Envelope = "http://www.w3.org/2003/05/soap-envelope";
+    private static readonly XNamespace Addressing = "http://www.w3.org/2005/08/addressing";
 
     private static readonly XmlReaderSettings ReaderSettings = new() { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
 
-    /// <param name="request">The element for the body, whose name is the one of the action.</param>
+    /// <param name="request">What to ask.</param>
     /// <param name="login">The element for the header, or null.</param>
-    public static HttpContent Create(XElement request, XElement? login)
+    public static HttpContent Create(OnvifRequest request, XElement? login)
     {
         var envelope = new XElement(Envelope + "Envelope",
-            login is null ? null : new XElement(Envelope + "Header", login),
-            new XElement(Envelope + "Body", request));
-        var action = new NameValueHeaderValue("action", $"\"{request.Name.NamespaceName}/{request.Name.LocalName}\"");
+            login is null && request.Action is null ? null : new XElement(Envelope + "Header", CreateAddressing(request), login),
+            new XElement(Envelope + "Body", request.Body));
+        var action = new NameValueHeaderValue("action", $"\"{request.Action ?? $"{request.Body.Name.NamespaceName}/{request.Body.Name.LocalName}"}\"");
         return new ByteArrayContent(Encoding.UTF8.GetBytes(
             """<?xml version="1.0" encoding="utf-8"?>""" + envelope.ToString(SaveOptions.DisableFormatting)))
         {
             Headers = { ContentType = new MediaTypeHeaderValue("application/soap+xml", "utf-8") { Parameters = { action } } }
         };
+    }
+
+    private static XElement[] CreateAddressing(OnvifRequest request) => request.Action is null
+        ? []
+        :
+        [
+            new XElement(Addressing + "Action", request.Action),
+            new XElement(Addressing + "To", request.Address.AbsoluteUri),
+            .. request.ReferenceParameters.Select(CreateReferenceParameter)
+        ];
+
+    private static XElement CreateReferenceParameter(XElement parameter)
+    {
+        var header = new XElement(parameter);
+        header.SetAttributeValue(Addressing + "IsReferenceParameter", "true");
+        return header;
     }
 
     /// <summary>
