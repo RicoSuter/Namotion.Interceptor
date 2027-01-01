@@ -1,16 +1,24 @@
 using Bunit;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Cameras.Abstractions;
+using HomeBlaze.Cameras.Abstractions.Video;
 using HomeBlaze.Cameras.Components.FullScreen;
 using HomeBlaze.Cameras.Components.Images;
+using HomeBlaze.Cameras.Components.LiveVideo;
+using HomeBlaze.Cameras.Components.Tests.LiveVideo;
 using HomeBlaze.Components.Abstractions.TimeZones;
+using HomeBlaze.Services;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using MudBlazor;
 using MudBlazor.Services;
 using Namotion.Devices.RtspCameras;
+using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
+using Namotion.Interceptor.Tracking;
+using Namotion.Interceptor.Tracking.Parent;
 using Xunit;
 
 namespace HomeBlaze.Cameras.Components.Tests.FullScreen;
@@ -20,6 +28,7 @@ public class CameraViewerTests : IAsyncLifetime
 {
     private readonly BunitContext _context = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 1, 1, 14, 32, 0, TimeSpan.Zero));
+    private readonly TestHome _home;
 
     public CameraViewerTests()
     {
@@ -30,6 +39,9 @@ public class CameraViewerTests : IAsyncLifetime
         _context.Services.AddSingleton<TimeProvider>(_time);
         _context.Services.AddSingleton<ITimeZoneDisplay>(timeZone);
         _context.Services.AddCameraViewer();
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithParents().WithLifecycle();
+        _home = new TestHome(context);
+        _context.Services.AddSingleton(new SubjectPathResolver(context, () => _home));
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -54,6 +66,40 @@ public class CameraViewerTests : IAsyncLifetime
         Assert.Equal("Doorbell", provider.Find("[data-testid=camera-dialog-title]").TextContent);
         Assert.Equal("14:32", provider.Find("[data-testid=camera-dialog-time]").TextContent);
         Assert.Empty(provider.FindAll("[data-testid=camera-dialog-warning]"));
+        Assert.Empty(provider.FindAll("video"));
+    }
+
+    [Fact]
+    public async Task WhenSourceHasLiveVideo_ThenItPlaysInFullResolutionAndTheErrorOrTheNoteShowsAsText()
+    {
+        // Arrange
+        var camera = new TestLiveCamera();
+        _home.Video = camera;
+
+        // Act
+        var (provider, _) = await ShowAsync(camera);
+
+        // Assert
+        var view = provider.FindComponent<CameraVideoView>();
+        Assert.Equal(VideoResolution.Full, view.Instance.Resolution);
+        Assert.Equal(TimeSpan.FromSeconds(15), view.Instance.Interval);
+        Assert.Equal("Connecting", provider.Find("[data-testid=camera-video-badge]").TextContent);
+
+        // Act & Assert
+        await view.InvokeAsync(() => view.Instance.Report(CameraVideoState.Error, "The camera did not answer."));
+        Assert.Equal("The camera did not answer. Retrying.", provider.Find("[data-testid=camera-dialog-warning]").TextContent.Trim());
+
+        // Act & Assert
+        await view.InvokeAsync(() => view.Instance.Report(CameraVideoState.Unsupported, null));
+        Assert.Equal(
+            "This browser cannot play the live video, so it shows pictures.",
+            provider.Find("[data-testid=camera-dialog-note]").TextContent);
+
+        // Act & Assert
+        _home.Video = null;
+        await view.InvokeAsync(() => view.Instance.Report(CameraVideoState.Connecting, null));
+        Assert.Equal("The camera does not exist anymore.", provider.Find("[data-testid=camera-dialog-warning]").TextContent.Trim());
+        Assert.Empty(provider.FindAll("[data-testid=camera-video-badge]"));
     }
 
     [Theory]

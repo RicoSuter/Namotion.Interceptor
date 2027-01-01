@@ -1,5 +1,5 @@
-@* Shows an image source in full screen: the whole picture below a line with the title, the time or the error, and the button
-   that closes the dialog. *@
+@* Shows an image source in full screen, with live video if it has any: the whole picture below a line with the title, the
+   time or the state of the video, the error, and the button that closes the dialog. *@
 @inject ITimeZoneDisplay TimeZone
 @inject TimeProvider TimeProvider
 
@@ -7,12 +7,17 @@
 <MudDialog Style="height: 100dvh; background: #000;" ContentClass="pa-0 overflow-hidden">
     <DialogContent>
         <div class="camera-dialog" data-testid="camera-dialog">
-            <CameraImageView @key="Source" Source="@Source" Fit="ImageFit.Whole" Context="status">
+            <CameraVideoView @key="Source"
+                             Source="@Source"
+                             Resolution="@(Source is IVideoStreamProvider ? VideoResolution.Full : null)"
+                             Fit="ImageFit.Whole"
+                             Context="status">
                 @{
                     var caption = CameraImageCaption.Create(status, TimeZone, TimeProvider);
                 }
                 <div class="camera-dialog-header">
                     <span class="camera-dialog-title" data-testid="camera-dialog-title">@Title</span>
+                    <CameraVideoBadge Status="@status.Video" />
                     @if (caption.Warning is not null)
                     {
                         <span class="camera-dialog-warning" role="alert" data-testid="camera-dialog-warning">
@@ -24,6 +29,10 @@
                     {
                         <span data-testid="camera-dialog-time">@caption.Time</span>
                     }
+                    @if (caption.Note is not null)
+                    {
+                        <span class="camera-dialog-note" data-testid="camera-dialog-note">@caption.Note</span>
+                    }
                     <MudIconButton Icon="@Icons.Material.Filled.Close"
                                    Color="Color.Inherit"
                                    Class="camera-dialog-close"
@@ -31,7 +40,7 @@
                                    OnClick="Close"
                                    data-testid="camera-dialog-close" />
                 </div>
-            </CameraImageView>
+            </CameraVideoView>
         </div>
     </DialogContent>
 </MudDialog>

@@ -8,7 +8,7 @@ namespace HomeBlaze.Cameras.Abstractions;
 public interface ICameraViewer
 {
     /// <summary>
-    /// Shows the source and refreshes its image until the person closes the view.
+    /// Shows the source, with its live video or an image that is refreshed, until the person closes the view.
     /// </summary>
     /// <param name="source">A camera or any other image source.</param>
     /// <param name="title">What the view calls the source, or null or an empty text for the title of the source.</param>

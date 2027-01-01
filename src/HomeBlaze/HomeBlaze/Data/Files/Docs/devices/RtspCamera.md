@@ -5,7 +5,7 @@ icon: Videocam
 
 # RTSP Camera
 
-Takes pictures with an IP camera. Most IP cameras can send their video over RTSP, a standard for video in the local network, so HomeBlaze needs no cloud. The app of the manufacturer is only needed to turn RTSP on. The camera is connected only while a picture is taken.
+Shows live video of an IP camera and takes pictures with it. Most IP cameras can send their video over RTSP, a standard for video in the local network, so HomeBlaze needs no cloud. The app of the manufacturer is only needed to turn RTSP on. The camera is connected only while a picture is taken or somebody watches its video.
 
 ## Supported Cameras
 
@@ -53,13 +53,23 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 - Change the video format to H.264 in the app or on the web page of the camera.
 - Use the address of a stream that sends H.264. This is often the low resolution one; enter it as the stream address.
 
+## Using the Camera
+
+### Live Video
+
+A camera opens in full screen with live video from `StreamUrl`. A [CameraTile](../administration/widgets/camera-tile.md#live-video) with `Mode=Live` plays the video from `LowResolutionStreamUrl`, or from `StreamUrl` without one. HomeBlaze passes the video on without decoding it, so this works on a small device as well. There is no sound.
+
+After the last viewer left, the connection to the camera stays open for another 10 seconds, so that coming back needs no new connection. **Keep live video open (seconds)** in the edit dialog changes this time.
+
+A browser can start a video only with a key frame (also called I-frame). This is a complete picture; between two of them, the camera sends only what changes. Whoever opens a camera that somebody already watches, or comes back while the connection is still open, therefore waits for the next key frame. When a camera sends one only every 10 seconds, this takes up to 10 seconds. To shorten it, set a shorter interval of key frames in the camera. A later version of HomeBlaze could keep the video since the last key frame and send it first, so that every video starts at once.
+
 ## Configuration
 
 | Property | Type | Default | Description |
 |---|---|---|---|
 | `Name` | string | `Camera` | **Name**: Title |
 | `StreamUrl` | string | | **Stream address**: Address of the stream in full resolution. Empty stops the camera. |
-| `LowResolutionStreamUrl` | string | | **Low resolution stream address**: Address of the stream in low resolution, if the camera has one |
+| `LowResolutionStreamUrl` | string | | **Low resolution stream address**: Address of the stream in low resolution, if the camera has one. Live tiles play it. |
 | `Username` | string | | **Username**: User of the camera. Empty for a camera without a login. |
 | `Password` | string | | **Password**: Password of that user, stored as a secret |
 | `Authentication` | enum | `Digest` | **Authentication**: `Digest` or `Basic`, see [Authentication](#authentication) |
@@ -97,12 +107,12 @@ The icon of the camera is red when the status is `Unavailable` or `Error`, gray 
 
 | Operation | Description |
 |---|---|
-| `View` | **View**: Shows the camera in full screen, with a new picture every 15 seconds. Only for people: agents and automations cannot use it. |
+| `View` | **View**: Shows the camera in full screen with live video, or with a new picture every 15 seconds in a browser that cannot play it. Only for people: agents and automations cannot use it. |
 | `CaptureImage` | **Capture image**: Takes a new picture and shows it. It waits up to 15 seconds for the camera. Decoding the picture comes on top. HomeBlaze decodes one picture at a time, and a small device needs longer for it. |
 
 ## Widgets
 
-A [CameraTile](../administration/widgets/camera-tile.md) on a page shows the last picture of the camera and opens it in full screen.
+A [CameraTile](../administration/widgets/camera-tile.md) on a page shows the last picture or the live video of the camera and opens it in full screen.
 
 ## Interfaces
 
@@ -115,6 +125,7 @@ Messages name only the IP address and port of the camera, never the rest of the 
 | Message | Cause and fix |
 |---|---|
 | "... did not answer." | The IP address or port is wrong, the camera is off, or RTSP is not turned on. |
+| "... stopped sending video." | The camera restarted, was turned off or lost its connection to the network. HomeBlaze connects again as long as somebody watches. |
 | "... refused the login." | The username or password is wrong or missing. Many cameras use a separate account for RTSP, not the login of the app. |
 | "... offers only basic authentication. ..." | To allow it, set **Authentication** of the camera in HomeBlaze to **Basic**. The password is then sent in readable form, see [Authentication](#authentication). |
 | "... answered with error 404." | The path of the address, the part after the port, is wrong. |

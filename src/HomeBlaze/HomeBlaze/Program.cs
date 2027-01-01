@@ -3,6 +3,7 @@ using HomeBlaze.AI.Agents;
 using HomeBlaze.AI.Mcp;
 using HomeBlaze.Automation;
 using HomeBlaze.Cameras.Components;
+using HomeBlaze.Cameras.Components.Streaming;
 using HomeBlaze.Components;
 using HomeBlaze.History.Components;
 using HomeBlaze.History.InMemory.Components;
@@ -214,6 +215,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+app.UseWebSockets();
 app.UseAntiforgery();
 
 // Map the external MCP server endpoint if enabled
@@ -226,6 +228,7 @@ app.MapDefaultEndpoints();
 app.MapStaticAssets();
 app.MapPluginStaticAssets();
 app.MapStorageFiles();
+app.MapCameraStreams();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

@@ -1,5 +1,5 @@
-@* The picture of an image source with its label and time. Outside edit mode a click shows the source in full screen, and the
-   tile pauses meanwhile. *@
+@* The picture or the live video of an image source with its label and time. Outside edit mode a click shows the source in
+   full screen, and the tile pauses meanwhile. *@
 @inject ITimeZoneDisplay TimeZone
 @inject TimeProvider TimeProvider
 @inject ICameraViewer Viewer
@@ -19,7 +19,13 @@
     }
     else
     {
-        <CameraImageView @key="Source" Source="@Source" Interval="@Interval" Fit="@Fit" IsPaused="_isShownInFullScreen" Context="status">
+        <CameraVideoView @key="(Source, Mode)"
+                         Source="@Source"
+                         Resolution="@(Mode == CameraTileMode.Live ? VideoResolution.Low : null)"
+                         Interval="@Interval"
+                         Fit="@Fit"
+                         IsPaused="_isShownInFullScreen"
+                         Context="status">
             @{
                 var caption = CameraImageCaption.Create(status, TimeZone, TimeProvider);
             }
@@ -31,6 +37,7 @@
                         <MudIcon Icon="@Icons.Material.Filled.Warning" />
                     </span>
                 }
+                <CameraVideoBadge Status="@status.Video" />
                 @if (caption.Time is not null)
                 {
                     <span class="@(caption.IsToday ? "camera-tile-time" : "camera-tile-time camera-tile-date")" data-testid="camera-tile-time">@caption.Time</span>
@@ -42,12 +49,12 @@
                 <button type="button"
                         class="camera-tile-button"
                         aria-label="@($"Show {Label} in full screen")"
-                        title="@(caption.Warning ?? Label)"
+                        title="@(caption.Warning ?? caption.Note ?? Label)"
                         data-testid="camera-tile-button"
                         @onclick="ShowInFullScreenAsync">
                 </button>
             }
-        </CameraImageView>
+        </CameraVideoView>
     }
 </div>
 
@@ -64,6 +71,10 @@
 
     [Parameter]
     public string? Label { get; set; }
+
+    /// <summary>What the tile shows. Live video needs a source that implements <see cref="IVideoStreamProvider"/>.</summary>
+    [Parameter]
+    public CameraTileMode Mode { get; set; }
 
     /// <inheritdoc cref="CameraImageView.Interval"/>
     [Parameter]

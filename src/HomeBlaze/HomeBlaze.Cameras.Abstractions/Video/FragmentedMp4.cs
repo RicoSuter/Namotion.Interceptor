@@ -5,18 +5,27 @@ using System.Text;
 namespace HomeBlaze.Cameras.Abstractions.Video;
 
 /// <summary>
-/// Writes fragmented MP4 (ISO/IEC 14496-12 and 14496-15) with one H.264 video track of 90000 time units per second.
+/// Writes fragmented MP4 (ISO/IEC 14496-12 and 14496-15) with one H.264 video track.
 /// </summary>
 public static class FragmentedMp4
 {
-    private const int TimeScale = 90000;
+    /// <summary>The time units per second.</summary>
+    public const int TimeScale = 90000;
+
     private const int TrackId = 1;
+
+    // CameraVideoView.razor.js reads the time and the flags of a fragment at their fixed places.
     private const int MovieFragmentSize = 100;
 
     /// <summary>
-    /// Creates the initialization segment. The parameter sets are units with their header byte and without start code,
-    /// of 4:2:0 video with 8 bits.
+    /// Creates the initialization segment, which comes before all fragments.
     /// </summary>
+    /// <param name="parameterSets">
+    /// The sequence and picture parameter sets, with their header byte and without start codes, of 4:2:0 video with 8 bits.
+    /// </param>
+    /// <param name="width">The width of the picture in pixels.</param>
+    /// <param name="height">The height of the picture in pixels.</param>
+    /// <exception cref="ArgumentException">A sequence or a picture parameter set is missing.</exception>
     public static byte[] CreateHeader(IReadOnlyList<ReadOnlyMemory<byte>> parameterSets, int width, int height)
     {
         byte[] matrix = [.. UInt32(0x10000), .. new byte[12], .. UInt32(0x10000), .. new byte[12], .. UInt32(0x40000000)];
@@ -113,6 +122,11 @@ public static class FragmentedMp4
     {
         var sequenceParameterSets = parameterSets.Where(set => (set.Span[0] & 0x1F) == 7).ToArray();
         var pictureParameterSets = parameterSets.Where(set => (set.Span[0] & 0x1F) == 8).ToArray();
+        if (sequenceParameterSets.Length == 0 || pictureParameterSets.Length == 0)
+        {
+            throw new ArgumentException("H.264 needs a sequence and a picture parameter set.", nameof(parameterSets));
+        }
+
         var profile = sequenceParameterSets[0].Span[1];
 
         return Box("avcC",

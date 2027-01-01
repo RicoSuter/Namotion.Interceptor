@@ -6,7 +6,8 @@ namespace HomeBlaze.Cameras.Abstractions.Video;
 public sealed class VideoFormat
 {
     /// <summary>
-    /// The codec with its parameters as in RFC 6381, such as "avc1.4d0032".
+    /// The codec with its parameters as in RFC 6381, such as "avc1.4d0032". HomeBlaze plays only H.264, whose codec starts
+    /// with "avc1.", and shows pictures in place of any other video.
     /// </summary>
     public required string Codec { get; init; }
 

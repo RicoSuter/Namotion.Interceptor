@@ -2,15 +2,16 @@ using System.ComponentModel;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Cameras.Abstractions.Video;
 using Namotion.Interceptor.Attributes;
 
 namespace HomeBlaze.Cameras.Components;
 
 /// <summary>
-/// A tile that shows the last picture of a camera and gets a new one from time to time while it is visible.
+/// A tile that shows the last picture of a camera and gets a new one from time to time while it is visible, or its live video.
 /// </summary>
 [Category("Dashboard")]
-[Description("A tile that shows the last picture of a camera and refreshes it while it is visible")]
+[Description("A tile that shows the last picture of a camera and refreshes it while it is visible, or its live video")]
 [DisplayName("Camera tile")]
 [SubjectIcon("Videocam")]
 [InterceptorSubject]
@@ -24,6 +25,7 @@ public partial class CameraTile : IConfigurable, ITitleProvider
 
     public CameraTile()
     {
+        Mode = CameraTileMode.Snapshot;
         Interval = DefaultInterval;
         Fit = ImageFit.Crop;
     }
@@ -42,7 +44,14 @@ public partial class CameraTile : IConfigurable, ITitleProvider
     public partial string? Label { get; set; }
 
     /// <summary>
+    /// Whether the tile shows pictures or live video, for which the subject must implement <see cref="IVideoStreamProvider"/>.
+    /// </summary>
+    [Configuration]
+    public partial CameraTileMode Mode { get; set; }
+
+    /// <summary>
     /// The age at which the picture is replaced by a new one. At least <see cref="MinimumInterval"/>.
+    /// Live video uses it only in a browser that cannot play the video.
     /// </summary>
     [Configuration]
     public partial TimeSpan Interval { get; set; }

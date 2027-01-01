@@ -61,6 +61,10 @@
     [Parameter]
     public bool IsPaused { get; set; }
 
+    /// <summary>Whether the view shows the image that the source already has and asks for no new one.</summary>
+    [Parameter]
+    public bool ShowsOnlyLatest { get; set; }
+
     /// <summary>What is drawn over the picture.</summary>
     [Parameter]
     public RenderFragment<CameraImageStatus>? ChildContent { get; set; }
@@ -70,7 +74,7 @@
     /// current picture, and only once the browser shows that one, asks the source for a new one when it is due.
     /// </summary>
     /// <param name="shownId">The <see cref="CameraImageUpdate.Id"/> of the picture that the browser shows, 0 for none.</param>
-    /// <returns>The current picture, or null when the view is paused or gone.</returns>
+    /// <returns>The current picture, or null when the view is paused or gone, or shows only the latest one and has done so.</returns>
     [JSInvokable]
     public async Task<CameraImageUpdate?> RefreshAsync(int shownId)
     {
@@ -85,6 +89,11 @@
         if (isShown)
         {
             UpdateStatus(image);
+            if (ShowsOnlyLatest)
+            {
+                return null;
+            }
+
             try
             {
                 image = await _refresh.GetAsync(Source, Interval, _lifetime.Token);
@@ -192,7 +201,7 @@
     private static byte[] GetBytes(ReadOnlyMemory<byte> data) =>
         MemoryMarshal.TryGetArray(data, out var bytes) && bytes.Count == bytes.Array!.Length ? bytes.Array : data.ToArray();
 
-    private static string GetStyle(ImageFit fit) => fit switch
+    internal static string GetStyle(ImageFit fit) => fit switch
     {
         ImageFit.Whole => "object-fit: contain;",
         ImageFit.Stretch => "object-fit: fill;",
