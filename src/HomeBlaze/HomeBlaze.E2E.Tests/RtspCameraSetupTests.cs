@@ -552,7 +552,7 @@ public class RtspCameraSetupTests
         await Assertions.Expect(motion).ToBeEnabledAsync();
 
         // Act
-        await motion.CheckAsync(new() { Force = true });
+        await motion.CheckAsync();
         foreach (var (width, height) in new[] { (390, 844), (1440, 900) })
         {
             await page.SetViewportSizeAsync(width, height);
