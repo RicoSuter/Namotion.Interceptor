@@ -285,17 +285,19 @@
     /// Applies the buffered edits to the subject and persists them.
     /// </summary>
     /// <returns>
-    /// True when the edits were applied and <see cref="TryPersistAsync"/> ran, which reports a failure of its own to
-    /// the user, or the hosted Edit component saved through the edit operation of the subject, which persists the changes.
+    /// True when the edits were applied, also when persisting them failed, which is reported to the user as
+    /// <see cref="TryPersistAsync"/> does, or the hosted Edit component saved through the edit operation of the subject, which persists the changes.
     /// False when the edits were not applied, which is reported to the user, and nothing was persisted:
     /// either the viewer may not save the editor, see <see cref="CanSave"/>, <see cref="ApplyChangesAsync"/> returned
     /// false, or the edit component failed while saving, which it may have reported itself, see
     /// <see cref="ReportedSaveFailureException"/>. Also false when the roles changed between the apply and the
-    /// persist, so that <see cref="TryPersistAsync"/> refused.
+    /// persist, so that persisting was refused.
     /// </returns>
     public async Task<bool> SaveAsync(CancellationToken cancellationToken)
     {
-        // Checked before anything is applied, so that no edit is applied that could not be persisted.
+        // Checked before anything is applied, so that no edit is applied that could not be persisted. Also read before: writing a
+        // file can make the storage replace its subject, and persisting the new one would write the file again from its
+        // configuration, without the formatting and the unknown properties.
         if (Subject is not { } subject || !CanSave(subject))
         {
             return Refuse();
@@ -328,7 +330,7 @@
             return true;
         }
 
-        return await TryPersistAsync(cancellationToken);
+        return await TryPersistSubjectAsync(subject, cancellationToken);
     }
 
     /// <summary>
@@ -401,9 +403,10 @@
     /// not administer every configuration member of the subject.
     /// </summary>
     /// <returns>False when there is no subject or the persist was refused, and nothing was written; else true.</returns>
-    public async Task<bool> TryPersistAsync(CancellationToken cancellationToken)
+    public Task<bool> TryPersistAsync(CancellationToken cancellationToken) => TryPersistSubjectAsync(Subject, cancellationToken);
+
+    private async Task<bool> TryPersistSubjectAsync(IInterceptorSubject? subject, CancellationToken cancellationToken)
     {
-        var subject = Subject;
         if (subject == null) return false;
 
         // A subject without configuration members has none of its own in the configuration that is written.
