@@ -1,0 +1,351 @@
+Third-party notices of HomeBlaze
+================================
+
+HomeBlaze is licensed under the MIT license, see LICENSE.txt next to this file.
+It ships with the software of others below, under their own licenses.
+
+A line that starts with "- " names a NuGet package that ships with HomeBlaze. A
+test compares these lines with the packages of the application. The folder
+Packages next to this file has the license and notice files that the packages
+bring along, in the shipped versions.
+
+
+MIT license
+===========
+
+Copyright (c) .NET Foundation and Contributors
+https://github.com/dotnet
+- Aspire.Seq
+- Iot.Device.Bindings
+- Microsoft.AspNetCore.App.Internal.Assets
+- Microsoft.Data.Sqlite
+- Microsoft.Data.Sqlite.Core
+- Microsoft.Extensions.AI
+- Microsoft.Extensions.AI.Abstractions
+- Microsoft.Extensions.AI.OpenAI
+- Microsoft.Extensions.DependencyModel
+- Microsoft.Win32.SystemEvents
+- System.CodeDom
+- System.Configuration.ConfigurationManager
+- System.Device.Gpio
+- System.Drawing.Common
+- System.IO.Ports
+- System.Management
+- System.Memory.Data
+- System.Numerics.Tensors
+- System.Reactive
+- System.Security.Cryptography.Pkcs
+- System.Security.Cryptography.ProtectedData
+
+Copyright (c) Microsoft Corporation
+https://github.com/microsoft
+- AutomaticGraphLayout
+- Microsoft.Kiota.Abstractions
+- Microsoft.Kiota.Bundle
+- Microsoft.Kiota.Http.HttpClientLibrary
+- Microsoft.Kiota.Serialization.Form
+- Microsoft.Kiota.Serialization.Json
+- Microsoft.Kiota.Serialization.Multipart
+- Microsoft.Kiota.Serialization.Text
+
+Copyright (c) 2015 Microsoft
+https://github.com/Azure/azure-sdk-for-net
+- System.ClientModel
+
+Copyright (c) 2015-2016 Microsoft
+https://github.com/microsoft/Microsoft.IO.RecyclableMemoryStream
+- Microsoft.IO.RecyclableMemoryStream
+
+Copyright (c) 2005-2025 OPC Foundation, Inc.
+Also the node sets in Namotion.Interceptor.OpcUa.
+https://github.com/OPCFoundation/UA-.NETStandard
+- OPCFoundation.NetStandard.Opc.Ua.Client
+- OPCFoundation.NetStandard.Opc.Ua.Configuration
+- OPCFoundation.NetStandard.Opc.Ua.Core
+- OPCFoundation.NetStandard.Opc.Ua.Security.Certificates
+- OPCFoundation.NetStandard.Opc.Ua.Server
+- OPCFoundation.NetStandard.Opc.Ua.Types
+
+Copyright 2023 Anthropic, PBC.
+https://github.com/anthropics/anthropic-sdk-csharp
+- Anthropic
+
+Copyright (c) 2020 Alex Peck
+https://github.com/bitfaster/BitFaster.Caching
+- BitFaster.Caching
+
+Copyright (c) 2020 serdarciplak
+Contains the Monaco editor, see below.
+https://github.com/serdarciplak/BlazorMonaco
+- BlazorMonaco
+
+Copyright (c) 2022 CodeBeamOrg
+https://github.com/CodeBeamOrg/CodeBeam.MudBlazor.Extensions
+- CodeBeam.MudBlazor.Extensions
+
+Copyright (c) 2020 excubo-ag
+https://github.com/excubo-ag
+- Excubo.Blazor.Canvas
+- Excubo.Blazor.Diagrams
+- Excubo.Generators.Blazor
+
+Copyright (c) 2016 Ivan Gavryliuk
+Copyright (c) 2023 Robin Rodricks and FluentStorage Contributors
+https://github.com/robinrodricks/FluentStorage
+- FluentStorage
+
+Copyright (C) 2013 Q42
+https://github.com/michielpost/Q42.HueApi
+- HueApi
+- HueApi.ColorConverters
+
+Copyright (c) 2026 Jakob Boman
+Contains tables of others and one file named below, see also Packages.
+https://github.com/bisforboman/ManagedCodecs
+- ManagedCodecs.Containers
+- ManagedCodecs.Core
+- ManagedCodecs.H264
+- ManagedCodecs.Mjpeg
+- ManagedCodecs.Rdd36
+- ManagedCodecs.Thumbnails
+
+Copyright (c) 2021 MudBlazor
+Contains the Material icons of Google, licensed under the Apache License 2.0.
+https://github.com/MudBlazor/MudBlazor
+- MudBlazor
+
+Copyright (c) 2007 James Newton-King
+https://github.com/JamesNK/Newtonsoft.Json
+- Newtonsoft.Json
+
+Copyright (c) 2024 OpenAI (https://openai.com)
+https://github.com/openai/openai-dotnet
+- OpenAI
+
+Copyright (c) 2024 Peder Holdgaard Pedersen
+mcpdotnet, parts of which are in the ModelContextProtocol packages below.
+https://github.com/PederHP/mcpdotnet
+
+Copyright (c) 2015 Troy Willmot
+https://github.com/Yortw/RSSDP
+- Rssdp
+
+Copyright (C) 2016 Nicolas GRAZIANO
+https://github.com/ngraziano/SharpRTSP
+- SharpRTSP
+
+Copyright (c) Tatham Oddie and Contributors
+https://github.com/TestableIO/System.IO.Abstractions
+- TestableIO.System.IO.Abstractions.Wrappers
+
+Copyright (c) 2022 Valentin Breuß
+https://github.com/Testably/Testably.Abstractions
+- Testably.Abstractions.FileSystem.Interface
+
+Copyright (c) 2008, 2009, 2010, 2011, 2012, 2013, 2014 Antoine Aubry and
+contributors
+Copyright (c) 2006 Kirill Simonov, for the parts from libyaml
+https://github.com/aaubry/YamlDotNet
+- YamlDotNet
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Apache License 2.0
+==================
+
+Copyright 2004-2025 Castle Project
+https://github.com/castleproject/Core
+- Castle.Core
+
+Copyright (c) Model Context Protocol a Series of LF Projects, LLC.
+Contributions from before the change to this license are under the MIT license.
+https://github.com/modelcontextprotocol/csharp-sdk
+- ModelContextProtocol
+- ModelContextProtocol.AspNetCore
+- ModelContextProtocol.Core
+
+Copyright (c) .NET Foundation and Contributors
+https://github.com/NuGet/NuGet.Client
+- NuGet.Common
+- NuGet.Configuration
+- NuGet.DependencyResolver.Core
+- NuGet.Frameworks
+- NuGet.LibraryModel
+- NuGet.Packaging
+- NuGet.Protocol
+- NuGet.Versioning
+
+Copyright The OpenTelemetry Authors
+https://github.com/open-telemetry
+- OpenTelemetry
+- OpenTelemetry.Api
+- OpenTelemetry.Api.ProviderBuilderExtensions
+- OpenTelemetry.Exporter.OpenTelemetryProtocol
+- OpenTelemetry.Extensions.Hosting
+- OpenTelemetry.Instrumentation.AspNetCore
+- OpenTelemetry.Instrumentation.Http
+- OpenTelemetry.Instrumentation.Runtime
+
+Copyright 2014-2025 SourceGear, LLC
+Copyright (c) Microsoft Open Technologies, Inc., for parts of it
+https://github.com/ericsink/SQLitePCL.raw
+- SQLitePCLRaw.bundle_e_sqlite3
+- SQLitePCLRaw.config.e_sqlite3
+- SQLitePCLRaw.core
+- SQLitePCLRaw.provider.e_sqlite3
+
+Copyright 2023 std-uritemplate
+https://github.com/std-uritemplate/std-uritemplate
+- Std.UriTemplate
+
+The text of the license is in Apache-2.0.txt next to this file.
+
+
+BSD licenses
+============
+
+https://github.com/xoofx/markdig
+- Markdig
+
+Copyright (c) 2018-2019, Alexandre Mutel
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification
+, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this 
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, 
+   this list of conditions and the following disclaimer in the documentation 
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED 
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE 
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL 
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR 
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER 
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE 
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+https://github.com/protocolbuffers/protobuf
+- Google.Protobuf
+
+Copyright 2008 Google Inc.  All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+    * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Code generated by the Protocol Buffer compiler is owned by the owner
+of the input file used when generating it.  This code is not
+standalone and requires a support library to be linked with it.  This
+support library is itself covered by the above license.
+
+
+Mozilla Public License 2.0
+==========================
+
+Copyright (c) 2022-2025 J.Sakamoto
+https://github.com/jsakamoto/Toolbelt.Blazor.HotKeys2
+- Toolbelt.Blazor.HotKeys2
+
+Copyright (c) 2023-2025 J.Sakamoto
+https://github.com/jsakamoto/Toolbelt.Blazor.GetProperty.Script
+- Toolbelt.Blazor.GetProperty.Script
+
+Both are unmodified. Their source is at the addresses above, and the text of the
+license at https://mozilla.org/MPL/2.0/.
+
+
+Without conditions
+==================
+
+MIT No Attribution, copyright 2013 Andreas Gullberg Larsen
+https://github.com/angularsen/UnitsNet
+- UnitsNet
+
+SQLite, public domain
+https://sqlite.org/
+- SourceGear.sqlite3
+
+
+ManagedCodecs.Mjpeg.dll
+=======================
+
+As a precaution: the file SimpleIdct.cs of this library may contain code of the
+simple IDCT of FFmpeg (https://ffmpeg.org), copyright (c) 2001 Michael
+Niedermayer, which is licensed under the GNU Lesser General Public License 2.1 or
+later. The author of ManagedCodecs states that it was written independently.
+
+HomeBlaze uses the library unmodified, as a separate file that you can replace.
+The text of the license is in LGPL-2.1.txt next to this file. The source of each
+version is at the tag of the same number in
+https://github.com/bisforboman/ManagedCodecs.
+
+
+Monaco editor
+=============
+
+Copyright (c) 2016 - present Microsoft Corporation
+https://github.com/microsoft/monaco-editor
+
+Licensed under the MIT license above. The parts of others are listed in
+monaco-editor-ThirdPartyNotices.txt next to this file. That list leaves out
+DOMPurify 3.1.7 (https://github.com/cure53/DOMPurify), copyright (c) Cure53 and
+other contributors, used under the Apache License 2.0. The icon font Codicons
+(https://github.com/microsoft/vscode-codicons) is by Microsoft Corporation and
+licensed under CC BY 4.0, see https://creativecommons.org/licenses/by/4.0/.
+
+
+Notices in other places
+=======================
+
+* Folders next to this file: parts and data of others in the libraries of HomeBlaze
+* wwwroot/lib/mermaid: Mermaid
+* wwwroot/fonts/roboto: the font Roboto
+* Docker image: the texts of .NET are in /usr/share/dotnet and those of the
+  programs of Ubuntu in /usr/share/doc. The source of these programs is at
+  https://packages.ubuntu.com.

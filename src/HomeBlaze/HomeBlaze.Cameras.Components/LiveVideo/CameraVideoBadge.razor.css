@@ -1,0 +1,14 @@
+.camera-video-badge {
+    white-space: nowrap;
+}
+
+.camera-video-badge-live::before {
+    content: "";
+    display: inline-block;
+    width: 0.5em;
+    height: 0.5em;
+    margin-right: 0.4em;
+    border-radius: 50%;
+    background: #ff4d4d;
+    vertical-align: middle;
+}

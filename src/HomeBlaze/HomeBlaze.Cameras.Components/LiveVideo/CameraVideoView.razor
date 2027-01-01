@@ -1,0 +1,165 @@
+@* Plays the live video of a source over its latest image while the view is visible: its script watches that, opens the video
+   and reports what happens. A browser that cannot play the video gets a new image after each interval instead, and so does
+   every browser without a resolution. The view is made for one source and resolution, so give it both as @key. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JavaScript
+@inject SubjectPathResolver PathResolver
+@inject ILogger<CameraVideoView> Logger
+
+<CameraImageView Source="@Source"
+                 Interval="@Interval"
+                 Fit="@Fit"
+                 IsPaused="@(IsPaused || _status?.State == CameraVideoState.Live)"
+                 ShowsOnlyLatest="@(_status is not (null or { State: CameraVideoState.Unsupported }))"
+                 Context="image">
+    @if (Resolution is not null)
+    {
+        @* Transparent until it has a picture, and never hidden, because some browsers do not play a hidden video. *@
+        <video @ref="_video"
+               class="camera-video"
+               style="@CameraImageView.GetStyle(Fit)"
+               aria-label="@($"Live video of {((IInterceptorSubject)Source).GetTitle()}")"
+               autoplay muted playsinline disablepictureinpicture
+               data-testid="camera-video"></video>
+    }
+    @ChildContent?.Invoke(image with { Video = _status })
+</CameraImageView>
+
+@code {
+    private const string ModulePath = "./_content/HomeBlaze.Cameras.Components/LiveVideo/CameraVideoView.razor.js";
+
+    private readonly ViewScript _script = new();
+    private CameraVideoStatus? _status;
+    private ElementReference _video;
+    private bool _isScriptPaused;
+    private bool _isDisposed;
+
+    [Parameter, EditorRequired]
+    public IImageProvider Source { get; set; } = null!;
+
+    /// <summary>The wanted video of a source that implements <see cref="IVideoStreamProvider"/>, or null for images only.</summary>
+    [Parameter]
+    public VideoResolution? Resolution { get; set; }
+
+    /// <inheritdoc cref="CameraImageView.Interval"/>
+    [Parameter]
+    public TimeSpan Interval { get; set; } = CameraTile.DefaultInterval;
+
+    [Parameter]
+    public ImageFit Fit { get; set; }
+
+    /// <summary>Whether the view plays no video and asks for no image.</summary>
+    [Parameter]
+    public bool IsPaused { get; set; }
+
+    /// <summary>What is drawn over the video.</summary>
+    [Parameter]
+    public RenderFragment<CameraImageStatus>? ChildContent { get; set; }
+
+    /// <summary>Called by the script when the state of the video changes, and each time the video ends.</summary>
+    /// <param name="state">What the browser does with the video.</param>
+    /// <param name="error">Why there is no video, as far as the server said so.</param>
+    /// <returns>The address of the video relative to the base of the page, or null when the source is gone.</returns>
+    [JSInvokable]
+    public string? Report(CameraVideoState state, string? error)
+    {
+        var address = GetAddress();
+        var status = address is null ? new CameraVideoStatus(CameraVideoState.Gone) : new CameraVideoStatus(state, GetError(state, error));
+        if (status != _status)
+        {
+            _status = status;
+            StateHasChanged();
+        }
+
+        return address;
+    }
+
+    protected override void OnInitialized() =>
+        _status = Resolution is null ? null : new CameraVideoStatus(CameraVideoState.Connecting);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Resolution is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (firstRender)
+            {
+                await StartScriptAsync();
+            }
+
+            if (_script.IsRunning && _isScriptPaused != IsPaused)
+            {
+                await PauseScriptAsync(IsPaused);
+            }
+        }
+        catch (Exception exception) when (!_isDisposed && exception is JSException or OperationCanceledException)
+        {
+            Logger.LogWarning(exception, "The script of a live video failed, so the video does not play.");
+            if (!_script.IsRunning && _status?.State == CameraVideoState.Connecting) // The video can play although the answer is lost
+            {
+                _status = new CameraVideoStatus(CameraVideoState.Unsupported);
+                StateHasChanged();
+            }
+        }
+        catch (Exception exception) when (ViewScript.IsFailure(exception))
+        {
+            // The circuit is gone.
+        }
+    }
+
+    private async Task StartScriptAsync()
+    {
+        if (Report(CameraVideoState.Connecting, null) is { } address)
+        {
+            _isScriptPaused = IsPaused;
+            await _script.StartAsync(JavaScript, ModulePath, "playVideo", this, _video, address, IsPaused);
+        }
+    }
+
+    private async Task PauseScriptAsync(bool isPaused)
+    {
+        // Set before the call, because the view can render with another value while it runs.
+        _isScriptPaused = isPaused;
+        try
+        {
+            await _script.CallAsync("setPaused", isPaused);
+        }
+        catch
+        {
+            _isScriptPaused = !isPaused; // So that the next render repeats it.
+            throw;
+        }
+    }
+
+    // Looked up each time, because a subject can move to another path.
+    private string? GetAddress()
+    {
+        if (PathResolver.GetPath((IInterceptorSubject)Source, PathStyle.Route) is not { } path)
+        {
+            return null;
+        }
+
+        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.EscapeDataString);
+        return $"camera-streams/{string.Join('/', segments)}?resolution={(Resolution == VideoResolution.Low ? "low" : "full")}";
+    }
+
+    private static string? GetError(CameraVideoState state, string? error)
+    {
+        if (state != CameraVideoState.Error)
+        {
+            return null;
+        }
+
+        return string.IsNullOrEmpty(error) ? "The connection for live video failed." : error;
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        return _script.DisposeAsync();
+    }
+}

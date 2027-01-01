@@ -3,6 +3,7 @@
 @using System.Reactive.Linq
 @using HomeBlaze.Abstractions.Attributes
 @using HomeBlaze.Abstractions.Metadata
+@using HomeBlaze.Services.Lifecycle
 
 @if (!_configurationProperties.Any())
 {
@@ -136,13 +137,14 @@ else
 
     /// <summary>
     /// Returns the configuration properties of the subject that get a field, in display order: those with a setter
-    /// that are no slot and cannot hold subjects. Empty when the subject is not registered.
+    /// that are no slot and cannot hold subjects. A subject that is not in the registry, such as one created with injected
+    /// services that is not attached yet, gets the same fields and stays detached.
     /// </summary>
     internal static List<RegisteredSubjectProperty> GetEditableProperties(IInterceptorSubject subject) =>
-        subject.TryGetRegisteredSubject()?.Properties
+        (subject.TryGetRegisteredSubject() ?? PropertyAttributeInitializer.DescribeDetachedSubject(subject)).Properties
             .Where(IsEditableProperty)
             .OrderBy(p => p.GetDisplayPosition())
-            .ToList() ?? [];
+            .ToList();
 
     // A slot or a property that can hold subjects is edited through the subjects it holds, which this editor has no
     // field for.

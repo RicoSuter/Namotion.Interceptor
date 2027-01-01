@@ -24,13 +24,13 @@ Common lessons: shared listeners instead of one socket per integration, a stable
 
 Discovery is an on-demand Discover page in the create dialog. The contract leaves room, without a change, for a background inbox with a notification badge, an Ignore that remembers `IDiscoveryResult.Key`, and updating the address of a known device that moved through `DiscoveredSubject.ExistingSubject`. None of these exist yet, and neither do Bluetooth, USB or DHCP discovery.
 
-The device libraries implement the subject discoveries; what each one finds and how it recognizes an added device is on its device page, such as [FRITZ!Box](../../devices/FritzBox.md#discovery), [Philips Hue](../../devices/PhilipsHue.md#discovery), [Nuki](../../devices/Nuki.md#discovery), [Shelly](../../devices/Shelly.md#discovery), [Shelly BLU](../../devices/ShellyBlu.md#setup-and-discovery), [Sonos](../../devices/Sonos.md#discovery), [Ecowitt](../../devices/Ecowitt.md#discovery), [myStrom](../../devices/MyStrom.md#discovery) and [UniFi](../../devices/UniFi.md#discovery).
+The device libraries implement the subject discoveries; what each one finds and how it recognizes an added device is on its device page, such as [FRITZ!Box](../../devices/FritzBox.md#discovery), [Philips Hue](../../devices/PhilipsHue.md#discovery), [Nuki](../../devices/Nuki.md#discovery), [Shelly](../../devices/Shelly.md#discovery), [Shelly BLU](../../devices/ShellyBlu.md#setup-and-discovery), [Sonos](../../devices/Sonos.md#discovery), [Ecowitt](../../devices/Ecowitt.md#discovery), [myStrom](../../devices/MyStrom.md#discovery), [UniFi](../../devices/UniFi.md#discovery) and [RTSP cameras](../../devices/RtspCamera.md#discovery).
 
 ## Contract
 
 The API and the rules for implementers are in [Writing a Subject Discovery](../../development/subject-discovery.md). The design decisions behind it:
 
-- A subject discovery only reads the network and creates no subject. `SubjectFactory.CreateSubject` attaches a subject to the root context, where a hosted subject starts at once, so a subject is created only once the user picks a result.
+- A subject discovery only reads the network and creates no subject. `SubjectFactory.CreateSubject` attaches a subject with a context constructor to the root context, where a hosted subject starts at once, so a subject is created only once the user picks a result.
 - The scan, not the subject discovery, decides whether a device is already added: it asks each result's `Matches` about the existing subjects of the type, and reports the first match as `DiscoveredSubject.ExistingSubject`. The framework prescribes no identity property, so each type keeps its own rule.
 - Matching uses what a subject already has, its configuration and what the running subject read from the device. No identity is persisted for discovery, so none can go stale when the user edits a host address or a device is replaced, and a scan sends no requests to running subjects. The cost is that a device that moved shows as new while its subject does not hold its identity; the device pages say when.
 - A row is something the user creates. What comes with it, such as the speakers of a household or the repeaters of a mesh, is listed in `IncludedItems`, shown under the row and never created or picked on its own.
@@ -59,13 +59,13 @@ One scan runs at a time across the app, because HomeBlaze has no login and every
 - SSDP uses Rssdp and searches every IPv4 adapter.
 - mDNS is a minimal implementation of our own, without a package or reflection. It sends legacy unicast queries from an ephemeral port, so devices answer straight back and HomeBlaze does not bind port 5353, which Avahi holds on most Linux hosts.
 - There is no Bluetooth listener on the host. Shelly BLU buttons are found through the Shelly devices that relay their broadcasts (see [Shelly BLU](../../devices/ShellyBlu.md#setup-and-discovery)), so that discovery reads what those devices recently heard and completes at once.
-- UDP is our own as well. A broadcast goes to the subnet broadcast address of each adapter, because a limited broadcast to `255.255.255.255` leaves only on the default route on Linux. A listener binds its port with address reuse. Sharing the port depends on the platform: Linux shares it only with other listeners that use address reuse, while on Windows address reuse binds over a listener that does not demand exclusive use.
+- UDP is our own as well. A broadcast goes to the subnet broadcast address of each adapter, because a limited broadcast to `255.255.255.255` leaves only on the default route on Linux. A multicast request goes out on each adapter for the same reason. A listener binds its port with address reuse. Sharing the port depends on the platform: Linux shares it only with other listeners that use address reuse, while on Windows address reuse binds over a listener that does not demand exclusive use.
 
 Any host on the network can answer, so what one query can make HomeBlaze hold or do is capped:
 
 - An SSDP search returns at most 64 answers, each with at most 32 headers of at most 256 characters.
 - An mDNS browse reads at most 512 messages per adapter, keeps at most 4096 records and 256 KB of names and TXT entries, and returns at most 64 instances.
-- A UDP exchange reads at most 512 datagrams and yields only those of at most 1024 bytes.
+- A UDP exchange reads at most 512 datagrams and yields only those of at most 1024 bytes, or 8192 bytes for the answers to a multicast request, because the XML that cameras answer with is longer.
 - A subject discovery that reads further, such as a device description, bounds the number of requests, their size and their time, and requests only addresses it built from an answer itself. The FRITZ!Box subject discovery asks `fritz.box` only when the name resolves to a private, link-local or unique local address, so without a FRITZ!Box it sends no request to the internet.
 
 ## Discover page
@@ -98,6 +98,6 @@ During a first setup a user adds many found devices, so the folder Create operat
 
 ## Testing
 
-The scan, the registry, the services' parsing and caps, and each subject discovery are unit tested with fakes of the services and a `TimeProvider` the test advances; `UdpDiscovery.ListenAsync` is also tested on loopback. This repository has no component test framework, so the Discover page keeps its logic in `SubjectDiscoveryList`, `SubjectNameOptions` and `SubjectEditPanel.CreateHostedComponentParameters`, which unit tests cover. E2E tests drive the page with a fake subject discovery, on a host whose network services are empty and whose cloud lookups are stubbed, so a scan there neither searches the machine's network nor binds its ports. How to test a subject discovery is in [Writing a Subject Discovery](../../development/subject-discovery.md#testing).
+The scan, the registry, the services' parsing and caps, and each subject discovery are unit tested with fakes of the services and a `TimeProvider` the test advances; `UdpDiscovery` is also tested on loopback, except for a broadcast. This repository has no component test framework, so the Discover page keeps its logic in `SubjectDiscoveryList`, `SubjectNameOptions` and `SubjectEditPanel.CreateHostedComponentParameters`, which unit tests cover. E2E tests drive the page with a fake subject discovery, on a host whose network services are empty and whose cloud lookups are stubbed, so a scan there neither searches the machine's network nor binds its ports. How to test a subject discovery is in [Writing a Subject Discovery](../../development/subject-discovery.md#testing).
 
 All subject discoveries were verified manually on a real network; `BroadcastAsync` is verified only that way. Docker bridge networking is untested.
