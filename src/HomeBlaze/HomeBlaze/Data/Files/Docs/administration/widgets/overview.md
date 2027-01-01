@@ -27,6 +27,7 @@ Every other type that can be configured works as a block as well, see [Widgets](
 | [Card](card.md) | `HomeBlaze.Components.Card` | A titled box around page content |
 | [Alert](alert.md) | `HomeBlaze.Components.Alert` | A highlighted box for a note or a warning |
 | [Widget](widget.md) | `HomeBlaze.Components.Widget` | The widget of a subject that exists somewhere else |
+| [CameraTile](camera-tile.md) | `HomeBlaze.Cameras.Components.CameraTile` | The last picture or the live video of a camera, which a click opens in full screen |
 
 ## Values
 
@@ -56,7 +57,7 @@ Every other type that can be configured works as a block as well, see [Widgets](
 
 | Widget | Type name | What it does |
 |--------|-----------|--------------|
-| [HistoryChart](history-chart.md) | `HomeBlaze.History.Blazor.HistoryChart` | The recorded history of numbers as lines, areas or bars (side by side or stacked), and of states as bands |
+| [HistoryChart](history-chart.md) | `HomeBlaze.History.Components.HistoryChart` | The recorded history of numbers as lines, areas or bars (side by side or stacked), and of states as bands |
 
 ## Related
 

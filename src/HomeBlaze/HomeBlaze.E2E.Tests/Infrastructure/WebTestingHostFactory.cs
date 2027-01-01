@@ -62,12 +62,8 @@ public class WebTestingHostFactory<TProgram> : WebApplicationFactory<TProgram>
         // Use test-specific root configuration to avoid loading HomeBlaze's Data folder
         builder.UseSetting("HomeBlaze:RootConfigFile", "testRoot.json");
 
-        // Point to test-specific plugin configuration
-        builder.UseSetting("PluginConfigurationPath", Path.Combine(AppContext.BaseDirectory, "TestData", "Plugins.json"));
-
-        // The serializer of the configuration reads the types once, the first time it reads a configuration, which the
-        // hosted service that loads the root does. So the types of the tests are added by a hosted service that starts
-        // before every other one: added after the start of the server, they are missed whenever the root loads first.
+        // The types of the tests are added by a hosted service that starts before every other one, so that the root
+        // loads their files as subjects and not as placeholders that are upgraded later.
         builder.ConfigureServices(services => services.Insert(0, ServiceDescriptor.Singleton<IHostedService>(
             provider => new TestTypeRegistration(this, provider.GetRequiredService<TypeProvider>()))));
 
@@ -80,7 +76,7 @@ public class WebTestingHostFactory<TProgram> : WebApplicationFactory<TProgram>
         {
             Replace<ISsdpSearch, EmptySsdpSearch>(services);
             Replace<IMulticastDnsBrowser, EmptyMulticastDnsBrowser>(services);
-            Replace<IUdpDiscovery, EmptyUdpDiscovery>(services);
+            Replace<IUdpDiscovery, TestUdpDiscovery>(services);
             services.ConfigureHttpClientDefaults(httpClient => httpClient.AddHttpMessageHandler(() => new NukiDiscoveryStub()));
         });
     }
@@ -110,7 +106,43 @@ public class WebTestingHostFactory<TProgram> : WebApplicationFactory<TProgram>
         // Set CWD to the test output directory so relative paths in test configuration
         // (testRoot.json, ./TestData) resolve correctly regardless of where dotnet test is run from.
         Environment.CurrentDirectory = AppContext.BaseDirectory;
+
+        // The sample packages never change version, and an extracted version folder is reused as is,
+        // so a cache left by an earlier run would load the assemblies of a previous plugin build.
+        DeletePluginCache();
+        ResetTestData();
+
         return base.CreateHost(builder);
+    }
+
+    private static void ResetTestData()
+    {
+        // Tests write to the copied test data, and the build only copies a file again when its source is newer,
+        // so a run that stopped before restoring a file would hand its changes to the next run.
+        var sourceDirectory = TestDataSource.DirectoryPath;
+        var targetDirectory = Path.Combine(AppContext.BaseDirectory, "TestData");
+        foreach (var sourceFile in Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories))
+        {
+            var targetFile = Path.Combine(targetDirectory, Path.GetRelativePath(sourceDirectory, sourceFile));
+            Directory.CreateDirectory(Path.GetDirectoryName(targetFile)!);
+            File.Copy(sourceFile, targetFile, overwrite: true);
+        }
+    }
+
+    private static void DeletePluginCache()
+    {
+        var cacheDirectory = Path.Combine(AppContext.BaseDirectory, "PluginsCache");
+        try
+        {
+            if (Directory.Exists(cacheDirectory))
+            {
+                Directory.Delete(cacheDirectory, recursive: true);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"Could not delete the plugin cache '{cacheDirectory}': {exception.Message}");
+        }
     }
 
     private sealed class TestTypeRegistration(WebTestingHostFactory<TProgram> factory, TypeProvider typeProvider) : IHostedService
@@ -135,15 +167,6 @@ public class WebTestingHostFactory<TProgram> : WebApplicationFactory<TProgram>
     {
         public Task<IReadOnlyList<MulticastDnsServiceInstance>> BrowseAsync(string serviceType, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<MulticastDnsServiceInstance>>([]);
-    }
-
-    private sealed class EmptyUdpDiscovery : IUdpDiscovery
-    {
-        public IAsyncEnumerable<UdpDatagram> BroadcastAsync(int port, ReadOnlyMemory<byte> request, TimeSpan window, CancellationToken cancellationToken) =>
-            AsyncEnumerable.Empty<UdpDatagram>();
-
-        public IAsyncEnumerable<UdpDatagram> ListenAsync(int port, TimeSpan window, CancellationToken cancellationToken) =>
-            AsyncEnumerable.Empty<UdpDatagram>();
     }
 
     /// <summary>

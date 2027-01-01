@@ -1,7 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <ItemGroup>
-        <!-- The dispatch planner is internal; its tests assert the bucket-count invariant the carry-threaded
-             executor relies on to skip budget accounting. -->
         <InternalsVisibleTo Include="HomeBlaze.History.Tests" />
     </ItemGroup>
     <ItemGroup>

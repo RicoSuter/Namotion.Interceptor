@@ -1,0 +1,220 @@
+@* Shows the last picture of an image source and gets a new one when it is older than the interval, only while the view is
+   visible: its script watches that and asks for each picture, so a browser that is gone causes no request. It fills the
+   nearest positioned element around it. The view is made for one source, so give it the source as @key. *@
+@using System.Runtime.InteropServices
+@implements IAsyncDisposable
+@inject IJSRuntime JavaScript
+@inject TimeProvider TimeProvider
+@inject ITimeZoneDisplay TimeZone
+@inject ILogger<CameraImageView> Logger
+
+@{
+    // Read here so that the view renders when the image of the camera changes, for example because another viewer got a
+    // new one or the camera got another address, and when its status changes, which ends the wait after a failure. The
+    // script asks for the image after each render.
+    _ = (Source as ICameraState)?.LatestImage;
+    _ = (Source as IMonitoredService)?.Status;
+    var title = (Source as IInterceptorSubject)?.GetTitle() ?? "the camera";
+}
+
+<div @ref="_container" class="camera-image">
+    @* The script sets the source of the image and shows it. *@
+    <img @ref="_image" alt="@($"Picture of {title}")" style="@GetStyle(Fit)" hidden data-testid="camera-image" />
+    <div class="camera-image-placeholder" data-testid="camera-image-placeholder">
+        <MudIcon Icon="@Icons.Material.Filled.Videocam" />
+    </div>
+    @ChildContent?.Invoke(_status)
+</div>
+
+@code {
+    private const string ModulePath = "./_content/HomeBlaze.Cameras.Components/Images/CameraImageView.razor.js";
+
+    // Bounds how late a tile with a long interval notices a new day and adds the date to its picture.
+    private static readonly TimeSpan MaximumDelay = TimeSpan.FromMinutes(5);
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly ViewScript _script = new();
+    private ImageRefresh? _refresh;
+    private CameraImageStatus _status = new(null, null);
+    private DateOnly _day;
+    private ElementReference _container;
+    private ElementReference _image;
+
+    // The picture that has the id. Weak, so that a hidden view does not keep the bytes of a picture that its camera replaced.
+    private WeakReference<Image>? _identified;
+    private int _id;
+
+    [Parameter, EditorRequired]
+    public IImageProvider Source { get; set; } = null!;
+
+    /// <summary>
+    /// The age at which a picture is replaced by a new one. Less than <see cref="CameraTile.MinimumInterval"/> throws
+    /// <see cref="ArgumentOutOfRangeException"/>.
+    /// </summary>
+    [Parameter]
+    public TimeSpan Interval { get; set; } = CameraTile.DefaultInterval;
+
+    [Parameter]
+    public ImageFit Fit { get; set; }
+
+    /// <summary>Whether the view keeps its picture and asks for no other one.</summary>
+    [Parameter]
+    public bool IsPaused { get; set; }
+
+    /// <summary>Whether the view shows the image that the source already has and asks for no new one.</summary>
+    [Parameter]
+    public bool ShowsOnlyLatest { get; set; }
+
+    /// <summary>What is drawn over the picture.</summary>
+    [Parameter]
+    public RenderFragment<CameraImageStatus>? ChildContent { get; set; }
+
+    /// <summary>
+    /// Called by the script when the view becomes visible, after each render and when the last answer says so. Gets the
+    /// current picture, and only once the browser shows that one, asks the source for a new one when it is due.
+    /// </summary>
+    /// <param name="shownId">The <see cref="CameraImageUpdate.Id"/> of the picture that the browser shows, 0 for none.</param>
+    /// <returns>The current picture, or null when the view is paused or gone, or shows only the latest one and has done so.</returns>
+    [JSInvokable]
+    public async Task<CameraImageUpdate?> RefreshAsync(int shownId)
+    {
+        if (_lifetime.IsCancellationRequested || IsPaused)
+        {
+            return null;
+        }
+
+        _refresh ??= new ImageRefresh(TimeProvider);
+        var image = _refresh.GetCurrent(Source);
+        var isShown = GetId(image) == shownId;
+        if (isShown)
+        {
+            UpdateStatus(image);
+            if (ShowsOnlyLatest)
+            {
+                return null;
+            }
+
+            try
+            {
+                image = await _refresh.GetAsync(Source, Interval, _lifetime.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
+            }
+
+            if (_lifetime.IsCancellationRequested)
+            {
+                return null;
+            }
+
+            isShown = GetId(image) == shownId;
+            if (isShown)
+            {
+                UpdateStatus(image);
+            }
+        }
+
+        // A picture that is not shown yet is followed by the next call at once, which updates the status.
+        var delay = isShown ? Math.Ceiling(_refresh.GetTimeUntilDue(Source, Interval).TotalMilliseconds) : 0;
+        return new CameraImageUpdate(
+            GetId(image),
+            image?.ContentType,
+            (int)Math.Min(delay, MaximumDelay.TotalMilliseconds));
+    }
+
+    /// <summary>Called by the script to get a picture that <see cref="RefreshAsync"/> told it about.</summary>
+    /// <param name="id">The <see cref="CameraImageUpdate.Id"/> of the picture.</param>
+    /// <returns>
+    /// The bytes of the picture, or null when the view has another one by now or is gone. Can be the array of the picture itself, so
+    /// it must not be changed.
+    /// </returns>
+    // Must stay synchronous. Blazor numbers the byte arrays of a circuit without a lock, and the result of an asynchronous
+    // method is serialized outside the dispatcher, where two tiles could get the same number and one the picture of the other.
+    // Not a stream, because a browser that stalls for 10 seconds before it fetches one loses its circuit.
+    [JSInvokable]
+    public byte[]? GetPicture(int id)
+    {
+        var image = _lifetime.IsCancellationRequested ? null : _refresh?.GetCurrent(Source);
+        return image is not null && GetId(image) == id ? GetBytes(image.Data) : null;
+    }
+
+    protected override void OnParametersSet() =>
+        ArgumentOutOfRangeException.ThrowIfLessThan(Interval, CameraTile.MinimumInterval);
+
+    // Only for the picture that the browser shows. What is drawn over it can depend on whether the picture is of today, so
+    // a new day renders as well. An unchanged status must not, because each render makes the script call again.
+    private void UpdateStatus(Image? image)
+    {
+        var status = new CameraImageStatus(image?.CapturedAt, ImageRefresh.GetError(Source));
+        var day = DateOnly.FromDateTime(TimeZone.ToZoned(TimeProvider.GetUtcNow()));
+        if (status != _status || day != _day)
+        {
+            _status = status;
+            _day = day;
+            StateHasChanged();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                await _script.StartAsync(JavaScript, ModulePath, "watchImage", this, _container, _image);
+            }
+            else if (_script.IsRunning)
+            {
+                await _script.CallAsync("refresh");
+            }
+        }
+        catch (Exception exception) when (exception is JSException || (firstRender && IsLostWhileAlive(exception)))
+        {
+            // Without a start there is no script that later renders could call.
+            Logger.LogWarning(exception, "The script of a camera picture failed, so the picture is not refreshed.");
+        }
+        catch (Exception exception) when (ViewScript.IsFailure(exception))
+        {
+            // The circuit is gone.
+        }
+    }
+
+    // A picture gets another id than the ones before it, and none has the id 0.
+    private int GetId(Image? image)
+    {
+        if (image is null)
+        {
+            return 0;
+        }
+
+        if (_identified is null || !_identified.TryGetTarget(out var identified) || !ReferenceEquals(identified, image))
+        {
+            _identified = new WeakReference<Image>(image);
+            _id++;
+        }
+
+        return _id;
+    }
+
+    // A copy only when the array holds more than the picture.
+    private static byte[] GetBytes(ReadOnlyMemory<byte> data) =>
+        MemoryMarshal.TryGetArray(data, out var bytes) && bytes.Count == bytes.Array!.Length ? bytes.Array : data.ToArray();
+
+    internal static string GetStyle(ImageFit fit) => fit switch
+    {
+        ImageFit.Whole => "object-fit: contain;",
+        ImageFit.Stretch => "object-fit: fill;",
+        _ => "object-fit: cover;"
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        await _lifetime.CancelAsync();
+        _lifetime.Dispose();
+        await _script.DisposeAsync();
+    }
+
+    private bool IsLostWhileAlive(Exception exception) =>
+        exception is OperationCanceledException && !_lifetime.IsCancellationRequested;
+}

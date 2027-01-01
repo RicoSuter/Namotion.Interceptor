@@ -8,8 +8,8 @@ using HomeBlaze.Host;
 using HomeBlaze.Services;
 using HomeBlaze.Storage;
 using HomeBlaze.Storage.Abstractions;
-using HomeBlaze.Storage.Blazor;
-using HomeBlaze.Storage.Blazor.Files;
+using HomeBlaze.Storage.Components;
+using HomeBlaze.Storage.Components.Files;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.Configuration;
@@ -40,7 +40,7 @@ internal sealed class PageTestContext : IAsyncDisposable
     {
         // A text area stands in for Monaco, which needs a browser.
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        _editorModule = _context.JSInterop.SetupModule("./_content/HomeBlaze.Storage.Blazor/Files/MarkdownSourceEditor.razor.js");
+        _editorModule = _context.JSInterop.SetupModule("./_content/HomeBlaze.Storage.Components/Files/MarkdownSourceEditor.razor.js");
         _editorModule.Mode = JSRuntimeMode.Loose;
         _editorModule.Setup<bool>("isCoarsePointer").SetResult(true);
         _editorText = _editorModule.Setup<string?>("getTextAreaText", _ => true);
@@ -100,8 +100,12 @@ internal sealed class PageTestContext : IAsyncDisposable
         _witness = _context.Render<PathsVersionWitness>();
     }
 
-    public IRenderedComponent<Components.Pages.Pages> OpenPage(string path) =>
-        _context.Render<Components.Pages.Pages>(parameters => parameters.Add(page => page.Path, path));
+    public IRenderedComponent<Components.Pages.Pages> OpenPage(string path)
+    {
+        // The page reads its path from the URL.
+        _context.Services.GetRequiredService<NavigationManager>().NavigateTo($"pages/{path}");
+        return _context.Render<Components.Pages.Pages>(parameters => parameters.Add(page => page.Path, path));
+    }
 
     /// <summary>Writes a file as another program does, and lets the storage notice it.</summary>
     public async Task WriteFileAsync(string name, string content)

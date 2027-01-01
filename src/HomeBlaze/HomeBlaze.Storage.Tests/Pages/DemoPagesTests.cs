@@ -1,8 +1,9 @@
 using System.Reflection;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Cameras.Components;
 using HomeBlaze.Components;
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components;
 using HomeBlaze.Samples;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
@@ -153,7 +154,9 @@ public class DemoPagesTests
     {
         // Arrange
         var fixture = await MarkdownPageFixture.CreateWithWidgetsAndSamplesAsync();
-        var widgetTypes = WidgetDocumentation.GetShippedWidgetTypes();
+
+        // The sample data has no camera, and without one a camera tile shows only a message.
+        var widgetTypes = WidgetDocumentation.GetShippedWidgetTypes().Where(type => type != typeof(CameraTile)).ToList();
 
         // Act
         var page = await AddDemoPageAsync(fixture, "Dashboard.md");
@@ -219,7 +222,7 @@ public class DemoPagesTests
         var itemLine = FindBlockLine("Errors.md", "Short Card") - 1;
         string[] expectedMessages =
         [
-            "Unknown type 'HomeBlaze.Components.Crad'. Use the full type name including the namespace.",
+            "Unknown type 'HomeBlaze.Components.Crad'. Use the full type name including the namespace, and check that its plugin has loaded.",
             "The type 'HomeBlaze.Storage.Files.MarkdownFile' cannot be used as a block because it does not implement IConfigurable.",
             "'Card' is not a type name. A slot block is only allowed directly inside a widget block.",
             "Card has no configuration property 'Titel'. Available: AspectRatio, Color, Elevation, Height, Href, Icon, IconColor, Image, Outlined, Subtitle, TextColor, Title.",

@@ -6,7 +6,9 @@
 @using HomeBlaze.Components.Abstractions.TimeZones
 @using HomeBlaze.Components.Editors
 @using HomeBlaze.Services.Components
+@using HomeBlaze.Services.Navigation
 @using HomeBlaze.Storage.Abstractions
+@using HomeBlaze.Storage.Files
 @using Microsoft.AspNetCore.Components.Sections
 @using Microsoft.JSInterop
 @using Namotion.Interceptor.Blazor
@@ -19,6 +21,7 @@
 
 @inject SubjectComponentRegistry ComponentRegistry
 @inject SubjectPathResolver PathResolver
+@inject NavigationManager NavigationManager
 @inject HotKeys HotKeys
 @inject IJSRuntime JsRuntime
 @inject PageEditModeChoice EditModeChoice
@@ -30,7 +33,6 @@
 
 @* The text of the page editor is lost when the page or the mode changes, so a change asks first. *@
 <NavigationLock OnBeforeInternalNavigation="OnBeforeInternalNavigationAsync" ConfirmExternalNavigation="_isPageEditorDirty" />
-
 <PathsChangeListener OnPathsChanged="FollowPath" />
 
 @if (_subject == null)
@@ -43,7 +45,7 @@ else
     <CascadingValue Value="_widgetSelection" IsFixed="true">
         @* The head of the page in every mode: the actions of the editor and the button of the page menu, side by side. In
            the view modes a markdown page leaves room for the button next to its title (the padding of its first h1 in
-           MarkdownFilePageComponent.razor.css of HomeBlaze.Storage.Blazor), and in the editing modes they stand at the end
+           MarkdownFilePageComponent.razor.css of HomeBlaze.Storage.Components), and in the editing modes they stand at the end
            of the bar above the editor. One outlet that stays in place, because a second outlet of the same section while
            the mode changes would end the circuit. *@
         <div class="d-flex align-center" style="@GetPageHeadStyle()" data-testid="page-head">
@@ -74,7 +76,7 @@ else
                                     <CascadingValue Value="@((ISubjectRevealTarget)this)" IsFixed="true">
                                         <SubjectComponent @key="_componentKey"
                                                           Subject="@_subject"
-                                                          Type="SubjectComponentType.Page"/>
+                                                          Type="@ViewComponentType"/>
                                     </CascadingValue>
                                 </CascadingValue>
                             </div>
@@ -130,7 +132,7 @@ else
                 <CascadingValue Value="@((ISubjectRevealTarget)this)" Name="@ISubjectRevealTarget.SourceEditorName" IsFixed="true">
                     <SubjectComponent @key="_componentKey"
                                       Subject="@_subject"
-                                      Type="SubjectComponentType.Page"/>
+                                      Type="@ViewComponentType"/>
                 </CascadingValue>
             </div>
         }
@@ -387,8 +389,20 @@ else
     // discarded or undone. Called on the renderer.
     private void FollowPath()
     {
-        if (_isDisposed || _subject?.TryGetRegisteredSubject() is not null)
+        if (_isDisposed)
         {
+            return;
+        }
+
+        if (_subject?.TryGetRegisteredSubject() is not null)
+        {
+            var title = GetTitle(_subject);
+            if (title != _title)
+            {
+                _title = title;
+                StateHasChanged();
+            }
+
             return;
         }
 
@@ -407,11 +421,19 @@ else
         }
     }
 
-    private IInterceptorSubject? ResolveSubject() =>
-        string.IsNullOrEmpty(Path) || Root is null ? null : PathResolver.ResolveSubject(Path, PathStyle.Route);
+    private IInterceptorSubject? ResolveSubject()
+    {
+        // Escaped, see UrlPaths.GetEscapedPathBelow.
+        var path = UrlPaths.GetEscapedPathBelow(NavigationManager.ToBaseRelativePath(NavigationManager.Uri), "pages");
+        return string.IsNullOrEmpty(path) || Root is null ? null : PathResolver.ResolveSubject(path, PathStyle.Route);
+    }
 
     private static string GetTitle(IInterceptorSubject subject)
         => (subject as ITitleProvider)?.Title ?? subject.GetType().Name;
+
+    // A placeholder has no page component, because one would put it into the navigation.
+    private SubjectComponentType ViewComponentType =>
+        _subject is UnknownSubject ? SubjectComponentType.Widget : SubjectComponentType.Page;
 
     private bool CanEdit()
     {

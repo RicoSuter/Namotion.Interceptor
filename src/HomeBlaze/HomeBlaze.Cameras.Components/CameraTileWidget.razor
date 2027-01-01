@@ -1,0 +1,38 @@
+@attribute [SubjectComponent(SubjectComponentType.Widget, typeof(CameraTile))]
+@implements ISubjectComponent
+@inject SubjectPathResolver PathResolver
+
+@if (Subject is CameraTile tile)
+{
+    // Read once per render and never kept: its render records the reads, so that it renders again when one changes.
+    var interval = tile.Interval;
+    if (interval < CameraTile.MinimumInterval)
+    {
+        <WidgetArgumentError Message="@($"The interval must be at least {CameraTile.MinimumInterval.TotalSeconds} second.")" />
+    }
+    else
+    {
+        var path = tile.Path;
+        var source = string.IsNullOrEmpty(path) ? null : ValueReader.ResolveSubject(PathResolver, tile, path) as IImageProvider;
+        var mode = tile.Mode;
+        var isWithoutVideo = mode == CameraTileMode.Live && source is not (null or IVideoStreamProvider);
+
+        // Without a source, the message names the path.
+        var label = !string.IsNullOrEmpty(tile.Label) || source is null ? tile.Label : GetTitle(source) ?? path;
+        var missing = isWithoutVideo ? "No live video" : "No camera";
+        <CameraTileView Source="@(isWithoutVideo ? null : source)"
+                        MissingMessage="@(string.IsNullOrEmpty(path) ? "No camera is selected." : $"{missing} at the path: {path}")"
+                        Label="@label"
+                        Mode="@mode"
+                        Interval="@interval"
+                        Fit="@tile.Fit" />
+    }
+}
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    private static string? GetTitle(IImageProvider source) =>
+        source is ITitleProvider { Title: { Length: > 0 } title } ? title : null;
+}

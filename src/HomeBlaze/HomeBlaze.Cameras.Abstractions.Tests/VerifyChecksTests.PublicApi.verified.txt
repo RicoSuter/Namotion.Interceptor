@@ -1,0 +1,89 @@
+﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace HomeBlaze.Cameras.Abstractions
+{
+    public sealed class CameraMovementCapabilities : System.IEquatable<HomeBlaze.Cameras.Abstractions.CameraMovementCapabilities>
+    {
+        public CameraMovementCapabilities() { }
+        public bool CanPan { get; init; }
+        public bool CanTilt { get; init; }
+        public bool CanZoom { get; init; }
+        public string? Hint { get; init; }
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Combined camera with state and capture operations.")]
+    public interface ICamera : HomeBlaze.Abstractions.Common.IImageProvider, HomeBlaze.Cameras.Abstractions.ICameraController, HomeBlaze.Cameras.Abstractions.ICameraState { }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Controls a camera with image capture operations.")]
+    public interface ICameraController
+    {
+        [HomeBlaze.Abstractions.Attributes.Operation]
+        System.Threading.Tasks.Task<HomeBlaze.Abstractions.Common.Image?> CaptureImageAsync(System.Threading.CancellationToken cancellationToken);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Pans, tilts and zooms a camera.")]
+    public interface ICameraMovementController
+    {
+        System.Threading.Tasks.Task<HomeBlaze.Cameras.Abstractions.CameraMovementCapabilities> GetMovementCapabilitiesAsync(System.Threading.CancellationToken cancellationToken);
+        [HomeBlaze.Abstractions.Attributes.Operation(RequiresConfirmation=true)]
+        System.Threading.Tasks.Task MoveAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal pan, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal tilt, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal zoom, System.Threading.CancellationToken cancellationToken);
+        [HomeBlaze.Abstractions.Attributes.Operation]
+        System.Threading.Tasks.Task StopMovementAsync(System.Threading.CancellationToken cancellationToken);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Reports the latest captured image from a camera.")]
+    public interface ICameraState
+    {
+        [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=270)]
+        HomeBlaze.Abstractions.Common.Image? LatestImage { get; }
+    }
+    public interface ICameraViewer
+    {
+        System.Threading.Tasks.Task ShowAsync(HomeBlaze.Abstractions.Common.IImageProvider source, string? title, System.Threading.CancellationToken cancellationToken);
+    }
+}
+namespace HomeBlaze.Cameras.Abstractions.Video
+{
+    public static class FragmentedMp4
+    {
+        public const int TimeScale = 90000;
+        public static byte[] CreateHeader(System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>> parameterSets, int width, int height) { }
+        public static void WriteFragment(System.Buffers.IBufferWriter<byte> destination, int sequenceNumber, long decodeTime, int duration, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>> units, bool isKeyFrame) { }
+    }
+    public interface IVideoStream : System.IAsyncDisposable
+    {
+        HomeBlaze.Cameras.Abstractions.Video.VideoFormat Format { get; }
+        System.Collections.Generic.IAsyncEnumerable<HomeBlaze.Cameras.Abstractions.Video.VideoFrame> ReadFramesAsync(System.Threading.CancellationToken cancellationToken);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Provides live video.")]
+    public interface IVideoStreamProvider
+    {
+        System.Threading.Tasks.Task<HomeBlaze.Cameras.Abstractions.Video.IVideoStream> OpenVideoStreamAsync(HomeBlaze.Cameras.Abstractions.Video.VideoStreamRequest request, System.Threading.CancellationToken cancellationToken);
+    }
+    public sealed class VideoFormat
+    {
+        public VideoFormat() { }
+        public required string Codec { get; init; }
+        public required int Height { get; init; }
+        public required System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>> ParameterSets { get; init; }
+        public required int Width { get; init; }
+    }
+    public sealed class VideoFrame
+    {
+        public VideoFrame() { }
+        public required bool IsKeyFrame { get; init; }
+        public required System.TimeSpan Timestamp { get; init; }
+        public required System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>> Units { get; init; }
+    }
+    public enum VideoResolution
+    {
+        Full = 0,
+        Low = 1,
+    }
+    public sealed class VideoStreamRequest : System.IEquatable<HomeBlaze.Cameras.Abstractions.Video.VideoStreamRequest>
+    {
+        public VideoStreamRequest() { }
+        public HomeBlaze.Cameras.Abstractions.Video.VideoResolution Resolution { get; init; }
+    }
+}

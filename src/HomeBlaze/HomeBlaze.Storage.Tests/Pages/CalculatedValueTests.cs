@@ -1,5 +1,6 @@
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Components;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
@@ -565,9 +566,9 @@ public class CalculatedValueTests
         // Assert
         var resolver = fixture.Services.GetRequiredService<SubjectPathResolver>();
         var property = FindValue(page, "solar").TryGetRegisteredProperty(nameof(CalculatedValue.Value))!;
-        Assert.Equal(StateUnit.Watt, property.GetStateMetadata()!.Unit);
-        Assert.True(property.IsRenderable());
-        Assert.False(property.IsDisplayable());
+        Assert.Equal(StateUnit.Watt, property.TryGetStateMetadata()!.Unit);
+        Assert.True(property.IsReadable());
+        Assert.False(property.IsExpressionReadable());
         Assert.Null(resolver.ResolveScopedValue("solar/Value", PathStyle.Canonical, page));
     }
 }

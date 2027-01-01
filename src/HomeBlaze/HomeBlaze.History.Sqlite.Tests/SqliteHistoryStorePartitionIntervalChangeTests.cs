@@ -92,8 +92,12 @@ public sealed class SqliteHistoryStorePartitionIntervalChangeTests : IDisposable
         // Act
         var timeWeightedAverage = store.Query(DailyQuery(thursday, HistoryAggregations.TimeWeightedAverage));
         var delta = store.Query(DailyQuery(thursday, HistoryAggregations.Delta));
-        var last = store.Query(new HistoryQuery(
-            "/a/Energy", thursday, thursday.AddHours(18), TimeSpan.FromHours(6), HistoryAggregations.Last, MaxPoints: 100));
+        var last = store.Query(new HistoryQuery("/a/Energy", thursday, thursday.AddHours(18))
+        {
+            Bucket = TimeSpan.FromHours(6),
+            Aggregation = HistoryAggregations.Last,
+            MaxPoints = 100
+        });
 
         // Assert - Wednesday's 120 is held into Thursday, not Tuesday's 110.
         AssertNumbers([125, 130], timeWeightedAverage);
@@ -112,8 +116,12 @@ public sealed class SqliteHistoryStorePartitionIntervalChangeTests : IDisposable
         var wednesday = Monday.AddDays(2);
 
         // Act
-        var series = store.Query(new HistoryQuery(
-            "/a/Energy", wednesday, wednesday.AddDays(2), Day, HistoryAggregations.Maximum, MaxPoints: 100));
+        var series = store.Query(new HistoryQuery("/a/Energy", wednesday, wednesday.AddDays(2))
+        {
+            Bucket = Day,
+            Aggregation = HistoryAggregations.Maximum,
+            MaxPoints = 100
+        });
 
         // Assert - the Tuesday file still describes the path as a string, but the newest row is a double.
         Assert.Equal(new double?[] { 120, 130 }, Numbers(series));
@@ -185,7 +193,7 @@ public sealed class SqliteHistoryStorePartitionIntervalChangeTests : IDisposable
 
     // Daily buckets from the given day to Saturday midnight.
     private static HistoryQuery DailyQuery(DateTimeOffset from, string aggregation) =>
-        new("/a/Energy", from, Monday.AddDays(5), Day, aggregation, MaxPoints: 100);
+        new("/a/Energy", from, Monday.AddDays(5)) { Bucket = Day, Aggregation = aggregation, MaxPoints = 100 };
 
     private static void AssertNumbers(double[] expected, HistorySeries series)
     {

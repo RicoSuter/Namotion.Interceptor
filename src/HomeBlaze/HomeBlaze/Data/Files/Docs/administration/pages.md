@@ -5,7 +5,7 @@ navTitle: Pages
 
 # Markdown Pages
 
-HomeBlaze transforms markdown files into interactive pages with live data binding. This page is the guide for people who write pages: frontmatter, links, live expressions and blocks. Two places next to it are the reference: [Widgets](widgets/overview.md) has the widgets that are made for pages, one page each, and [Page Errors](page-errors.md) has every error message with its cause and its fix. People who write widget types find their side in [Building Custom Subjects](../development/building-subjects.md), section "Content Slots".
+HomeBlaze transforms markdown files into interactive pages with live data binding. This page is the guide for people who write pages: frontmatter, links, live expressions and blocks. Two places next to it are the reference: [Widgets](widgets/overview.md) has the widgets that are made for pages, one page each, and [Page Errors](page-errors.md) has every error message with its cause and its fix. People who write widget types find their side in [Building Custom Subjects](../development/building-subjects/content-slots.md), section "Content Slots".
 
 On this page:
 
@@ -172,6 +172,7 @@ The navigation follows pages that are added, removed or changed while a browser 
 
 - **Sidebar.** The menu updates right after a page is added, removed or changed, including the contents of every expanded folder. A folder appears once it contains a page for the sidebar, at any depth.
 - **Top bar.** The top bar, including the entries of its menu, updates right after a page is added, removed or changed. It shows the pages with `location: AppBar` and the subjects whose metadata sets `location` to `AppBar`, from every folder.
+- **Open page.** A page that is open under `/pages/...` follows a subject that is added or replaced at its path, such as a placeholder that is upgraded once the plugin of its type has loaded, and shows the new subject without a reload. Unsaved text in the page editor is kept, see [Editing in the Page Editor](#editing-in-the-page-editor), and values typed into the form of a device are discarded.
 
 How the navigation follows changes, how quickly, and what it does not follow is described in [Navigation](../architecture/design/navigation.md).
 
@@ -190,7 +191,7 @@ The reader sees the sentence with the two values in place of the expressions, an
 - **Live**: The value updates when the property changes.
 - **HTML-safe**: The value is HTML-encoded, so a value can never add markup to the page.
 - **Empty**: A value that is not set shows nothing.
-- **Secrets and plain properties**: A secret configuration value, such as a password or an API key, the raw source of a page (the `Content` property of a markdown file) and a plain property without `[State]` of a subject class are never shown; their expression shows nothing, like a value that is not set. [Properties Shown on Pages](../development/building-subjects.md#properties-shown-on-pages) lists the rules.
+- **Secrets and plain properties**: A secret configuration value, such as a password or an API key, the raw source of a page (the `Content` property of a markdown file) and a plain property without `[State]` of a subject class are never shown; their expression shows nothing, like a value that is not set. [Properties Shown on Pages](../development/building-subjects/widgets.md#properties-shown-on-pages) lists the rules.
 
 ### Expression Paths
 
@@ -221,7 +222,7 @@ Inside a markdown table an expression needs no escaping: its `|` belongs to the 
 
 - **Formatted value**: The text that the property panel shows for the property. It has the unit of the property, scaled where the unit allows it: 1234 W shows as `1.23 kW`. A number has at most two decimals and a percentage at most one, where a half rounds away from zero like in [`round`](#conditions): 21.125 °C shows as `21.13°C`. A boolean shows `Yes` or `No`, and a date is written in the time zone of the viewer.
 - **Raw value**: The plain value with a dot as the decimal separator on every system, and a date as ISO 8601. It has no unit, no scaling and no rounding, which makes it the form for an HTML attribute and for CSS, where a unit or a `Yes` would be wrong.
-- **Unit**: `unit:name` shows a number as a property with that unit is shown, scaled where the unit allows it. A calculated number has no unit, so `{{ solar/Power - house/Power | unit:Watt }}` shows `242.56 W` for 242.56 and `1.02 kW` for 1023.6. The name is one of the list "Available units" in [State Properties](../development/building-subjects.md#state-properties) except `Default` and `HexColor`, such as `Watt` or `KilowattHour`, without regard to upper and lower case. A unit that is not in the list is written after the expression, as in `{{ round(motor/Speed) }} RPM`. The pipe `unit` must be the first pipe, and `display` and `raw` after it change nothing.
+- **Unit**: `unit:name` shows a number as a property with that unit is shown, scaled where the unit allows it. A calculated number has no unit, so `{{ solar/Power - house/Power | unit:Watt }}` shows `242.56 W` for 242.56 and `1.02 kW` for 1023.6. The name is one of the list "Available units" in [State Properties](../development/building-subjects/properties.md#state-properties) except `Default` and `HexColor`, such as `Watt` or `KilowattHour`, without regard to upper and lower case. A unit that is not in the list is written after the expression, as in `{{ round(motor/Speed) }} RPM`. The pipe `unit` must be the first pipe, and `display` and `raw` after it change nothing.
 - **Unit and value**: The unit says what the number is and converts nothing. A property without a unit works too, but a property that has another unit shows `The value already has the unit Watt`, and a value that is no number shows `The pipe 'unit' needs a number`. A calculated number has lost the unit of its properties, so the pipe cannot notice a wrong unit there. `min`, `max` and `??` give one of their values as it is, with its unit, so write the unit of the property: `{{ max(0, motor/Power) | unit:Watt }}`.
 - **Unit and `round`**: [`round`](#conditions) works on the number before it gets the unit. `{{ round(solar/Power - house/Power) | unit:Watt }}` shows `243 W` for 242.56 but still `1.02 kW` for 1023.6, because the scaling happens after `round` and keeps up to two decimals. A percentage is a fraction, so whole percents need two digits: for 0.514, `{{ round(battery/Level, 2) | unit:Percent }}` shows `51%`, while `round` without digits would give `0%` or `100%`.
 - **Missing value**: A value that is not set shows nothing in all these forms. With the pipe `map` it shows the text of a case that matches without the value, and otherwise nothing.
@@ -984,6 +985,7 @@ A block that cannot be shown is replaced by a red box with the line number of th
 - **A block without a closing line**: For such a block, "everything in it" is everything up to the line that ends it: the next head line with as many colons or fewer, the closing line of a block around it, or the end of the page.
 - **Errors in slots**: An error in a slot block, such as a `Tab`, a `Footer` or an `Item`, is shown in a box that names the line of the slot block. The box replaces the whole widget around it. One case differs: when the colon lines or the head line of the slot block are wrong and the widget has a default slot that takes loose content, like a `Card`, the widget is still shown and the box stands in its content where the block was. A widget without a place for loose content has no place for the box, so it is replaced, with one box for each such block in it. That is every widget without a default slot, like the layouts, and also a `Card` whose body stands in a `Content` block.
 - **Failures of a subject**: When the subject of a block fails while it is created or configured, the box shows the message of that failure, and the log of HomeBlaze has the details.
+- **Types that are not loaded yet**: A block whose type comes from a plugin that is still loading shows `Unknown type` until the type is loaded. Once a plugin provider adds the type, the storage parses the page again and the widget replaces the box. The block stays in the file unchanged. See [Bootstrap Sequence](../architecture/design/plugins.md#bootstrap-sequence).
 
 [Page Errors](page-errors.md) lists every message with its cause and its fix.
 

@@ -2,8 +2,8 @@ using Bunit;
 using HomeBlaze.Components;
 using HomeBlaze.Components.Editors;
 using HomeBlaze.E2E.Tests.Models;
-using HomeBlaze.Storage.Blazor.Files;
-using HomeBlaze.Storage.Blazor.Models;
+using HomeBlaze.Storage.Components.Files;
+using HomeBlaze.Storage.Components.Models;
 using Microsoft.AspNetCore.Components.Web;
 using Namotion.Interceptor.Testing;
 

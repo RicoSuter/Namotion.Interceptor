@@ -1,6 +1,9 @@
+using HomeBlaze.Cameras.Components;
+using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Controls;
+using HomeBlaze.Components.Dialogs;
 using HomeBlaze.Components.Inputs;
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components;
 using HomeBlaze.Host.Clients;
 using HomeBlaze.Host.Preferences;
 using HomeBlaze.Host.Services;
@@ -43,12 +46,16 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ClientRequestDetailsProvider>();
         services.AddScoped<CurrentClientCircuit>();
         services.AddScoped<PropertyWriter>();
+        services.AddScoped<ISubjectEditService, SubjectEditService>();
 
         // One ticker per circuit: every live preview of the circuit is refreshed by the same timer in one dispatch.
         services.AddScoped<PreviewTicker>();
 
         // Value widgets open the history of their property through it.
         services.AddPropertyHistoryViewer();
+
+        // Camera tiles and cameras open their full screen view through it.
+        services.AddCameraViewer();
 
         // TryAdd, so that a test host can register its own clock first.
         services.TryAddSingleton(TimeProvider.System);

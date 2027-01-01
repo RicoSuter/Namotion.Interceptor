@@ -1,4 +1,4 @@
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components;
 using HomeBlaze.Storage.Pages;
 
 namespace HomeBlaze.Storage.Tests.Pages;
@@ -12,7 +12,7 @@ public class HistoryChartBlockTests
         const string source =
             ":: HomeBlaze.Samples.Motor#pump Name=\"Pump\"\n" +
             "::\n\n" +
-            ":: HomeBlaze.History.Blazor.HistoryChart Range=1h Bucket=5m Height=200 RefreshInterval=00:05:00\n" +
+            ":: HomeBlaze.History.Components.HistoryChart Range=1h Bucket=5m Height=200 RefreshInterval=00:05:00\n" +
             "::: Series Path=pump/CurrentSpeed Label=\"Pump\" Color=\"#E4572E\"\n" +
             "::: Series Path=pump/Status\n" +
             "::\n";
@@ -40,7 +40,7 @@ public class HistoryChartBlockTests
         const string source =
             ":: HomeBlaze.Samples.Motor#meter Name=\"Meter\"\n" +
             "::\n\n" +
-            ":: HomeBlaze.History.Blazor.HistoryChart Range=30d Bucket=day Aggregation=Delta\n" +
+            ":: HomeBlaze.History.Components.HistoryChart Range=30d Bucket=day Aggregation=Delta\n" +
             "::: Series Path=meter/Energy Label=\"Imported\"\n" +
             "::: Series Path=meter/Energy Label=\"Exported\" Negate=true\n" +
             "::\n";

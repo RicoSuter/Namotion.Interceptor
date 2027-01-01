@@ -11,6 +11,12 @@ on:
     types:
       - published
 
+# Only the newest run of a pull request: a push of stacked branches starts two for the same commit, one for the branch and
+# one for its base. Every other run has a group of its own and is never canceled.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
   DOTNET_NOLOGO: true
@@ -75,12 +81,19 @@ jobs:
               - 'src/HomeBlaze/Directory.Build.props'
               - 'src/.editorconfig'
             nugetplugins:
+              - *shared
+              - *build-files
+              - 'src/HomeBlaze/Directory.Build.props'
+              - 'src/Namotion.Interceptor.Expressions/**'
+              - 'src/HomeBlaze/HomeBlaze.*Abstractions/**'
               - 'src/HomeBlaze/Namotion.NuGet.Plugins/**'
               - 'src/HomeBlaze/Namotion.NuGet.Plugins.Tests/**'
               - 'src/HomeBlaze/MyCompany.Abstractions/**'
               - 'src/HomeBlaze/MyCompany.SamplePlugin*/**'
               - 'src/HomeBlaze/HomeBlaze.Plugins/**'
               - 'src/HomeBlaze/HomeBlaze.Plugins.Tests/**'
+              - 'src/HomeBlaze/HomeBlaze.Services/**'
+              - 'src/HomeBlaze/HomeBlaze.Storage/**'
             opcua:
               - *shared
               - 'src/Namotion.Interceptor.OpcUa*/**'
@@ -313,6 +326,16 @@ jobs:
       - name: Run NuGet plugins integration tests
         run: |
           dotnet test src/HomeBlaze/Namotion.NuGet.Plugins.Tests `
+            --configuration Release `
+            --no-build `
+            --filter "Category=Integration" `
+            --results-directory ./TestResults `
+            --collect:"XPlat Code Coverage" `
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+
+      - name: Run HomeBlaze plugin provider integration tests
+        run: |
+          dotnet test src/HomeBlaze/HomeBlaze.Plugins.Tests `
             --configuration Release `
             --no-build `
             --filter "Category=Integration" `
@@ -561,6 +584,7 @@ jobs:
   # change, and a skipped matrix job reports under another name than one that runs, so a rule cannot name those jobs.
   ci:
     timeout-minutes: 5
+    # Also in a canceled run, where a skipped job would pass the check.
     if: always()
     needs: [ changes, test, test-homeblaze-integration, test-automation-integration, test-nugetplugins-integration, test-opcua-integration, test-websocket-integration, test-mqtt-integration, test-modbus-integration, container-build ]
     runs-on: ubuntu-latest

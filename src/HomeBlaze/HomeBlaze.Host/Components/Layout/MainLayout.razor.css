@@ -80,7 +80,7 @@
 }
 
 /* The bar renders outside of the page, which on a touch screen has gaps of 1.5rem in edit mode, see --block-gap in
-   MarkdownFilePageComponent.razor.css of HomeBlaze.Storage.Blazor. */
+   MarkdownFilePageComponent.razor.css of HomeBlaze.Storage.Components. */
 @media (pointer: coarse) {
     ::deep .subject-action-bar[data-mudpopover-flip^="bottom"] {
         margin-top: calc(4px + 1.5rem);

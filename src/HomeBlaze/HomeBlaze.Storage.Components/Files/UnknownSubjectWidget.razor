@@ -1,0 +1,27 @@
+@using HomeBlaze.Components.Abstractions
+@using HomeBlaze.Components.Abstractions.Attributes
+@using HomeBlaze.Storage.Files
+@using MudBlazor
+@using Namotion.Interceptor
+
+@* Not registered as a page: a page component would put every placeholder into the navigation. *@
+@attribute [SubjectComponent(SubjectComponentType.Widget, typeof(UnknownSubject))]
+@implements ISubjectComponent
+
+@if (Subject is UnknownSubject placeholder)
+{
+    @* A type name has no spaces to wrap at. *@
+    <MudAlert Severity="Severity.Warning" Dense="true" Style="overflow-wrap: anywhere" data-testid="unknown-subject">
+        <div><strong>@placeholder.Title</strong> cannot be loaded.</div>
+        @if (placeholder.TypeName.Length > 0)
+        {
+            <div>Type: @placeholder.TypeName</div>
+        }
+        <div>@placeholder.Reason</div>
+    </MudAlert>
+}
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+}
