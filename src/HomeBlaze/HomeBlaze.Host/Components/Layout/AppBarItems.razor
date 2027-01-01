@@ -62,7 +62,8 @@
     private RenderFragment RenderButton(NavigationItem item) =>
         @<MudIconButton Icon="@SubjectIconExtensions.ResolveMudBlazorIcon(item.Icon)"
                         Href="@item.PageUrl"
-                        Color="@(IsActive(item) ? Color.Primary : Color.Inherit)"
+                        Color="@(IsDarkMode && IsActive(item) ? Color.Primary : Color.Inherit)"
+                        Class="@(!IsDarkMode && IsActive(item) ? "app-bar-active" : null)"
                         title="@item.Title"/>;
 
     protected override void Dispose(bool disposing)

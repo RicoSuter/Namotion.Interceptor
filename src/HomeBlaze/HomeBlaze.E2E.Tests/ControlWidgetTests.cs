@@ -255,7 +255,7 @@ public class ControlWidgetTests
             // Act
             await restartSwitch.ClickAsync();
             var dialog = page.GetByRole(AriaRole.Dialog);
-            await Assertions.Expect(dialog).ToContainTextAsync("Confirm: Restart Controller", new() { Timeout = Timeout });
+            await Assertions.Expect(dialog).ToContainTextAsync("Restart Controller ControlMotor?", new() { Timeout = Timeout });
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Cancel", Exact = true }).ClickAsync();
 
             // Assert
@@ -395,8 +395,8 @@ public class ControlWidgetTests
             // Act
             await GetButton(page, "Restart Controller").ClickAsync();
             var dialog = page.GetByRole(AriaRole.Dialog);
-            await Assertions.Expect(dialog).ToContainTextAsync("Confirm: Restart Controller", new() { Timeout = Timeout });
-            await dialog.GetByRole(AriaRole.Button, new() { Name = "Execute", Exact = true }).ClickAsync();
+            await Assertions.Expect(dialog).ToContainTextAsync("Restart Controller ControlMotor?", new() { Timeout = Timeout });
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Restart Controller", Exact = true }).ClickAsync();
 
             // Assert
             await AsyncTestHelpers.WaitUntilAsync(

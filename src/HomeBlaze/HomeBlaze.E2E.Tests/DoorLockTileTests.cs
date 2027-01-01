@@ -75,8 +75,8 @@ public class DoorLockTileTests : IDisposable
 
     private static ILocator GetTileRoot(ILocator tileButton) => tileButton.Locator("xpath=..");
 
-    private static ILocator GetConfirmationDialog(IPage page) =>
-        page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Are you sure you want to execute this operation?" });
+    private static ILocator GetUnlockConfirmationDialog(IPage page) =>
+        page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Unlock Front door?" });
 
     [Fact]
     public async Task WhenPageRenders_ThenItShowsNoBlockErrorsAndEveryTileShowsItsBadgeAndATileWithoutLockIsDisabled()
@@ -131,9 +131,9 @@ public class DoorLockTileTests : IDisposable
 
         // Act
         await tile.ClickAsync();
-        var dialog = GetConfirmationDialog(page);
+        var dialog = GetUnlockConfirmationDialog(page);
         await Assertions.Expect(dialog).ToBeVisibleAsync(new() { Timeout = Timeout });
-        await dialog.GetByRole(AriaRole.Button, new() { Name = "Execute", Exact = true }).ClickAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Unlock", Exact = true }).ClickAsync();
 
         // Assert
         await Assertions.Expect(tile.GetByTestId("tile-subtitle")).ToHaveTextAsync("Unlocked", new() { Timeout = Timeout });
@@ -168,7 +168,7 @@ public class DoorLockTileTests : IDisposable
         // Assert
         Assert.Equal(error, background);
         await Assertions.Expect(tile.GetByTestId("tile-subtitle")).ToHaveTextAsync("Locked", new() { Timeout = Timeout });
-        await Assertions.Expect(GetConfirmationDialog(page)).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
+        await Assertions.Expect(page.GetByRole(AriaRole.Dialog)).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
         Assert.Equal(DoorLockState.Locked, GetLock().LockState);
     }
 

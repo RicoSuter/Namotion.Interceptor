@@ -193,16 +193,22 @@ else
 
     private async Task OnEditButtonClick()
     {
-        if (_activeRegion == null)
+        if (_sourceEditor is null)
             return;
 
-        if (_activeRegion.Type == DecorationRegionType.SubjectBlock)
+        // The button shows the region that was matched last, which text typed since may have moved, changed or removed.
+        // The actions below apply to the text and the region as they are now.
+        if (await _sourceEditor.GetRegionAtCursorAsync() is not var (text, region))
+            return;
+
+        SetCurrentContent(text);
+        if (region.Type == DecorationRegionType.SubjectBlock)
         {
-            await OnEditSubjectClick(_activeRegion);
+            await OnEditSubjectClick(region);
         }
         else
         {
-            await OnEditExpressionClick(_activeRegion);
+            await OnEditExpressionClick(region);
         }
     }
 
@@ -210,12 +216,6 @@ else
     {
         if (File == null || _sourceEditor == null || region.BlockIndex is not { } blockIndex)
             return;
-
-        // _currentContent follows the editor with a delay, and the comparison below must see what was typed last.
-        if (await _sourceEditor.GetTextAsync() is not { } text)
-            return;
-
-        SetCurrentContent(text);
 
         // The subject belongs to the block of the saved page. Opening the dialog on editor text that
         // differs would show the saved values and then replace what was typed, or write into another block.

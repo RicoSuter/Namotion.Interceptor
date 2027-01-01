@@ -116,6 +116,7 @@ public sealed class AccountDialogTests : AccountComponentsTestContext
     {
         // Arrange
         await UseGraphAsync(roles: null);
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("http://example.com/");
         var provider = RenderDialogProvider();
 
         // Act
@@ -176,6 +177,7 @@ public sealed class AccountDialogTests : AccountComponentsTestContext
         // Added with an initial password.
         var graph = await UseGraphAsync(roles: [BuiltInRoles.ReaderName]);
         await graph.SignInTestUserAsync(mustChangePassword: true);
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("http://example.com/");
         var provider = RenderDialogProvider();
 
         // Act

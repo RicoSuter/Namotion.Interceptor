@@ -409,7 +409,7 @@ public class HomeBlazeMcpToolProviderTests
         var error = await InvokeForErrorAsync(factory, "Unlock", parameters: null, toolName: "invoke_operation");
 
         // Assert
-        Assert.Equal("'Unlock' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI.", error);
+        Assert.Equal("'Unlock' requires confirmation by a person, so an agent cannot run it. Run it in HomeBlaze.", error);
         Assert.False(isInvoked);
     }
 

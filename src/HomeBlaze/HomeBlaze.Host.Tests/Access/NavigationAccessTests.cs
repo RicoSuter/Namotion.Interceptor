@@ -217,6 +217,32 @@ public sealed class NavigationAccessTests : BrowserTestContext
     private static void SetMetadata(IInterceptorSubject subject, ImmutableDictionary<string, JsonElement>? values) =>
         MetadataValues.Set(subject.TryGetRegisteredSubject()!, propertyName: null, values);
 
+    // The app bar of the light mode is in the primary color, in which an icon in that color cannot be seen.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenAPageOfTheTopBarIsOpen_ThenItsIconIsMarkedInAColorThatShowsOnTheBar(bool isDarkMode)
+    {
+        // Arrange
+        UseInteractiveRenderer();
+        var pageUrl = Render<AppBarItems>(parameters => parameters.Add(bar => bar.Root, _graph.Storage))
+            .Find("a[title='Open Bar']").GetAttribute("href")!;
+        Services.GetRequiredService<NavigationManager>().NavigateTo(pageUrl);
+
+        // Act
+        var bar = Render<AppBarItems>(parameters => parameters
+            .Add(items => items.Root, _graph.Storage)
+            .Add(items => items.IsDarkMode, isDarkMode));
+
+        // Assert
+        var open = bar.Find("a[title='Open Bar']").ClassList;
+        var other = bar.Find("a[title='Secret Bar']").ClassList;
+        Assert.Equal(isDarkMode, open.Contains("mud-primary-text"));
+        Assert.Equal(!isDarkMode, open.Contains("app-bar-active"));
+        Assert.DoesNotContain("mud-primary-text", other);
+        Assert.DoesNotContain("app-bar-active", other);
+    }
+
     [Fact]
     public async Task WhenPagesAreNotReadable_ThenTheMenuShowsNeitherThemNorTheFoldersThatHoldOnlyThem()
     {
