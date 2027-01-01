@@ -2,6 +2,7 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
+  <!-- After an update of a package that ships with HomeBlaze, check that its license, copyright and bundled parts still match src/HomeBlaze/HomeBlaze/Licenses. A test only checks that every package is named there. -->
   <ItemGroup>
     <PackageVersion Include="Anthropic" Version="12.55.0" />
     <PackageVersion Include="Aspire.Hosting.Seq" Version="13.6.5" />

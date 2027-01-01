@@ -144,6 +144,10 @@ sudo systemctl restart NetworkManager
 - The Discover page of the create dialog finds most devices by multicast and broadcast, which do not reach a container in Docker's default network, so it needs host networking.
 - Host networking bypasses the compose service names: remove the `ports` section, and set `ConnectionStrings__seq` to `http://localhost:5341` (Seq is published on the host at port 5341). HomeBlaze then listens directly on host port 8080; if that port is taken, for example by another HomeBlaze instance, set `ASPNETCORE_HTTP_PORTS` to a free port such as `"8090"`.
 
+### Licenses
+
+HomeBlaze is licensed under the MIT license. The folder `/app/Licenses` of the image contains this license and the licenses of third-party software. Start with `THIRD-PARTY-NOTICES.txt`.
+
 ## From source
 
 ### Prerequisites

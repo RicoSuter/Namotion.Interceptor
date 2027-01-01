@@ -13,6 +13,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="DeviceDatabase\devices.json.gz" LogicalName="Namotion.ZWave.DeviceDatabase.devices.json.gz" />
+    <!-- What is generated from the definitions ships in this assembly, so their licenses ship with it. -->
+    <None Update="Definitions\README.md" Link="Licenses\Namotion.ZWave\Definitions.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
