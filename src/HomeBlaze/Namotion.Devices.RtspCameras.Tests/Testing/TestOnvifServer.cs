@@ -4,6 +4,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
+using HomeBlaze.Cameras.Abstractions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -22,6 +23,7 @@ public sealed class TestOnvifServer : IAsyncDisposable
 
     private const string DevicePath = "/onvif/device_service";
     private const string MediaPath = "/onvif/media_service";
+    private const string MovementPath = "/onvif/ptz_service";
 
     private static readonly TimeSpan ClockTolerance = TimeSpan.FromSeconds(30);
 
@@ -30,6 +32,7 @@ public sealed class TestOnvifServer : IAsyncDisposable
     private static readonly XNamespace Utility = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd";
     private static readonly XNamespace Device = "http://www.onvif.org/ver10/device/wsdl";
     private static readonly XNamespace Media = "http://www.onvif.org/ver10/media/wsdl";
+    private static readonly XNamespace MovementService = "http://www.onvif.org/ver20/ptz/wsdl";
     private static readonly XNamespace Schema = "http://www.onvif.org/ver10/schema";
 
     private readonly WebApplication _application;
@@ -56,16 +59,25 @@ public sealed class TestOnvifServer : IAsyncDisposable
 
     public string? Password { get; init; }
 
+    /// <summary>Whether the capabilities need no login, which ONVIF allows.</summary>
+    public bool HasOpenCapabilities { get; init; }
+
     /// <summary>How far the clock of the camera is ahead.</summary>
-    public TimeSpan ClockOffset { get; init; }
+    public TimeSpan ClockOffset { get; set; }
 
     public IReadOnlyList<Profile> Profiles { get; init; } = [];
 
     /// <summary>The address of the media service in the answer of the camera.</summary>
     public string? MediaAddress { get; init; }
 
+    /// <summary>The address of the service for pan, tilt and zoom in the answer of the camera, empty for a camera without it.</summary>
+    public string? MovementAddress { get; init; }
+
     /// <summary>What to answer to an action in place of the usual answer, or null for that.</summary>
     public Func<string, Answer?>? AnswerInstead { get; init; }
+
+    /// <summary>What to wait for before an action is answered. Other requests are received and answered in the meantime.</summary>
+    public Func<string, Task>? AnswersAfter { get; init; }
 
     /// <summary>The action that gets no answer.</summary>
     public string? Ignores { get; init; }
@@ -115,6 +127,11 @@ public sealed class TestOnvifServer : IAsyncDisposable
             return;
         }
 
+        if (AnswersAfter is not null)
+        {
+            await AnswersAfter(action.Name.LocalName);
+        }
+
         var answer = AnswerInstead?.Invoke(action.Name.LocalName) ?? CreateAnswer(path, action);
         context.Response.StatusCode = (int)answer.Status;
         context.Response.ContentType = "application/soap+xml; charset=utf-8";
@@ -130,20 +147,37 @@ public sealed class TestOnvifServer : IAsyncDisposable
             return CreateAnswer(CreateTime());
         }
 
-        if (Username is not null && !IsAuthorized(action.Document!.Root!.Element(Envelope + "Header")))
+        var isOpen = HasOpenCapabilities && action.Name == Device + "GetCapabilities";
+        if (Username is not null && !isOpen && !IsAuthorized(action.Document!.Root!.Element(Envelope + "Header")))
         {
             return CreateFault("NotAuthorized");
         }
 
         return (path, action.Name) switch
         {
-            (DevicePath, var name) when name == Device + "GetCapabilities" && action.Element(Device + "Category")?.Value == "Media" =>
-                CreateAnswer($"""<GetCapabilitiesResponse xmlns="{Device}"><Capabilities><Media xmlns="{Schema}"><XAddr>{MediaAddress ?? $"http://{AnnouncedHost}:{Port}{MediaPath}"}</XAddr></Media></Capabilities></GetCapabilitiesResponse>"""),
+            (DevicePath, var name) when name == Device + "GetCapabilities" =>
+                CreateAnswer($"""<GetCapabilitiesResponse xmlns="{Device}"><Capabilities>{CreateCapabilities(action.Element(Device + "Category")?.Value)}</Capabilities></GetCapabilitiesResponse>"""),
             (MediaPath, var name) when name == Media + "GetProfiles" =>
                 CreateAnswer($"""<GetProfilesResponse xmlns="{Media}">{string.Concat(Profiles.Select(CreateProfile))}</GetProfilesResponse>"""),
             (MediaPath, var name) when name == Media + "GetStreamUri" && FindProfile(action) is { } profile =>
                 CreateAnswer($"""<GetStreamUriResponse xmlns="{Media}"><MediaUri><Uri xmlns="{Schema}">{new XText(profile.StreamUrl)}</Uri></MediaUri></GetStreamUriResponse>"""),
+            (MovementPath, var name) when name == MovementService + "ContinuousMove" || name == MovementService + "Stop" =>
+                Profiles.Any(profile => profile.Movement is not null && profile.Token == action.Element(MovementService + "ProfileToken")?.Value)
+                    ? CreateAnswer($"""<{name.LocalName}Response xmlns="{MovementService}"/>""")
+                    : CreateFault("NoPTZProfile"),
             _ => CreateFault("ActionNotSupported")
+        };
+    }
+
+    private string CreateCapabilities(string? category)
+    {
+        var media = $"""<Media xmlns="{Schema}"><XAddr>{MediaAddress ?? $"http://{AnnouncedHost}:{Port}{MediaPath}"}</XAddr></Media>""";
+        var movement = $"""<PTZ xmlns="{Schema}"><XAddr>{MovementAddress ?? $"http://{AnnouncedHost}:{Port}{MovementPath}"}</XAddr></PTZ>""";
+        return category switch
+        {
+            "Media" => media,
+            "All" => media + movement,
+            _ => ""
         };
     }
 
@@ -165,10 +199,26 @@ public sealed class TestOnvifServer : IAsyncDisposable
         var video = profile.Codec is null
             ? ""
             : $"<t:VideoEncoderConfiguration><t:Encoding>{profile.Codec}</t:Encoding><t:Resolution><t:Width>{profile.Width}</t:Width><t:Height>{profile.Height}</t:Height></t:Resolution></t:VideoEncoderConfiguration>";
-        var movement = profile.HasMovement ? "<t:PTZConfiguration token=\"movement\"><t:NodeToken>node</t:NodeToken></t:PTZConfiguration>" : "";
+        var source = profile.VideoSource is null ? "" : $"<t:SourceToken>{profile.VideoSource}</t:SourceToken>";
         return $"""
-                <Profiles token="{profile.Token}" xmlns:t="{Schema}"><t:Name>{profile.Token}</t:Name>
-                <t:VideoSourceConfiguration token="configuration"><t:SourceToken>{profile.VideoSource}</t:SourceToken></t:VideoSourceConfiguration>{video}{movement}</Profiles>
+                <Profiles {new XAttribute("token", profile.Token)} xmlns:t="{Schema}"><t:Name>Profile</t:Name>
+                <t:VideoSourceConfiguration token="configuration">{source}</t:VideoSourceConfiguration>{video}{CreateMovement(profile.Movement)}</Profiles>
+                """;
+    }
+
+    private static string CreateMovement(CameraMovementCapabilities? movement)
+    {
+        if (movement is null)
+        {
+            return "";
+        }
+
+        var panAndTilt = movement.CanPan && movement.CanTilt ? "http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace" : "";
+        var zoom = movement.CanZoom ? "http://www.onvif.org/ver10/tptz/ZoomSpaces/VelocityGenericSpace" : "";
+        return $"""
+                <t:PTZConfiguration token="movement"><t:NodeToken>node</t:NodeToken>
+                <t:DefaultContinuousPanTiltVelocitySpace>{panAndTilt}</t:DefaultContinuousPanTiltVelocitySpace>
+                <t:DefaultContinuousZoomVelocitySpace>{zoom}</t:DefaultContinuousZoomVelocitySpace></t:PTZConfiguration>
                 """;
     }
 
@@ -201,7 +251,8 @@ public sealed class TestOnvifServer : IAsyncDisposable
 
     /// <summary>What the camera offers. Without a codec, the profile has no video.</summary>
     public sealed record Profile(
-        string Token, string? Codec, int Width, int Height, string StreamUrl, bool HasMovement = false, string VideoSource = "source1");
+        string Token, string? Codec, int Width, int Height, string StreamUrl,
+        CameraMovementCapabilities? Movement = null, string? VideoSource = "source1");
 
     public sealed record Request(string Path, string Action, string? ContentType, string Text);
 

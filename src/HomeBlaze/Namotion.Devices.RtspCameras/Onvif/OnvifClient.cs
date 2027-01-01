@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Xml.Linq;
+using HomeBlaze.Cameras.Abstractions;
 using Namotion.Devices.RtspCameras.Rtsp;
 
 namespace Namotion.Devices.RtspCameras.Onvif;
@@ -23,6 +24,9 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
 
     private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(10);
 
+    // The time of a camera has whole seconds and takes a moment to arrive.
+    private static readonly TimeSpan ClockTolerance = TimeSpan.FromSeconds(5);
+
     // Keeps no connection and no cookie, so all cameras can share it. A redirect or a proxy could pass the login to another host.
     private static readonly HttpClient HttpClient = new(new SocketsHttpHandler
     {
@@ -38,18 +42,15 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
 
     private TimeSpan? _clockOffset;
 
+    /// <summary>Returns the address of the device service on a host. An IPv6 address is in brackets.</summary>
+    public static Uri CreateDeviceAddress(string host, int port) => new UriBuilder("http", host, port, "/onvif/device_service").Uri;
+
     /// <summary>Reads how the camera offers its video, in the order of the camera.</summary>
     public async Task<OnvifMediaProfile[]> GetMediaProfilesAsync(CancellationToken cancellationToken)
     {
-        var capabilities = await SendAsync(
-            deviceAddress,
-            XElement.Parse("""<GetCapabilities xmlns="http://www.onvif.org/ver10/device/wsdl"><Category>Media</Category></GetCapabilities>"""),
-            cancellationToken).ConfigureAwait(false);
-        var mediaAddress = MoveToHost(OnvifMessage.Find(capabilities, "Capabilities", "Media", "XAddr")?.Value, "http");
-
-        var answer = await SendAsync(
-            mediaAddress, XElement.Parse("""<GetProfiles xmlns="http://www.onvif.org/ver10/media/wsdl"/>"""), cancellationToken).ConfigureAwait(false);
-        var profiles = answer.Elements().Where(element => element.Name.LocalName == "Profiles").Select(ReadProfile).ToArray();
+        var capabilities = await GetCapabilitiesAsync("Media", cancellationToken).ConfigureAwait(false);
+        var mediaAddress = ReadMediaAddress(capabilities);
+        var profiles = await GetProfilesAsync(mediaAddress, cancellationToken).ConfigureAwait(false);
         for (var index = 0; index < profiles.Length; index++)
         {
             if (profiles[index].IsH264)
@@ -62,28 +63,24 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
         return profiles;
     }
 
-    /// <summary>Sends a request with the login, if there is one, and returns the element in the body of the answer.</summary>
-    /// <param name="serviceAddress">The address of the service, on the host of the device service.</param>
-    /// <param name="request">The element for the body, whose name is the one of the action.</param>
-    /// <param name="cancellationToken">Ends the request with an <see cref="OperationCanceledException"/>.</param>
-    public async Task<XElement> SendAsync(Uri serviceAddress, XElement request, CancellationToken cancellationToken)
+    /// <summary>Reads the addresses of the services for video and for movement, which is null when the camera has none.</summary>
+    public async Task<(Uri Media, Uri? Movement)> GetServiceAddressesAsync(CancellationToken cancellationToken)
     {
-        if (string.IsNullOrEmpty(username))
-        {
-            return await SendAsync(serviceAddress, null, request, cancellationToken).ConfigureAwait(false);
-        }
-
-        // A camera refuses a login whose time is not its own, and many have a wrong clock.
-        _clockOffset ??= await ReadClockOffsetAsync(cancellationToken).ConfigureAwait(false);
-        var login = OnvifSecurityHeader.Create(username, password, timeProvider.GetUtcNow() + _clockOffset.Value);
-        return await SendAsync(serviceAddress, login, request, cancellationToken).ConfigureAwait(false);
+        var capabilities = await GetCapabilitiesAsync("All", cancellationToken).ConfigureAwait(false);
+        var movement = OnvifMessage.Find(capabilities, "Capabilities", "PTZ", "XAddr")?.Value;
+        return (ReadMediaAddress(capabilities), string.IsNullOrWhiteSpace(movement) ? null : MoveToHost(movement, "http"));
     }
 
-    /// <summary>A failure with a message for the user: the camera, followed by the problem as the rest of the sentence.</summary>
-    public CameraException CreateException(string problem, Exception? innerException = null) =>
-        new($"The camera at {deviceAddress.Host}:{deviceAddress.Port} {problem}", innerException);
+    /// <summary>Reads the profiles without the addresses of their streams, in the order of the camera.</summary>
+    public async Task<OnvifMediaProfile[]> GetProfilesAsync(Uri mediaAddress, CancellationToken cancellationToken)
+    {
+        var answer = await SendAsync(
+            mediaAddress, XElement.Parse("""<GetProfiles xmlns="http://www.onvif.org/ver10/media/wsdl"/>"""), cancellationToken).ConfigureAwait(false);
+        return [.. answer.Elements().Where(element => element.Name.LocalName == "Profiles").Select(ReadProfile)];
+    }
 
-    private async Task<Uri> GetStreamUrlAsync(Uri mediaAddress, string token, CancellationToken cancellationToken)
+    /// <summary>Reads the address of the stream of a profile, on the host of the device service.</summary>
+    public async Task<Uri> GetStreamUrlAsync(Uri mediaAddress, string token, CancellationToken cancellationToken)
     {
         var request = XElement.Parse(
             $"""
@@ -102,6 +99,55 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
             : throw CreateUnusableAddressException();
     }
 
+    /// <summary>Sends a request with the login, if there is one, and returns the element in the body of the answer.</summary>
+    /// <param name="serviceAddress">The address of the service, on the host of the device service.</param>
+    /// <param name="request">The element for the body, whose name is the one of the action.</param>
+    /// <param name="cancellationToken">Ends the request with an <see cref="OperationCanceledException"/>.</param>
+    public async Task<XElement> SendAsync(Uri serviceAddress, XElement request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(username))
+        {
+            var answer = await ExchangeAsync(serviceAddress, null, request, cancellationToken).ConfigureAwait(false);
+            return ReadAnswer(answer, request);
+        }
+
+        // A camera refuses a login whose time is not its own, and many have a wrong clock.
+        var keptOffset = _clockOffset;
+        var offset = keptOffset ?? await ReadClockOffsetAsync(cancellationToken).ConfigureAwait(false);
+        _clockOffset = offset;
+        var result = await ExchangeWithLoginAsync(offset).ConfigureAwait(false);
+        if (keptOffset is not null && IsLoginRefused(result))
+        {
+            // Only a clock that was set since then is a reason to try again, because wrong logins can lock the account.
+            offset = await ReadClockOffsetAsync(cancellationToken).ConfigureAwait(false);
+            _clockOffset = offset;
+            if ((offset - keptOffset.Value).Duration() > ClockTolerance)
+            {
+                result = await ExchangeWithLoginAsync(offset).ConfigureAwait(false);
+            }
+        }
+
+        return ReadAnswer(result, request);
+
+        Task<(HttpStatusCode, XElement?)> ExchangeWithLoginAsync(TimeSpan clockOffset) => ExchangeAsync(
+            serviceAddress, OnvifSecurityHeader.Create(username, password, timeProvider.GetUtcNow() + clockOffset), request, cancellationToken);
+    }
+
+    /// <summary>A failure with a message for the user: the camera, followed by the problem as the rest of the sentence.</summary>
+    public CameraException CreateException(string problem, Exception? innerException = null) =>
+        new(GetMessage(problem), innerException);
+
+    /// <summary>The message of <see cref="CreateException"/>.</summary>
+    public string GetMessage(string problem) => $"The camera at {deviceAddress.Host}:{deviceAddress.Port} {problem}";
+
+    private Task<XElement> GetCapabilitiesAsync(string category, CancellationToken cancellationToken) => SendAsync(
+        deviceAddress,
+        XElement.Parse($"""<GetCapabilities xmlns="http://www.onvif.org/ver10/device/wsdl"><Category>{category}</Category></GetCapabilities>"""),
+        cancellationToken);
+
+    private Uri ReadMediaAddress(XElement capabilities) =>
+        MoveToHost(OnvifMessage.Find(capabilities, "Capabilities", "Media", "XAddr")?.Value, "http");
+
     /// <summary>
     /// Returns how far the clock of the camera is ahead, or zero when the camera answers anything but a usable time, such
     /// as a refusal without a login.
@@ -119,12 +165,6 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
         return isRead && time.Year <= MaximumYear ? time - timeProvider.GetUtcNow() : TimeSpan.Zero;
 
         string? Part(string name) => parts?[name].FirstOrDefault();
-    }
-
-    private async Task<XElement> SendAsync(Uri serviceAddress, XElement? login, XElement request, CancellationToken cancellationToken)
-    {
-        var (status, body) = await ExchangeAsync(serviceAddress, login, request, cancellationToken).ConfigureAwait(false);
-        return ReadAnswer(status, body, request.Name.LocalName);
     }
 
     /// <summary>Returns whatever the camera answers, without a body when that cannot be read. Throws only when there is no answer.</summary>
@@ -156,19 +196,22 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
         }
     }
 
-    private XElement ReadAnswer(HttpStatusCode status, XElement? body, string action)
+    private static bool IsLoginRefused((HttpStatusCode Status, XElement? Body) answer) =>
+        answer.Status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden || OnvifMessage.IsLoginFault(answer.Body);
+
+    private XElement ReadAnswer((HttpStatusCode Status, XElement? Body) answer, XElement request)
     {
-        if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden || OnvifMessage.IsLoginFault(body))
+        if (IsLoginRefused(answer))
         {
-            throw CreateException("refused the login.");
+            throw new CameraException(GetMessage("refused the login.")) { IsLoginRefused = true };
         }
 
-        if (status != HttpStatusCode.OK)
+        if (answer.Status != HttpStatusCode.OK)
         {
-            throw CreateException($"answered with error {(int)status}.");
+            throw CreateException($"answered with error {(int)answer.Status}.");
         }
 
-        return body?.Name.LocalName == action + "Response" ? body : throw CreateException(Unreadable);
+        return answer.Body?.Name.LocalName == request.Name.LocalName + "Response" ? answer.Body : throw CreateException(Unreadable);
     }
 
     private static OnvifMediaProfile ReadProfile(XElement profile)
@@ -178,8 +221,18 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
             profile.Attribute("token")?.Value ?? "", null,
             ReadSize(OnvifMessage.Find(video, "Resolution", "Width")), ReadSize(OnvifMessage.Find(video, "Resolution", "Height")),
             OnvifMessage.Find(video, "Encoding")?.Value,
-            OnvifMessage.Find(profile, "PTZConfiguration") is not null,
+            ReadMovement(OnvifMessage.Find(profile, "PTZConfiguration")),
             OnvifMessage.Find(profile, "VideoSourceConfiguration", "SourceToken")?.Value);
+    }
+
+    /// <summary>ONVIF requires the default unit of a speed for what can move at one until it is stopped, so that unit says what can.</summary>
+    private static CameraMovementCapabilities? ReadMovement(XElement? configuration)
+    {
+        var canPanAndTilt = !string.IsNullOrWhiteSpace(OnvifMessage.Find(configuration, "DefaultContinuousPanTiltVelocitySpace")?.Value);
+        var canZoom = !string.IsNullOrWhiteSpace(OnvifMessage.Find(configuration, "DefaultContinuousZoomVelocitySpace")?.Value);
+        return canPanAndTilt || canZoom
+            ? new CameraMovementCapabilities { CanPan = canPanAndTilt, CanTilt = canPanAndTilt, CanZoom = canZoom }
+            : null;
     }
 
     private static int ReadSize(XElement? element) =>

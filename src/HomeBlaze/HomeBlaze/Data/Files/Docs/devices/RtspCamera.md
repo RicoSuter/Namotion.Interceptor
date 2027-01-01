@@ -74,6 +74,14 @@ After the last viewer left, the connection to the camera stays open for another 
 
 A browser can start a video only with a key frame (also called I-frame). This is a complete picture; between two of them, the camera sends only what changes. Whoever opens a camera that somebody already watches, or comes back while the connection is still open, therefore waits for the next key frame. When a camera sends one only every 10 seconds, this takes up to 10 seconds. To shorten it, set a shorter interval of key frames in the camera. A later version of HomeBlaze could keep the video since the last key frame and send it first, so that every video starts at once.
 
+### Pan, Tilt and Zoom
+
+HomeBlaze can move a camera that supports it over ONVIF. It needs `OnvifPort` and the username and password of the camera, and only the host of `StreamUrl` is contacted. The camera says what it can do: some only pan and tilt, others only zoom. HomeBlaze asks it once, and again after a failure, after its configuration was changed or HomeBlaze was restarted. After a refused login, HomeBlaze waits one minute before it sends the login again, because some cameras lock an account after several wrong ones. Correcting the login ends this wait.
+
+The camera moves for 2 seconds at a time, so it also stops when HomeBlaze or the network fails. Moving does not change the `Status` of the camera.
+
+A recorder or a camera with several lenses offers several videos. HomeBlaze moves the one that `StreamUrl` shows, and refuses to move anything when the camera does not name that address over ONVIF.
+
 ## Configuration
 
 | Property | Type | Default | Description |
@@ -86,7 +94,7 @@ A browser can start a video only with a key frame (also called I-frame). This is
 | `Authentication` | enum | `Digest` | **Authentication**: `Digest` or `Basic`, see [Authentication](#authentication) |
 | `ImageResolution` | enum | `Full` | **Image resolution**: `Full` or `Low`, the stream that pictures are taken from |
 | `StreamIdleTimeout` | TimeSpan | `00:00:10` | **Keep live video open (seconds)**: How long the connection for live video stays open after the last viewer left, so that coming back needs no new connection |
-| `OnvifPort` | integer | | **ONVIF port**: Port of ONVIF on the host of `StreamUrl`, filled in by [Discovery](#discovery). Empty when it is not known. Video and pictures do not need it. |
+| `OnvifPort` | integer | | **ONVIF port**: Port of ONVIF on the host of `StreamUrl`, filled in by [Discovery](#discovery). Empty when it is not known. [Pan, tilt and zoom](#pan-tilt-and-zoom) need it, video and pictures do not. |
 
 ```json
 {
@@ -122,6 +130,8 @@ The icon of the camera is red when the status is `Unavailable` or `Error`, gray 
 |---|---|
 | `View` | **View**: Shows the camera in full screen with live video, or with a new picture every 15 seconds in a browser that cannot play it. Only for people: agents and automations cannot use it. |
 | `CaptureImage` | **Capture image**: Takes a new picture and shows it. It waits up to 15 seconds for the camera. Decoding the picture comes on top. HomeBlaze decodes one picture at a time, and a small device needs longer for it. |
+| `Move` | **Move**: Pans, tilts and zooms at the given speeds for 2 seconds, or until it is called again or stopped. The dialog takes each speed as -100 to 100 %. Positive is right, up and in. Disabled without `OnvifPort`. Only for people: agents and automations cannot use it. |
+| `StopMovement` | **Stop**: Stops the movement. Disabled without `OnvifPort`. |
 
 ## Widgets
 
@@ -129,7 +139,7 @@ A [CameraTile](../administration/widgets/camera-tile.md) on a page shows the las
 
 ## Interfaces
 
-`ICamera`, `IVideoStreamProvider`, `IConfigurable`, `IMonitoredService`, `ITitleProvider`, `IIconProvider`
+`ICamera`, `ICameraMovementController`, `IVideoStreamProvider`, `IConfigurable`, `IMonitoredService`, `ITitleProvider`, `IIconProvider`
 
 ## Troubleshooting
 
@@ -137,15 +147,18 @@ Messages name only the IP address and port of the camera, never the rest of the 
 
 | Message | Cause and fix |
 |---|---|
-| "... did not answer." | The IP address or port is wrong, the camera is off, or RTSP is not turned on. For **Read addresses**, ONVIF is not turned on or its port is wrong, or another port of the camera, which the camera names itself, does not answer. |
+| "... did not answer." | The IP address or port is wrong, the camera is off, or RTSP is not turned on. For **Read addresses** and `Move`, ONVIF is not turned on or its port is wrong, or another port of the camera, which the camera names itself, does not answer. |
 | "... stopped sending video." | The camera restarted, was turned off or lost its connection to the network. HomeBlaze connects again as long as somebody watches. |
 | "... took longer than 30 seconds to answer." | The camera answers **Read addresses** very slowly. Try it again or enter the addresses by hand. |
-| "... refused the login." | The username or password is wrong or missing. Many cameras use a separate account for RTSP, not the login of the app. After several wrong logins, some cameras also refuse the right one for some minutes, so wait or restart the camera. |
+| "... refused the login." | The username or password is wrong or missing. Many cameras use a separate account for RTSP, not the login of the app. After several wrong logins, some cameras also refuse the right one for some minutes, so wait or restart the camera. For `Move` and `StopMovement`, the user may also lack the right to move the camera. |
 | "... offers only basic authentication. ..." | To allow it, set **Authentication** of the camera in HomeBlaze to **Basic**. The password is then sent in readable form, see [Authentication](#authentication). |
-| "... answered with error 404." | The path of the address, the part after the port, is wrong. For **Read addresses**, the port is not the one of ONVIF. |
-| "... answered with error ...", with another number, after **Read addresses** | The camera cannot answer the question. Numbers from 300 to 399 mean that it redirects, often to https, which is not supported: allow http for ONVIF on the camera. An offline channel of a recorder also ends the reading. In both cases, enter the addresses by hand. |
-| "... sent data that cannot be read." | For **Read addresses**, the port is not the one of ONVIF, for example the one of RTSP. |
+| "... answered with error 404." | The path of the address, the part after the port, is wrong. For **Read addresses** and `Move`, the port is not the one of ONVIF. |
+| "... answered with error ...", with another number, after **Read addresses** or `Move` | The camera cannot answer the question or does not accept the movement. Numbers from 300 to 399 mean that it redirects, often to https, which is not supported: allow http for ONVIF on the camera. An offline channel of a recorder also ends **Read addresses**. When reading keeps failing, enter the addresses by hand. |
+| "... sent data that cannot be read." | For **Read addresses** and `Move`, the port is not the one of ONVIF, for example the one of RTSP. |
 | "... offers its video only in H.265. ...", "... names no stream in H.264." | **Read addresses** found no stream that HomeBlaze can use. See [Video Format](#video-format). |
-| "... sent an address that cannot be used." | The camera answered **Read addresses** with an address that is not an RTSP address, or with one over https: allow http for ONVIF on the camera then. Otherwise enter the addresses by hand. |
+| "... sent an address that cannot be used." | The camera named an address over https, which is not supported: allow http for ONVIF on the camera. This also concerns `Move`. For **Read addresses**, it can also be one that is not an RTSP address: enter the addresses by hand then. |
+| "The camera offers no pan, tilt or zoom over ONVIF.", "The camera cannot pan.", "The camera cannot tilt.", "The camera cannot zoom." | The camera does not support this movement, or does not offer it over ONVIF. |
+| "The camera has no valid ONVIF port." | Enter the **ONVIF port** of the camera, see [Discovery](#discovery). |
+| "... has several video sources and does not name the configured stream address, ..." | HomeBlaze does not know which lens or camera to move, see [Pan, Tilt and Zoom](#pan-tilt-and-zoom). Use **Read addresses** to get an address that it names, which is the one of the largest picture. For another lens or camera, enter its address exactly as the camera names it over ONVIF, including everything after the `?`. |
 | "... sends H.265. Only H.264 is supported: ..." | See [Video Format](#video-format). |
 | "... sent no complete picture within 15 seconds." | The connection is slow, or the camera sends full pictures too rarely. Set the interval of key frames (also called I-frames) of the camera to a few seconds, or use the low resolution stream. |

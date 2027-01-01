@@ -16,12 +16,27 @@ internal sealed class ImageCapture(
     private static readonly TimeSpan VideoTimeout = TimeSpan.FromSeconds(5);
 
     private readonly Task<(H264Format Format, H264Frame Frame, DateTimeOffset CapturedAt)> _keyFrame =
-        Task.Run(() => ReadKeyFrameAsync(options, video, timeProvider, cancellationToken), cancellationToken);
+        RunShared(() => ReadKeyFrameAsync(options, video, timeProvider, cancellationToken));
+
+    private readonly Dictionary<ImageRequest, Task<Image>> _images = [];
 
     public CancellationToken CancellationToken => cancellationToken;
 
-    /// <summary>The pictures that were asked for so far. Not thread-safe.</summary>
-    public Dictionary<ImageRequest, Task<Image>> Images { get; } = [];
+    /// <summary>
+    /// Returns the picture for the request, which <paramref name="createImageAsync"/> creates in the background for the first
+    /// caller. Not thread-safe.
+    /// </summary>
+    public Task<Image> GetOrStartImage(ImageRequest request, Func<Task<Image>> createImageAsync)
+    {
+        if (!_images.TryGetValue(request, out var image))
+        {
+            image = RunShared(createImageAsync);
+            image.ObserveFailure();
+            _images.Add(request, image);
+        }
+
+        return image;
+    }
 
     /// <summary>
     /// Makes a picture in the requested size. Throws <see cref="CameraException"/> when there is none. The cancellation does
@@ -34,12 +49,12 @@ internal sealed class ImageCapture(
         return new Image { Data = jpeg, ContentType = "image/jpeg", CapturedAt = capturedAt };
     }
 
-    /// <summary>Keeps a failure from being reported as unobserved when all callers have left.</summary>
-    public static void ObserveFailure(Task task) => _ = task.ContinueWith(
-        static failed => failed.Exception,
-        CancellationToken.None,
-        TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-        TaskScheduler.Default);
+    private static Task<T> RunShared<T>(Func<Task<T>> run)
+    {
+        // The work is shared, so it must not run in the context of one caller, such as its transaction.
+        using var suppressedFlow = ExecutionContext.SuppressFlow();
+        return Task.Run(run, CancellationToken.None);
+    }
 
     private static async Task<(H264Format, H264Frame, DateTimeOffset)> ReadKeyFrameAsync(
         RtspConnectionOptions options, SharedStream? video, TimeProvider timeProvider, CancellationToken cancellationToken)

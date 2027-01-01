@@ -2,6 +2,13 @@
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
 namespace HomeBlaze.Cameras.Abstractions
 {
+    public sealed class CameraMovementCapabilities : System.IEquatable<HomeBlaze.Cameras.Abstractions.CameraMovementCapabilities>
+    {
+        public CameraMovementCapabilities() { }
+        public bool CanPan { get; init; }
+        public bool CanTilt { get; init; }
+        public bool CanZoom { get; init; }
+    }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Combined camera with state and capture operations.")]
     public interface ICamera : HomeBlaze.Abstractions.Common.IImageProvider, HomeBlaze.Cameras.Abstractions.ICameraController, HomeBlaze.Cameras.Abstractions.ICameraState { }
@@ -11,6 +18,16 @@ namespace HomeBlaze.Cameras.Abstractions
     {
         [HomeBlaze.Abstractions.Attributes.Operation]
         System.Threading.Tasks.Task<HomeBlaze.Abstractions.Common.Image?> CaptureImageAsync(System.Threading.CancellationToken cancellationToken);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Pans, tilts and zooms a camera.")]
+    public interface ICameraMovementController
+    {
+        System.Threading.Tasks.Task<HomeBlaze.Cameras.Abstractions.CameraMovementCapabilities> GetMovementCapabilitiesAsync(System.Threading.CancellationToken cancellationToken);
+        [HomeBlaze.Abstractions.Attributes.Operation(RequiresConfirmation=true)]
+        System.Threading.Tasks.Task MoveAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal pan, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal tilt, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal zoom, System.Threading.CancellationToken cancellationToken);
+        [HomeBlaze.Abstractions.Attributes.Operation]
+        System.Threading.Tasks.Task StopMovementAsync(System.Threading.CancellationToken cancellationToken);
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Reports the latest captured image from a camera.")]

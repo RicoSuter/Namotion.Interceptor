@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using HomeBlaze.Cameras.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Namotion.Devices.RtspCameras.Onvif;
 using Namotion.Devices.RtspCameras.Tests.Testing;
@@ -17,7 +18,7 @@ public class OnvifClientTests
 
     private static readonly TestOnvifServer.Profile[] Profiles =
     [
-        new("main", "H264", 2560, 1440, $"rtsp://{TestOnvifServer.AnnouncedHost}:8554{SecretPath}?channel=1&subtype=0", HasMovement: true),
+        new("main", "H264", 2560, 1440, $"rtsp://{TestOnvifServer.AnnouncedHost}:8554{SecretPath}?channel=1&subtype=0", Movement: new() { CanPan = true, CanTilt = true }),
         new("minor", "H264", 640, 360, $"rtsp://{TestOnvifServer.AnnouncedHost}/stream2", VideoSource: "source2"),
         new("other", "H265", 3840, 2160, $"rtsp://{TestOnvifServer.AnnouncedHost}/stream3"),
         new("empty", null, 0, 0, "")
@@ -35,10 +36,10 @@ public class OnvifClientTests
         // Assert
         Assert.Equal(
             [
-                new OnvifMediaProfile("main", new Uri($"rtsp://127.0.0.1:8554{SecretPath}?channel=1&subtype=0"), 2560, 1440, "H264", true, "source1"),
-                new OnvifMediaProfile("minor", new Uri("rtsp://127.0.0.1/stream2"), 640, 360, "H264", false, "source2"),
-                new OnvifMediaProfile("other", null, 3840, 2160, "H265", false, "source1"),
-                new OnvifMediaProfile("empty", null, 0, 0, null, false, "source1")
+                new OnvifMediaProfile("main", new Uri($"rtsp://127.0.0.1:8554{SecretPath}?channel=1&subtype=0"), 2560, 1440, "H264", new CameraMovementCapabilities { CanPan = true, CanTilt = true }, "source1"),
+                new OnvifMediaProfile("minor", new Uri("rtsp://127.0.0.1/stream2"), 640, 360, "H264", null, "source2"),
+                new OnvifMediaProfile("other", null, 3840, 2160, "H265", null, "source1"),
+                new OnvifMediaProfile("empty", null, 0, 0, null, null, "source1")
             ],
             profiles);
         Assert.Equal(
@@ -152,6 +153,20 @@ public class OnvifClientTests
         Assert.Equal(GetMessage(server, "refused the login."), failure.Message);
     }
 
+    [Fact]
+    public async Task WhenTheLoginIsWrongAndTheCapabilitiesNeedNone_ThenItIsTriedOnce()
+    {
+        // Arrange
+        await using var server = new TestOnvifServer { Username = Username, Password = Password, Profiles = Profiles, HasOpenCapabilities = true };
+
+        // Act
+        var failure = await GetFailureAsync(server, Username, "wrong-password");
+
+        // Assert
+        Assert.Equal(GetMessage(server, "refused the login."), failure.Message);
+        Assert.Single(server.ReceivedRequests, request => request.Action == "GetProfiles");
+    }
+
     public static TheoryData<string, string> UnusableAnswers() => new()
     {
         { "Unauthorized", "refused the login." },
@@ -204,6 +219,7 @@ public class OnvifClientTests
 
         // Assert
         Assert.Equal(GetMessage(server, problem), failure.Message);
+        Assert.Equal(problem == "refused the login.", failure.IsLoginRefused);
         Assert.Empty(other.ReceivedRequests);
 
         static TestOnvifServer.Answer CreateAnswer(string text) => new(HttpStatusCode.OK, Encoding.UTF8.GetBytes(text));
