@@ -4,6 +4,8 @@ using HomeBlaze.AI.Mcp;
 using HomeBlaze.Authentication;
 using HomeBlaze.Authentication.Components;
 using HomeBlaze.Automation;
+using HomeBlaze.Cameras.Components;
+using HomeBlaze.Cameras.Components.Streaming;
 using HomeBlaze.Components;
 using HomeBlaze.Components.Operations;
 using HomeBlaze.History.Components;
@@ -36,6 +38,8 @@ using Namotion.Devices.Shelly;
 using Namotion.Devices.Shelly.HomeBlaze;
 using Namotion.Devices.Sonos;
 using Namotion.Devices.Sonos.HomeBlaze;
+using Namotion.Devices.RtspCameras;
+using Namotion.Devices.RtspCameras.HomeBlaze;
 using Namotion.Devices.FritzBox;
 using Namotion.Devices.FritzBox.HomeBlaze;
 using Namotion.Devices.UniFi;
@@ -194,12 +198,15 @@ LogSkippedTypes(typeProvider.AddAssemblies(
     typeof(HomeBlaze.History.Sqlite.SqliteHistoryStoreSubject).Assembly,       // HomeBlaze.History.Sqlite
     typeof(SqliteHistoryStoreEditComponent).Assembly,                          // HomeBlaze.History.Sqlite.Components
     typeof(HistoryChart).Assembly,                                             // HomeBlaze.History.Components
+    typeof(CameraTile).Assembly,                                               // HomeBlaze.Cameras.Components
     typeof(HomeBlaze.Installation.HomeBlazeInstallation).Assembly,             // HomeBlaze.Installation
     typeof(HomeBlaze.Installation.Components.InstallationWidget).Assembly,         // HomeBlaze.Installation.Components
     typeof(LuxtronikHeatPump).Assembly,                                        // Namotion.Devices.Luxtronik
     typeof(LuxtronikHeatPumpWidget).Assembly,                                  // Namotion.Devices.Luxtronik.HomeBlaze
     typeof(SonosSystem).Assembly,                                              // Namotion.Devices.Sonos
     typeof(SonosSystemWidget).Assembly,                                        // Namotion.Devices.Sonos.HomeBlaze
+    typeof(RtspCamera).Assembly,                                               // Namotion.Devices.RtspCameras
+    typeof(RtspCameraEditComponent).Assembly,                                  // Namotion.Devices.RtspCameras.HomeBlaze
     typeof(FritzBox).Assembly,                                                 // Namotion.Devices.FritzBox
     typeof(FritzBoxWidget).Assembly,                                           // Namotion.Devices.FritzBox.HomeBlaze
     typeof(UniFiConsole).Assembly,                                             // Namotion.Devices.UniFi
@@ -238,6 +245,7 @@ if (!app.Environment.IsDevelopment())
 // The external MCP server endpoint, if enabled, is not signed in with the session cookie: the key of the MCP user guards
 // it, and the policy of that user's roles decides what its tools may do.
 app.UseHomeBlazeWebAuthentication(mcpEnabled ? "/mcp" : null);
+app.UseWebSockets();
 app.UseAntiforgery();
 
 if (mcpEnabled)
@@ -251,6 +259,7 @@ app.MapStaticAssets().AllowAnonymous();
 app.MapPluginStaticAssets();
 app.MapHomeBlazeAccountEndpoints();
 app.MapStorageFiles();
+app.MapCameraStreams();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()
     .WithHomeBlazeAccountGate();

@@ -1,0 +1,505 @@
+@using global::HomeBlaze.Abstractions.Discovery
+@using Namotion.Devices.RtspCameras.Discovery
+@using Namotion.Devices.RtspCameras.Onvif
+@attribute [SubjectComponent(SubjectComponentType.Edit, typeof(RtspCamera))]
+@implements ISubjectEditComponent
+@implements ISubjectDiscoveryComponent
+@implements IDisposable
+@inject IScrollManager ScrollManager
+@inject ILogger<RtspCameraEditComponent> Logger
+
+<MudForm>
+    @if (_discovered is not null)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-4" data-testid="camera-discovered">
+            Found @_discovered.DisplayName at @(_discovered.HostAddress). Enter the username and password of the camera, then select <b>Read addresses</b>. The <MudLink Typo="Typo.body2" Href="/pages/Docs/devices/RtspCamera.md" Target="_blank">camera guide</MudLink> shows how to find the login.
+        </MudAlert>
+    }
+    else if (IsCreating)
+    {
+        <MudText Typo="Typo.body2" Class="mb-4">
+            Turn on RTSP in the app of the camera first. The <MudLink Typo="Typo.body2" Href="/pages/Docs/devices/RtspCamera.md" Target="_blank">camera guide</MudLink> shows how to find the address and the login.
+        </MudText>
+    }
+
+    <MudGrid Spacing="4">
+        <MudItem xs="12">
+            <MudTextField @bind-Value="_name"
+                          @bind-Value:after="OnFieldChanged"
+                          Label="Name"
+                          HelperText="How the camera is called in HomeBlaze, for example Driveway"
+                          Immediate="true" />
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="_username"
+                          @bind-Value:after="OnFieldChanged"
+                          Label="Username"
+                          HelperText="The camera account, often not the login of the app"
+                          UserAttributes="_usernameAttributes"
+                          Immediate="true" />
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="_password"
+                          @bind-Value:after="OnFieldChanged"
+                          Label="Password"
+                          HelperText="@(IsCreating || HasOtherHost ? "The password of the camera account" : "Leave empty to keep the current password")"
+                          Error="@(PasswordError is not null)"
+                          ErrorText="@PasswordError"
+                          InputType="InputType.Password"
+                          UserAttributes="_passwordAttributes"
+                          Immediate="true" />
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudNumericField @bind-Value="_onvifPort"
+                             @bind-Value:after="OnFieldChanged"
+                             Label="ONVIF port (optional)"
+                             HelperText="@(_discovered is null ? "To read the stream addresses, move the camera and report motion. Reading needs at least rtsp:// and the IP address below. Tapo: 2020" : "To read the stream addresses, move the camera and report motion. Tapo: 2020")"
+                             Min="1"
+                             Max="65535"
+                             HideSpinButtons="true"
+                             Immediate="true" />
+        </MudItem>
+
+        <MudItem xs="12" sm="6" Class="d-flex align-center">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Download"
+                       OnClick="ReadAddressesAsync"
+                       Disabled="@(OnvifHostAddress is null || _onvifPort is not (>= 1 and <= 65535) || PasswordError is not null)">
+                Read addresses
+            </MudButton>
+        </MudItem>
+
+        <MudItem xs="12" Class="py-0">
+            @* Present before a reading, so that a screen reader announces its result. *@
+            <div id="@_readStatusId" aria-live="polite" data-testid="camera-read-status">
+                @if (_activity == Activity.Reading)
+                {
+                    <div class="d-flex align-center gap-2 mt-2">
+                        <MudProgressCircular Indeterminate="true" Size="Size.Small" aria-label="Waiting for the addresses of the camera" />
+                        <MudText Typo="Typo.body2">Asking the camera for its addresses...</MudText>
+                    </div>
+                }
+                else if (_readError is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Class="mt-2" data-testid="camera-read-error">@_readError You can also enter the addresses by hand.</MudAlert>
+                }
+                else if (_readMessage is not null)
+                {
+                    <MudAlert Severity="Severity.Success" Class="mt-2" data-testid="camera-addresses-read">@_readMessage Select <b>Test</b> to see a picture of the camera.</MudAlert>
+                }
+            </div>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudTextField @bind-Value="_streamUrl"
+                          @bind-Value:after="OnFieldChanged"
+                          Label="Stream address"
+                          Required="true"
+                          RequiredError="The stream address is required."
+                          HelperText="Where HomeBlaze gets the video. Tapo: rtsp://192.168.1.123:554/stream1"
+                          Error="@(GetAddressError(_streamUrl) is not null)"
+                          ErrorText="@GetAddressError(_streamUrl)"
+                          InputType="InputType.Url"
+                          Immediate="true" />
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudTextField @bind-Value="_lowResolutionStreamUrl"
+                          @bind-Value:after="OnFieldChanged"
+                          Label="Low resolution stream address (optional)"
+                          HelperText="A smaller video of the same camera. Tapo: rtsp://192.168.1.123:554/stream2"
+                          Error="@(GetAddressError(_lowResolutionStreamUrl) is not null)"
+                          ErrorText="@GetAddressError(_lowResolutionStreamUrl)"
+                          InputType="InputType.Url"
+                          Immediate="true" />
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudSelect @bind-Value="_authentication"
+                       @bind-Value:after="OnFieldChanged"
+                       Label="Authentication"
+                       HelperText="Keep Digest unless the test tells you to choose Basic">
+                <MudSelectItem Value="RtspAuthentication.Digest" />
+                <MudSelectItem Value="RtspAuthentication.Basic" />
+            </MudSelect>
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudSelect @bind-Value="_imageResolution"
+                       @bind-Value:after="OnFieldChanged"
+                       Label="Image resolution"
+                       HelperText="Low is faster on a small device, but needs the low resolution address">
+                <MudSelectItem Value="VideoResolution.Full" />
+                <MudSelectItem Value="VideoResolution.Low" />
+            </MudSelect>
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudNumericField @bind-Value="_streamIdleTimeoutSeconds"
+                             @bind-Value:after="OnFieldChanged"
+                             Label="Keep live video open (seconds)"
+                             HelperText="After the last viewer left, so that coming back needs no new connection"
+                             Error="@(StreamIdleTimeoutError is not null)"
+                             ErrorText="@StreamIdleTimeoutError"
+                             Min="0"
+                             Max="3600"
+                             Immediate="true" />
+        </MudItem>
+
+        <MudItem xs="12">
+            @* It can be turned off without a port, but not on. *@
+            <MudSwitch @bind-Value="_detectMotion"
+                       @bind-Value:after="OnFieldChanged"
+                       Label="Report motion"
+                       Color="Color.Primary"
+                       Disabled="@(_onvifPort is null && !_detectMotion)" />
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                HomeBlaze then asks the camera all the time whether it sees motion. Needs the ONVIF port and motion detection turned on in the app of the camera.
+            </MudText>
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.PhotoCamera"
+                       OnClick="TestAsync"
+                       Disabled="@(!IsValid)">
+                Test
+            </MudButton>
+
+            @* Present before a test, so that a screen reader announces its result. *@
+            <div aria-live="polite" data-testid="camera-test-status">
+                @if (_activity == Activity.Testing || _picture is not null || _testError is not null)
+                {
+                    <div id="@_testResultId" class="mt-4" data-testid="camera-test-result">
+                        @if (_testError is not null)
+                        {
+                            <MudAlert Severity="Severity.Error" data-testid="camera-test-error">@_testError</MudAlert>
+                        }
+                        else
+                        {
+                            @* The place of the picture has its size from the start, so that it is in view before the picture is there. *@
+                            <div class="d-flex align-center justify-center rounded"
+                                 style="aspect-ratio: 16 / 9; width: 100%; max-height: 45vh; background-color: var(--mud-palette-background-gray);">
+                                @if (_picture is null)
+                                {
+                                    <MudProgressCircular Indeterminate="true" aria-label="Waiting for the picture of the camera" />
+                                }
+                                else
+                                {
+                                    <img src="@_picture" alt="Picture of the camera" data-testid="camera-test-picture"
+                                         style="max-width: 100%; max-height: 100%;" />
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </MudItem>
+    </MudGrid>
+</MudForm>
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+
+    [Parameter]
+    public bool IsCreating { get; set; }
+
+    [Parameter]
+    public IDiscoveryResult? DiscoveryResult { get; set; }
+
+    private readonly string _readStatusId = $"camera-read-status-{Guid.NewGuid():N}";
+    private readonly string _testResultId = $"camera-test-result-{Guid.NewGuid():N}";
+
+    // Keeps a phone from changing the first letter, and the browser from filling in a stored login.
+    private readonly Dictionary<string, object?> _usernameAttributes = new() { ["autocapitalize"] = "none", ["autocomplete"] = "off" };
+    private readonly Dictionary<string, object?> _passwordAttributes = new() { ["autocomplete"] = "new-password" };
+
+    private RtspCameraDiscoveryResult? _discovered;
+    private string _name = string.Empty;
+    private string? _streamUrl;
+    private string? _lowResolutionStreamUrl;
+    private string? _username;
+    private string? _password;
+    private RtspAuthentication _authentication;
+    private VideoResolution _imageResolution;
+    private int? _streamIdleTimeoutSeconds;
+    private int? _onvifPort;
+    private bool _detectMotion;
+    private Settings? _original;
+
+    // One activity at a time. The result of one that is not the running one anymore is discarded.
+    private Activity _activity;
+    private CancellationTokenSource? _running;
+    private string? _readMessage;
+    private string? _readError;
+    private string? _picture;
+    private string? _testError;
+
+    private RtspCamera? Camera => Subject as RtspCamera;
+
+    // The password is not part of it, because the stored one is never loaded here.
+    private Settings Current => new(
+        Normalize(_name) ?? string.Empty, Normalize(_streamUrl), Normalize(_lowResolutionStreamUrl), Normalize(_username), _authentication, _imageResolution, _streamIdleTimeoutSeconds, _onvifPort, _detectMotion);
+
+    private string? EnteredPassword => string.IsNullOrEmpty(_password) ? null : _password;
+
+    // The stored password is only for the hosts that the camera has now, so that a changed address does not send it elsewhere.
+    private bool HasOtherHost => IsOtherHost(_streamUrl) || IsOtherHost(_lowResolutionStreamUrl);
+
+    private string? UsablePassword => EnteredPassword ?? (HasOtherHost ? null : Camera?.Password);
+
+    // A camera without a username has no login, so it needs no password.
+    private string? PasswordError =>
+        UsablePassword is null && !string.IsNullOrEmpty(Camera?.Password) && Normalize(_username) is not null
+            ? "The camera has another address. Enter its password again."
+            : null;
+
+    // Must change together with the value, because the field does not take over a text that stays the same.
+    private string? StreamIdleTimeoutError => _streamIdleTimeoutSeconds is null ? "Enter how many seconds, or 0 to close it at once." : null;
+
+    // Null when there is none, or when the entered address is not valid.
+    private string? OnvifHostAddress
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_streamUrl))
+            {
+                return _discovered?.HostAddress;
+            }
+
+            return StreamAddress.TryParse(_streamUrl, out var url, out _) ? url.Host : null;
+        }
+    }
+
+    public bool IsValid =>
+        StreamAddress.TryParse(_streamUrl, out _, out _)
+        && GetAddressError(_lowResolutionStreamUrl) is null
+        && PasswordError is null
+        && StreamIdleTimeoutError is null;
+
+    public bool IsDirty => Current != _original || EnteredPassword is not null;
+
+    public event Action<bool>? IsValidChanged;
+    public event Action<bool>? IsDirtyChanged;
+
+    protected override void OnInitialized()
+    {
+        if (Camera is { } camera)
+        {
+            _name = camera.Name;
+            _streamUrl = camera.StreamUrl;
+            _lowResolutionStreamUrl = camera.LowResolutionStreamUrl;
+            _username = camera.Username;
+            _authentication = camera.Authentication;
+            _imageResolution = camera.ImageResolution;
+            _streamIdleTimeoutSeconds = (int)camera.StreamIdleTimeout.TotalSeconds;
+            _onvifPort = camera.OnvifPort;
+            _detectMotion = camera.DetectMotion;
+        }
+
+        _original = Current;
+
+        if (IsCreating && DiscoveryResult is RtspCameraDiscoveryResult discovered)
+        {
+            _discovered = discovered;
+            _name = discovered.Name ?? _name;
+            _onvifPort = discovered.OnvifPort;
+        }
+    }
+
+    // An empty field has no error: one address is optional, and the other one is checked by Required.
+    private static string? GetAddressError(string? address) =>
+        string.IsNullOrWhiteSpace(address) || StreamAddress.TryParse(address, out _, out var error) ? null : error;
+
+    private bool IsOtherHost(string? address) =>
+        GetHost(address) is { } host && host != GetHost(Camera?.StreamUrl) && host != GetHost(Camera?.LowResolutionStreamUrl);
+
+    private static string? GetHost(string? address) => StreamAddress.TryParse(address, out var url, out _) ? url.Host : null;
+
+    private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private void OnFieldChanged()
+    {
+        ResetActivity();
+        NotifyChanged();
+    }
+
+    private void NotifyChanged()
+    {
+        IsValidChanged?.Invoke(IsValid);
+        IsDirtyChanged?.Invoke(IsDirty);
+    }
+
+    private void ResetActivity()
+    {
+        _running?.Cancel();
+        _running = null;
+        _activity = Activity.None;
+        _readMessage = null;
+        _readError = null;
+        _picture = null;
+        _testError = null;
+    }
+
+    private Task ReadAddressesAsync() => RunAsync(
+        Activity.Reading,
+        _readStatusId,
+        async cancellationToken =>
+        {
+            var streams = await RtspCameraSetup.ReadStreamsAsync(
+                OnvifHostAddress!, _onvifPort!.Value, Normalize(_username), UsablePassword, cancellationToken);
+            return () =>
+            {
+                _streamUrl = streams.Full;
+                _lowResolutionStreamUrl = streams.Low ?? _lowResolutionStreamUrl;
+                _readMessage = streams.Low is null
+                    ? "The stream address comes from the camera, which names no other stream of this video in H.264."
+                    : "The addresses below come from the camera.";
+                if (streams.Low is null && Normalize(_lowResolutionStreamUrl) is not null)
+                {
+                    _readMessage += " The low resolution address below was not changed.";
+                }
+
+                NotifyChanged();
+            };
+        },
+        error => _readError = error);
+
+    private Task TestAsync() => RunAsync(
+        Activity.Testing,
+        _testResultId,
+        async cancellationToken =>
+        {
+            // The same stream that the camera takes its images from.
+            var settings = Current;
+            var lowResolutionStreamUrl = settings.ImageResolution == VideoResolution.Low ? settings.LowResolutionStreamUrl : null;
+            var image = await RtspCamera.CaptureOnceAsync(
+                lowResolutionStreamUrl ?? settings.StreamUrl ?? string.Empty,
+                settings.Username,
+                UsablePassword,
+                settings.Authentication,
+                cancellationToken);
+            var picture = $"data:{image.ContentType};base64,{Convert.ToBase64String(image.Data.Span)}";
+            return () => _picture = picture;
+        },
+        error => _testError = error);
+
+    /// <summary>Runs an activity until the next edit, and then shows its result or its failure in the element with the ID.</summary>
+    private async Task RunAsync(
+        Activity activity, string elementId, Func<CancellationToken, Task<Action>> runAsync, Action<string> showError)
+    {
+        // Its button stays enabled while it runs, because a disabled one loses the focus of the keyboard.
+        if (_activity == activity)
+        {
+            return;
+        }
+
+        ResetActivity();
+        using var running = new CancellationTokenSource();
+        _running = running;
+        _activity = activity;
+
+        Action showResult;
+        try
+        {
+            await ScrollIntoViewAsync(elementId);
+            running.Token.ThrowIfCancellationRequested();
+            showResult = await runAsync(running.Token);
+        }
+        catch (OperationCanceledException) when (running.IsCancellationRequested)
+        {
+            // An edit, the other activity or the end of the dialog canceled this one.
+            return;
+        }
+        catch (CameraException exception)
+        {
+            showResult = () => showError(exception.Message);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "{Activity} the camera in its dialog failed.", activity);
+            showResult = () => showError("This failed unexpectedly. The log of HomeBlaze says why.");
+        }
+
+        if (_running == running)
+        {
+            _running = null;
+            _activity = Activity.None;
+            showResult();
+        }
+    }
+
+    private async Task ScrollIntoViewAsync(string elementId)
+    {
+        // The place of the result is on the page only after the click has returned to the renderer once.
+        await Task.Yield();
+        try
+        {
+            await ScrollManager.ScrollIntoViewAsync($"#{elementId}", ScrollBehavior.Smooth);
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or TaskCanceledException)
+        {
+            // Without the scrolling, the rest works the same.
+        }
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Camera is { } camera && _original is { } original && IsValid)
+        {
+            // Writes only what changed here, because others can change the rest while the dialog is open.
+            var current = Current;
+            var password = UsablePassword; // Depends on the addresses that are replaced below.
+            Write(current.Name, original.Name, value => camera.Name = value);
+            Write(current.StreamUrl, original.StreamUrl, value => camera.StreamUrl = value);
+            Write(current.LowResolutionStreamUrl, original.LowResolutionStreamUrl, value => camera.LowResolutionStreamUrl = value);
+            Write(current.Username, original.Username, value => camera.Username = value);
+            Write(password, camera.Password, value => camera.Password = value);
+            Write(current.Authentication, original.Authentication, value => camera.Authentication = value);
+            Write(current.ImageResolution, original.ImageResolution, value => camera.ImageResolution = value);
+            Write(current.StreamIdleTimeoutSeconds, original.StreamIdleTimeoutSeconds, value => camera.StreamIdleTimeout = TimeSpan.FromSeconds(value!.Value));
+            Write(current.OnvifPort, original.OnvifPort, value => camera.OnvifPort = value);
+            Write(current.DetectMotion, original.DetectMotion, value => camera.DetectMotion = value);
+
+            _password = null;
+            _original = current;
+            IsDirtyChanged?.Invoke(false);
+        }
+
+        return Task.CompletedTask;
+
+        static void Write<T>(T value, T original, Action<T> write)
+        {
+            if (!EqualityComparer<T>.Default.Equals(value, original))
+            {
+                write(value);
+            }
+        }
+    }
+
+    public void Dispose() => ResetActivity();
+
+    private sealed record Settings(
+        string Name,
+        string? StreamUrl,
+        string? LowResolutionStreamUrl,
+        string? Username,
+        RtspAuthentication Authentication,
+        VideoResolution ImageResolution,
+        int? StreamIdleTimeoutSeconds,
+        int? OnvifPort,
+        bool DetectMotion);
+
+    private enum Activity
+    {
+        None,
+        Reading,
+        Testing
+    }
+}

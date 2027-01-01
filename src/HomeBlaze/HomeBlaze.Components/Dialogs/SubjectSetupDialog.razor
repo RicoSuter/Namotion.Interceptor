@@ -429,9 +429,10 @@
             }
             else
             {
-                // Nothing stores the subject yet, so there is nothing to persist, but a hosted subject already
-                // runs and has to pick up the edits.
-                if (createdSubject is IConfigurable configurable)
+                // Nothing stores the subject yet, so there is nothing to persist, but one that is attached already may
+                // run and has to pick up the edits. One that is still detached, as its constructor takes services, reads
+                // them once it is attached. Until then it lacks the services of the context, such as the data directory.
+                if (createdSubject is IConfigurable configurable && createdSubject.TryGetRegisteredSubject() is not null)
                 {
                     try
                     {

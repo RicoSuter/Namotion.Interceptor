@@ -215,6 +215,10 @@ public class EcowittGatewayDiscoveryTests
             return YieldAsync(cancellationToken);
         }
 
+        public IAsyncEnumerable<UdpDatagram> MulticastAsync(
+            IPAddress group, int port, ReadOnlyMemory<byte> request, TimeSpan window, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public IAsyncEnumerable<UdpDatagram> ListenAsync(int port, TimeSpan window, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 

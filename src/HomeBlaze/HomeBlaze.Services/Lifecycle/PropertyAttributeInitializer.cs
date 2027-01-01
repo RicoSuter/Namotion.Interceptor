@@ -30,6 +30,26 @@ public class PropertyAttributeInitializer : IPropertyLifecycleHandler
     {
     }
 
+    /// <summary>
+    /// Describes a subject that is not in the registry, with the same State and Configuration registry attributes that
+    /// it gets on attach. The attributes are added to the subject's own properties, where a later attach keeps them. The
+    /// subject is not attached, so a hosted service does not start.
+    /// </summary>
+    /// <remarks>
+    /// The registry does not know the result and creates its own once the subject is attached. Use the registered
+    /// subject of the registry when there is one.
+    /// </remarks>
+    public static RegisteredSubject DescribeDetachedSubject(IInterceptorSubject subject)
+    {
+        var description = new RegisteredSubject(subject);
+        foreach (var property in description.Properties)
+        {
+            InitializePropertyAttributes(property);
+        }
+
+        return description;
+    }
+
     private static void InitializePropertyAttributes(RegisteredSubjectProperty property)
     {
         var hasState = false;
