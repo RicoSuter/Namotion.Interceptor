@@ -1,7 +1,9 @@
 using Bunit;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Components;
 using HomeBlaze.Components.Tests.Models;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Services;
 using Namotion.Interceptor.Testing;
 using Xunit;
@@ -17,6 +19,7 @@ public class OperationButtonViewTests : IAsyncLifetime
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         _context.Services.AddMudServices();
+        _context.Services.AddSingleton<IUserPermissions>(FixedPermissions.Unrestricted);
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
