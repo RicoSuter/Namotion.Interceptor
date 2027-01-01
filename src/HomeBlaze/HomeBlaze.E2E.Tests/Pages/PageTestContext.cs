@@ -12,6 +12,7 @@ using HomeBlaze.Storage.Components;
 using HomeBlaze.Storage.Components.Files;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -106,6 +107,9 @@ internal sealed class PageTestContext : IAsyncDisposable
         _context.Services.GetRequiredService<NavigationManager>().NavigateTo($"pages/{path}");
         return _context.Render<Components.Pages.Pages>(parameters => parameters.Add(page => page.Path, path));
     }
+
+    public string GetBrowserTitle(IRenderedComponent<Components.Pages.Pages> page) =>
+        _context.Render(page.FindComponent<PageTitle>().Instance.ChildContent!).Markup;
 
     /// <summary>Writes a file as another program does, and lets the storage notice it.</summary>
     public async Task WriteFileAsync(string name, string content)

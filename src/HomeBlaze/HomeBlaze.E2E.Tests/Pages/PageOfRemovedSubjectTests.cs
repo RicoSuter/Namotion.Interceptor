@@ -98,6 +98,26 @@ public class PageOfRemovedSubjectTests
         Assert.Equal(renderCount, title.RenderCount);
     }
 
+    [Fact]
+    public async Task WhenTheTitleOfTheShownPageHasChangedOnceThePathsChange_ThenTheBrowserTabShowsIt()
+    {
+        // Arrange
+        await using var context = await PageTestContext.StartAsync();
+        await context.WriteFileAsync("Shown.md", "---\ntitle: Old title\n---\n");
+        var page = context.OpenPage("Shown.md");
+        var shown = context.Storage.Children["Shown.md"];
+        Assert.Contains("Old title", context.GetBrowserTitle(page));
+
+        // Act
+        await context.WriteFileAsync("Shown.md", "---\ntitle: New title\n---\n");
+        await context.WriteFileAsync("Other.md", "# Other\n");
+        await context.WaitUntilPathsAreRenderedAsync();
+
+        // Assert
+        Assert.Same(shown, context.Storage.Children["Shown.md"]);
+        Assert.Contains("New title", context.GetBrowserTitle(page));
+    }
+
     [Theory]
     [InlineData("Shown.md")]
     [InlineData("Shown.json")]
