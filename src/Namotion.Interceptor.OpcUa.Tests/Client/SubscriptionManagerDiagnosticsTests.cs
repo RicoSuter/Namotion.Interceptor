@@ -95,6 +95,28 @@ public class SubscriptionManagerDiagnosticsTests
     }
 
     [Fact]
+    public async Task WhenADisposedManagerSetsUpSubscriptionsAgain_ThenItStillIgnoresNotifications()
+    {
+        // Arrange: a reconnect that races the disposal.
+        var configuration = CreateConfiguration();
+        await using var source = CreateClientSource(configuration: configuration);
+        var propertyWriter = new SubjectPropertyWriter(source, NullLogger.Instance);
+        var manager = CreateManager(source, propertyWriter, configuration, new ConcurrentQueue<Exception>());
+        await manager.DisposeAsync();
+
+        // Act: without items the session is not used.
+        await manager.CreateBatchedSubscriptionsAsync([], null!, CancellationToken.None);
+        var clientHandle = TrackNameProperty(manager, source);
+        await propertyWriter.LoadInitialStateAndResumeAsync(CancellationToken.None);
+        manager.OnFastDataChange(
+            new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions()),
+            CreateNotification(clientHandle, "Changed"), []);
+
+        // Assert
+        Assert.NotEqual("Changed", ((TestRoot)source.RootSubject).Name);
+    }
+
+    [Fact]
     public async Task WhenANotificationIsApplied_ThenTheSubscriptionsApplyLockIsHeld()
     {
         // Arrange - read-after-write registers this lock, so it must be the one notifications apply under.

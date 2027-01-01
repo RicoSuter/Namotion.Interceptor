@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor.Connectors;
 using Namotion.Interceptor.OpcUa.Client.Connection;
+using Namotion.Interceptor.OpcUa.Client.Loading;
 using Namotion.Interceptor.OpcUa.Client.Polling;
 using Namotion.Interceptor.OpcUa.Client.ReadAfterWrite;
 using Namotion.Interceptor.OpcUa.Client.Resilience;
@@ -144,7 +145,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             onSubjectDetaching: OnSubjectDetaching);
 
         _lifecycle = subject.Context.TryGetLifecycleInterceptor()!; // Required by the ownership manager.
-        _subjectLoader = new OpcUaSubjectLoader(subject, configuration, _ownership, this, logger);
+        _subjectLoader = new OpcUaSubjectLoader(subject, configuration, this, logger);
         _subscriptionHealthMonitor = new SubscriptionHealthMonitor(logger, ReportBackgroundError);
 
         Metrics.RegisterClaimedProperties(() => _ownership.Count);

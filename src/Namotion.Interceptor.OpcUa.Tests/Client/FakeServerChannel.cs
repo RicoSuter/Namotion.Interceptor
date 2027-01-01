@@ -9,7 +9,14 @@ namespace Namotion.Interceptor.OpcUa.Tests.Client;
 /// </summary>
 internal sealed class FakeServerChannel(ITelemetryContext telemetry) : ITransportChannel
 {
+    /// <summary>
+    /// Returns the references of a node, of which a browse gets the ones of its direction.
+    /// </summary>
     public Func<NodeId, ReferenceDescriptionCollection> Browse { get; set; } = _ => [];
+
+    public Func<NodeId, StatusCode> BrowseStatus { get; set; } = _ => StatusCodes.Good;
+
+    public Func<ReadValueId, DataValue>? Read { get; set; }
 
     public StatusCode MonitoredItemStatus { get; set; } = StatusCodes.Good;
 
@@ -61,8 +68,14 @@ internal sealed class FakeServerChannel(ITelemetryContext telemetry) : ITranspor
     {
         BrowseRequest browse => new BrowseResponse
         {
-            Results = [.. browse.NodesToBrowse.Select(node => new BrowseResult { References = Browse(node.NodeId) })]
+            Results = [.. browse.NodesToBrowse.Select(node => new BrowseResult
+            {
+                StatusCode = BrowseStatus(node.NodeId),
+                References = [.. Browse(node.NodeId).Where(reference =>
+                    node.BrowseDirection == BrowseDirection.Both || reference.IsForward == (node.BrowseDirection == BrowseDirection.Forward))]
+            })]
         },
+        ReadRequest read when Read is not null => new ReadResponse { Results = [.. read.NodesToRead.Select(Read)] },
         CreateSubscriptionRequest createSubscription => new CreateSubscriptionResponse
         {
             SubscriptionId = 1,

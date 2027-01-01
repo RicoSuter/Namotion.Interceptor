@@ -15,7 +15,7 @@ namespace Namotion.Interceptor.OpcUa.Client.Connection;
 
 /// <summary>
 /// How a monitored item that failed to (re-)create should be handled, aligned with
-/// <see cref="OpcUaStatusCodeClassifier.IsTransientError"/>.
+/// <see cref="OpcUaStatusCodeClassifier.IsRecoverableWithinSession"/>.
 /// </summary>
 internal enum FailedMonitoredItemDisposition
 {
@@ -60,7 +60,9 @@ internal class SubscriptionManager : IAsyncDisposable
     // item keeps being retried and self-heals once the node recovers.
     internal const int MaxHealAttemptsBeforeEscalation = 3;
 
-    private volatile bool _shuttingDown; // Prevents new callbacks during cleanup
+    // Set once by DisposeAsync and never cleared: a setup that resets it would resume the callbacks of a disposed
+    // manager when a reconnect races the disposal.
+    private volatile bool _shuttingDown;
 
     /// <summary>
     /// Gets the current list of subscriptions (thread-safe collection).
@@ -134,10 +136,6 @@ internal class SubscriptionManager : IAsyncDisposable
         // On reconnect, re-attempt every owned property as a real subscription; failed nodes are
         // re-added to polling. Prevents double delivery of an escalated item that later recovers.
         _pollingManager?.Clear();
-
-        // Reset shutdown flag AFTER clearing collections - prevents old callbacks from processing
-        // during the window between flag reset and collection clearing (defense-in-depth).
-        _shuttingDown = false;
 
         var itemCount = monitoredItems.Count;
         var maxItemsPerSubscription = _configuration.MaxItemsPerSubscription;
@@ -483,7 +481,7 @@ internal class SubscriptionManager : IAsyncDisposable
                 : FailedMonitoredItemDisposition.Drop;
         }
 
-        return OpcUaStatusCodeClassifier.IsTransientError(statusCode)
+        return OpcUaStatusCodeClassifier.IsRecoverableWithinSession(statusCode)
             ? FailedMonitoredItemDisposition.KeepForRetry
             : FailedMonitoredItemDisposition.Drop;
     }

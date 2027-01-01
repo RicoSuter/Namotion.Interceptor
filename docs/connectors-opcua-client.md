@@ -115,7 +115,7 @@ ShouldAddDynamicProperty = async (node, ct) =>
 
 **Dynamic Attribute Discovery:**
 
-When loading variable nodes, any child properties (HasProperty references) not found in the C# model can be added as dynamic attributes:
+When loading variable nodes, any child reached by a hierarchical reference to a Variable node, typically HasProperty, that is not found in the C# model can be added as a dynamic attribute:
 
 ```csharp
 ShouldAddDynamicAttribute = async (node, ct) =>
@@ -604,18 +604,50 @@ For custom type conversions (used by both client and server), see [Custom Value 
 
 Extend `OpcUaTypeResolver` to customize how the client infers C# types from OPC UA node metadata during dynamic property discovery. This is useful when you want specific OPC UA nodes to map to custom C# classes.
 
+The resolver reads the address space in batches, so it has one seam per decision, and each per-node seam takes a context carrying the session, the node and its resolved `NodeId`. The context types are in the namespace `Namotion.Interceptor.OpcUa.Client.Loading`. `ResolveObjectNodeTypeAsync` classifies one Object node from the children the loader already browsed. `ResolveVariableNodeTypeAsync` types one Variable node from its already-read DataType and ValueRank attributes. Both are where a rule based on the browse name belongs. `TryMapBuiltInType` maps one OPC UA built-in type for every node at once. Overriding `ResolveVariableNodeTypesAsync` itself replaces the batched read, which is only worth doing when the types come from somewhere other than the server.
+
 ```csharp
 public class CustomTypeResolver : OpcUaTypeResolver
 {
-    public override async Task<Type?> TryGetTypeForNodeAsync(
-        ISession session, ReferenceDescription reference, CancellationToken ct)
+    public CustomTypeResolver(ILogger logger)
+        : base(logger)
     {
-        if (reference.BrowseName.Name.StartsWith("CustomDevice"))
-            return typeof(MyCustomDevice);
-        return await base.TryGetTypeForNodeAsync(session, reference, ct);
+    }
+
+    public override Task<Type> ResolveObjectNodeTypeAsync(
+        OpcUaObjectNodeContext node, CancellationToken cancellationToken)
+    {
+        if (node.Node.BrowseName.Name.StartsWith("CustomDevice"))
+        {
+            return Task.FromResult(typeof(MyCustomDevice));
+        }
+
+        return base.ResolveObjectNodeTypeAsync(node, cancellationToken);
+    }
+
+    protected override Task<Type?> ResolveVariableNodeTypeAsync(
+        OpcUaVariableNodeContext node, CancellationToken cancellationToken)
+    {
+        if (node.Node.BrowseName.Name == "Timestamp")
+        {
+            return Task.FromResult<Type?>(typeof(DateTime));
+        }
+
+        return base.ResolveVariableNodeTypeAsync(node, cancellationToken);
+    }
+
+    protected override Type? TryMapBuiltInType(BuiltInType builtInType)
+    {
+        return builtInType == BuiltInType.ExtensionObject
+            ? typeof(string)
+            : base.TryMapBuiltInType(builtInType);
     }
 }
 ```
+
+Both per-node seams are asynchronous so an override can read the server to classify a node, and every such read costs one round-trip per node. The base object seam never reads the server; the base variable seam reads it only for a DataType that the batch has not resolved, which happens when an override passes it another one. A DataType that is not a built-in type, such as an enumeration or a structure, is resolved for the whole batch: the loader browses the supertypes of all of them together, one call per level, until it reaches the built-in types. A DataType that the server does not know, or that has no built-in type above it, only leaves out its own nodes. `ResolveVariableNodeTypeAsync` returns null when the type cannot be inferred, and the loader then skips that node. Its two attribute values have already been classified, so a bad status reaching it describes the node and null is the right answer. A status about the session, the connection or the server never reaches it: `ResolveVariableNodeTypesAsync` throws `OpcUaTransientServiceException` first, which aborts the load so the source retries it, and an override that replaces the batched read must do the same. An override that reads the server itself aborts the load by throwing `OpcUaTransientServiceException`. A `ServiceResultException` whose status is about the session, the connection or the server aborts it as well, and any other exception is logged and leaves out the node. The helpers of the SDK for one node, such as `ReadValueAsync`, also throw the node's own status as a `ServiceResultException`, so a status that can mean either, such as `BadNotConnected`, leaves out only the node. An override that has to be sure that the load is repeated throws `OpcUaTransientServiceException` itself.
+
+The two decoration seams, `GetAttributesForDynamicProperty` and `GetAttributesForDynamicAttribute`, return the attributes stamped on a member the loader adds for a discovered node: the base `OpcUaNodeAttribute` is what makes the member addressable by the mapper and re-matches it to the same node on the next load, so an override that drops it unmaps the member. An application can override both to stamp its own attribute alongside the base one.
 
 ### Custom Subject Factory
 
@@ -682,10 +714,10 @@ The `OpcUaTypeResolver` maps OPC UA nodes to CLR types during dynamic discovery:
 
 - **Object nodes** become `DynamicSubject` (named sub-properties on the parent subject).
 - **Object nodes with `[numeric]` convention** (e.g., `People[0]`, `People[1]`) become `DynamicSubject[]` collections.
-- **Object nodes with `[string]` convention** (e.g., `Devices[SensorA]`) become `IReadOnlyDictionary<string, DynamicSubject>` dictionaries.
+- **Object nodes with `[string]` convention** (e.g., `Devices[SensorA]`) become `IReadOnlyDictionary<string, DynamicSubject>` dictionaries. A child named after its container with the key in brackets carries that key, so `Items[1]` under `Items` yields the key `1`. Any other child uses its full browse name as its key, which is how this library's OPC UA server publishes a dictionary, so a key such as `Pump[1]` stays whole.
+- **Variable nodes** are mapped to CLR types based on their OPC UA DataType. The resolver browses the supertypes of a DataType that is not a built-in type, so custom DataType subtypes (e.g., a server-specific `LocalizedText` variant) are correctly resolved to their base built-in type.
 
-The bracket convention is produced by this library's OPC UA server when exposing C# collections and dictionaries. Standard OPC UA servers typically use named children and are always treated as single subjects.
-- **Variable nodes** are mapped to CLR types based on their OPC UA DataType. The resolver uses `session.TypeTree` to walk the type hierarchy, so custom DataType subtypes (e.g., a server-specific `LocalizedText` variant) are correctly resolved to their base built-in type.
+The classification of an Object node reads its first browsed child, and only when that child is itself an Object. The bracket convention is produced by this library's OPC UA server when exposing C# collections, while its dictionary members are named by their raw keys. Standard OPC UA servers typically use named children and are always treated as single subjects.
 
 | OPC UA BuiltInType | CLR Type | Notes |
 |---|---|---|
@@ -701,11 +733,19 @@ The bracket convention is produced by this library's OPC UA server when exposing
 | XmlElement | string | |
 | Variant, Null | (skipped) | Type cannot be determined |
 
-Override `TryGetTypeForNodeAsync` on `OpcUaTypeResolver` to customize type mapping for specific nodes.
+Override `ResolveVariableNodeTypeAsync` on `OpcUaTypeResolver` to customize the type of specific Variable nodes, or `TryMapBuiltInType` to change one built-in type's mapping for all of them. See [Custom Type Resolver](#custom-type-resolver).
 
 #### Subject Deduplication
 
-When the same OPC UA node appears at multiple paths in the address space (e.g., `Identification` referenced from both `MyMachine` and `MachineryBuildingBlocks`), the client reuses the same subject instance. Reuse applies to single references as well as collection and dictionary elements: any property that resolves to the same `NodeId` during a load is bound to the existing subject, which receives a single set of monitored items. The same applies within a single browse call: if a server exposes one target through multiple reference types (e.g., both `HasComponent` and `HasProperty`), the duplicate browse references are filtered so the underlying node is processed exactly once per parent, at both the property and attribute level.
+When the same OPC UA node appears at multiple paths in the address space (e.g., `Identification` referenced from both `MyMachine` and `MachineryBuildingBlocks`), the client reuses the same subject instance. Reuse applies to single references as well as collection and dictionary elements: any property that resolves to the same `NodeId` during a load is bound to the existing subject, which receives a single set of monitored items. The exception is a collection or dictionary item that already holds a subject from before the load: it keeps that subject. A node that another property refers to as well can therefore have two subjects, each with its own monitored items, after the items changed their order or that property changed its target. Duplicates are also removed within a single browse call: if a server exposes one target through multiple reference types (e.g., both `HasComponent` and `HasProperty`), the duplicate browse references are filtered so the underlying node is processed exactly once per parent, at both the property and attribute level. A subject stands for one node only: when a server replaces a shared node at one of its paths, the next load keeps the subject for the node it finds first and gives the other property the subject of its own node.
+
+The rule above collapses several references to one node. The opposite collision, several distinct nodes landing on the same destination in the model, is resolved the other way round: only one of them is loaded and the others are skipped with a warning. It applies in three places, all within one parent:
+
+- Two siblings map to the same property. The node with the `NodeIdentifier` of the property's mapping wins. If both or none have it, the first in browse order wins for an Object node, and the smallest `NodeId` for a Variable node.
+- Two siblings with the same browse name would both add a dynamic property. The first in browse order whose type can be determined wins, and because the added property carries the `NodeIdentifier` of its node, later loads use the same node.
+- Two children of a dictionary node have browse names that convert to the same dictionary key, such as `Items[1]` and `Items[01]` for an `int` key. The first in browse order wins.
+
+The loser is dropped before its subject is created, so nothing is staged, claimed or monitored for a node the model has no place for. A dictionary child whose key does not convert to the dictionary's key type is skipped with a warning in the same way.
 
 Round-trip identity is preserved for the common cross-parent DAG: if the server-side C# model has a single instance reachable from two different parent paths, the client materializes one instance bound to both parent properties. The case where two properties on the **same parent** reference the same instance under different names does not round-trip because OPC UA stores the BrowseName on the target node rather than on the reference. See [connectors-opcua-server.md](connectors-opcua-server.md#subject-deduplication) for the full discussion of the server-side behavior and its limitations.
 
@@ -719,7 +759,7 @@ When a batch write to the OPC UA server partially fails, the client throws an `O
 
 `OpcUaClientDiagnostics` derives from `SourceDiagnostics`, whose members, buffer semantics and read guarantees are described once in [Connector Diagnostics](connectors.md#connector-diagnostics). What follows is what is specific to this client.
 
-**`IsOperational` here means the client has a live session with its subscriptions set up.** This built-in client implements liveness monitoring, but `IsOperational` is `null` before its first protocol-specific observation. It then publishes false for the whole address space browse and subscription creation, which on a large server takes minutes. Which step raises it depends on how the session came about: the first health check tick on an initial connect, the SDK reconnect completing with a new session, and the completed state reload on a manual reconnect. It drops whenever the session is lost, killed or torn down, and whenever a connect attempt ends, so a client sitting in its retry delay reports an explicit false rather than serving.
+**`IsOperational` here means the client has a live session with its subscriptions set up.** This built-in client implements liveness monitoring, but `IsOperational` is `null` before its first protocol-specific observation. It then publishes false for the whole address space browse and subscription creation, which on a large server still takes a while: the browse costs a batched call per level of the address space, and subscription creation grows with the number of monitored items. Which step raises it depends on how the session came about: the first health check tick on an initial connect, the SDK reconnect completing with a new session, and the completed state reload on a manual reconnect. It drops whenever the session is lost, killed or torn down, and whenever a connect attempt ends, so a client sitting in its retry delay reports an explicit false rather than serving.
 
 It is not a claim that the model is in sync, and the two are not ordered against each other: the initial value read can run either side of the rise on an initial connect, and on a manual reconnect the reload always finishes first. While that read runs, `ISubjectSource.State` is `Synchronizing`, so reading it together with `IsOperational` is how a dropped network is told apart from a connected client that is still loading. See [Diagnostics and State answer different questions](connectors-monitoring.md#diagnostics-and-state-answer-different-questions).
 
@@ -861,6 +901,8 @@ See also [Lifecycle Limitations](connectors-opcua.md#lifecycle-limitations) that
 
 ## Internal Design
 
+> For the reasoning behind the address space loader, its staging and commit model, and the browse primitives, see [OPC UA Client Loader Design](design/opcua-client-loader.md).
+
 ### Class Dependency Graph
 
 ```
@@ -873,6 +915,8 @@ OpcUaSubjectClientSource (SubjectSourceBase: BackgroundService + ISubjectSource)
  ├── owns OutgoingThroughput               (standalone, ThroughputCounter)
  ├── owns SubscriptionHealthMonitor        (standalone)
  ├── owns OpcUaSubjectLoader               (back-ref to source)
+ │    ├── owns OpcUaAttributeLoader        (browses through the load context)
+ │    └── creates OpcUaLoadContext         (one per load, disposed when the load ends)
  ├── owns OpcUaClientDiagnostics           (back-ref to source, read-only facade over SourceMetrics)
  ├── creates SessionManager                (back-ref to source)
  │    ├── creates SubscriptionManager      (back-ref to source)
@@ -896,7 +940,10 @@ OpcUaSubjectClientSource (SubjectSourceBase: BackgroundService + ISubjectSource)
 | `PollingManager` | Polling fallback for nodes that don't support subscriptions. Includes a circuit breaker. |
 | `ReadAfterWriteManager` | Schedules read-backs after writes for nodes where exception-based monitoring was revised to sampling. |
 | `SubscriptionHealthMonitor` | Retries failed monitored items that may succeed later (transient server errors). |
-| `OpcUaSubjectLoader` | Browses the OPC UA address space and maps nodes to C# properties. |
+| `OpcUaSubjectLoader` | Discovers the address space breadth-first and maps nodes to C# properties. Every level is browsed in batches as large as the server accepts, so the number of round-trips grows with the depth of the address space and the number of batches rather than with the number of nodes. |
+| `OpcUaAttributeLoader` | Loads the attribute nodes of variable properties round by round, so attributes of attributes are discovered until nothing new appears. |
+| `OpcUaLoadContext` | Per-load state: the browse cache, the staged subjects, and the queued ownership claims and property bindings that the commit at the end of the load applies. |
+| `OpcUaSessionExtensions` | Batched browse and read primitives over `ISession`, including continuation-point handling, batch splitting when the server rejects a size, and deduplication by resolved `NodeId`. |
 | `OpcUaClientDiagnostics` | Read-only public facade, a `SourceDiagnostics` narrowed for this connector, that aggregates diagnostics from all internal components. |
 | `ReconnectionMetrics` | Thread-safe counters for reconnection tracking (attempts, successes, failures, abandoned). |
 | `PollingMetrics`, `ReadAfterWriteMetrics` | Thread-safe counters for the polling fallback and the read-after-write fallback. Owned by the source rather than by the manager that feeds them, so a rebuilt session does not rebase them. |
@@ -909,3 +956,19 @@ OpcUaSubjectClientSource (SubjectSourceBase: BackgroundService + ISubjectSource)
 **Back-reference pattern.** Several classes (`SessionManager`, `SubscriptionManager`, `PollingManager`) receive a reference to `OpcUaSubjectClientSource` to access shared state (metrics, throughput counters, error tracking). `OutboundWriter` demonstrates the preferred alternative: receiving only the specific dependencies it needs via constructor parameters.
 
 **Diagnostics as a facade.** `OpcUaClientDiagnostics` navigates through `OpcUaSubjectClientSource` and `SessionManager` to expose a flat public API. `SessionManager` creates and caches its `PollingDiagnostics` and `ReadAfterWriteDiagnostics` wrappers, so repeated reads reuse the same objects without exposing internal types.
+
+### Load Failure and Rollback
+
+A load runs when the source starts listening: on the first connect, and again when a connect attempt failed and is retried. A reconnect of an established connection restores the monitored items of that load and does not browse, so whatever a load left out stays out until the source is restarted.
+
+A load discovers the address space first and changes the model only at the end. Ownership claims and property bindings are queued while browsing and applied by a single commit, claims first, then the bindings deepest level first. A failure before that commit therefore leaves the model at its pre-load state, with one exception: dynamic properties and dynamic attributes are added eagerly during discovery and survive a failed load. They are transient rather than torn state, because the next load re-matches each of them through the OPC UA node attribute it carries and monitors it again.
+
+A lifecycle handler sees a new subject before the model does: it is attached while the load still browses, without a property (`Property` is null and `ReferenceCount` is 0), and its property reference follows at the commit, so the subjects of a failed load are attached and detached without ever being in the model.
+
+A failure inside the commit undoes what that commit did: the ownership claims it established are released, while ownership from a previous successful load is kept, and the bindings it applied are restored in reverse order, except where the application has since written the property itself, in which case the newer value wins. A binding that replaced an existing child detached that child, which released its ownership, so the restored child comes back without ownership or monitoring. The source reconnects after its retry delay, and the load of that connect claims and monitors it again.
+
+The application wins over a load that is running. A subject that it detaches is neither claimed nor monitored, and a reference, collection or dictionary property that it sets after the load has read it keeps the value of the application, with a warning. The rest of the load goes on, and the subjects in that value which the load does not know are not monitored. There are two exceptions, in which the load fails and is repeated. When two parents refer to a node and the application detaches the one that the load found it below, the subject created for the node belongs to the detached parent. When the application removes a subject and it is in the model again at the end of the load, the model has not noticed what the load wrote to the subject meanwhile. If the repeated load meets such a change again, for example from a handler that reacts to every load, it is kept, and a warning names the nodes whose subjects may not be monitored. That lasts until the source is started again, because a reconnect does not browse. Subjects below one that was removed and added again can stay unmonitored after that too, until the application sets the property that holds them again. When the application detaches the root subject of the client itself before the commit, the load ends without changing the model and without an error, and logs a warning. Start the source again once the subject is attached again, because a reconnect does not browse.
+
+A subject whose browse did not complete is skipped rather than loaded from a truncated child list. Its properties keep their current values and are not monitored.
+
+A browse or read that fails for a reason about the session, the connection or the server as a whole, such as a timeout, a busy or halted server or a closed session, aborts the load, and the source retries it. Any other failure describes the node or a device behind it, for example a gateway reporting an offline device with `BadNoCommunication`, so the loader logs it and skips that node while the rest of the address space loads.

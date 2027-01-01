@@ -2,6 +2,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Namotion.Interceptor.Dynamic;
 using Namotion.Interceptor.OpcUa.Client;
+using Namotion.Interceptor.OpcUa.Client.Loading;
+using Namotion.Interceptor.OpcUa.Tests.Client.Loading;
 using Opc.Ua;
 using Opc.Ua.Client;
 
@@ -9,6 +11,12 @@ namespace Namotion.Interceptor.OpcUa.Tests.Client;
 
 public class OpcUaTypeResolverTests
 {
+    private static readonly ReferenceDescription ObjectNode = new()
+    {
+        BrowseName = new QualifiedName("Parent"),
+        NodeClass = NodeClass.Object
+    };
+
     private readonly OpcUaTypeResolver _resolver;
 
     public OpcUaTypeResolverTests()
@@ -17,203 +25,146 @@ public class OpcUaTypeResolverTests
     }
 
     [Fact]
-    public async Task WhenObjectNodeChildrenHaveBracketNames_ThenTypeIsDynamicSubjectArray()
+    public async Task WhenObjectChildrenHaveBracketIntNames_ThenClassifiesAsCollection()
     {
         // Arrange
-        var objectReference = new ReferenceDescription
-        {
-            BrowseName = new QualifiedName("Items"),
-            NodeId = new ExpandedNodeId(new NodeId(1000, 2)),
-            NodeClass = NodeClass.Object
-        };
-
-        var mockSession = CreateMockSession();
-        var childCollection = new ReferenceDescriptionCollection
+        var children = new ReferenceDescriptionCollection
         {
             new ReferenceDescription
             {
                 BrowseName = new QualifiedName("Item[0]"),
-                NodeId = new ExpandedNodeId(new NodeId(1001, 2)),
-                NodeClass = NodeClass.Object
-            },
-            new ReferenceDescription
-            {
-                BrowseName = new QualifiedName("Item[1]"),
-                NodeId = new ExpandedNodeId(new NodeId(1002, 2)),
                 NodeClass = NodeClass.Object
             }
         };
 
-        mockSession
-            .Setup(s => s.BrowseAsync(
-                It.IsAny<RequestHeader>(),
-                It.IsAny<ViewDescription>(),
-                It.IsAny<uint>(),
-                It.IsAny<BrowseDescriptionCollection>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new BrowseResponse
-            {
-                Results =
-                [
-                    new BrowseResult { References = childCollection }
-                ],
-                DiagnosticInfos = []
-            });
-
         // Act
-        var result = await _resolver.TryGetTypeForNodeAsync(mockSession.Object, objectReference, CancellationToken.None);
+        var result = await ResolveObjectTypeAsync(children);
 
         // Assert
         Assert.Equal(typeof(DynamicSubject[]), result);
     }
 
     [Fact]
-    public async Task WhenObjectNodeChildrenHaveRegularNames_ThenTypeIsDynamicSubject()
+    public async Task WhenObjectChildrenHaveBracketStringNames_ThenClassifiesAsDictionary()
     {
         // Arrange
-        var objectReference = new ReferenceDescription
-        {
-            BrowseName = new QualifiedName("Sensor"),
-            NodeId = new ExpandedNodeId(new NodeId(2000, 2)),
-            NodeClass = NodeClass.Object
-        };
-
-        var mockSession = CreateMockSession();
-        var childCollection = new ReferenceDescriptionCollection
-        {
-            new ReferenceDescription
-            {
-                BrowseName = new QualifiedName("Temperature"),
-                NodeId = new ExpandedNodeId(new NodeId(2001, 2)),
-                NodeClass = NodeClass.Variable
-            },
-            new ReferenceDescription
-            {
-                BrowseName = new QualifiedName("Pressure"),
-                NodeId = new ExpandedNodeId(new NodeId(2002, 2)),
-                NodeClass = NodeClass.Variable
-            }
-        };
-
-        mockSession
-            .Setup(s => s.BrowseAsync(
-                It.IsAny<RequestHeader>(),
-                It.IsAny<ViewDescription>(),
-                It.IsAny<uint>(),
-                It.IsAny<BrowseDescriptionCollection>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new BrowseResponse
-            {
-                Results =
-                [
-                    new BrowseResult { References = childCollection }
-                ],
-                DiagnosticInfos = []
-            });
-
-        // Act
-        var result = await _resolver.TryGetTypeForNodeAsync(mockSession.Object, objectReference, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(typeof(DynamicSubject), result);
-    }
-
-    [Fact]
-    public async Task WhenObjectNodeHasNoChildren_ThenTypeIsDynamicSubject()
-    {
-        // Arrange
-        var objectReference = new ReferenceDescription
-        {
-            BrowseName = new QualifiedName("Empty"),
-            NodeId = new ExpandedNodeId(new NodeId(3000, 2)),
-            NodeClass = NodeClass.Object
-        };
-
-        var mockSession = CreateMockSession();
-        mockSession
-            .Setup(s => s.BrowseAsync(
-                It.IsAny<RequestHeader>(),
-                It.IsAny<ViewDescription>(),
-                It.IsAny<uint>(),
-                It.IsAny<BrowseDescriptionCollection>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new BrowseResponse
-            {
-                Results =
-                [
-                    new BrowseResult { References = new ReferenceDescriptionCollection() }
-                ],
-                DiagnosticInfos = []
-            });
-
-        // Act
-        var result = await _resolver.TryGetTypeForNodeAsync(mockSession.Object, objectReference, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(typeof(DynamicSubject), result);
-    }
-
-    [Fact]
-    public async Task WhenObjectNodeChildrenHaveNonNumericBracketNames_ThenTypeIsReadOnlyDictionary()
-    {
-        // Arrange
-        var objectReference = new ReferenceDescription
-        {
-            BrowseName = new QualifiedName("Devices"),
-            NodeId = new ExpandedNodeId(new NodeId(4000, 2)),
-            NodeClass = NodeClass.Object
-        };
-
-        var mockSession = CreateMockSession();
-        var childCollection = new ReferenceDescriptionCollection
+        var children = new ReferenceDescriptionCollection
         {
             new ReferenceDescription
             {
                 BrowseName = new QualifiedName("Device[SensorA]"),
-                NodeId = new ExpandedNodeId(new NodeId(4001, 2)),
                 NodeClass = NodeClass.Object
             }
         };
 
-        mockSession
-            .Setup(s => s.BrowseAsync(
-                It.IsAny<RequestHeader>(),
-                It.IsAny<ViewDescription>(),
-                It.IsAny<uint>(),
-                It.IsAny<BrowseDescriptionCollection>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new BrowseResponse
-            {
-                Results =
-                [
-                    new BrowseResult { References = childCollection }
-                ],
-                DiagnosticInfos = []
-            });
-
         // Act
-        var result = await _resolver.TryGetTypeForNodeAsync(mockSession.Object, objectReference, CancellationToken.None);
+        var result = await ResolveObjectTypeAsync(children);
 
         // Assert
         Assert.Equal(typeof(IReadOnlyDictionary<string, DynamicSubject>), result);
     }
 
     [Fact]
-    public async Task WhenVariableHasCustomDataTypeSubtype_ThenWalksTypeTreeToBuiltInType()
+    public async Task WhenObjectChildrenHaveRegularNames_ThenClassifiesAsSubject()
     {
-        // Arrange: a Variable whose DataType is a custom NodeId outside the built-in range.
-        // The session's TypeTree walks the custom DataType up to the well-known Double DataType.
-        // This locks in the fix that uses session.TypeTree instead of the static (no-walk) overload.
-        var customDataTypeId = new NodeId(5001, 2);
-        var variableNodeId = new NodeId(2001, 2);
+        // Arrange
+        var children = new ReferenceDescriptionCollection
+        {
+            new ReferenceDescription
+            {
+                BrowseName = new QualifiedName("Temperature"),
+                NodeClass = NodeClass.Variable
+            }
+        };
 
-        var mockTypeTable = new Mock<ITypeTable>();
-        mockTypeTable
-            .Setup(t => t.FindSuperTypeAsync(customDataTypeId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(DataTypeIds.Double);
+        // Act
+        var result = await ResolveObjectTypeAsync(children);
 
-        var mockSession = CreateMockSession();
-        mockSession.SetupGet(s => s.TypeTree).Returns(mockTypeTable.Object);
+        // Assert
+        Assert.Equal(typeof(DynamicSubject), result);
+    }
+
+    [Fact]
+    public async Task WhenObjectHasNoChildren_ThenClassifiesAsSubject()
+    {
+        // Act
+        var result = await ResolveObjectTypeAsync(new ReferenceDescriptionCollection());
+
+        // Assert
+        Assert.Equal(typeof(DynamicSubject), result);
+    }
+
+    [Fact]
+    public async Task WhenObjectChildHasEmptyBrackets_ThenClassifiesAsSubject()
+    {
+        // Arrange: a `Name[]` browse name carries no key or index information; without
+        // this branch the empty content would fall through to the dictionary classification.
+        var children = new ReferenceDescriptionCollection
+        {
+            new ReferenceDescription
+            {
+                BrowseName = new QualifiedName("Item[]"),
+                NodeClass = NodeClass.Object
+            }
+        };
+
+        // Act
+        var result = await ResolveObjectTypeAsync(children);
+
+        // Assert
+        Assert.Equal(typeof(DynamicSubject), result);
+    }
+
+    [Fact]
+    public async Task WhenResolvingMultipleVariables_ThenBatchReadsAndMapsTypes()
+    {
+        // Arrange
+        var node1Id = new NodeId(5001, 2);
+        var node2Id = new NodeId(5002, 2);
+        var node3Id = new NodeId(5003, 2);
+
+        var variables = new List<ReferenceDescription>
+        {
+            new() { BrowseName = new QualifiedName("Temp"), NodeId = new ExpandedNodeId(node1Id), NodeClass = NodeClass.Variable },
+            new() { BrowseName = new QualifiedName("Count"), NodeId = new ExpandedNodeId(node2Id), NodeClass = NodeClass.Variable },
+            new() { BrowseName = new QualifiedName("Name"), NodeId = new ExpandedNodeId(node3Id), NodeClass = NodeClass.Variable },
+        };
+
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        SetupReadAsync(mockSession, new Dictionary<NodeId, (NodeId, int)>
+        {
+            [node1Id] = (DataTypeIds.Float, -1),
+            [node2Id] = (DataTypeIds.Int32, -1),
+            [node3Id] = (DataTypeIds.String, -1)
+        });
+
+        // Act
+        var result = await _resolver.ResolveVariableNodeTypesAsync(mockSession.Object, variables, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(3, result.Count);
+        Assert.Equal(typeof(float), result[node1Id]);
+        Assert.Equal(typeof(int), result[node2Id]);
+        Assert.Equal(typeof(string), result[node3Id]);
+    }
+
+    [Fact]
+    public async Task WhenSessionExtensionPadsShortRead_ThenResolverPreservesAlignment()
+    {
+        // Arrange: two variables (= 4 ReadValueIds), but the server returns only the
+        // first 2 slots. ReadNodesAsync pads the missing slots with BadUnexpectedError;
+        // the resolver classifies that transient status and throws an
+        // OpcUaTransientServiceException attributed to node2 (proving alignment held).
+        var node1Id = new NodeId(7001, 2);
+        var node2Id = new NodeId(7002, 2);
+
+        var variables = new List<ReferenceDescription>
+        {
+            new() { BrowseName = new QualifiedName("Temp"), NodeId = new ExpandedNodeId(node1Id), NodeClass = NodeClass.Variable },
+            new() { BrowseName = new QualifiedName("Count"), NodeId = new ExpandedNodeId(node2Id), NodeClass = NodeClass.Variable },
+        };
+
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
         mockSession
             .Setup(s => s.ReadAsync(
                 It.IsAny<RequestHeader>(),
@@ -223,36 +174,348 @@ public class OpcUaTypeResolverTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReadResponse
             {
-                ResponseHeader = new ResponseHeader(),
                 Results =
                 [
-                    new DataValue { Value = customDataTypeId, StatusCode = StatusCodes.Good },
+                    new DataValue { Value = DataTypeIds.Float, StatusCode = StatusCodes.Good },
+                    new DataValue { Value = -1, StatusCode = StatusCodes.Good }
+                    // server omits the 2 trailing slots for node2
+                ],
+                DiagnosticInfos = []
+            });
+
+        // Act & Assert: alignment is verified by the exception attributing the
+        // padded transient slot to node2's NodeId (not node1's, not a phantom).
+        var exception = await Assert.ThrowsAsync<OpcUaTransientServiceException>(() =>
+            _resolver.ResolveVariableNodeTypesAsync(mockSession.Object, variables, CancellationToken.None));
+
+        Assert.Equal("Read", exception.Operation);
+        Assert.Equal(node2Id, exception.NodeId);
+        Assert.Equal((StatusCode)StatusCodes.BadUnexpectedError, exception.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhenDataTypeReadReturnsTransientBadStatus_ThenAbortsByThrowing()
+    {
+        // Arrange: a transient DataType read would drop the property from the model, so
+        // the resolver must abort (throw) rather than build a partial model.
+        var variableNodeId = new NodeId(7101, 2);
+        var variables = new List<ReferenceDescription>
+        {
+            new() { BrowseName = new QualifiedName("Temp"), NodeId = new ExpandedNodeId(variableNodeId), NodeClass = NodeClass.Variable }
+        };
+
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        mockSession
+            .Setup(s => s.ReadAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<double>(),
+                It.IsAny<TimestampsToReturn>(),
+                It.IsAny<ReadValueIdCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReadResponse
+            {
+                Results =
+                [
+                    new DataValue { StatusCode = StatusCodes.BadTimeout },
                     new DataValue { Value = -1, StatusCode = StatusCodes.Good }
                 ],
                 DiagnosticInfos = []
             });
 
-        var variableReference = new ReferenceDescription
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<OpcUaTransientServiceException>(() =>
+            _resolver.ResolveVariableNodeTypesAsync(mockSession.Object, variables, CancellationToken.None));
+
+        Assert.Equal("Read", exception.Operation);
+        Assert.Equal(variableNodeId, exception.NodeId);
+        Assert.Equal((StatusCode)StatusCodes.BadTimeout, exception.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhenDataTypeReadReturnsPermanentBadStatus_ThenSkipsPropertyWithoutThrowing()
+    {
+        // Arrange: a permanent DataType read cannot improve on retry, so the resolver must
+        // not abort; it leaves the type unresolved (null) for the loader to skip that property.
+        var variableNodeId = new NodeId(7201, 2);
+        var variables = new List<ReferenceDescription>
         {
-            BrowseName = new QualifiedName("Temperature"),
-            NodeId = new ExpandedNodeId(variableNodeId),
-            NodeClass = NodeClass.Variable
+            new() { BrowseName = new QualifiedName("Temp"), NodeId = new ExpandedNodeId(variableNodeId), NodeClass = NodeClass.Variable }
+        };
+
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        mockSession
+            .Setup(s => s.ReadAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<double>(),
+                It.IsAny<TimestampsToReturn>(),
+                It.IsAny<ReadValueIdCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReadResponse
+            {
+                Results =
+                [
+                    new DataValue { StatusCode = StatusCodes.BadUserAccessDenied },
+                    new DataValue { Value = -1, StatusCode = StatusCodes.Good }
+                ],
+                DiagnosticInfos = []
+            });
+
+        // Act
+        var result = await _resolver.ResolveVariableNodeTypesAsync(mockSession.Object, variables, CancellationToken.None);
+
+        // Assert: no throw; the node is present with an unresolved (null) type.
+        Assert.True(result.ContainsKey(variableNodeId));
+        Assert.Null(result[variableNodeId]);
+    }
+
+    [Fact]
+    public async Task WhenOnlyThePerNodeHookIsOverridden_ThenBatchingAndBaseMappingStillApply()
+    {
+        // Arrange: three variables the server types identically, one of which the subclass
+        // re-types by browse name. Overriding the per-node hook must not cost the batching.
+        var node1Id = new NodeId(7001, 2);
+        var node2Id = new NodeId(7002, 2);
+        var node3Id = new NodeId(7003, 2);
+
+        var variables = new List<ReferenceDescription>
+        {
+            new() { BrowseName = new QualifiedName("Temp"), NodeId = new ExpandedNodeId(node1Id), NodeClass = NodeClass.Variable },
+            new() { BrowseName = new QualifiedName("Timestamp"), NodeId = new ExpandedNodeId(node2Id), NodeClass = NodeClass.Variable },
+            new() { BrowseName = new QualifiedName("Count"), NodeId = new ExpandedNodeId(node3Id), NodeClass = NodeClass.Variable },
+        };
+
+        var readCallCount = 0;
+        var submittedNodeCounts = new List<int>();
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        mockSession
+            .Setup(s => s.ReadAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<double>(),
+                It.IsAny<TimestampsToReturn>(),
+                It.IsAny<ReadValueIdCollection>(),
+                It.IsAny<CancellationToken>()))
+            .Callback((RequestHeader _, double _, TimestampsToReturn _, ReadValueIdCollection nodesToRead, CancellationToken _) =>
+            {
+                readCallCount++;
+                submittedNodeCounts.Add(nodesToRead.Count);
+            })
+            .ReturnsAsync((RequestHeader _, double _, TimestampsToReturn _, ReadValueIdCollection nodesToRead, CancellationToken _) =>
+            {
+                var results = new DataValueCollection();
+                foreach (var read in nodesToRead)
+                {
+                    var isDataType = read.AttributeId == Opc.Ua.Attributes.DataType;
+                    var dataTypeId = read.NodeId == node1Id ? DataTypeIds.Float
+                        : read.NodeId == node2Id ? DataTypeIds.Int64
+                        : DataTypeIds.Int32;
+                    results.Add(isDataType
+                        ? new DataValue { Value = dataTypeId, StatusCode = StatusCodes.Good }
+                        : new DataValue { Value = -1, StatusCode = StatusCodes.Good });
+                }
+                return new ReadResponse { Results = results, DiagnosticInfos = [] };
+            });
+
+        var resolver = new BrowseNameTypeResolver();
+
+        // Act
+        var result = await resolver.ResolveVariableNodeTypesAsync(mockSession.Object, variables, CancellationToken.None);
+
+        // Assert: the override decides its own node and the base mapping decides the rest.
+        Assert.Equal(typeof(DateTimeOffset), result[node2Id]);
+        Assert.Equal(typeof(float), result[node1Id]);
+        Assert.Equal(typeof(int), result[node3Id]);
+
+        // Assert: still one read of all six attributes, so the override did not fall back to
+        // per-node reads. The hook saw every node, not only the one it re-typed.
+        Assert.Equal(1, readCallCount);
+        Assert.Equal([6], submittedNodeCounts);
+        Assert.Equal(["Temp", "Timestamp", "Count"], resolver.SeenBrowseNames);
+    }
+
+    [Fact]
+    public async Task WhenTheFirstChildWithABracketNameIsAVariable_ThenClassifiesAsSubject()
+    {
+        // Arrange
+        var children = new ReferenceDescriptionCollection
+        {
+            new ReferenceDescription { BrowseName = new QualifiedName("Item[0]"), NodeClass = NodeClass.Variable },
+            new ReferenceDescription { BrowseName = new QualifiedName("Item[1]"), NodeClass = NodeClass.Object }
         };
 
         // Act
-        var result = await _resolver.TryGetTypeForNodeAsync(mockSession.Object, variableReference, CancellationToken.None);
+        var result = await ResolveObjectTypeAsync(children);
 
         // Assert
-        Assert.Equal(typeof(double), result);
-        mockTypeTable.Verify(
-            t => t.FindSuperTypeAsync(customDataTypeId, It.IsAny<CancellationToken>()),
-            Times.AtLeastOnce);
+        Assert.Equal(typeof(DynamicSubject), result);
     }
 
-    private static Mock<ISession> CreateMockSession()
+    [Theory]
+    [InlineData(-3, typeof(int))]
+    [InlineData(-2, typeof(int))]
+    [InlineData(-1, typeof(int))]
+    [InlineData(0, typeof(int[]))]
+    [InlineData(1, typeof(int[]))]
+    [InlineData(2, typeof(int[]))]
+    public async Task WhenAVariableHasAValueRank_ThenZeroOrMoreResolvesToAnArray(int valueRank, Type expectedType)
     {
-        var mockSession = new Mock<ISession>();
-        mockSession.SetupGet(s => s.NamespaceUris).Returns(new NamespaceTable());
-        return mockSession;
+        // Arrange
+        var nodeId = new NodeId(7301, 2);
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        SetupReadAsync(mockSession, new() { [nodeId] = (DataTypeIds.Int32, valueRank) });
+
+        // Act
+        var result = await _resolver.ResolveVariableNodeTypesAsync(mockSession.Object, [CreateVariable("Values", nodeId)], CancellationToken.None);
+
+        // Assert
+        Assert.Equal(expectedType, result[nodeId]);
+    }
+
+    [Fact]
+    public async Task WhenValueRankReadReturnsTransientBadStatus_ThenAbortsByThrowing()
+    {
+        // Arrange
+        var nodeId = new NodeId(7401, 2);
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        mockSession
+            .Setup(s => s.ReadAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<double>(),
+                It.IsAny<TimestampsToReturn>(),
+                It.IsAny<ReadValueIdCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReadResponse
+            {
+                Results =
+                [
+                    new DataValue { Value = DataTypeIds.Int32, StatusCode = StatusCodes.Good },
+                    new DataValue { StatusCode = StatusCodes.BadTimeout }
+                ],
+                DiagnosticInfos = []
+            });
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<OpcUaTransientServiceException>(() =>
+            _resolver.ResolveVariableNodeTypesAsync(mockSession.Object, [CreateVariable("Values", nodeId)], CancellationToken.None));
+        Assert.Equal(nodeId, exception.NodeId);
+    }
+
+    [Fact]
+    public async Task WhenAnOverrideThrowsATransientServiceException_ThenItReachesTheCaller()
+    {
+        // Arrange
+        var nodeId = new NodeId(7501, 2);
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        SetupReadAsync(mockSession, new() { [nodeId] = (DataTypeIds.Int32, -1) });
+        var expected = new OpcUaTransientServiceException("Read", nodeId, StatusCodes.BadTimeout);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<OpcUaTransientServiceException>(() =>
+            new ThrowingTypeResolver(expected).ResolveVariableNodeTypesAsync(mockSession.Object, [CreateVariable("Value", nodeId)], CancellationToken.None));
+        Assert.Same(expected, exception);
+    }
+
+    [Theory]
+    [InlineData(StatusCodes.BadSecurityChecksFailed)]
+    [InlineData(StatusCodes.BadRequestInterrupted)]
+    [InlineData(StatusCodes.BadTcpInternalError)]
+    [InlineData(StatusCodes.BadSecureChannelClosed)]
+    [InlineData(StatusCodes.BadRequestTimeout)]
+    public async Task WhenAnOverrideLosesTheConnection_ThenItsExceptionReachesTheCaller(uint statusCode)
+    {
+        // Arrange
+        var nodeId = new NodeId(7551, 2);
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        SetupReadAsync(mockSession, new() { [nodeId] = (DataTypeIds.Int32, -1) });
+        var expected = new ServiceResultException(statusCode);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ServiceResultException>(() =>
+            new ThrowingTypeResolver(expected).ResolveVariableNodeTypesAsync(mockSession.Object, [CreateVariable("Value", nodeId)], CancellationToken.None));
+        Assert.Same(expected, exception);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(StatusCodes.BadNodeIdUnknown)]
+    [InlineData(StatusCodes.BadNoCommunication)]
+    [InlineData(StatusCodes.BadNotConnected)]
+    public async Task WhenAnOverrideThrowsAnotherException_ThenTheTypeIsNotInferred(uint? statusCode)
+    {
+        // Arrange
+        var nodeId = new NodeId(7601, 2);
+        var mockSession = OpcUaSubjectLoaderTestsBase.CreateMockSession();
+        SetupReadAsync(mockSession, new() { [nodeId] = (DataTypeIds.Int32, -1) });
+
+        // Act
+        var result = await new ThrowingTypeResolver(statusCode is null ? new FormatException() : new ServiceResultException(statusCode.Value))
+            .ResolveVariableNodeTypesAsync(mockSession.Object, [CreateVariable("Value", nodeId)], CancellationToken.None);
+
+        // Assert
+        Assert.Null(result[nodeId]);
+    }
+
+    private static ReferenceDescription CreateVariable(string browseName, NodeId nodeId) => new()
+    {
+        BrowseName = new QualifiedName(browseName),
+        NodeId = new ExpandedNodeId(nodeId),
+        NodeClass = NodeClass.Variable
+    };
+
+    private sealed class ThrowingTypeResolver(Exception exception) : OpcUaTypeResolver(NullLogger<OpcUaTypeResolver>.Instance)
+    {
+        protected override Task<Type?> ResolveVariableNodeTypeAsync(OpcUaVariableNodeContext node, CancellationToken cancellationToken) =>
+            throw exception;
+    }
+
+    private sealed class BrowseNameTypeResolver() : OpcUaTypeResolver(NullLogger<OpcUaTypeResolver>.Instance)
+    {
+        private readonly List<string> _seenBrowseNames = [];
+
+        public IReadOnlyList<string> SeenBrowseNames => _seenBrowseNames;
+
+        protected override Task<Type?> ResolveVariableNodeTypeAsync(
+            OpcUaVariableNodeContext node,
+            CancellationToken cancellationToken)
+        {
+            _seenBrowseNames.Add(node.Node.BrowseName.Name);
+            return node.Node.BrowseName.Name == "Timestamp"
+                ? Task.FromResult<Type?>(typeof(DateTimeOffset))
+                : base.ResolveVariableNodeTypeAsync(node, cancellationToken);
+        }
+    }
+
+    private Task<Type> ResolveObjectTypeAsync(IReadOnlyList<ReferenceDescription> children) =>
+        _resolver.ResolveObjectNodeTypeAsync(
+            new OpcUaObjectNodeContext(OpcUaSubjectLoaderTestsBase.CreateMockSession().Object, ObjectNode, new NodeId(1, 2), children),
+            CancellationToken.None);
+
+    private static void SetupReadAsync(Mock<ISession> mockSession, Dictionary<NodeId, (NodeId DataTypeId, int ValueRank)> dataTypes)
+    {
+        mockSession
+            .Setup(s => s.ReadAsync(
+                It.IsAny<RequestHeader>(),
+                It.IsAny<double>(),
+                It.IsAny<TimestampsToReturn>(),
+                It.IsAny<ReadValueIdCollection>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RequestHeader _, double _, TimestampsToReturn _, ReadValueIdCollection nodesToRead, CancellationToken _) =>
+            {
+                var results = new DataValueCollection();
+                for (var i = 0; i < nodesToRead.Count; i += 2)
+                {
+                    var nodeId = nodesToRead[i].NodeId;
+                    if (dataTypes.TryGetValue(nodeId, out var dt))
+                    {
+                        results.Add(new DataValue { Value = dt.DataTypeId, StatusCode = StatusCodes.Good });
+                        results.Add(new DataValue { Value = dt.ValueRank, StatusCode = StatusCodes.Good });
+                    }
+                    else
+                    {
+                        results.Add(new DataValue { StatusCode = StatusCodes.BadNodeIdUnknown });
+                        results.Add(new DataValue { StatusCode = StatusCodes.BadNodeIdUnknown });
+                    }
+                }
+                return new ReadResponse { Results = results, DiagnosticInfos = [] };
+            });
     }
 }

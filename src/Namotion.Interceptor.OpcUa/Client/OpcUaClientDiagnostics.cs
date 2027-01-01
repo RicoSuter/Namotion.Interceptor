@@ -10,9 +10,9 @@ namespace Namotion.Interceptor.OpcUa.Client;
 /// A value of <c>true</c> means the client has a live session with its subscriptions set up and
 /// <c>false</c> means it is not serving, either because the client reported that or because it has
 /// stopped. It reads <c>null</c> only while the client runs before its first liveness report. It
-/// stays false for the whole address space browse and subscription creation, which on a large server
-/// takes minutes, and drops whenever the session is lost, killed or torn down. True does not mean the model is in sync: while the initial value read runs the
-/// source state is
+/// stays false for the whole address space browse and subscription creation, and drops whenever the
+/// session is lost, killed or torn down. True does not mean the model is in sync: while the initial
+/// value read runs the source state is
 /// <see cref="Namotion.Interceptor.Connectors.Monitoring.SourceState.Synchronizing"/>, so read the
 /// two together to tell a network outage from a connected client still loading. See
 /// docs/connectors-monitoring.md.
