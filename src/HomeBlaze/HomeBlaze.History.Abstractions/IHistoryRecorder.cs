@@ -19,10 +19,10 @@ public interface IHistoryRecorder
 
     /// <summary>
     /// Records a sample like <see cref="TryRecord"/> that replaces the value known since <paramref name="timestamp"/>,
-    /// a time that coverage can already include. An engine that persists later keeps its coverage while the sample waits.
+    /// a time that coverage can already include. An engine that persists later keeps its coverage while the sample waits,
+    /// one that writes at once can forward to <see cref="TryRecord"/>.
     /// </summary>
-    bool TryRecordCorrection(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType) =>
-        TryRecord(propertyPath, timestamp, value, propertyType);
+    bool TryRecordCorrection(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType);
 
     /// <summary>
     /// Records that the property at <paramref name="fromPath"/> is henceforth found at

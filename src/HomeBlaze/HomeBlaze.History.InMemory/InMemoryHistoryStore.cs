@@ -179,6 +179,10 @@ public sealed class InMemoryHistoryStore : IHistoryStore, IHistoryRecorder
         return true;
     }
 
+    /// <inheritdoc />
+    public bool TryRecordCorrection(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType) =>
+        TryRecord(propertyPath, timestamp, value, propertyType);
+
     public void Record(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType)
     {
         var column = HistoryColumns.GetValueColumnFor(propertyType);

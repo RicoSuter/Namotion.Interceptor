@@ -1233,6 +1233,9 @@ public class HistoryChartSeriesResolverTests
             return true;
         }
 
+        public bool TryRecordCorrection(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType) =>
+            TryRecord(propertyPath, timestamp, value, propertyType);
+
         public void RecordMove(DateTimeOffset timestamp, string fromPath, string toPath)
         {
         }
