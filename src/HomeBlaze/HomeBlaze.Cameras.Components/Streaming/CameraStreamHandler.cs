@@ -117,6 +117,11 @@ internal sealed class CameraStreamHandler
         {
             // Whatever a provider throws after the browser left is of no interest.
             viewing.Token.ThrowIfCancellationRequested();
+            if (!canView())
+            {
+                return WebSocketCloseStatus.PolicyViolation;
+            }
+
             var reason = exception.Message.Length > MaximumReasonLength ? exception.Message[..MaximumReasonLength] + "…" : exception.Message;
             await SendAsync(socket, Encoding.UTF8.GetBytes(reason), WebSocketMessageType.Text, viewing);
             return WebSocketCloseStatus.InternalServerError;

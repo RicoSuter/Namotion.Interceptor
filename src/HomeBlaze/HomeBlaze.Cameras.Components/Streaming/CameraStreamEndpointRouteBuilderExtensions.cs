@@ -17,7 +17,7 @@ public static class CameraStreamEndpointRouteBuilderExtensions
     /// then a media segment with each picture, with times that start at 0. A text that does not start with <c>video/</c>
     /// is the reason why the video cannot be opened. The socket closes after it, and when the video ends. It closes with the
     /// status 1003 when the video is not H.264, which no browser can play from here, and with 1008 a few seconds after the user
-    /// may no longer see the video, also because their session ended.
+    /// may no longer see the video, also because they were locked or removed or their password changed.
     /// </summary>
     /// <remarks>
     /// A request is refused with 400 when it is not for a WebSocket or has another resolution, with 403 when its
