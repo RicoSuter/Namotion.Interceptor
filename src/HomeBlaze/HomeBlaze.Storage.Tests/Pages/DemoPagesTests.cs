@@ -1,6 +1,7 @@
 using System.Reflection;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Cameras.Components;
 using HomeBlaze.Components;
 using HomeBlaze.History.Components;
 using HomeBlaze.Samples;
@@ -153,7 +154,9 @@ public class DemoPagesTests
     {
         // Arrange
         var fixture = await MarkdownPageFixture.CreateWithWidgetsAndSamplesAsync();
-        var widgetTypes = WidgetDocumentation.GetShippedWidgetTypes();
+
+        // The sample data has no camera, and without one a camera tile shows only a message.
+        var widgetTypes = WidgetDocumentation.GetShippedWidgetTypes().Where(type => type != typeof(CameraTile)).ToList();
 
         // Act
         var page = await AddDemoPageAsync(fixture, "Dashboard.md");

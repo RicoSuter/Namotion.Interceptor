@@ -1,0 +1,79 @@
+@* Shows an image source in full screen, with live video if it has any: the whole picture below a line with the title, the
+   time or the state of the video, the error, and the button that closes the dialog. A camera that can be moved, or
+   says what it needs for that, has a toggle beside it, which shows the buttons or the hint over a corner of the picture. *@
+@inject ITimeZoneDisplay TimeZone
+@inject TimeProvider TimeProvider
+
+@* The height follows the address bar of a phone browser. Black in both themes, like the picture view. *@
+<MudDialog Style="height: 100dvh; background: #000;" ContentClass="pa-0 overflow-hidden">
+    <DialogContent>
+        <div class="camera-dialog" data-testid="camera-dialog">
+            <CameraVideoView @key="Source"
+                             Source="@Source"
+                             Resolution="@(Source is IVideoStreamProvider ? VideoResolution.Full : null)"
+                             Fit="ImageFit.Whole"
+                             Context="status">
+                @{
+                    var caption = CameraImageCaption.Create(status, TimeZone, TimeProvider);
+                }
+                <div class="camera-dialog-header">
+                    <span class="camera-dialog-title" data-testid="camera-dialog-title">@Title</span>
+                    <CameraVideoBadge Status="@status.Video" />
+                    @if (caption.Warning is not null)
+                    {
+                        <span class="camera-dialog-warning" role="alert" data-testid="camera-dialog-warning">
+                            <MudIcon Icon="@Icons.Material.Filled.Warning" Size="Size.Small" />
+                            @caption.Warning
+                        </span>
+                    }
+                    else if (caption.Time is not null)
+                    {
+                        <span class="@(caption.IsToday ? null : "camera-dialog-date")" data-testid="camera-dialog-time">@caption.Time</span>
+                    }
+                    @if (caption.Note is not null)
+                    {
+                        <span class="camera-dialog-note" data-testid="camera-dialog-note">@caption.Note</span>
+                    }
+                    @if (Source is ICameraMovementController controller && status.Video?.State != CameraVideoState.Gone)
+                    {
+                        <CameraMovementControls Controller="@controller" />
+                    }
+                    <MudIconButton Icon="@Icons.Material.Filled.Close"
+                                   Color="Color.Inherit"
+                                   aria-label="Close"
+                                   OnClick="Close"
+                                   data-testid="camera-dialog-close" />
+                </div>
+            </CameraVideoView>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance Dialog { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public IImageProvider Source { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = null!;
+
+    /// <summary>
+    /// Shows the source and returns once the dialog shows. Without a title it is called by the title of the source.
+    /// </summary>
+    public static Task<IDialogReference> ShowAsync(IDialogService dialogService, IImageProvider source, string? title)
+    {
+        if (string.IsNullOrEmpty(title))
+        {
+            title = (source as IInterceptorSubject)?.GetTitle() ?? "Camera";
+        }
+
+        return dialogService.ShowAsync<CameraDialog>(
+            title,
+            new DialogParameters<CameraDialog> { { dialog => dialog.Source, source }, { dialog => dialog.Title, title } },
+            new DialogOptions { FullScreen = true, NoHeader = true, CloseOnEscapeKey = true });
+    }
+
+    private void Close() => Dialog.Close();
+}

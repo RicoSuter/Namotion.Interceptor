@@ -7,6 +7,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Definitions\Json\model_*.json" LogicalName="SunSpec/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Blocks\Definitions\Json\*.json" LogicalName="SunSpecBlocks/%(Filename)%(Extension)" />
+    <!-- The Apache-2.0 definitions ship in this assembly, so their license ships with it. -->
+    <None Update="Definitions\Json\LICENSE" Link="Licenses\Namotion.Devices.SunSpec\models-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

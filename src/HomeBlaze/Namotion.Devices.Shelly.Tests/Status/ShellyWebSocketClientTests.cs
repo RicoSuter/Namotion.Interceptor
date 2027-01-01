@@ -42,14 +42,14 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
     private void Start(string? password)
     {
         _device.Password = password;
-        _runTask = _client.RunAsync(_cancellation.Token);
+        _runTask = _client.RunAsync(_device.GetAuthentication(), _cancellation.Token);
     }
 
     /// <summary>Connects a second subject of the same device, as another instance of the application would.</summary>
     private ShellyDevice StartOtherSubject()
     {
         _otherDevice = new ShellyDevice(_httpClientFactory, _logger) { HostAddress = _server.HostAddress };
-        _otherRunTask = CreateClient(_otherDevice).RunAsync(_cancellation.Token);
+        _otherRunTask = CreateClient(_otherDevice).RunAsync(_otherDevice.GetAuthentication(), _cancellation.Token);
         return _otherDevice;
     }
 
@@ -101,7 +101,7 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
         var client = new ShellyWebSocketClient(_device, _logger, reconnectDelay: Timeout.InfiniteTimeSpan);
 
         // Act
-        _runTask = client.RunAsync(_cancellation.Token);
+        _runTask = client.RunAsync(_device.GetAuthentication(), _cancellation.Token);
         await AsyncTestHelpers.WaitUntilAsync(() => _device.WebSocketStatusMessage is not null);
 
         // Assert
@@ -175,13 +175,13 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
         _server.Password = Password;
         _device.Password = Password;
         using var firstCancellation = new CancellationTokenSource();
-        var firstRunTask = _client.RunAsync(firstCancellation.Token);
+        var firstRunTask = _client.RunAsync(_device.GetAuthentication(), firstCancellation.Token);
         await AsyncTestHelpers.WaitUntilAsync(() => CountExecuted() == 1);
         await firstCancellation.CancelAsync();
         await firstRunTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
 
         // Act
-        _runTask = CreateClient(_device).RunAsync(_cancellation.Token);
+        _runTask = CreateClient(_device).RunAsync(_device.GetAuthentication(), _cancellation.Token);
         await AsyncTestHelpers.WaitUntilAsync(() => CountExecuted() == 2);
 
         // Assert
@@ -225,7 +225,7 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenPasswordIsWrong_ThenItIsTriedOnceAndChangingItConnects()
+    public async Task WhenPasswordIsWrong_ThenItIsTriedOnceAndAConnectionWithTheNewOneWorks()
     {
         // Arrange
         _server.Password = Password;
@@ -237,6 +237,7 @@ public sealed class ShellyWebSocketClientTests : IAsyncLifetime
             () => _server.Requests.Count > 1, TimeSpan.FromMilliseconds(500)));
         _device.Password = Password;
         await _device.ApplyConfigurationAsync();
+        _otherRunTask = CreateClient(_device).RunAsync(_device.GetAuthentication(), _cancellation.Token);
         await AsyncTestHelpers.WaitUntilAsync(() => CountExecuted() == 1);
 
         // Assert

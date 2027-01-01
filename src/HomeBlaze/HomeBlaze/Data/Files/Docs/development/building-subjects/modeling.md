@@ -128,12 +128,13 @@ Core platform interfaces and attributes:
 | Paths | `ISubjectPathResolver` with `ResolveSubject`, `GetPath`, `ResolveReadableProperty` for a property whose value is read or shown, `ResolveValue` for a value, and `ResolveProperty` for any property, also a secret one. `ResolveScopedSubject`, `ResolveScopedReadableProperty`, `ResolveScopedValue` and `ResolveScopedProperty` do the same from the page a subject is on |
 | Metadata of properties | `TryGetStateMetadata`, `TryGetConfigurationMetadata`, `GetDisplayName`, `IsConfigurationProperty`, `IsReadable`, which says whether a value may be read and shown, and `IsExpressionReadable`, which says whether it also publishes its changes |
 | Files | `AtomicFile`, which replaces a file as a whole |
+| Images | `IImageProvider`, a subject of any kind that gives a picture on demand, and `Image`, the data of a picture with its content type |
 | Lifecycle | `IConfigurable`, `IMonitoredService`, `IServerSubject` |
 | Messaging | `IEvent`, `ICommand`, `IEventBus`, `INotificationPublisher` |
 | Security | `IAuthenticatedSubject` |
 | Networking | `IConnectionState`, `INetworkAdapter`, `INetworkHost`, `INetworkClient`, `MacAddresses`, `MacAddressComparison` |
 | Devices | Switches, lighting, covers, locks, energy, media, input devices, vehicles, pairing, device identity (`IDeviceInfo`), software version and updates (`ISoftwareState`), uptime (`IUptimeState`), hubs (`IHubDevice`) |
-| Sensors | Temperature, humidity, presence, light, door, rain, soil, power, camera, air quality, water leak, smoke, carbon monoxide, tamper |
+| Sensors | Temperature, humidity, presence, light, door, rain, soil, power, air quality, water leak, smoke, carbon monoxide, tamper |
 
 Subjects implement these interfaces to declare their capabilities. For example, a Zigbee temperature sensor plugin would implement `ITemperatureSensor`, and a Philips Hue light plugin would implement `ILightbulb` (which composes `ISwitchDevice`, `IBrightnessController`, `IColorController`).
 
@@ -151,6 +152,10 @@ Recorded values: `IHistoryStore`, `HistoryQuery`, `HasHistory` and `GetHistoryPa
 var registry = ((IInterceptorSubject)this).Context.GetService<ISubjectRegistry>();
 var series = await registry.GetHistoryStores().QueryHistoryAsync(query, cancellationToken);
 ```
+
+### HomeBlaze.Cameras.Abstractions
+
+Cameras: `ICamera` composes `ICameraState`, the last picture, and `ICameraController`, which takes a new one. It is an `IImageProvider` as well, so everything that shows a picture can show a camera. HomeBlaze has a widget for every `ICamera`, so a library needs none for its camera. To show its own one instead, it registers that for the class of the camera, not for an interface. A camera with live video also implements `IVideoStreamProvider`, one that pans, tilts or zooms `ICameraMovementController`, and one that reports its position or moves to one `ICameraPositionState` and `ICameraPositionController`. `ICameraViewer` shows a camera or any other image source in full screen to the person who asks for it. `FragmentedMp4` packs H.264 video for a browser.
 
 ### HomeBlaze.Components.Abstractions
 

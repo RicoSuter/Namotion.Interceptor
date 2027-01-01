@@ -685,6 +685,7 @@ namespace HomeBlaze.Services.Lifecycle
         public PropertyAttributeInitializer() { }
         public void AttachProperty(Namotion.Interceptor.Tracking.Lifecycle.SubjectPropertyLifecycleChange change) { }
         public void DetachProperty(Namotion.Interceptor.Tracking.Lifecycle.SubjectPropertyLifecycleChange change) { }
+        public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubject DescribeDetachedSubject(Namotion.Interceptor.IInterceptorSubject subject) { }
     }
 }
 namespace HomeBlaze.Services.Messaging
