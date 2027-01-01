@@ -18,7 +18,7 @@ namespace Namotion.Devices.RtspCameras
     [System.ComponentModel.Category("Cameras")]
     [System.ComponentModel.Description("Camera with an RTSP stream: images on demand")]
     [System.ComponentModel.DisplayName("RTSP camera")]
-    public class RtspCamera : HomeBlaze.Abstractions.Common.IImageProvider, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Cameras.Abstractions.ICamera, HomeBlaze.Cameras.Abstractions.ICameraController, HomeBlaze.Cameras.Abstractions.ICameraState, Microsoft.Extensions.Hosting.IHostedService, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class RtspCamera : HomeBlaze.Abstractions.Common.IImageProvider, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Cameras.Abstractions.ICamera, HomeBlaze.Cameras.Abstractions.ICameraController, HomeBlaze.Cameras.Abstractions.ICameraState, HomeBlaze.Cameras.Abstractions.Video.IVideoStreamProvider, Microsoft.Extensions.Hosting.IHostedService, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public RtspCamera(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.RtspCameras.RtspCamera> logger) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -26,9 +26,13 @@ namespace Namotion.Devices.RtspCameras
         [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("CaptureImage", "IsEnabled")]
         public bool CaptureImage_IsEnabled { get; }
+        [Namotion.Interceptor.Attributes.Derived]
+        public string? IconColor { get; }
         public string IconName { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public HomeBlaze.Cameras.Abstractions.Video.VideoResolution ImageResolution { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
+        public bool IsStreaming { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public HomeBlaze.Abstractions.Common.Image? LatestImage { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -41,6 +45,8 @@ namespace Namotion.Devices.RtspCameras
         public HomeBlaze.Abstractions.ServiceStatus Status { get; }
         [HomeBlaze.Abstractions.Attributes.State]
         public string? StatusMessage { get; }
+        [HomeBlaze.Abstractions.Attributes.Configuration]
+        public System.TimeSpan StreamIdleTimeout { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? StreamUrl { get; set; }
         [Namotion.Interceptor.Attributes.Derived]
@@ -55,6 +61,7 @@ namespace Namotion.Devices.RtspCameras
         protected System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata>? GetInstanceProperties() { }
         protected TProperty GetPropertyValue<TProperty>(string propertyName, System.Func<Namotion.Interceptor.IInterceptorSubject, TProperty> readValue) { }
         protected object? InvokeMethod(string methodName, System.Func<Namotion.Interceptor.IInterceptorSubject, object?[], object?> invokeMethod, params object?[] parameters) { }
+        public System.Threading.Tasks.Task<HomeBlaze.Cameras.Abstractions.Video.IVideoStream> OpenVideoStreamAsync(HomeBlaze.Cameras.Abstractions.Video.VideoStreamRequest request, System.Threading.CancellationToken cancellationToken) { }
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }
         public System.Threading.Tasks.Task StartAsync(System.Threading.CancellationToken cancellationToken) { }

@@ -64,6 +64,7 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 | `Password` | string | | **Password**: Password of that user, stored as a secret |
 | `Authentication` | enum | `Digest` | **Authentication**: `Digest` or `Basic`, see [Authentication](#authentication) |
 | `ImageResolution` | enum | `Full` | **Image resolution**: `Full` or `Low`, the stream that pictures are taken from |
+| `StreamIdleTimeout` | TimeSpan | `00:00:10` | **Keep live video open (seconds)**: How long the connection for live video stays open after the last viewer left, so that coming back needs no new connection |
 
 ```json
 {
@@ -74,7 +75,8 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
   "username": "homeblaze",
   "password": null,
   "authentication": "Digest",
-  "imageResolution": "Full"
+  "imageResolution": "Full",
+  "streamIdleTimeout": "00:00:10"
 }
 ```
 
@@ -83,10 +85,13 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 | Property | Description |
 |---|---|
 | `LatestImage` | The last picture that was taken. Empty after a restart and after a change of the address that pictures are taken from. |
-| `Status` | `Stopped` without a stream address, `Running` when the camera is configured and the last picture, if there was one, did not fail, `Unavailable` when it failed, `Error` when the stream address is not valid |
+| `IsStreaming` | Whether a connection for live video is open. It stays open for the `StreamIdleTimeout` after the last viewer left. |
+| `Status` | `Stopped` without a stream address, `Running` when the camera is configured and the last attempt to get a picture or video, if there was one, did not fail, `Unavailable` while the last attempt with one of the addresses failed or while live video keeps breaking off within 15 seconds (until taking a picture succeeds), `Error` when one of the addresses is not valid |
 | `StatusMessage` | The cause of the status |
 
-`Running` does not mean that the camera can be reached now: HomeBlaze only finds out when it takes the next picture.
+`Running` does not mean that the camera can be reached now: HomeBlaze only finds out when it connects the next time.
+
+The icon of the camera is red when the status is `Unavailable` or `Error`, gray when the camera is stopped or HomeBlaze has neither a picture nor live video of it, and green otherwise.
 
 ## Operations
 
@@ -101,7 +106,7 @@ A [CameraTile](../administration/widgets/camera-tile.md) on a page shows the las
 
 ## Interfaces
 
-`ICamera`, `IConfigurable`, `IMonitoredService`, `ITitleProvider`, `IIconProvider`
+`ICamera`, `IVideoStreamProvider`, `IConfigurable`, `IMonitoredService`, `ITitleProvider`, `IIconProvider`
 
 ## Troubleshooting
 

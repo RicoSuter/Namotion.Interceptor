@@ -177,6 +177,29 @@ public class RtspConnectionTeardownTests
     }
 
     [Fact]
+    public async Task WhenCameraSendsVideoButDoesNotRead_ThenConnectionEndsWhenTheKeepAliveCannotBeSent()
+    {
+        // Arrange
+        var timeProvider = new TestClock();
+        await using var server = CreateServer(stopsReadingAfter: "PLAY");
+        await using var connection = await server.OpenAsync(timeProvider: timeProvider);
+
+        // Act, for several keep-alives, because Windows takes the first one whole, however large it is, and only the next one
+        // blocks. The limit for sending is one of the socket and passes in real time.
+        for (var keepAlive = 0; keepAlive < 3; keepAlive++)
+        {
+            await connection.ReadFramesAsync(5);
+            timeProvider.Advance(TimeSpan.FromSeconds(2));
+        }
+
+        // Assert
+        var failure = await connection.ReadToFailureAsync();
+        Assert.Equal(server.GetMessage("did not answer."), failure.Message);
+        server.DiscardUnread();
+        await AsyncTestHelpers.WaitUntilAsync(() => server.OpenConnectionCount == 0);
+    }
+
+    [Fact]
     public async Task WhenOpeningIsCanceledWhileCameraDoesNotRead_ThenItEndsAtOnce()
     {
         // Arrange

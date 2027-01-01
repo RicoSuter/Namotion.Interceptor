@@ -273,6 +273,7 @@ public class RtspCameraSetupTests
         await dialog.GetByLabel("Low resolution stream address (optional)", new() { Exact = true }).FillAsync(server.LowResolutionUrl.ToString());
         await SelectAsync(page, "Authentication", "Basic");
         await SelectAsync(page, "Image resolution", "Low");
+        await dialog.GetByLabel("Keep live video open (seconds)").FillAsync("30");
 
         // Act
         await TestButton(dialog).ClickAsync();
@@ -283,6 +284,27 @@ public class RtspCameraSetupTests
         Assert.Equal(server.LowResolutionUrl.ToString(), stored.Subject.LowResolutionStreamUrl);
         Assert.Equal(RtspAuthentication.Basic, stored.Subject.Authentication);
         Assert.Equal(VideoResolution.Low, stored.Subject.ImageResolution);
+        Assert.Equal(TimeSpan.FromSeconds(30), stored.Subject.StreamIdleTimeout);
+    }
+
+    [Fact]
+    public async Task WhenTheTimeForLiveVideoIsEmptied_ThenItsFieldShowsTheErrorAndNothingCanBeSaved()
+    {
+        // Arrange
+        await using var stored = await _fixture.AddStoredSubjectAsync<RtspCamera>(camera => camera.StreamUrl = "rtsp://192.168.1.123:554/stream1");
+        var (_, dialog) = await OpenEditDialogAsync(stored.Name);
+        var seconds = dialog.GetByLabel("Keep live video open (seconds)");
+        await Assertions.Expect(seconds).ToHaveValueAsync("10");
+        await seconds.FillAsync("20");
+        await Assertions.Expect(SaveButton(dialog)).ToBeEnabledAsync();
+
+        // Act
+        await seconds.FillAsync("");
+
+        // Assert
+        await Assertions.Expect(GetField(seconds)).ToContainTextAsync("Enter how many seconds, or 0 to close it at once.");
+        await Assertions.Expect(SaveButton(dialog)).ToBeDisabledAsync();
+        Assert.Equal(TimeSpan.FromSeconds(10), stored.Subject.StreamIdleTimeout);
     }
 
     [Fact]
@@ -406,7 +428,11 @@ public class RtspCameraSetupTests
     private static async Task SelectAsync(IPage page, string label, string option)
     {
         await page.GetByRole(AriaRole.Dialog).GetByLabel(label, new() { Exact = true }).ClickAsync();
-        await page.GetByRole(AriaRole.Option, new() { Name = option, Exact = true }).ClickAsync();
+        var item = page.GetByRole(AriaRole.Option, new() { Name = option, Exact = true });
+        await item.ClickAsync();
+
+        // Until the list is closed, the next field can get its old value back while it is filled.
+        await Assertions.Expect(item).ToHaveCountAsync(0);
     }
 
     private static async Task SaveAsync(ILocator editDialog)
