@@ -399,17 +399,16 @@ public class CameraTileTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenAnAgentMayEditPageLayout_ThenItCanStillNotPlaceATile()
+    public async Task WhenThePageIsEditedThroughItsOperation_ThenNoTileCanBePlaced()
     {
         // Arrange
         await _fixture.WriteDemoPageAsync(PageName, "Some text.");
         var page = (MarkdownFile)_fixture.GetDemoFolder().Children[PageName];
-        using var permission = MarkdownPageLayoutPermission.Enter(true);
 
         // Act & Assert
         var exception = await Assert.ThrowsAsync<ArgumentException>(
             () => page.ReplaceTextAsync("Some text.", CreateTileBlock(LongInterval), CancellationToken.None));
-        Assert.Contains("With the permission to edit page layout", exception.Message);
+        Assert.Contains("layout block", exception.Message);
     }
 
     private string CreateTile(string interval, string arguments = "") =>
