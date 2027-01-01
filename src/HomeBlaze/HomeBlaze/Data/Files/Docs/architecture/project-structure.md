@@ -69,6 +69,12 @@ The `<Area>` is left out for what belongs to no area, such as `HomeBlaze.Abstrac
 
 A device library works without HomeBlaze: it references only the abstractions projects it needs, and everything that needs HomeBlaze itself is in its `.HomeBlaze` project, which references `HomeBlaze.Components.Abstractions` and the shared component libraries it uses. A plugin follows the same two rules, whatever its name.
 
+Where code goes:
+
+- An area with its own UI or real helper code gets its own `HomeBlaze.<Area>.Abstractions`, such as History and Cameras. Plain device interfaces share one package.
+- UI that works with any subject of a kind through an interface is UI of HomeBlaze, not of a device library. A small single widget goes into `HomeBlaze.Components`, such as `DoorLock`. A larger area gets its own `HomeBlaze.<Area>.Components`, such as History with `HistoryChart`.
+- A device library registers no services of the host and maps no endpoints, because a plugin is loaded after the start. What needs that belongs to an area of HomeBlaze. Its `Add...` extension for a plain .NET host without HomeBlaze is something else and stays.
+
 What plugins may rely on is described in [Versioning and Compatibility](design/versioning.md#abstractions-layering-implemented).
 
 ## Project Overview
@@ -78,6 +84,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 | `HomeBlaze.Abstractions` | Microsoft.NET.Sdk | Core metadata interfaces (IIconProvider, ITitleProvider) |
 | `HomeBlaze.Storage.Abstractions` | Microsoft.NET.Sdk | Storage contracts and configuration attributes |
 | `HomeBlaze.Components.Abstractions` | Microsoft.NET.Sdk | UI component abstractions and attributes |
+| `HomeBlaze.Cameras.Abstractions` | Microsoft.NET.Sdk | Camera contracts |
 | `HomeBlaze.Services` | Microsoft.NET.Sdk | Backend domain services (no UI) |
 | `HomeBlaze.Host.Services` | Microsoft.NET.Sdk | UI-agnostic services (no MudBlazor) |
 | `HomeBlaze.Storage` | Microsoft.NET.Sdk | File storage domain logic (no UI) |
@@ -159,6 +166,19 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 **Dependencies**: `HomeBlaze.Abstractions`, `Namotion.Interceptor`, `Namotion.Interceptor.Tracking`, `Namotion.Interceptor.Registry`
 
 **Use when**: Building UI components for subjects.
+
+---
+
+### HomeBlaze.Cameras.Abstractions
+
+**Purpose**: Camera contracts.
+
+**Contents**:
+- `ICamera` and the other `ICamera*` interfaces - A camera, its state and its commands
+
+**Dependencies**: `HomeBlaze.Abstractions`
+
+**Use when**: A subject is a camera, or UI works with one.
 
 ---
 
