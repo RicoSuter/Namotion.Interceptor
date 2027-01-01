@@ -1,5 +1,6 @@
 using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authentication.Internal;
+using HomeBlaze.Authentication.Users;
 using HomeBlaze.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -151,6 +152,48 @@ public static class AdminSeeding
             await WriteMarkerAsync(MarkerPath(database.Path), cancellationToken);
             return true;
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gives <see cref="AdminUserName"/> a random password that nobody learns and need not change while they still sign in
+    /// with an empty one, so that nobody can claim the account. An <see cref="AdminUserName"/> with a password is not changed.
+    /// Nothing is done while <paramref name="database"/> is unavailable.
+    /// </summary>
+    /// <param name="scopeFactory">Creates the scope of Identity's user manager and the database context.</param>
+    /// <param name="database">The initialized and seeded authentication database.</param>
+    /// <param name="cancellationToken">Cancels the change.</param>
+    /// <returns>Whether the empty password was replaced.</returns>
+    /// <exception cref="Exception">Any failure: <paramref name="database"/> is marked unavailable and the exception is rethrown.</exception>
+    internal static async Task<bool> ReplaceEmptyPasswordAsync(IServiceScopeFactory scopeFactory, AuthenticationDatabase database, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scopeFactory);
+        ArgumentNullException.ThrowIfNull(database);
+
+        if (!database.IsAvailable)
+        {
+            return false;
+        }
+
+        try
+        {
+            return await RunInTransactionAsync(scopeFactory, async (userManager, _) =>
+            {
+                if (await userManager.FindByNameAsync(AdminUserName) is not { AllowsEmptyPassword: true, PasswordHash: null } admin)
+                {
+                    return false;
+                }
+
+                admin.ClearRequiredPasswordChange();
+                // Also stores the user.
+                IdentityStorage.ThrowIfFailed(await userManager.AddPasswordAsync(admin, UserDatabase.CreateRandomPassword()));
+                return true;
+            }, cancellationToken);
+        }
+        catch
+        {
+            database.MarkUnavailable(SeedingFailedReason);
+            throw;
+        }
     }
 
     private static async Task<T> RunInTransactionAsync<T>(

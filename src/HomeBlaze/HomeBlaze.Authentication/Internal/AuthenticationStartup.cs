@@ -50,6 +50,9 @@ internal sealed class AuthenticationStartup : BackgroundService
         _logger = logger;
     }
 
+    /// <summary>The user name of <see cref="AuthenticationOptions.AutoSignIn"/>, or null.</summary>
+    internal string? AutoSignInUserName { get; init; }
+
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -84,6 +87,27 @@ internal sealed class AuthenticationStartup : BackgroundService
         _database.MarkReady();
     }
 
+    private void WarnAboutAutoSignIn()
+    {
+        if (AutoSignInUserName is null)
+        {
+            return;
+        }
+
+        if (!_userStore.IsActivePerson(AutoSignInUserName))
+        {
+            _logger.LogWarning(
+                "Authentication:AutoSignIn names {UserName}, who does not exist, is built in, is locked or must change their password, so nobody is signed in automatically.",
+                AutoSignInUserName);
+        }
+        else
+        {
+            _logger.LogWarning(
+                "Authentication:AutoSignIn is set: everyone who reaches this instance is signed in as {UserName}, and /mcp accepts requests without a key. Use it only for test instances.",
+                AutoSignInUserName);
+        }
+    }
+
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         try
@@ -95,6 +119,14 @@ internal sealed class AuthenticationStartup : BackgroundService
                 _logger.LogError("Authentication is unavailable: {Reason}", _database.UnavailableReason);
             }
 
+            if (string.Equals(AutoSignInUserName, AdminSeeding.AdminUserName, StringComparison.Ordinal) &&
+                await AdminSeeding.ReplaceEmptyPasswordAsync(_scopeFactory, _database, cancellationToken))
+            {
+                _logger.LogInformation(
+                    "Authentication:AutoSignIn replaced the empty password of {UserName} with a random one that nobody knows. To sign in by hand, run HomeBlaze once with --reset-admin and start it without the setting.",
+                    AdminSeeding.AdminUserName);
+            }
+
             if (_database.IsAvailable)
             {
                 await _roleStore.LoadAsync(cancellationToken);
@@ -104,6 +136,8 @@ internal sealed class AuthenticationStartup : BackgroundService
                 {
                     _logger.LogWarning("The administrator {UserName} has an empty password; sign in with it and set a password.", AdminSeeding.AdminUserName);
                 }
+
+                WarnAboutAutoSignIn();
             }
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)

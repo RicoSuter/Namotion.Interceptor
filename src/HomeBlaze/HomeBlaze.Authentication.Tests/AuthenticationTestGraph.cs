@@ -185,6 +185,10 @@ internal sealed class AuthenticationTestGraph : IAsyncDisposable
         return outcome;
     }
 
+    /// <summary>Replaces the empty password of the administrator with <see cref="AdminSeeding.ReplaceEmptyPasswordAsync"/>.</summary>
+    public Task ReplaceEmptyPasswordAsync() =>
+        AdminSeeding.ReplaceEmptyPasswordAsync(_services.GetRequiredService<IServiceScopeFactory>(), Database, CancellationToken.None);
+
     /// <summary>Resets the administrator with <see cref="AdminSeeding.ResetAdminAsync"/> and reloads the roles and users.</summary>
     public async Task ResetAdminAsync()
     {

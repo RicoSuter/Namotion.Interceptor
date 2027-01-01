@@ -33,9 +33,9 @@
                                         <div>@RenderField(field)</div>
                                     }
                                 </MudStack>
-                                @if (HasError(input.Parameter.Name))
+                                @if (GetMembersError(input) is { } membersError)
                                 {
-                                    <MudText Typo="Typo.caption" Color="Color.Error" Class="mt-2">@GetError(input.Parameter.Name)</MudText>
+                                    <MudText Typo="Typo.caption" Color="Color.Error" Class="mt-2">@membersError</MudText>
                                 }
                             </MudPaper>
                             break;
@@ -88,6 +88,9 @@
 
     private readonly Dictionary<string, string?> _inputValues = new();
     private readonly Dictionary<string, string?> _errors = new();
+
+    // The keys of the inputs the person has changed.
+    private readonly HashSet<string> _changedKeys = new();
 
     // The values the editors of the parameters that name one report, keyed by parameter name.
     private readonly Dictionary<string, object?> _editorValues = new();
@@ -204,6 +207,7 @@
 
     private void SetEditorValue(string name, object? value)
     {
+        _changedKeys.Add(name);
         _editorValues[name] = value;
         ValidateAll();
     }
@@ -228,14 +232,14 @@
         : InputKind.Unsupported;
 
     private static InputField CreateParameterField(MethodParameter parameter) =>
-        new(parameter.Name, GetLabel(parameter.Name, !parameter.IsNullable), parameter.Type, parameter.Unit, !parameter.IsNullable, OperationInputLayout.GetEnumNames(parameter.Type));
+        new(parameter.Name, OperationInputLayout.GetLabel(parameter.Name), parameter.Type, parameter.Unit, !parameter.IsNullable, OperationInputLayout.GetEnumNames(parameter.Type));
 
     private static IEnumerable<InputField> CreateMemberFields(MethodParameter parameter) =>
         ParameterConverter.GetObjectMembers(parameter.Type).Select(member => CreateMemberField(parameter, member));
 
     // A bool member is a choice rather than a checkbox, so that leaving it empty keeps the type's default.
     private static InputField CreateMemberField(MethodParameter parameter, ObjectParameterMember member) =>
-        new(GetMemberKey(parameter, member), GetLabel(member.Name, member.IsRequired), member.Type, null, member.IsRequired,
+        new(GetMemberKey(parameter, member), OperationInputLayout.GetLabel(member.Name), member.Type, null, member.IsRequired,
             (Nullable.GetUnderlyingType(member.Type) ?? member.Type) == typeof(bool) ? BoolChoices : OperationInputLayout.GetEnumNames(member.Type));
 
     private static string GetMemberKey(MethodParameter parameter, ObjectParameterMember member) =>
@@ -274,7 +278,7 @@
         else if ((Nullable.GetUnderlyingType(field.Type) ?? field.Type) == typeof(bool))
         {
             <MudCheckBox T="bool"
-                         Label="@field.Label"
+                         Label="@(field.IsRequired ? $"{field.Label} *" : field.Label)"
                          Value="@GetBoolValue(field.Key)"
                          ValueChanged="@(v => SetValue(field.Key, v))" />
         }
@@ -301,6 +305,7 @@
 
     private void SetValue(string key, object? value)
     {
+        _changedKeys.Add(key);
         _inputValues[key] = value?.ToString();
         ValidateAll();
     }
@@ -370,9 +375,16 @@
         return ParameterConverter.TryCreateObject(parameter.Type, inputs, out value, out error);
     }
 
-    private bool HasError(string key) => _errors.ContainsKey(key);
+    private bool HasError(string key) => GetError(key) is not null;
 
-    private string? GetError(string key) => _errors.GetValueOrDefault(key);
+    // Every input is validated from the start, which disables Execute, but an empty one that the person has not
+    // changed shows no error yet.
+    private string? GetError(string key) => IsEntered(key) ? _errors.GetValueOrDefault(key) : null;
+
+    private bool IsEntered(string key) => _changedKeys.Contains(key) || !string.IsNullOrEmpty(GetStringValue(key));
+
+    private string? GetMembersError(ParameterInput input) =>
+        input.Fields.Any(field => IsEntered(field.Key)) ? _errors.GetValueOrDefault(input.Parameter.Name) : null;
 
     private bool IsValid =>
         Method != null &&

@@ -40,6 +40,9 @@ Risky connector work also needs the [Connector Tester](docs/connector-tester.md)
 - `dotnet run --project src/Namotion.Interceptor.SampleConsole` - Run console sample
 - `dotnet run --project src/Extensions/Namotion.Interceptor.SampleBlazor` - Run Blazor sample
 
+### Running HomeBlaze
+To try a change in HomeBlaze, start it with its own data folder and a free port, never with a real installation or its data, see [Running a Test Instance](src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/test-instance.md).
+
 ### Performance Testing
 - `pwsh scripts/benchmark.ps1 -Filter "*RegistryBenchmark*" -LaunchCount 3` - Compare against a base branch (`-Filter` takes several patterns)
 - `pwsh scripts/benchmark.ps1 -Filter "*RegistryBenchmark*" -LocalOnly` - Absolute numbers for the current tree
@@ -177,7 +180,7 @@ Propose a stack of sequential pull requests, with the title, content and size of
 
 - Every pull request builds, passes all tests, can be merged on its own and never reverts what a parent added. Prefer pull requests that bring value on their own; a cut that only makes review easier is fine.
 - A pull request that leaves something half-wired starts its description with "**Merge together with #NNN.**" and says why.
-- After changing or merging a lower pull request, rebase the ones above, resolve conflicts by content, and check that the top one's tree is the intended end state.
+- After changing or merging a lower pull request, bring the ones above up to date, by merging the lower branch into them once they are under review, or by rebasing before that. Resolve conflicts by content, and check that the top one's tree is the intended end state.
 
 ## Test Conventions
 

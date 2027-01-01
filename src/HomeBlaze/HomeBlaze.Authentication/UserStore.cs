@@ -214,6 +214,17 @@ public sealed class UserStore : IMcpClientAccess
         return !_state.ById.TryGetValue(userId, out var user) || user.MustChangePassword;
     }
 
+    /// <summary>
+    /// Whether the user named <paramref name="userName"/> exists, is a person, need not change their password and is not locked
+    /// by an administrator; a lockout after failed sign-ins does not count.
+    /// </summary>
+    public bool IsActivePerson(string userName)
+    {
+        ArgumentNullException.ThrowIfNull(userName);
+
+        return _state.ByName.TryGetValue(userName, out var user) && !user.IsBuiltIn && !user.MustChangePassword && !user.IsLockedByAdministrator;
+    }
+
     /// <summary>Gets the id of the user named <paramref name="userName"/>, or null.</summary>
     public string? GetUserId(string userName)
     {

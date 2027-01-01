@@ -188,7 +188,9 @@ public static class OperationInvoker
             }
             case OperationPrompt.Confirmation:
             {
-                var dialog = await MethodConfirmationDialog.ShowAsync(dialogService, method);
+                var subject = member.Parent.Subject;
+                var subjectTitle = permissions.CanRead(subject) ? SubjectNames.TryGetTitle(subject) : null;
+                var dialog = await MethodConfirmationDialog.ShowAsync(dialogService, method, subjectTitle);
                 var dialogResult = await dialog.Result;
                 if (dialogResult is null || dialogResult.Canceled)
                 {

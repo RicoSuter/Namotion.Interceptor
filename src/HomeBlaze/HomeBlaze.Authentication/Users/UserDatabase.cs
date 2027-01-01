@@ -176,8 +176,11 @@ internal static class UserDatabase
     private static string PrepareInitialPassword(ApplicationUser user, TimeProvider timeProvider)
     {
         user.InitialPasswordExpiry = timeProvider.GetUtcNow().Add(UserChangeResult.InitialPasswordLifetime);
-        return RandomNumberGenerator.GetHexString(20, lowercase: true);
+        return CreateRandomPassword();
     }
+
+    /// <summary>Creates a random password that Identity accepts.</summary>
+    public static string CreateRandomPassword() => RandomNumberGenerator.GetHexString(20, lowercase: true);
 
     private static async Task<string?> SetLockedAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, bool isLocked)
     {

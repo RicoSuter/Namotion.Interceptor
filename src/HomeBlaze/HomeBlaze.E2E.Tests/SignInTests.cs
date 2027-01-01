@@ -40,7 +40,8 @@ public class SignInTests
         await Assertions.Expect(page.GetByTestId("app-bar-brand")).ToHaveTextAsync("HomeBlaze");
         await Assertions.Expect(page.Locator("#nav-drawer")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
         await Assertions.Expect(page.GetByTestId("user-menu-sign-in")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
-        await Assertions.Expect(page.GetByTestId("unencrypted-http-warning")).ToBeVisibleAsync();
+        // The test server is on a loopback address, where the warning of unencrypted HTTP does not show.
+        await Assertions.Expect(page.GetByTestId("unencrypted-http-warning")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
         await Assertions.Expect(page.Locator(".mud-dialog .mud-button-close")).ToHaveCountAsync(0, new() { Timeout = AssertionTimeouts.Absence });
         Assert.Equal("/pages/Demo/Controls.md", new Uri(page.Url).AbsolutePath);
 

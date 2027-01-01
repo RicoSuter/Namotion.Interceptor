@@ -312,7 +312,7 @@ public class TileWidgetTests
         // Act: the toggle stays pending while the dialog asks for the confirmation.
         await tile.ClickAsync();
         var dialog = page.GetByRole(AriaRole.Dialog);
-        await Assertions.Expect(dialog).ToContainTextAsync("Confirm: Restart Controller", new() { Timeout = Timeout });
+        await Assertions.Expect(dialog).ToContainTextAsync("Restart Controller TileMotor?", new() { Timeout = Timeout });
 
         // Assert
         await Assertions.Expect(tile).Not.ToBeCheckedAsync(new() { Timeout = Timeout });

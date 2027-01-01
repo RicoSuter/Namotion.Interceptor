@@ -291,9 +291,10 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
 
     /// <summary>Creates a client of the test server that keeps cookies like a browser, connecting from <c>127.0.0.1</c>.</summary>
     /// <param name="isHttps">Whether it requests the pages over HTTPS instead of HTTP.</param>
-    public TestBrowser CreateBrowser(bool isHttps = false) =>
+    /// <param name="host">The host, with a port when not the default one, that it requests the pages under.</param>
+    public TestBrowser CreateBrowser(bool isHttps = false, string host = "localhost") =>
         new(_application.GetTestServer().CreateHandler(context => context.Connection.RemoteIpAddress = IPAddress.Loopback),
-            new Uri(isHttps ? "https://localhost/" : "http://localhost/"));
+            new Uri($"{(isHttps ? "https" : "http")}://{host}/"));
 
     /// <summary>Opens a WebSocket from a page of the server with the session of <paramref name="browser"/>.</summary>
     /// <exception cref="InvalidOperationException">The server refused it, with the status in the message.</exception>

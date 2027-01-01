@@ -133,6 +133,116 @@ public class McpEndpointTests
     }
 
     [Theory]
+    [InlineData(null, "localhost")]
+    [InlineData("Bearer", "localhost")]
+    [InlineData("bearer ", "192.168.1.20:5400")]
+    [InlineData(null, "[fd00::20]:5400")]
+    public async Task WhenEveryVisitorIsSignedInAndNoKeyIsSent_ThenTheAnswersAreThoseWithTheKey(string? authorization, string hostName)
+    {
+        // Arrange
+        await using var host = await StartWithAutoSignInAsync();
+
+        // Act
+        var answers = new List<HttpStatusCode>();
+        foreach (var (method, path, contentType, _) in Requests)
+        {
+            using var response = await SendWithAuthorizationAsync(host, method, path, contentType, authorization, hostName);
+            answers.Add(response.StatusCode);
+        }
+
+        // Assert
+        Assert.Equal(Requests.Select(request => request.WithKey), answers);
+    }
+
+    [Theory]
+    [InlineData("Bearer wrong-key", "localhost", null, HttpStatusCode.Unauthorized)]
+    [InlineData("Basic YWRtaW46", "localhost", null, HttpStatusCode.Unauthorized)]
+    [InlineData(null, "evil.example", null, HttpStatusCode.Unauthorized)]
+    [InlineData("Bearer", "evil.example", null, HttpStatusCode.Unauthorized)]
+    [InlineData(null, "localhost", "http://localhost", HttpStatusCode.Forbidden)]
+    [InlineData(null, "evil.example", "http://evil.example", HttpStatusCode.Forbidden)]
+    public async Task WhenEveryVisitorIsSignedIn_ThenAWrongKeyAnotherHostNameAndAnOriginAreStillRefused(
+        string? authorization, string hostName, string? origin, HttpStatusCode expected)
+    {
+        // Arrange
+        await using var host = await StartWithAutoSignInAsync();
+        await CreateKeyAsync(host);
+
+        // Act
+        using var response = await SendWithAuthorizationAsync(
+            host, HttpMethod.Post, AuthenticationTestHost.McpPath, "application/json", authorization, hostName, origin);
+
+        // Assert
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("nobody")]
+    [InlineData("false")]
+    [InlineData(BuiltInUsers.McpName)]
+    public async Task WhenTheSettingNamesNoPerson_ThenTheKeyIsRequired(string userName)
+    {
+        // Arrange
+        await using var host = await StartWithAutoSignInAsync(userName);
+
+        // Act
+        using var response = await SendWithAuthorizationAsync(
+            host, HttpMethod.Post, AuthenticationTestHost.McpPath, "application/json", authorization: null, "localhost");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhenTheUserOfTheSettingIsLocked_ThenTheKeyIsRequired()
+    {
+        // Arrange
+        await using var host = await StartWithAutoSignInAsync("kid");
+        using var browser = await host.AddSignedInPersonAsync("kid", BuiltInRoles.ReaderName);
+        using var beforeLock = await SendWithAuthorizationAsync(
+            host, HttpMethod.Post, AuthenticationTestHost.McpPath, "application/json", authorization: null, "localhost");
+        Assert.True((await host.AdministrationAsAdmin.SetLockedAsync("kid", true, CancellationToken.None)).Succeeded);
+
+        // Act
+        using var response = await SendWithAuthorizationAsync(
+            host, HttpMethod.Post, AuthenticationTestHost.McpPath, "application/json", authorization: null, "localhost");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, beforeLock.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhenTheUserOfTheSettingMustChangeTheirPassword_ThenTheKeyIsRequired()
+    {
+        // Arrange
+        await using var host = await StartWithAutoSignInAsync("kid");
+        Assert.True((await host.AdministrationAsAdmin.AddUserAsync("kid", null, [], CancellationToken.None)).Succeeded);
+
+        // Act
+        using var response = await SendWithAuthorizationAsync(
+            host, HttpMethod.Post, AuthenticationTestHost.McpPath, "application/json", authorization: null, "localhost");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhenEveryVisitorIsSignedIn_ThenTheKeyIsStillAcceptedUnderAnyHostName()
+    {
+        // Arrange
+        await using var host = await StartWithAutoSignInAsync();
+        var key = await CreateKeyAsync(host);
+
+        // Act
+        using var response = await SendWithAuthorizationAsync(
+            host, HttpMethod.Post, AuthenticationTestHost.McpPath, "application/json", $"Bearer {key}", "homeblaze.example");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
     [InlineData("/mcpx")]
     [InlineData("/x/mcp")]
     public async Task WhenAnotherPathIsRequested_ThenTheFallbackPolicyDecides(string path)
@@ -170,6 +280,32 @@ public class McpEndpointTests
 
     private static Task<AuthenticationTestHost> StartAsync(Visitor visitor) =>
         AuthenticationTestHost.StartAsync(anonymousRoles: visitor == Visitor.SignedOutWithAnonymousRoles ? [BuiltInRoles.ReaderName] : null);
+
+    private static Task<AuthenticationTestHost> StartWithAutoSignInAsync(string userName = AdminSeeding.AdminUserName) =>
+        AuthenticationTestHost.StartAsync(settings: new Dictionary<string, string> { ["AutoSignIn"] = userName });
+
+    private static async Task<HttpResponseMessage> SendWithAuthorizationAsync(
+        AuthenticationTestHost host, HttpMethod method, string path, string? contentType, string? authorization, string hostName, string? origin = null)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        request.Headers.Host = hostName;
+        if (contentType is not null)
+        {
+            request.Content = new StringContent("{}", Encoding.UTF8, contentType);
+        }
+
+        if (authorization is not null)
+        {
+            Assert.True(request.Headers.TryAddWithoutValidation("Authorization", authorization));
+        }
+
+        if (origin is not null)
+        {
+            request.Headers.Add("Origin", origin);
+        }
+
+        return await host.CreateClient().SendAsync(request);
+    }
 
     private static async Task<string> CreateKeyAsync(AuthenticationTestHost host)
     {

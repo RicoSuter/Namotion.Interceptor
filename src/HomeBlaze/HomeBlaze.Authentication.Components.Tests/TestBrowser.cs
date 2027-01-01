@@ -33,7 +33,12 @@ internal sealed partial class TestBrowser : IDisposable
     /// <summary>The value of the session cookie, or null when it is not set.</summary>
     public string? SessionCookieValue => _cookies.GetCookies(_baseAddress)[SessionCookieName]?.Value;
 
+    /// <summary>The names of the cookies that are set.</summary>
+    public IReadOnlyList<string> CookieNames => [.. _cookies.GetCookies(_baseAddress).Select(cookie => cookie.Name)];
+
     public Task<HttpResponseMessage> GetAsync(string path) => _client.GetAsync(path);
+
+    public Task<string> GetStringAsync(string path) => _client.GetStringAsync(path);
 
     public Task<HttpResponseMessage> PostAsync(string path, IReadOnlyDictionary<string, string> fields) =>
         _client.PostAsync(path, new FormUrlEncodedContent(fields));

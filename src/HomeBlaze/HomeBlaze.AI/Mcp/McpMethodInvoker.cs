@@ -165,7 +165,7 @@ internal sealed class McpMethodInvoker
     {
         if (method.RequiresConfirmation)
         {
-            return $"'{methodName}' requires confirmation by a person and cannot be called through MCP; run it from the HomeBlaze UI.";
+            return $"'{methodName}' requires confirmation by a person, so an agent cannot run it. Run it in HomeBlaze.";
         }
 
         if (method.RequiresUserInterface)

@@ -67,7 +67,7 @@ public sealed class MethodParameterEditorTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenTheEditorReportsNoValueForARequiredParameter_ThenExecuteIsDisabledAndTheEditorGetsTheError()
+    public async Task WhenTheEditorOfARequiredParameterIsUntouched_ThenExecuteIsDisabledAndNoErrorShows()
     {
         // Arrange
         Services.AddMethodParameterEditor<NamesEditor>(EditorName);
@@ -79,7 +79,25 @@ public sealed class MethodParameterEditorTests : BunitContext, IAsyncLifetime
         // Assert
         var execute = provider.FindAll("button").Single(button => button.TextContent.Trim() == "Execute");
         Assert.True(execute.HasAttribute("disabled"));
-        Assert.Equal("This field is required", provider.FindComponent<NamesEditor>().Instance.ErrorText);
+        Assert.Null(provider.FindComponent<NamesEditor>().Instance.ErrorText);
+    }
+
+    [Fact]
+    public async Task WhenTheEditorReportsNoValueForARequiredParameter_ThenExecuteIsDisabledAndTheEditorGetsTheError()
+    {
+        // Arrange
+        Services.AddMethodParameterEditor<NamesEditor>(EditorName);
+        var provider = Render<MudDialogProvider>();
+        await ShowAsync(provider, CreateMethod(EditorName));
+        var editor = provider.FindComponent<NamesEditor>();
+
+        // Act
+        await editor.InvokeAsync(() => editor.Instance.ValueChanged.InvokeAsync(null));
+
+        // Assert
+        var execute = provider.FindAll("button").Single(button => button.TextContent.Trim() == "Execute");
+        Assert.True(execute.HasAttribute("disabled"));
+        Assert.Equal("This field is required", editor.Instance.ErrorText);
     }
 
     [Fact]

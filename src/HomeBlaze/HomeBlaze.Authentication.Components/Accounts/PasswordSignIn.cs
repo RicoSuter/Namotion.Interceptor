@@ -1,6 +1,7 @@
 using System.Text;
 using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authorization;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
@@ -79,6 +80,17 @@ internal sealed class PasswordSignIn(
         await userStore.RefreshUserAsync(user.Id, CancellationToken.None);
     }
 
+    /// <summary>
+    /// Signs <paramref name="user"/> in, also for the rest of the request <paramref name="context"/>, then records and logs
+    /// it. The caller decided that they may sign in.
+    /// </summary>
+    public async Task StartSessionAsync(HttpContext context, ApplicationUser user, AuthenticationProperties properties)
+    {
+        await signInManager.SignInAsync(user, properties);
+        await userStore.RecordSignInAsync(user.Id, CancellationToken.None);
+        AuthenticationEvents.SignInSucceeded(logger, user.UserName ?? user.Id, GetRemoteAddress(context));
+    }
+
     // Only the seeded or reset administrator, until they set a password. The store confines the session to setting it, see
     // UserStore.RequiresPasswordChange.
     private async Task<PasswordSignInOutcome> SignInWithEmptyPasswordAsync(HttpContext context, ApplicationUser user, bool wasLockedOut)
@@ -104,9 +116,7 @@ internal sealed class PasswordSignIn(
         }
 
         var mustChangePassword = user.MustChangePassword;
-        await signInManager.SignInAsync(user, isPersistent && !mustChangePassword);
-        await userStore.RecordSignInAsync(user.Id, CancellationToken.None);
-        AuthenticationEvents.SignInSucceeded(logger, user.UserName ?? user.Id, GetRemoteAddress(context));
+        await StartSessionAsync(context, user, new AuthenticationProperties { IsPersistent = isPersistent && !mustChangePassword });
         return mustChangePassword ? PasswordSignInOutcome.SignedInToSetPassword : PasswordSignInOutcome.SignedIn;
     }
 
