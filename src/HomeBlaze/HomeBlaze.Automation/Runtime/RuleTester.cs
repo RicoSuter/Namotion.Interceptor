@@ -18,15 +18,17 @@ internal static class RuleTester
             return new AutomationRuleTestResult { Error = error };
         }
 
-        var evaluation = new AutomationEvaluation(automation.PathResolver, rule, automation.TimeProvider.GetUtcNow(), automation.TimeProvider.LocalTimeZone, permissions);
+        var readPermissions = AutomationPreview.IntersectWithRun(automation, permissions);
+        var evaluation = new AutomationEvaluation(
+            automation.PathResolver, rule, automation.TimeProvider.GetUtcNow(), automation.TimeProvider.LocalTimeZone, readPermissions);
         var onlyIf = compiled.OnlyIf is { } onlyIfExpression ? evaluation.EvaluateCondition(onlyIfExpression) : true;
         IReadOnlyList<string> onlyIfMissingPaths = onlyIf is null ? [.. evaluation.MissingPaths] : [];
         var triggers = compiled.PropertyTriggers.Select(trigger => TestPropertyTrigger(trigger, evaluation))
-            .Concat(compiled.EventTriggers.Select(trigger => TestEventTrigger(trigger, automation)))
+            .Concat(compiled.EventTriggers.Select(trigger => TestEventTrigger(trigger, automation, readPermissions)))
             .OrderBy(trigger => trigger.Number)
             .ToList();
         var executor = ActionExecutor.For(automation);
-        var scope = new ActionScope(automation, rule, evaluation, compiled.AllowsEvent);
+        var scope = new ActionScope(rule, evaluation, compiled.AllowsEvent, automation.Roles);
         return new AutomationRuleTestResult
         {
             IsActive = compiled.IsActiveIn(automation.Enabled, automation.CurrentState) && IsCurrentStateValid(automation),
@@ -54,10 +56,11 @@ internal static class RuleTester
         };
     }
 
-    private static AutomationTriggerTestResult TestEventTrigger(CompiledEventTrigger trigger, Automation automation) => new()
+    // A source that the caller or the run may not read is reported as missing, so the note tells nothing about it.
+    private static AutomationTriggerTestResult TestEventTrigger(CompiledEventTrigger trigger, Automation automation, IUserPermissions readPermissions) => new()
     {
         Number = trigger.Index + 1,
-        Note = EventTriggerEngine.FindSource(automation.PathResolver, trigger, out _, out _) ??
+        Note = EventTriggerEngine.FindSource(automation.PathResolver, readPermissions, trigger, out _, out _) ??
             $"Runs on each {trigger.Configuration.EventType} of {trigger.Configuration.SubjectPath} that passes the filter"
     };
 }

@@ -405,6 +405,7 @@ public class AutomationPageTests
         _fixture.AddStoredAutomationAsync(created =>
         {
             created.Name = "Writer";
+            created.Roles = ["operator"];
             created.RuleOrder = ["write", "idle"];
             created.Rules = new Dictionary<string, AutomationRule>
             {

@@ -6,6 +6,7 @@ using HomeBlaze.Services.Messaging;
 using Microsoft.Extensions.Logging;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Expressions;
+using Namotion.Interceptor.Registry;
 
 namespace HomeBlaze.Automation.Runtime;
 
@@ -17,7 +18,7 @@ namespace HomeBlaze.Automation.Runtime;
 /// enqueues.
 /// </summary>
 internal sealed class EventTriggerEngine(
-    SubjectPathResolver resolver, AutomationInputQueue queue, ILogger logger, Func<string> getAutomationName, GraphRoutes routes)
+    SubjectPathResolver resolver, IUserPermissions permissions, AutomationInputQueue queue, ILogger logger, Func<string> getAutomationName, GraphRoutes routes)
 {
     private readonly Dictionary<IInterceptorSubject, List<EventSubscription>> _subscriptions = new(ReferenceEqualityComparer.Instance);
 
@@ -109,9 +110,9 @@ internal sealed class EventTriggerEngine(
 
     /// <summary>
     /// Checks the filters of the triggers of an event request against the graph now: returns the request with the first
-    /// trigger whose filter passes as its source, or null when none passes.
+    /// trigger whose filter passes as its source, or null when none passes. The filters read with <paramref name="permissions"/>.
     /// </summary>
-    public static RunRequest? CheckFilters(SubjectPathResolver resolver, TimeProvider timeProvider, RunRequest request)
+    public static RunRequest? CheckFilters(SubjectPathResolver resolver, IUserPermissions permissions, TimeProvider timeProvider, RunRequest request)
     {
         var input = request.EventInput!;
         var isFirst = true;
@@ -122,7 +123,7 @@ internal sealed class EventTriggerEngine(
                 continue;
             }
 
-            if (trigger.Filter is not { } filter || Passes(resolver, timeProvider, trigger, filter, input.Event))
+            if (trigger.Filter is not { } filter || Passes(resolver, permissions, timeProvider, trigger, filter, input.Event))
             {
                 return isFirst ? request : request with { Source = trigger.Description };
             }
@@ -149,29 +150,45 @@ internal sealed class EventTriggerEngine(
     private static bool Receives(CompiledEventTrigger trigger, EventInput input) =>
         ReferenceEquals(trigger.Subscription, input.Subscription) && input.Sequence > trigger.JoinedAfter;
 
-    private static bool Passes(SubjectPathResolver resolver, TimeProvider timeProvider, CompiledEventTrigger trigger, ParsedExpression filter, CapturedEvent captured)
+    private static bool Passes(
+        SubjectPathResolver resolver, IUserPermissions permissions, TimeProvider timeProvider, CompiledEventTrigger trigger, ParsedExpression filter, CapturedEvent captured)
     {
-        var evaluation = new AutomationEvaluation(resolver, trigger.Rule.Rule, timeProvider.GetUtcNow(), timeProvider.LocalTimeZone, FixedPermissions.Unrestricted, captured);
+        var evaluation = new AutomationEvaluation(resolver, trigger.Rule.Rule, timeProvider.GetUtcNow(), timeProvider.LocalTimeZone, permissions, captured);
         return evaluation.EvaluateCondition(filter) == true;
     }
 
     private IInterceptorSubject? ResolveSource(CompiledEventTrigger trigger)
     {
-        var source = resolver.ResolveSubject(trigger.Configuration.SubjectPath, trigger.Rule.Rule, routes.BeginRoute());
+        var source = ResolveReadableSource(resolver, permissions, trigger, routes.BeginRoute());
         routes.EndRoute(trigger.SourceRoute);
         return source;
     }
 
+    // The resolver checks only the members the path reads through, so a source that the permissions may not read is
+    // treated as missing here, also by Rebind, which compares this answer with the subscribed source.
+    private static IInterceptorSubject? ResolveReadableSource(
+        SubjectPathResolver resolver, IUserPermissions permissions, CompiledEventTrigger trigger, GraphRouteBuilder? recorder)
+    {
+        var source = resolver.ResolveSubject(trigger.Configuration.SubjectPath, trigger.Rule.Rule, permissions, recorder);
+        return source?.TryGetRegisteredSubject() is { } registered && permissions.CanRead(registered) ? source : null;
+    }
+
     /// <summary>
-    /// Resolves the source of the trigger and the type of its event, reporting the graph route of the source to
-    /// <paramref name="recorder"/>; returns why the trigger receives no events, or null.
+    /// Resolves the source of the trigger with <paramref name="permissions"/> and the type of its event, reporting the graph
+    /// route of the source to <paramref name="recorder"/>; returns why the trigger receives no events, or null. A source
+    /// that the permissions may not read is missing.
     /// </summary>
     public static string? FindSource(
-        SubjectPathResolver resolver, CompiledEventTrigger trigger, out IInterceptorSubject? source, out Type? eventType, GraphRouteBuilder? recorder = null)
+        SubjectPathResolver resolver,
+        IUserPermissions permissions,
+        CompiledEventTrigger trigger,
+        out IInterceptorSubject? source,
+        out Type? eventType,
+        GraphRouteBuilder? recorder = null)
     {
         var configuration = trigger.Configuration;
         eventType = null;
-        source = resolver.ResolveSubject(configuration.SubjectPath, trigger.Rule.Rule, recorder);
+        source = ResolveReadableSource(resolver, permissions, trigger, recorder);
         if (source is null)
         {
             return $"No subject at {configuration.SubjectPath}";
@@ -183,7 +200,7 @@ internal sealed class EventTriggerEngine(
 
     private void Join(CompiledEventTrigger trigger, long joinedAfter)
     {
-        var error = FindSource(resolver, trigger, out var source, out var eventType, routes.BeginRoute());
+        var error = FindSource(resolver, permissions, trigger, out var source, out var eventType, routes.BeginRoute());
         routes.EndRoute(trigger.SourceRoute);
         trigger.Source = source;
         if (source is null || eventType is null)

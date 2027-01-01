@@ -68,6 +68,7 @@ public class VirtualSubjectConfigurationTests
     {
         var services = new ServiceCollection()
             .AddSingleton(graph.Resolver)
+            .AddSingleton(graph.Authorization)
             .AddSingleton<ILogger<VirtualSubject>>(NullLogger<VirtualSubject>.Instance)
             .BuildServiceProvider();
         var typeProvider = new TypeProvider();

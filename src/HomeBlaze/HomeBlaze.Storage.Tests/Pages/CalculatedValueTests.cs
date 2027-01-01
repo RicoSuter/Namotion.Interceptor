@@ -2,6 +2,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Authorization.Abstractions;
+using HomeBlaze.Authorization;
 using HomeBlaze.Components;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
@@ -328,7 +329,7 @@ public class CalculatedValueTests
         fixture.Storage.Children = new Dictionary<string, IInterceptorSubject>(fixture.Storage.Children) { ["Trigger"] = trigger };
         var page = await fixture.AddPageAsync("page.md", Calculate("x", "../Trigger/Reading + (../Late/Value ?? 10)"));
         var value = FindValue(page, "x");
-        var late = new CalculatedValue(fixture.Services.GetRequiredService<SubjectPathResolver>()) { Expression = "/page.md/x/Value ?? 20" };
+        var late = new CalculatedValue(fixture.Services.GetRequiredService<SubjectPathResolver>(), fixture.Services.GetRequiredService<AuthorizationService>()) { Expression = "/page.md/x/Value ?? 20" };
         trigger.OnRead = () =>
             fixture.Storage.Children = new Dictionary<string, IInterceptorSubject>(fixture.Storage.Children) { ["Late"] = late };
 
@@ -351,7 +352,7 @@ public class CalculatedValueTests
         fixture.Storage.Children = new Dictionary<string, IInterceptorSubject>(fixture.Storage.Children) { ["Trigger"] = trigger };
         var page = await fixture.AddPageAsync("page.md", string.Join("\n",
             Calculate("x", "y/Value"), Calculate("y", "../Trigger/Reading + (../Late/Value ?? 10)")));
-        var late = new CalculatedValue(fixture.Services.GetRequiredService<SubjectPathResolver>()) { Expression = "/page.md/y/Value ?? 20" };
+        var late = new CalculatedValue(fixture.Services.GetRequiredService<SubjectPathResolver>(), fixture.Services.GetRequiredService<AuthorizationService>()) { Expression = "/page.md/y/Value ?? 20" };
         trigger.OnRead = () =>
             fixture.Storage.Children = new Dictionary<string, IInterceptorSubject>(fixture.Storage.Children) { ["Late"] = late };
 

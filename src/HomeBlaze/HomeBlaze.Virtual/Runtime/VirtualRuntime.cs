@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Virtual.Dictionaries;
 using HomeBlaze.Virtual.Json;
@@ -7,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace HomeBlaze.Virtual.Runtime;
 
 /// <summary>What the subjects of one virtual subject share to materialize and compute their properties.</summary>
-internal sealed record VirtualRuntime(SubjectPathResolver Resolver, ILogger Logger)
+internal sealed record VirtualRuntime(SubjectPathResolver Resolver, IUserPermissions Permissions, ILogger Logger)
 {
     /// <summary>
     /// The entries the materializer skipped because another property of their subject, nested subjects included, has

@@ -31,6 +31,7 @@ public class HttpSubjectConfigurationTests
         var graph = new VirtualTestGraph();
         var services = new ServiceCollection()
             .AddSingleton(graph.Resolver)
+            .AddSingleton(graph.Authorization)
             .AddSingleton<ILogger<HttpSubject>>(NullLogger<HttpSubject>.Instance)
             .AddSingleton<TimeProvider>(graph.TimeProvider)
             .AddSingleton(new HttpClient(new TestHttpHandler()))

@@ -43,7 +43,7 @@ public class JsonDictionaryTests
 
     private void Create(IReadOnlyDictionary<string, VirtualProperty>? extraItems = null)
     {
-        _runtime = new VirtualRuntime(_graph.Resolver, NullLogger.Instance);
+        _runtime = new VirtualRuntime(_graph.Resolver, _graph.Permissions, NullLogger.Instance);
         _subject = new JsonEntryTestSubject(Entries(extraItems), _runtime, Rules);
         _graph.Add("Test", _subject);
     }
@@ -134,7 +134,7 @@ public class JsonDictionaryTests
         Assert.Same(first, Children()["1"]);
         Assert.Equal(41m, _graph.Read("/Test/Channels[1]/Snr"));
         Assert.Equal(30m, _graph.Read("/Test/Channels[7]/Snr"));
-        Assert.Null(VirtualExpression.ResolveProperty(_graph.Resolver, "/Test/Channels[15]/Snr", _graph.Root));
+        Assert.Null(VirtualExpression.ResolveProperty(_graph.Resolver, "/Test/Channels[15]/Snr", _graph.Root, _graph.Permissions));
     }
 
     [Fact]

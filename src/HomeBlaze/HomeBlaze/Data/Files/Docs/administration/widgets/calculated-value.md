@@ -53,7 +53,8 @@ The motors have an average temperature of {{ averagetemperature/Value }}. Is the
 
 ## Rules and Limits
 
-- **Who may add one**: Only the page editor adds, changes or removes a calculated value. The operations **Replace Text** and **Replace Content**, and with them AI agents, keep it as it is, because it reads its operands whatever the roles of the viewer.
+- **Who may add one**: Only the page editor adds, changes or removes a calculated value. The operations **Replace Text** and **Replace Content**, and with them AI agents, keep it as it is, because roles do not limit its reads.
+- **Roles do not limit the reads**: The value is the same for every viewer, so who may see the page sees a result of values that their roles may hide. It never reads what the [system rules](../authorization.md#system-rules) hide from virtual subjects, such as the email of a user. Such a value is missing.
 - **Paths**: A relative path and the name of a block start at the page, as in the text of the page. An `Expression` takes no pipes, and the names `value` and `subject` are not available in it.
 - **Pick or type the path**: The path picker offers the result when you edit an expression in the text of a page. The path picker of the other editors, the property list of the browser and the tools for agents do not offer it. On a page, a path such as `solar/Value` that you type works everywhere.
 - **Result**: A number, `true` or `false`, a text, a date or a duration. Only a number is shown with the `Unit`.

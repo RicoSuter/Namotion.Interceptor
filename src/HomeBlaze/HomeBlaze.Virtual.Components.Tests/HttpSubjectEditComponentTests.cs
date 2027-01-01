@@ -20,7 +20,7 @@ public class HttpSubjectEditComponentTests : IAsyncLifetime
 
     public HttpSubjectEditComponentTests()
     {
-        _subject = new HttpSubject(_context.Resolver, NullLogger<HttpSubject>.Instance);
+        _subject = new HttpSubject(_context.Resolver, _context.Authorization, NullLogger<HttpSubject>.Instance);
     }
 
     public Task InitializeAsync() => Task.CompletedTask;

@@ -36,7 +36,7 @@ internal sealed class TestHttpPolling : IDisposable
     {
         _graph = new VirtualTestGraph();
         _time = _graph.TimeProvider;
-        _runtime = new VirtualRuntime(_graph.Resolver, Logger);
+        _runtime = new VirtualRuntime(_graph.Resolver, _graph.Permissions, Logger);
         _subject = new JsonEntryTestSubject(properties, _runtime, new VirtualEntryRules("test subject", [], ["Meter", "Modem"]));
         _graph.Add("Test", _subject);
 

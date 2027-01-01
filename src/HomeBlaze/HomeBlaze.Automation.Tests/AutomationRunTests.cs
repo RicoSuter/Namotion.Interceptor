@@ -1,7 +1,9 @@
 using System.Reactive;
 using System.Text.Json;
 using HomeBlaze.Abstractions;
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Tests.Testing;
+using HomeBlaze.Services;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Interceptors;
 using Namotion.Interceptor.Testing;
@@ -42,14 +44,16 @@ public class AutomationRunTests
     }
 
     [Theory]
-    [InlineData(AutomationRuleMode.On, AutomationRunOutcome.CompletedWithErrors, "action 'Close' failed: /Blinds/Close: the authorization failed: The policy store is offline")]
-    [InlineData(AutomationRuleMode.DryRun, AutomationRunOutcome.DryRun, "Would run /Blinds/Close: the authorization failed: The policy store is offline")]
-    public async Task WhenTheAuthorizerThrows_ThenTheRunIsRecordedWithTheFailure(AutomationRuleMode mode, AutomationRunOutcome outcome, string message)
+    [InlineData(AutomationRuleMode.On, AutomationRunOutcome.CompletedWithErrors, "action 'Close' failed: /Blinds/Close: the roles of the automation cannot be used")]
+    [InlineData(AutomationRuleMode.DryRun, AutomationRunOutcome.DryRun, "Would run /Blinds/Close: the roles of the automation cannot be used")]
+    public async Task WhenTheRolesRefuseTheAction_ThenTheRunIsRecordedWithTheRefusal(AutomationRuleMode mode, AutomationRunOutcome outcome, string message)
     {
         // Arrange
-        await using var host = await AutomationTestHost.StartAsync(
-            automation => automation.Rules = Keyed(("retract", Create("Retract", mode, [When("/Weather/Gust > 8")], [Invoke("/Blinds/Close")]))),
-            authorizer: new ThrowingAuthorizer());
+        await using var host = await AutomationTestHost.StartAsync(automation =>
+        {
+            automation.Roles = [];
+            automation.Rules = Keyed(("retract", Create("Retract", mode, [When("/Weather/Gust > 8")], [Invoke("/Blinds/Close")])));
+        });
         var rule = host.Rule("retract");
 
         // Act
@@ -59,7 +63,7 @@ public class AutomationRunTests
         // Assert
         Assert.Equal(1L, rule.RunCount);
         Assert.Equal(outcome, rule.LastRunOutcome);
-        Assert.Equal(message, rule.LastRunMessage);
+        Assert.StartsWith(message, rule.LastRunMessage);
         Assert.Equal(0, host.Blinds.CloseCount);
     }
 
@@ -410,6 +414,33 @@ public class AutomationRunTests
         // Assert
         await AsyncTestHelpers.WaitUntilAsync(() => flushes.IsCompleted);
         Assert.True(flushes.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task WhenTheRolesChangeWithoutBeingApplied_ThenRunsKeepTheAppliedRoles()
+    {
+        // Arrange
+        await using var host = await AutomationTestHost.StartAsync(automation =>
+        {
+            automation.Roles = [BuiltInRoles.OperatorName];
+            automation.Rules = Keyed(("retract", On("Retract", When("/Weather/Gust > 8"), Invoke("/Blinds/Close"))));
+        });
+
+        // Act
+        host.Automation.Roles = [BuiltInRoles.ReaderName];
+        host.Weather.Gust = 9;
+        await host.FlushAsync();
+        var closedBeforeApply = host.Blinds.CloseCount;
+        await host.Automation.ApplyConfigurationAsync(CancellationToken.None);
+        host.Weather.Gust = 0;
+        await host.FlushAsync();
+        host.Weather.Gust = 9;
+        await host.FlushAsync();
+
+        // Assert
+        Assert.Equal(1, closedBeforeApply);
+        Assert.Equal(1, host.Blinds.CloseCount);
+        Assert.Equal("action 'Close' failed: /Blinds/Close: no role of the automation allows calling it", host.Rule("retract").LastRunMessage);
     }
 
     // Fails the first write of a rule status, as a failing interceptor of the graph does.

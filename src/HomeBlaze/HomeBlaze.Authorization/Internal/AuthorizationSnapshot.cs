@@ -256,6 +256,9 @@ internal sealed class AuthorizationSnapshot
     private AuthorizationResult Compile(string[] roleNames, PrincipalKind kind) =>
         GetUnavailableRoleResult(roleNames) ?? _compiler?.Compile(roleNames, kind) ?? GraphNotLoaded;
 
+    /// <summary>Compiles the policy of the unattended reader, see <see cref="RoleCompiler.CompileUnattendedReader"/>.</summary>
+    public AuthorizationResult CompileUnattendedReader() => _compiler?.CompileUnattendedReader() ?? GraphNotLoaded;
+
     private AuthorizationResult CompileAdministrator(string[] roleNames) =>
         GetUnavailableRoleResult(roleNames) ?? _compiler?.CompileAdministrator(roleNames) ?? GraphNotLoaded;
 

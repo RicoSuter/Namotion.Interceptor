@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using HomeBlaze.Authorization;
 using HomeBlaze.Automation.Expressions;
 using HomeBlaze.Services.Messaging;
 using Namotion.Interceptor;
@@ -38,6 +39,6 @@ public static class AutomationEvents
             return automation;
         }
 
-        return automation.PathResolver.ResolveSubject(subjectPath, AutomationPreview.GetAnchor(automation, ruleKey));
+        return automation.PathResolver.ResolveSubject(subjectPath, AutomationPreview.GetAnchor(automation, ruleKey), UnattendedReadPermissions.For(automation.AuthorizationService));
     }
 }

@@ -73,10 +73,17 @@ jobs:
             automation:
               - *shared
               - *build-files
+              - 'src/Namotion.Interceptor.Blazor/**'
               - 'src/Namotion.Interceptor.Expressions/**'
               - 'src/HomeBlaze/HomeBlaze.Automation/**'
               - 'src/HomeBlaze/HomeBlaze.Automation.Tests/**'
+              - 'src/HomeBlaze/HomeBlaze.Authorization/**'
+              - 'src/HomeBlaze/HomeBlaze.Components/**'
+              - 'src/HomeBlaze/HomeBlaze.Components.Tests/Access/TestUserPermissions.cs'
+              - 'src/HomeBlaze/HomeBlaze.Samples/**'
               - 'src/HomeBlaze/HomeBlaze.Services/**'
+              - 'src/HomeBlaze/HomeBlaze.Storage/**'
+              - 'src/HomeBlaze/Namotion.Interceptor.Authorization/**'
               - 'src/HomeBlaze/HomeBlaze.*Abstractions/**'
               - 'src/HomeBlaze/Directory.Build.props'
               - 'src/.editorconfig'

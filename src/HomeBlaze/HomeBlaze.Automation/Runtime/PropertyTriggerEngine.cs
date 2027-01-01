@@ -17,6 +17,7 @@ namespace HomeBlaze.Automation.Runtime;
 /// </summary>
 internal sealed class PropertyTriggerEngine(
     SubjectPathResolver resolver,
+    IUserPermissions permissions,
     TimeProvider timeProvider,
     ILogger logger,
     Func<string> getAutomationName,
@@ -496,7 +497,7 @@ internal sealed class PropertyTriggerEngine(
     private static DateTimeOffset CheckForSetBackClock(DateTimeOffset now) => now + WakeTimer.MaxWakeInterval;
 
     private object? ReadObserved(string path, AutomationRule rule) =>
-        resolver.ResolveProperty(path, rule) is { } property ? _values.GetValue(property) : null;
+        resolver.ResolveProperty(path, rule, permissions) is { } property ? _values.GetValue(property) : null;
 
     // Adds the requests of the pending triggers that match and have none yet, in rule order.
     private IReadOnlyList<RunRequest> AddPendingRequests<TState>(
@@ -562,7 +563,7 @@ internal sealed class PropertyTriggerEngine(
 
         if (clock.IsEverySecond ||
             !clock.TryGetNextChange(
-                path => resolver.ResolveProperty(path, rule.Rule)?.GetValue(), now, timeProvider.LocalTimeZone, out var nextChange, out var hasChanged))
+                path => resolver.ResolveProperty(path, rule.Rule, permissions)?.GetValue(), now, timeProvider.LocalTimeZone, out var nextChange, out var hasChanged))
         {
             rule.RechecksOnlyIfEverySecond = true;
             return;
@@ -573,7 +574,7 @@ internal sealed class PropertyTriggerEngine(
 
     private TriggerObservation Observe(CompiledPropertyTrigger trigger, DateTimeOffset now)
     {
-        var evaluation = new AutomationEvaluation(resolver, trigger.Rule.Rule, now, timeProvider.LocalTimeZone, FixedPermissions.Unrestricted, capturedEvent: null, _values);
+        var evaluation = new AutomationEvaluation(resolver, trigger.Rule.Rule, now, timeProvider.LocalTimeZone, permissions, capturedEvent: null, _values);
         var value = evaluation.EvaluateCondition(trigger.Expression);
         IReadOnlyList<string> missingPaths = value is null ? [.. evaluation.MissingPaths] : [];
         if (trigger.Rearm is not { } rearmExpression || !ReadsRearm(trigger.State.Phase, value))
@@ -608,7 +609,7 @@ internal sealed class PropertyTriggerEngine(
         var resolved = new List<PropertyReference>(paths.Count);
         foreach (var path in paths)
         {
-            if (resolver.ResolveProperty(path, rule, recorder) is { } property)
+            if (resolver.ResolveProperty(path, rule, permissions, recorder) is { } property)
             {
                 resolved.Add(property.Reference);
             }

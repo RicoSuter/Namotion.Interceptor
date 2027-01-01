@@ -1,9 +1,12 @@
 using System.Runtime.CompilerServices;
+using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components;
 using HomeBlaze.Storage.Files;
 using HomeBlaze.Storage.Internal;
+using Microsoft.Extensions.DependencyInjection;
 using Namotion.Interceptor;
+using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Xunit;
 using static HomeBlaze.Storage.Tests.Pages.CalculatedValuePages;
@@ -38,6 +41,10 @@ public class CalculatedValueLeakTests
         page = null;
         view.Clear();
         SetChild(fixture, "page.md", null);
+
+        // The answers remembered for an older graph are dropped by the next read, whatever it reads.
+        var readPermissions = UnattendedReadPermissions.For(fixture.Services.GetRequiredService<AuthorizationService>());
+        Assert.True(readPermissions.CanRead(meter.TryGetRegisteredSubject()!));
 
         // Assert
         await AssertCollectedAsync(references);

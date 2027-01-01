@@ -89,6 +89,8 @@ public class VirtualSubjectLeakTests
         var usedByAfterReplacing = CountUsedBy(meter);
         graph.Remove("Virtual");
         meter.Power = 1234;
+        // The decisions remembered for the graph before the removal are dropped by the first check after it.
+        graph.Permissions.CanRead(meter.TryGetRegisteredSubject()!.TryGetProperty("Power")!);
 
         GC.Collect();
         GC.WaitForPendingFinalizers();
@@ -125,6 +127,8 @@ public class VirtualSubjectLeakTests
 
         // Act
         graph.Remove("Device");
+        // As above: the first check after the removal drops the remembered decisions.
+        graph.Permissions.CanRead(meter.TryGetRegisteredSubject()!.TryGetProperty("Power")!);
         answer.SetResult(new HttpResponseMessage { Content = new StringContent("""{"channels":57}""") });
 
         // Assert

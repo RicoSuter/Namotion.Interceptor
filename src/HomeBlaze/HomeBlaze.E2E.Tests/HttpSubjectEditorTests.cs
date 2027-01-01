@@ -1,3 +1,4 @@
+using HomeBlaze.Authorization;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
 using HomeBlaze.Virtual.Runtime;
@@ -214,8 +215,9 @@ public class HttpSubjectEditorTests
     {
         var resolver = _fixture.ServerServices.GetRequiredService<SubjectPathResolver>();
         var root = _fixture.ServerServices.GetRequiredService<RootManager>().Root!;
+        var permissions = UnattendedReadPermissions.For(_fixture.ServerServices.GetRequiredService<AuthorizationService>());
         await AsyncTestHelpers.WaitUntilAsync(
-            () => VirtualExpression.ResolveProperty(resolver, path, root)?.GetValue() is decimal value && value == expected,
+            () => VirtualExpression.ResolveProperty(resolver, path, root, permissions)?.GetValue() is decimal value && value == expected,
             timeout: TestTimeouts.Default,
             message: message);
     }

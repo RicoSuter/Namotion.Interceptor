@@ -38,7 +38,7 @@ namespace HomeBlaze.Components
     [System.ComponentModel.DisplayName("Calculated value")]
     public class CalculatedValue : HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.ITitleProvider, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
-        public CalculatedValue(HomeBlaze.Services.SubjectPathResolver pathResolver) { }
+        public CalculatedValue(HomeBlaze.Services.SubjectPathResolver pathResolver, HomeBlaze.Authorization.AuthorizationService authorizationService) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Expression { get; set; }
         public string? Title { get; }
@@ -1941,6 +1941,8 @@ namespace HomeBlaze.Components.Inputs
     public class ExpressionField : Microsoft.AspNetCore.Components.ComponentBase, System.IDisposable
     {
         public ExpressionField() { }
+        [Microsoft.AspNetCore.Components.Parameter]
+        public System.Func<Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty, bool>? CanSelectProperty { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]
         public string? ErrorText { get; set; }
         [Microsoft.AspNetCore.Components.Parameter]

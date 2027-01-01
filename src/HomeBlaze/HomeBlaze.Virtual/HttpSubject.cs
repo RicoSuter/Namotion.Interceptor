@@ -4,6 +4,7 @@ using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Common;
 using HomeBlaze.Abstractions.Networking;
+using HomeBlaze.Authorization;
 using HomeBlaze.Services;
 using HomeBlaze.Virtual.Http;
 using HomeBlaze.Virtual.Model;
@@ -34,15 +35,15 @@ public partial class HttpSubject :
     private readonly HttpPolling _polling;
     private readonly StatusUpdater _statusUpdater;
 
-    /// <summary>Creates an HTTP subject; the services come from dependency injection.</summary>
-    public HttpSubject(SubjectPathResolver pathResolver, ILogger<HttpSubject> logger, TimeProvider? timeProvider = null)
-        : this(HttpSourceReader.CreateClient(), pathResolver, logger, timeProvider ?? TimeProvider.System)
+    /// <summary>Creates an HTTP subject; the services come from dependency injection and include the <see cref="AuthorizationService"/> that <c>AddHomeBlazeAuthorization</c> registers.</summary>
+    public HttpSubject(SubjectPathResolver pathResolver, AuthorizationService authorizationService, ILogger<HttpSubject> logger, TimeProvider? timeProvider = null)
+        : this(HttpSourceReader.CreateClient(), pathResolver, authorizationService, logger, timeProvider ?? TimeProvider.System)
     {
     }
 
-    internal HttpSubject(HttpClient client, SubjectPathResolver pathResolver, ILogger<HttpSubject> logger, TimeProvider timeProvider)
+    internal HttpSubject(HttpClient client, SubjectPathResolver pathResolver, AuthorizationService authorizationService, ILogger<HttpSubject> logger, TimeProvider timeProvider)
     {
-        _runtime = new VirtualRuntime(pathResolver, logger);
+        _runtime = new VirtualRuntime(pathResolver, UnattendedReadPermissions.For(authorizationService), logger);
         _entryHost = new VirtualEntryHost(this, _runtime);
         _polling = new HttpPolling(new HttpSourceReader(client, timeProvider), timeProvider, logger);
         _statusUpdater = new StatusUpdater(UpdateStatus);

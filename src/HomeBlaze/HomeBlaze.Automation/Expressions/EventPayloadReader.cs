@@ -1,4 +1,5 @@
 using HomeBlaze.Abstractions.Messaging;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Display;
 using HomeBlaze.Services.Messaging;
@@ -18,8 +19,11 @@ internal static class EventPayloadReader
     /// <summary>Reads the payload itself, which is missing when it holds a secret.</summary>
     public static ExpressionValue Read(IEvent payload) => FromValue(payload);
 
-    /// <summary>Reads the member path from the payload; an unknown member or a path into a value that is no subject is missing.</summary>
-    public static ExpressionValue Read(IEvent payload, string memberPath, SubjectPathResolver resolver)
+    /// <summary>
+    /// Reads the member path from the payload, a path into a subject with <paramref name="permissions"/>; an unknown member
+    /// or a path into a value that is no subject is missing.
+    /// </summary>
+    public static ExpressionValue Read(IEvent payload, string memberPath, SubjectPathResolver resolver, IUserPermissions permissions)
     {
         var separator = memberPath.IndexOf(SubjectPathResolver.Separator);
         var name = separator < 0 ? memberPath : memberPath[..separator];
@@ -35,7 +39,7 @@ internal static class EventPayloadReader
         }
 
         return value is IInterceptorSubject subject
-            ? resolver.ReadFrom(memberPath[(separator + 1)..], subject)
+            ? resolver.ReadFrom(memberPath[(separator + 1)..], subject, permissions)
             : ExpressionValue.Missing;
     }
 

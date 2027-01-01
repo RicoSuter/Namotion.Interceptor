@@ -1,6 +1,7 @@
 using Bunit;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Authorization;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Components.Abstractions;
 using HomeBlaze.Components.Abstractions.TimeZones;
@@ -28,6 +29,7 @@ public class CalculatedValueTests : IAsyncLifetime
 
     private readonly BunitContext _context = new();
     private readonly SubjectPathResolver _resolver = new(InterceptorSubjectContext.Create(), () => null);
+    private readonly AuthorizationService _authorization = new(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry(), () => null);
 
     public CalculatedValueTests()
     {
@@ -42,10 +44,14 @@ public class CalculatedValueTests : IAsyncLifetime
 
     public Task InitializeAsync() => Task.CompletedTask;
 
-    public async Task DisposeAsync() => await _context.DisposeAsync();
+    public async Task DisposeAsync()
+    {
+        await _context.DisposeAsync();
+        _authorization.Dispose();
+    }
 
     private CalculatedValue CreateValue(string? expression, StateUnit unit = StateUnit.Default) =>
-        new(_resolver) { Expression = expression, Unit = unit };
+        new(_resolver, _authorization) { Expression = expression, Unit = unit };
 
     private IRenderedComponent<CalculatedValueWidget> RenderWidget(CalculatedValue value, bool isEditing) =>
         _context.Render<CalculatedValueWidget>(parameters => parameters
@@ -184,7 +190,7 @@ public class CalculatedValueTests : IAsyncLifetime
         // Arrange
         var card = new Card(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
         var resolver = new SubjectPathResolver(((IInterceptorSubject)card).Context, () => card);
-        card.Content = new CalculatedValue(resolver) { Expression = "20 + 1", Unit = StateUnit.Watt };
+        card.Content = new CalculatedValue(resolver, _authorization) { Expression = "20 + 1", Unit = StateUnit.Watt };
 
         // Act
         var reading = ValueReader.ReadProperty(resolver, card.Content, nameof(CalculatedValue.Value), valueMap: null, timeZone: null, FixedPermissions.Unrestricted);
@@ -254,7 +260,7 @@ public class CalculatedValueTests : IAsyncLifetime
     {
         var card = new Card(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
         var resolver = new SubjectPathResolver(((IInterceptorSubject)card).Context, () => card);
-        card.Content = new CalculatedValue(resolver) { Expression = "20 + 1" };
+        card.Content = new CalculatedValue(resolver, _authorization) { Expression = "20 + 1" };
         _context.Services.AddSingleton(resolver);
         _context.Services.AddSingleton(graph.RootManager);
         _context.Render<MudPopoverProvider>();
@@ -265,8 +271,10 @@ public class CalculatedValueTests : IAsyncLifetime
     public async Task WhenTheEditedExpressionUsesTheValueItself_ThenTheEditorShowsTheCircleAndCanSave()
     {
         // Arrange
-        var card = new Card(InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry());
-        var value = new CalculatedValue(new SubjectPathResolver(((IInterceptorSubject)card).Context, () => card)) { Expression = "1 + 1" };
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry();
+        var card = new Card(context);
+        using var authorization = new AuthorizationService(context, () => card);
+        var value = new CalculatedValue(new SubjectPathResolver(context, () => card), authorization) { Expression = "1 + 1" };
         card.Content = value;
         var editor = RenderEditor(value);
 
