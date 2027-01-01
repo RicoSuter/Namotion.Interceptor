@@ -271,8 +271,8 @@
     /// Applies the buffered edits to the subject and persists them.
     /// </summary>
     /// <returns>
-    /// True when the edits were applied and <see cref="PersistAsync"/> ran, which reports a failure of its own to
-    /// the user. False when the edits were not applied, which is reported to the user, and nothing was persisted:
+    /// True when the edits were applied, also when persisting them failed, which is reported to the user as
+    /// <see cref="PersistAsync"/> does. False when the edits were not applied, which is reported to the user, and nothing was persisted:
     /// either <see cref="ApplyChangesAsync"/> returned false, or the edit component failed while saving.
     /// </returns>
     public async Task<bool> SaveAsync(CancellationToken cancellationToken)
