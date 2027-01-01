@@ -71,6 +71,12 @@ The `<Area>` is left out for what belongs to no area, such as `HomeBlaze.Abstrac
 
 A device library works without HomeBlaze: it references only the abstractions projects it needs, and everything that needs HomeBlaze itself is in its `.HomeBlaze` project, which references `HomeBlaze.Components.Abstractions` and the shared component libraries it uses. A plugin follows the same two rules, whatever its name.
 
+Where code goes:
+
+- An area with its own UI or real helper code gets its own `HomeBlaze.<Area>.Abstractions`, such as History and Cameras. Plain device interfaces share one package.
+- UI that works with any subject of a kind through an interface is UI of HomeBlaze, not of a device library. A small single widget goes into `HomeBlaze.Components`, such as `DoorLock`. A larger area gets its own `HomeBlaze.<Area>.Components`, such as History with `HistoryChart` and Cameras with `CameraTile`.
+- A device library registers no services of the host and maps no endpoints, because a plugin is loaded after the start. What needs that belongs to an area of HomeBlaze. Its `Add...` extension for a plain .NET host without HomeBlaze is something else and stays.
+
 What plugins may rely on is described in [Versioning and Compatibility](design/versioning.md#abstractions-layering-implemented).
 
 ## Project Overview
@@ -81,11 +87,13 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 | `HomeBlaze.Storage.Abstractions` | Microsoft.NET.Sdk | Storage contracts and configuration attributes |
 | `HomeBlaze.Components.Abstractions` | Microsoft.NET.Sdk | UI component abstractions and attributes |
 | `HomeBlaze.Authorization.Abstractions` | Microsoft.NET.Sdk | What the viewer may see and do, and the operation gate |
+| `HomeBlaze.Cameras.Abstractions` | Microsoft.NET.Sdk | Camera contracts |
 | `HomeBlaze.Services` | Microsoft.NET.Sdk | Backend domain services (no UI) |
 | `HomeBlaze.Host.Services` | Microsoft.NET.Sdk | UI-agnostic services (no MudBlazor) |
 | `HomeBlaze.Storage` | Microsoft.NET.Sdk | File storage domain logic (no UI) |
 | `HomeBlaze.Components` | Microsoft.NET.Sdk.Razor | UI components that the projects of HomeBlaze share |
 | `HomeBlaze.History.Components.Shared` | Microsoft.NET.Sdk.Razor | The history chart, also for plugins |
+| `HomeBlaze.Cameras.Components` | Microsoft.NET.Sdk.Razor | The UI of any camera, such as the tile and the full screen view |
 | `HomeBlaze.Storage.Components` | Microsoft.NET.Sdk.Razor | Storage UI (Monaco editor, icons) |
 | `HomeBlaze.Host` | Microsoft.NET.Sdk.Razor | Blazor application host (MudBlazor) |
 | `HomeBlaze.Plugins` | Microsoft.NET.Sdk | Runtime NuGet plugin loading integration |
@@ -180,6 +188,22 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 **Dependencies**: `HomeBlaze.Abstractions`, `Namotion.Interceptor.Registry`
 
 **Use when**: Building UI components that write properties or run operations.
+
+---
+
+### HomeBlaze.Cameras.Abstractions
+
+**Purpose**: Camera contracts.
+
+**Contents**:
+- `ICamera` and the other `ICamera*` interfaces - A camera, its state and its commands
+- `IVideoStreamProvider` and the other video types - Live video
+- `ICameraViewer` - Shows a camera or any other image source in full screen
+- `FragmentedMp4` - Packs H.264 video for a browser
+
+**Dependencies**: `HomeBlaze.Abstractions`
+
+**Use when**: A subject is a camera, or UI works with one.
 
 ---
 
@@ -291,6 +315,23 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 
 ---
 
+### HomeBlaze.Cameras.Components
+
+**Purpose**: The UI of any camera. Plugins do not reference it.
+
+**Features**:
+- **Camera Tile**: `CameraTile`, a widget with the picture of a camera or any other image source
+- **Camera Widget**: One widget for any `ICamera`
+- **Full Screen View**: Implements `ICameraViewer`
+- **Movement Buttons**: Pan, tilt and zoom an `ICameraMovementController` from the full screen view
+- **Live Video**: Plays the video of a camera in the browser
+
+**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Authorization.Abstractions`, `HomeBlaze.Services`, `HomeBlaze.Cameras.Abstractions`, `HomeBlaze.Components`, `HomeBlaze.Components.Abstractions`, `MudBlazor`
+
+**Use when**: A page or widget shows a camera.
+
+---
+
 ### HomeBlaze.Host
 
 **Purpose**: Complete Blazor component library.
@@ -302,6 +343,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 - **Navigation Menu**: Sidebar from subject tree
 - **Layout**: Standard application layout
 - **Browser Preferences**: Settings a browser remembers across reloads (navigation drawer, property row layout, display time zone), one `homeblaze.<key>` cookie each, read during the prerender so the first paint is already right (`BrowserPreferences`)
+- **Camera Viewer**: `AddHomeBlazeHost` adds the `ICameraViewer` of `HomeBlaze.Cameras.Components`
 
 **Dependencies**: `HomeBlaze.Host.Services`, `HomeBlaze.Storage.Components`, `MudBlazor`
 

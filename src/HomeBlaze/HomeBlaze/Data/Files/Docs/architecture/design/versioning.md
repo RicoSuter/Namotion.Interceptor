@@ -26,14 +26,22 @@ HomeBlaze.Components.Abstractions       <- UI component contracts
 
 HomeBlaze.Storage.Abstractions          <- document/storage contracts
 
+HomeBlaze.History.Abstractions          <- IHistoryStore, history queries across stores
+
+HomeBlaze.Cameras.Abstractions          <- camera contracts
+
 HomeBlaze.Authorization.Abstractions    <- what the viewer may see and do
 
-As domains stabilize, extract focused packages:
-  HomeBlaze.History.Abstractions        <- IHistoryStore, history queries across stores
-  HomeBlaze.Sensors.Abstractions        <- ITemperatureSensor, IHumiditySensor
-  HomeBlaze.Devices.Abstractions        <- ISwitchDevice, IControllable
+Planned:
+  HomeBlaze.Devices.Abstractions        <- all plain device interfaces
+
+Third parties add their own:
   MyCompany.Industrial.Abstractions     <- third-party domain abstractions
 ```
+
+Which area gets its own abstractions package is described in [Project Structure](../project-structure.md#naming).
+
+`HomeBlaze.Devices.Abstractions` is planned. It takes the plain device interfaces, which are today in the folders `Devices` (covers, energy, lights, locks and vehicles), `Sensors`, `Inputs`, `Media` and `Networking` of `HomeBlaze.Abstractions`. Sensors and devices go into one package because most device libraries use both. `HomeBlaze.Abstractions` keeps its root types and the folders `Attributes`, `Common`, `Metadata`, `Messaging`, `Discovery` and `Security`. The move is a breaking change for every device library and plugin, although only their references and usings change. It is therefore done in one step, and before many plugins exist outside of this repository.
 
 New capabilities are added as new interfaces, not changes to existing ones. A plugin that does not implement a new interface simply does not provide that capability. Only an interface that the host alone implements, such as `ISubjectEditService`, can get a new member.
 
@@ -56,7 +64,7 @@ The host provides its own version of every abstractions package, whatever versio
 
 ## Breaking Change Detection [Implemented]
 
-Tests compare the public API of `HomeBlaze.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.History.Abstractions`, `HomeBlaze.Authorization.Abstractions` and `HomeBlaze.History.Components.Shared` with a snapshot (`VerifyChecksTests.PublicApi.verified.txt`), so every removal and signature change shows in the diff of a pull request, which lists it with its migration step.
+Tests compare the public API of `HomeBlaze.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.History.Abstractions`, `HomeBlaze.Cameras.Abstractions`, `HomeBlaze.Authorization.Abstractions` and `HomeBlaze.History.Components.Shared` with a snapshot (`VerifyChecksTests.PublicApi.verified.txt`), so every removal and signature change shows in the diff of a pull request, which lists it with its migration step.
 
 ## Versioning Rules [Planned]
 

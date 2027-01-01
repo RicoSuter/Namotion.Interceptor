@@ -197,7 +197,7 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
     public async Task SignInTestUserAsync(bool mustChangePassword = false)
     {
         await SetMustChangePasswordAsync(mustChangePassword);
-        _authenticationState.SetPrincipal(CreateTestUserPrincipal());
+        _authenticationState.SetPrincipal(await CreatePrincipalAsync(TestUserName));
     }
 
     /// <summary>
@@ -278,7 +278,7 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
 
             // As after setting a password, without which the person may do nothing.
             await SetMustChangePasswordAsync(false);
-            _authenticationState.SetPrincipal(CreateTestUserPrincipal());
+            _authenticationState.SetPrincipal(await CreatePrincipalAsync(TestUserName));
         }
         else
         {
@@ -290,13 +290,22 @@ internal sealed class PermissionsTestGraph : IAsyncDisposable
         Permissions = new PolicyUserPermissions(AuthorizationService, _currentUser, _services.GetRequiredService<ILogger<PolicyUserPermissions>>());
     }
 
-    /// <summary>Creates the principal of the test user, as a request that the user signed in with authenticates it.</summary>
-    public ClaimsPrincipal CreateTestUserPrincipal() => CreatePrincipal(UserStore.GetUserId(TestUserName)!, TestUserName);
+    /// <summary>Creates the principal of a session that the user named <paramref name="userName"/> started now.</summary>
+    public async Task<ClaimsPrincipal> CreatePrincipalAsync(string userName)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = (await userManager.FindByNameAsync(userName))!;
+        return CreatePrincipal(user.Id, userName, await userManager.GetSecurityStampAsync(user));
+    }
 
     /// <summary>Creates the principal of a session of the user with <paramref name="userId"/>, which the store need not know.</summary>
-    public static ClaimsPrincipal CreatePrincipal(string userId, string userName) =>
+    public static ClaimsPrincipal CreatePrincipal(string userId, string userName, string securityStamp) =>
         new(new ClaimsIdentity(
-            [new Claim(HomeBlazeClaimTypes.UserId, userId), new Claim(ClaimTypes.Name, userName)],
+            [
+                new Claim(HomeBlazeClaimTypes.UserId, userId), new Claim(ClaimTypes.Name, userName),
+                new Claim(HomeBlazeClaimTypes.SecurityStamp, securityStamp)
+            ],
             authenticationType: "Test"));
 
     /// <summary>The authentication state of a circuit, which a test sets; not signed in until then.</summary>

@@ -1,0 +1,112 @@
+/* Alone on a page a tile is as wide as its place, in the shape of most cameras; in a grid cell, a canvas node or a flow
+   row the class place-filler makes it fill its place (SubjectComponent.razor.css of HomeBlaze.Components). */
+.camera-tile {
+    container: camera-tile / inline-size;
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #000;
+    color: #fff;
+}
+
+.camera-tile-missing {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    overflow: hidden;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.camera-tile-missing ::deep .mud-icon-root {
+    font-size: var(--place-icon, 2.5rem);
+    opacity: 0.6;
+}
+
+/* Over the content of the tile instead of around it, because a button must not contain its elements. */
+.camera-tile-button {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.camera-tile-button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -4px;
+
+    /* A dark ring around the white one, for a bright picture. */
+    box-shadow: inset 0 0 0 8px rgba(0, 0, 0, 0.6);
+}
+
+/* The text keeps its size in a large place, unlike that of other tiles, so that it covers little of the picture. The
+   gradient keeps it readable on a bright one, so it is at its darkest where the text starts, below the padding. */
+.camera-tile-caption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+    padding: 24px 12px 8px;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.7) 24px);
+    font-size: 0.875rem;
+    line-height: 1.25;
+}
+
+/* Keeps room for a short label, so that a date goes to a line of its own in a narrow tile. */
+.camera-tile-label {
+    flex: 1 1 4rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+}
+
+/* The warning color of the dark theme, because the one of the light theme is too dark on black. */
+.camera-tile-warning {
+    display: flex;
+    color: #ffa800;
+}
+
+.camera-tile-warning ::deep .mud-icon-root {
+    font-size: 1.25em;
+}
+
+.camera-tile-time {
+    max-width: 100%;
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A tile in a narrow place, such as one of three columns on a phone, needs its room for the label. A date stays, because
+   without it an old picture looks like a new one. */
+@container camera-tile (width < 160px) {
+    .camera-tile-caption {
+        column-gap: 4px;
+        padding: 16px 6px 4px;
+        background: linear-gradient(transparent, rgba(0, 0, 0, 0.7) 16px);
+    }
+
+    .camera-tile-missing ::deep .mud-icon-root {
+        display: none;
+    }
+
+    .camera-tile-time:not(.camera-tile-date) {
+        display: none;
+    }
+}

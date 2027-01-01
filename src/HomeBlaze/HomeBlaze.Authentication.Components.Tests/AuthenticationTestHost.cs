@@ -1,7 +1,9 @@
 using System.Net;
+using System.Net.WebSockets;
 using HomeBlaze.Authentication.Data;
 using HomeBlaze.Authentication.Internal;
 using HomeBlaze.Authorization;
+using HomeBlaze.Cameras.Components.Streaming;
 using HomeBlaze.Services;
 using HomeBlaze.Storage;
 using HomeBlaze.Storage.Components;
@@ -26,7 +28,8 @@ namespace HomeBlaze.Authentication.Components.Tests;
 /// <summary>
 /// A web application on a test server with the authentication of the application: a data directory in a temporary
 /// folder whose root is a storage of the folder <c>Files</c>, the authentication database in it, the request pipeline,
-/// the health endpoints, <c>/protected</c>, the files of the storages under <c>/files</c>, the test pages and the Blazor hub
+/// the health endpoints, <c>/protected</c>, the files of the storages under <c>/files</c>,
+/// the live video of the cameras, the test pages and the Blazor hub
 /// behind the gate of the app, the account endpoints, and <c>/mcp</c>, which takes JSON with POST, behind the key of the MCP user. Started once <see cref="AuthenticationStartup"/> completed.
 /// </summary>
 internal sealed class AuthenticationTestHost : IAsyncDisposable
@@ -200,10 +203,12 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
 
         application.UseHomeBlazeForwardedHeaders();
         application.UseHomeBlazeWebAuthentication(McpPath);
+        application.UseWebSockets();
         application.UseAntiforgery();
         application.MapDefaultEndpoints();
         application.MapGet("/protected", () => "protected");
         application.MapStorageFiles();
+        application.MapCameraStreams(new CameraStreamHandler { AccessCheckInterval = TimeSpan.Zero });
         application.MapRazorComponents<TestApp>()
             .AddInteractiveServerRenderMode()
             .AddAdditionalAssemblies(typeof(AuthenticationWebExtensions).Assembly)
@@ -289,6 +294,19 @@ internal sealed class AuthenticationTestHost : IAsyncDisposable
     public TestBrowser CreateBrowser(bool isHttps = false) =>
         new(_application.GetTestServer().CreateHandler(context => context.Connection.RemoteIpAddress = IPAddress.Loopback),
             new Uri(isHttps ? "https://localhost/" : "http://localhost/"));
+
+    /// <summary>Opens a WebSocket from a page of the server with the session of <paramref name="browser"/>.</summary>
+    /// <exception cref="InvalidOperationException">The server refused it, with the status in the message.</exception>
+    public Task<WebSocket> ConnectWebSocketAsync(TestBrowser browser, string path, CancellationToken cancellationToken)
+    {
+        var client = _application.GetTestServer().CreateWebSocketClient();
+        client.ConfigureRequest = request =>
+        {
+            request.Headers.Origin = "http://localhost";
+            request.Headers.Cookie = $"{TestBrowser.SessionCookieName}={browser.SessionCookieValue}";
+        };
+        return client.ConnectAsync(new Uri($"ws://localhost/{path}"), cancellationToken);
+    }
 
     /// <summary>
     /// Signs <paramref name="browser"/> in as the user named <paramref name="userName"/>, who no longer must change their

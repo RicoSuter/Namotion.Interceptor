@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HomeBlaze.Authorization\HomeBlaze.Authorization.csproj" />
+    <ProjectReference Include="..\HomeBlaze.Cameras.Components\HomeBlaze.Cameras.Components.csproj" />
     <ProjectReference Include="..\HomeBlaze.Components\HomeBlaze.Components.csproj" />
     <ProjectReference Include="..\HomeBlaze.History.Components\HomeBlaze.History.Components.csproj" />
     <ProjectReference Include="..\HomeBlaze.Samples\HomeBlaze.Samples.csproj" />
