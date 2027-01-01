@@ -3,6 +3,8 @@
     <ItemGroup>
         <Watch Remove="Data/**/*" />
         <Watch Remove="Seed/**/*" />
+        <ProjectReference Include="..\Namotion.Devices.RtspCameras\Namotion.Devices.RtspCameras.csproj" />
+        <ProjectReference Include="..\Namotion.Devices.RtspCameras.HomeBlaze\Namotion.Devices.RtspCameras.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Gpio.HomeBlaze\Namotion.Devices.Gpio.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Gpio\Namotion.Devices.Gpio.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Luxtronik\Namotion.Devices.Luxtronik.csproj" />

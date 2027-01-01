@@ -33,6 +33,8 @@ using Namotion.Devices.Shelly;
 using Namotion.Devices.Shelly.HomeBlaze;
 using Namotion.Devices.Sonos;
 using Namotion.Devices.Sonos.HomeBlaze;
+using Namotion.Devices.RtspCameras;
+using Namotion.Devices.RtspCameras.HomeBlaze;
 using Namotion.Devices.FritzBox;
 using Namotion.Devices.FritzBox.HomeBlaze;
 using Namotion.Devices.UniFi;
@@ -179,6 +181,8 @@ LogSkippedTypes(typeProvider.AddAssemblies(
     typeof(LuxtronikHeatPumpWidget).Assembly,                                  // Namotion.Devices.Luxtronik.HomeBlaze
     typeof(SonosSystem).Assembly,                                              // Namotion.Devices.Sonos
     typeof(SonosSystemWidget).Assembly,                                        // Namotion.Devices.Sonos.HomeBlaze
+    typeof(RtspCamera).Assembly,                                               // Namotion.Devices.RtspCameras
+    typeof(RtspCameraEditComponent).Assembly,                                  // Namotion.Devices.RtspCameras.HomeBlaze
     typeof(FritzBox).Assembly,                                                 // Namotion.Devices.FritzBox
     typeof(FritzBoxWidget).Assembly,                                           // Namotion.Devices.FritzBox.HomeBlaze
     typeof(UniFiConsole).Assembly,                                             // Namotion.Devices.UniFi
