@@ -345,6 +345,7 @@ The result is only as accurate as the series was sampled. Step interpolation is 
 - A connection opened to a partition whose range has already ended runs with a 256 KiB page cache instead of SQLite's default of 2000 KiB. It bounds the peak a query spanning every partition reaches before the sweep closes them, about 2 MB per partition with the default, and the peak is what the process holds for those five minutes and wherever trimming does not apply. A query reads a past partition mostly once, which the operating system's file cache already serves; repeated year-long chart queries ran at most 3% slower with the smaller cache.
 - A held-value look-back stops at the start of the coverage holding its instant; the Delta look-back has no such bound. Resolving the column kind walks every partition for a path none of them holds, which a bucketed query or a Delta look-back does. Such a path is then remembered, up to 4096 paths, until a flush writes it, and later reads of it open no partition. A raw query or held-value look-back does not resolve the column kind before finding rows, so it neither walks for it nor remembers the path.
 - Pending and in-flight sample accounting under one lock.
+- Starting samples are recorded and flushed in parts of about `10_000`, so that a large graph leaves room for changes below the limit of `100_000` pending samples.
 - Flush serialization under a separate gate.
 - No lock path acquires the pending lock while already holding the connection lock.
 - Default `MaxAgeDays`: `365`.
