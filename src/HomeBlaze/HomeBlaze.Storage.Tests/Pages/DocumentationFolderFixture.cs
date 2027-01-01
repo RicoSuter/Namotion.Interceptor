@@ -1,6 +1,7 @@
 using HomeBlaze.Abstractions;
+using HomeBlaze.Cameras.Components;
 using HomeBlaze.Components;
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
 using HomeBlaze.Services.Messaging;
@@ -56,6 +57,7 @@ public sealed class DocumentationFolderFixture : IDisposable
             .AddAssembly(typeof(DocumentationFolderFixture).Assembly)
             .AddAssembly(typeof(Card).Assembly)
             .AddAssembly(typeof(HistoryChart).Assembly)
+            .AddAssembly(typeof(CameraTile).Assembly)
             .AddAssembly(typeof(Motor).Assembly);
         var typeRegistry = new SubjectTypeRegistry(typeProvider);
 

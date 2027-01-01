@@ -578,7 +578,7 @@ public class SunSpecDeviceIntegrationTests
                     Interlocked.Increment(ref connectionCount);
                 }
             }
-            catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
+            catch (Exception exception) when (exception is SocketException or InvalidOperationException)
             {
                 // The listener stopped.
             }

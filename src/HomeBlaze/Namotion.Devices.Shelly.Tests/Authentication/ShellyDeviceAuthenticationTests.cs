@@ -628,6 +628,65 @@ public sealed class ShellyDeviceAuthenticationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenHostChangesBeforeTheFirstRegularPoll_ThenThePreviousConnectionDoesNotContactTheNewHost()
+    {
+        // Arrange
+        await using var newServer = new FakeShellyServer { Password = "new password" };
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        newServer.ChallengeDelay = _ => gate.Task;
+        _server.Password = Password;
+        _device.Password = Password;
+
+        // Raised by the connection itself, so its polls and its WebSocket only start after the change.
+        var isChanged = false;
+        ((System.ComponentModel.INotifyPropertyChanged)_device).PropertyChanged += (_, args) =>
+        {
+            if (isChanged || args.PropertyName != nameof(ShellyDevice.IsConnected) || !_device.IsConnected)
+                return;
+
+            isChanged = true;
+            _device.HostAddress = newServer.HostAddress;
+            _device.Password = "new password";
+            _ = _device.ApplyConfigurationAsync();
+        };
+
+        // Act
+        await _device.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => newServer.IssuedNonceCount >= 1);
+        var isConnectedDuringCheck = _device.IsConnected;
+        var firstTarget = newServer.Requests[0].Target;
+        gate.SetResult();
+        await AsyncTestHelpers.WaitUntilAsync(() => _device.IsConnected);
+
+        // Assert
+        Assert.False(isConnectedDuringCheck);
+        Assert.Equal("/shelly", firstTarget);
+        Assert.Equal(0, _server.FailedAuthentications + newServer.FailedAuthentications);
+    }
+
+    [Fact]
+    public async Task WhenHostChangesWithoutAPasswordWhileConnected_ThenTheNewHostIsConnectedLikeANewDevice()
+    {
+        // Arrange
+        await using var newServer = new FakeShellyServer();
+        await _device.StartAsync(CancellationToken.None);
+        await AsyncTestHelpers.WaitUntilAsync(() => _device is { IsConnected: true, Covers.Length: 1 });
+        var previousCover = _device.Covers[0];
+        var wasDisconnected = false;
+        ((System.ComponentModel.INotifyPropertyChanged)_device).PropertyChanged += (_, args) =>
+            wasDisconnected |= args.PropertyName == nameof(ShellyDevice.IsConnected) && !_device.IsConnected && newServer.Requests.Count == 0;
+
+        // Act
+        _device.HostAddress = newServer.HostAddress;
+        await AsyncTestHelpers.WaitUntilAsync(() =>
+            newServer.Requests.Count > 0 && _device is { IsConnected: true, Covers.Length: 1 } && _device.Covers[0] != previousCover);
+
+        // Assert
+        Assert.True(wasDisconnected);
+        Assert.Equal("/shelly", newServer.Requests[0].Target);
+    }
+
+    [Fact]
     public async Task WhenACommandIsSentToOldFirmware_ThenItIsNotReportedAsAWrongPassword()
     {
         // Arrange

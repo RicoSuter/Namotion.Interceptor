@@ -973,6 +973,7 @@ namespace HomeBlaze.Components
         public static object? ReadValue(HomeBlaze.Services.SubjectPathResolver resolver, Namotion.Interceptor.IInterceptorSubject widget, string? path) { }
         public static HomeBlaze.Components.ValueMap? ResolveMap(HomeBlaze.Services.SubjectPathResolver resolver, Namotion.Interceptor.IInterceptorSubject widget, string? map, out string? error) { }
         public static Namotion.Interceptor.Registry.Abstractions.RegisteredSubjectProperty? ResolveProperty(HomeBlaze.Services.SubjectPathResolver resolver, Namotion.Interceptor.IInterceptorSubject widget, string? path) { }
+        public static Namotion.Interceptor.IInterceptorSubject? ResolveSubject(HomeBlaze.Services.SubjectPathResolver resolver, Namotion.Interceptor.IInterceptorSubject widget, string path) { }
     }
     public sealed class ValueReading : System.IEquatable<HomeBlaze.Components.ValueReading>
     {
@@ -1760,6 +1761,7 @@ namespace HomeBlaze.Components.Dialogs
         [Microsoft.AspNetCore.Components.Parameter]
         public object? Result { get; set; }
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder @__builder) { }
+        protected override void OnParametersSet() { }
         public static System.Threading.Tasks.Task ShowAsync(MudBlazor.IDialogService dialogService, string operationTitle, object? result) { }
     }
     public static class OperationInputLayout

@@ -38,7 +38,7 @@ internal sealed class MalformingModbusProxy : IAsyncDisposable
         {
             await _acceptTask;
         }
-        catch (Exception exception) when (exception is OperationCanceledException or SocketException or ObjectDisposedException)
+        catch (Exception exception) when (exception is OperationCanceledException or SocketException or InvalidOperationException)
         {
             // Stopping the listener ends the accept loop.
         }

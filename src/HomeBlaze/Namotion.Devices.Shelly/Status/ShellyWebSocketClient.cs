@@ -32,7 +32,10 @@ internal sealed class ShellyWebSocketClient
         _reconnectDelay = reconnectDelay ?? TimeSpan.FromSeconds(30);
     }
 
-    public async Task RunAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Keeps a WebSocket to the host of the given authentication open until it is canceled.
+    /// </summary>
+    public async Task RunAsync(ShellyAuthentication authentication, CancellationToken cancellationToken)
     {
         var buffer = new byte[32 * 1024];
 
@@ -41,7 +44,6 @@ internal sealed class ShellyWebSocketClient
             try
             {
                 // While HTTP is refused, the WebSocket would only add failures or take up a challenge.
-                var authentication = _device.GetAuthentication();
                 var isProbe = false;
                 var refusal = authentication.HttpPause.Rejection
                     ?? (authentication.HttpPause.Remaining > TimeSpan.Zero
@@ -64,12 +66,12 @@ internal sealed class ShellyWebSocketClient
             }
             catch (ShellyAuthenticationException exception)
             {
-                _logger.LogWarning(exception, "WebSocket of {HostAddress} could not authenticate", _device.HostAddress);
+                _logger.LogWarning(exception, "WebSocket of {HostAddress} could not authenticate", authentication.HostAddress);
                 SetState(isConnected: false, exception.Message);
             }
             catch (Exception exception)
             {
-                _logger.LogDebug(exception, "WebSocket disconnected from {HostAddress}", _device.HostAddress);
+                _logger.LogDebug(exception, "WebSocket disconnected from {HostAddress}", authentication.HostAddress);
                 SetState(isConnected: false, exception.Message);
             }
 

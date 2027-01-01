@@ -308,6 +308,7 @@ public partial class ShellyDevice : BackgroundService,
             var hostAddress = authentication.HostAddress;
             if (hostAddress != _stateHostAddress)
             {
+                IsConnected = false;
                 ResetForConfigurationChange();
                 _stateHostAddress = hostAddress;
             }
@@ -341,7 +342,7 @@ public partial class ShellyDevice : BackgroundService,
                 if (authentication.HasPassword && DeviceInfo?.IsAuthenticationEnabled == false)
                 {
                     await HandlePollFailureAsync(
-                        new ShellyAuthenticationException(ShellyAuthenticationException.PasswordNotRequiredMessage), stoppingToken);
+                        authentication, new ShellyAuthenticationException(ShellyAuthenticationException.PasswordNotRequiredMessage), stoppingToken);
                     continue;
                 }
 
@@ -386,7 +387,7 @@ public partial class ShellyDevice : BackgroundService,
                 // Start WebSocket as parallel task alongside polling
                 var webSocketClient = new ShellyWebSocketClient(this, _logger);
                 var webSocketCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-                var webSocketTask = webSocketClient.RunAsync(webSocketCts.Token);
+                var webSocketTask = webSocketClient.RunAsync(authentication, webSocketCts.Token);
 
                 bool isPollFailed;
                 try
@@ -404,7 +405,7 @@ public partial class ShellyDevice : BackgroundService,
 
                 // After the WebSocket stopped, so that it does not keep updating a device that is shown as disconnected.
                 if (isPollFailed)
-                    await WaitAfterPollFailureAsync(stoppingToken);
+                    await WaitAfterPollFailureAsync(authentication, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -412,7 +413,7 @@ public partial class ShellyDevice : BackgroundService,
             }
             catch (Exception exception)
             {
-                _logger.LogError(exception, "Shelly device {HostAddress} connection failed", HostAddress);
+                _logger.LogError(exception, "Shelly device {HostAddress} connection failed", authentication.HostAddress);
                 IsConnected = false;
                 IsThrottled = false;
                 Status = ServiceStatus.Error;
@@ -431,6 +432,10 @@ public partial class ShellyDevice : BackgroundService,
     /// <summary>
     /// Polls until a poll fails, the configuration changes, or the service stops. After a 429, it waits and polls again.
     /// </summary>
+    /// <remarks>
+    /// Everything that belongs to a connection uses the given authentication and never <see cref="GetAuthentication"/>,
+    /// which can already be the one of another host while the state is still that of the connected device.
+    /// </remarks>
     /// <returns><c>true</c> when a poll failed and the caller must wait before it connects again.</returns>
     private async Task<bool> RunPollingLoopAsync(HttpClient client, ShellyAuthentication authentication, CancellationToken stoppingToken)
     {
@@ -438,8 +443,8 @@ public partial class ShellyDevice : BackgroundService,
         {
             try
             {
-                await PollStatusAsync(client, stoppingToken);
-                await VirtualEnergyCounters.ReadAsync(client, stoppingToken);
+                await PollStatusAsync(client, authentication, stoppingToken);
+                await VirtualEnergyCounters.ReadAsync(client, authentication, stoppingToken);
                 LastUpdated = DateTimeOffset.UtcNow;
 
                 // Polling continues after a pause for a 429.
@@ -456,7 +461,7 @@ public partial class ShellyDevice : BackgroundService,
             }
             catch (Exception exception)
             {
-                ReportPollFailure(exception);
+                ReportPollFailure(authentication, exception);
                 if (!IsThrottled)
                 {
                     lock (_updateLock)
@@ -468,7 +473,7 @@ public partial class ShellyDevice : BackgroundService,
                 }
 
                 // Reconnecting the WebSocket would ask the device for yet another challenge.
-                if (await WaitAfterPollFailureAsync(stoppingToken))
+                if (await WaitAfterPollFailureAsync(authentication, stoppingToken))
                     return false;
 
                 continue;
@@ -479,6 +484,10 @@ public partial class ShellyDevice : BackgroundService,
                 : PollingInterval;
 
             if (await WaitForConfigurationChangeAsync(pollingInterval, stoppingToken))
+                return false;
+
+            // Without a password, a changed host applies without ApplyConfigurationAsync, so nothing ended the wait.
+            if (GetAuthentication() != authentication)
                 return false;
         }
 
@@ -498,28 +507,29 @@ public partial class ShellyDevice : BackgroundService,
             if (!authentication.HasPassword)
                 throw new ShellyAuthenticationException(ShellyAuthenticationException.PasswordRequiredMessage);
 
-            await PollStatusAsync(client, stoppingToken);
+            await PollStatusAsync(client, authentication, stoppingToken);
             return true;
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
         {
-            await HandlePollFailureAsync(exception, stoppingToken);
+            await HandlePollFailureAsync(authentication, exception, stoppingToken);
             return false;
         }
     }
 
-    private async Task HandlePollFailureAsync(Exception exception, CancellationToken stoppingToken)
+    private async Task HandlePollFailureAsync(
+        ShellyAuthentication authentication, Exception exception, CancellationToken stoppingToken)
     {
-        ReportPollFailure(exception);
-        await WaitAfterPollFailureAsync(stoppingToken);
+        ReportPollFailure(authentication, exception);
+        await WaitAfterPollFailureAsync(authentication, stoppingToken);
     }
 
-    private void ReportPollFailure(Exception exception)
+    private void ReportPollFailure(ShellyAuthentication authentication, Exception exception)
     {
-        _logger.LogWarning(exception, "Shelly device {HostAddress} poll failed", HostAddress);
+        _logger.LogWarning(exception, "Shelly device {HostAddress} poll failed", authentication.HostAddress);
 
         // Commands are still sent while the device only throttles, and a moving cover must stay stoppable.
-        var pause = GetAuthentication().HttpPause;
+        var pause = authentication.HttpPause;
         IsThrottled = exception is ShellyAuthenticationException { IsThrottled: true } && pause.Rejection is null;
         if (!IsThrottled)
             IsConnected = false;
@@ -529,10 +539,10 @@ public partial class ShellyDevice : BackgroundService,
     }
 
     /// <returns><c>true</c> when the configuration changed during the wait.</returns>
-    private Task<bool> WaitAfterPollFailureAsync(CancellationToken stoppingToken)
+    private Task<bool> WaitAfterPollFailureAsync(ShellyAuthentication authentication, CancellationToken stoppingToken)
     {
         // Reconnecting at once would loop without pause when /shelly answers but RPC calls fail (e.g. authentication).
-        var delay = IsThrottled ? GetAuthentication().HttpPause.Remaining : RetryInterval;
+        var delay = IsThrottled ? authentication.HttpPause.Remaining : RetryInterval;
         return WaitForConfigurationChangeAsync(delay, stoppingToken);
     }
 
@@ -557,9 +567,10 @@ public partial class ShellyDevice : BackgroundService,
         DeviceInfo = await response.Content.ReadFromJsonAsync<ShellyDeviceInfo>(cancellationToken);
     }
 
-    private async Task PollStatusAsync(HttpClient client, CancellationToken cancellationToken)
+    private async Task PollStatusAsync(
+        HttpClient client, ShellyAuthentication authentication, CancellationToken cancellationToken)
     {
-        using var response = await GetAuthentication().SendPollAsync(client, "/rpc/Shelly.GetStatus", cancellationToken);
+        using var response = await authentication.SendPollAsync(client, "/rpc/Shelly.GetStatus", cancellationToken);
         response.EnsureSuccessStatusCode();
         var statusJson = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
 

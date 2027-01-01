@@ -73,6 +73,8 @@ docs/                                 # Feature and connector documentation
 └── design/                           # Internal design documents
 ```
 
+Work in `src/HomeBlaze` also follows [src/HomeBlaze/AGENTS.md](src/HomeBlaze/AGENTS.md).
+
 ## Language Requirements
 
 This codebase requires C# 13 or later for partial properties; .NET 10's default C# 14 covers it. The `[InterceptorSubject]` attribute triggers source generation that creates interception logic at compile-time.
