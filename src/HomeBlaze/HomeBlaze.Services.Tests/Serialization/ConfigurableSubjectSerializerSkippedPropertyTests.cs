@@ -53,9 +53,10 @@ public class ConfigurableSubjectSerializerSkippedPropertyTests
     /// A new subject with a registry gets its properties set in another way than one without. An existing
     /// subject is only updated when it has a registry.
     /// </param>
-    private static ConfigurableSubjectSerializer CreateSerializer(bool hasRegistry = true)
+    /// <param name="typeProvider">Gets the types, and can get more of them later.</param>
+    private static ConfigurableSubjectSerializer CreateSerializer(bool hasRegistry = true, TypeProvider? typeProvider = null)
     {
-        var typeProvider = new TypeProvider();
+        typeProvider ??= new TypeProvider();
         typeProvider.AddTypes([typeof(SubjectWithTypedProperties), typeof(ChildSubject)]);
 
         var services = new ServiceCollection();
@@ -314,6 +315,73 @@ public class ConfigurableSubjectSerializerSkippedPropertyTests
         Assert.Equal("Unknown.Type", document.RootElement.GetProperty("child").GetProperty("$type").GetString());
         Assert.Equal("three", document.RootElement.GetProperty("count").GetString());
         Assert.Equal(2, kept.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenAPropertyIsChangedWhileItsSkippedValueIsCreatedAgainAndFails_ThenTheSaveIsRefused(bool isReload)
+    {
+        // Arrange
+        var typeProvider = new TypeProvider();
+        var serializer = CreateSerializer(typeProvider: typeProvider);
+        var json = $$"""{ "$type": "{{TypeName}}", "child": { "$type": "{{typeof(FailingChildSubject).FullName}}" } }""";
+        var skipped = new List<SkippedConfigurationProperty>();
+        var subject = Assert.IsType<SubjectWithTypedProperties>(serializer.Deserialize(json, created: null, skipped.Add));
+        typeProvider.AddTypes([typeof(FailingChildSubject)]);
+        FailingChildSubject.Creating = () => subject.Child = new ChildSubject();
+
+        // Act
+        var remaining = new List<SkippedConfigurationProperty>();
+        try
+        {
+            if (isReload)
+            {
+                serializer.ReplaceConfiguration(subject, json, skipped, remaining.Add);
+            }
+            else
+            {
+                remaining.AddRange(serializer.ApplySkipped(subject, json, skipped));
+            }
+        }
+        finally
+        {
+            FailingChildSubject.Creating = null;
+        }
+
+        // Assert
+        Assert.IsType<ChildSubject>(subject.Child);
+        var exception = Assert.Throws<InvalidOperationException>(() => serializer.Serialize(subject, remaining, out _));
+        Assert.StartsWith("Nothing was saved: 'child' was changed", exception.Message);
+    }
+
+    [Fact]
+    public void WhenASkippedValueIsAppliedAndItsSetterFillsAnotherSkippedProperty_ThenTheSaveKeepsTheValueOfThatOne()
+    {
+        // Arrange
+        var typeProvider = new TypeProvider();
+        typeProvider.AddTypes([typeof(SubjectWithFillingSetter)]);
+        var serializer = CreateSerializer(typeProvider: typeProvider);
+        var json = $$"""
+            {
+                "$type": "{{typeof(SubjectWithFillingSetter).FullName}}",
+                "source": { "$type": "{{typeof(TestSubject).FullName}}" },
+                "child": { "$type": "{{typeof(FailingChildSubject).FullName}}" }
+            }
+            """;
+        var skipped = new List<SkippedConfigurationProperty>();
+        var subject = Assert.IsType<SubjectWithFillingSetter>(serializer.Deserialize(json, created: null, skipped.Add));
+        typeProvider.AddTypes([typeof(TestSubject), typeof(FailingChildSubject)]);
+
+        // Act
+        var remaining = serializer.ApplySkipped(subject, json, skipped);
+        var saved = serializer.Serialize(subject, remaining, out _);
+
+        // Assert
+        Assert.IsType<TestSubject>(subject.Source);
+        Assert.IsType<ChildSubject>(subject.Child);
+        using var document = JsonDocument.Parse(saved);
+        Assert.Equal(typeof(FailingChildSubject).FullName, document.RootElement.GetProperty("child").GetProperty("$type").GetString());
     }
 
     [Fact]

@@ -26,12 +26,20 @@ HomeBlaze.Components.Abstractions       <- UI component contracts
 
 HomeBlaze.Storage.Abstractions          <- document/storage contracts
 
-As domains stabilize, extract focused packages:
-  HomeBlaze.History.Abstractions        <- IHistoryStore, history queries across stores
-  HomeBlaze.Sensors.Abstractions        <- ITemperatureSensor, IHumiditySensor
-  HomeBlaze.Devices.Abstractions        <- ISwitchDevice, IControllable
+HomeBlaze.History.Abstractions          <- IHistoryStore, history queries across stores
+
+HomeBlaze.Cameras.Abstractions          <- camera contracts
+
+Planned:
+  HomeBlaze.Devices.Abstractions        <- all plain device interfaces
+
+Third parties add their own:
   MyCompany.Industrial.Abstractions     <- third-party domain abstractions
 ```
+
+Which area gets its own abstractions package is described in [Project Structure](../project-structure.md#naming).
+
+`HomeBlaze.Devices.Abstractions` is planned. It takes the plain device interfaces, which are today in the folders `Devices` (covers, energy, lights, locks and vehicles), `Sensors`, `Inputs`, `Media` and `Networking` of `HomeBlaze.Abstractions`. Sensors and devices go into one package because most device libraries use both. `HomeBlaze.Abstractions` keeps its root types and the folders `Attributes`, `Common`, `Metadata`, `Messaging`, `Discovery` and `Security`. The move is a breaking change for every device library and plugin, although only their references and usings change. It is therefore done in one step, and before many plugins exist outside of this repository.
 
 New capabilities are added as new interfaces, not changes to existing ones. A plugin that does not implement a new interface simply does not provide that capability. Only an interface that the host alone implements, such as `ISubjectEditService`, can get a new member.
 
@@ -54,7 +62,7 @@ The host provides its own version of every abstractions package, whatever versio
 
 ## Breaking Change Detection [Implemented]
 
-Tests compare the public API of `HomeBlaze.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.History.Abstractions` and `HomeBlaze.History.Components.Shared` with a snapshot (`VerifyChecksTests.PublicApi.verified.txt`), so every removal and signature change shows in the diff of a pull request, which lists it with its migration step.
+Tests compare the public API of `HomeBlaze.Abstractions`, `HomeBlaze.Components.Abstractions`, `HomeBlaze.Storage.Abstractions`, `HomeBlaze.History.Abstractions`, `HomeBlaze.Cameras.Abstractions` and `HomeBlaze.History.Components.Shared` with a snapshot (`VerifyChecksTests.PublicApi.verified.txt`), so every removal and signature change shows in the diff of a pull request, which lists it with its migration step.
 
 ## Versioning Rules [Planned]
 
@@ -79,7 +87,7 @@ Requirements for the future design: rolling upgrades must be possible, `SubjectU
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Plugin compatibility target | Abstraction packages and shared component libraries, not implementation packages | Decouples plugin and host release cycles |
-| Abstractions packaging | Start focused, split by domain as boundaries stabilize | Four packages already exist; add more when domain contracts are clear |
+| Abstractions packaging | Start focused, split by domain as boundaries stabilize | Five packages already exist; add more when domain contracts are clear |
 | Reusable UI | One shared library per area, extracted when a plugin needs it | A plugin references only the area it uses, and the rest of the UI can change freely |
 | Breaking change detection | Public API snapshots and a reference check at load | Shows breaks in review, and refuses a plugin that does not fit instead of failing later |
 | Interface evolution | New interfaces for new capabilities | Existing interfaces remain stable within a major version |

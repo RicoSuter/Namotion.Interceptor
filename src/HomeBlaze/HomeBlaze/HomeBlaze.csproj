@@ -3,6 +3,8 @@
     <ItemGroup>
         <Watch Remove="Data/**/*" />
         <Watch Remove="Seed/**/*" />
+        <ProjectReference Include="..\Namotion.Devices.RtspCameras\Namotion.Devices.RtspCameras.csproj" />
+        <ProjectReference Include="..\Namotion.Devices.RtspCameras.HomeBlaze\Namotion.Devices.RtspCameras.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Gpio.HomeBlaze\Namotion.Devices.Gpio.HomeBlaze.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Gpio\Namotion.Devices.Gpio.csproj" />
         <ProjectReference Include="..\Namotion.Devices.Luxtronik\Namotion.Devices.Luxtronik.csproj" />
@@ -90,6 +92,8 @@
         <!-- Starting set for new installations, copied into an empty data folder on first start. -->
         <Content Update="Seed\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         <None Update="Seed\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        <None Include="..\..\..\LICENSE" Link="Licenses\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        <None Update="Licenses\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
 
     <PropertyGroup>
@@ -128,6 +132,17 @@
         <ItemGroup>
             <_SeedDocs Include="Data\Files\Docs\**\*" />
             <None Include="@(_SeedDocs)" Link="Seed\Files\Docs\%(_SeedDocs.RecursiveDir)%(_SeedDocs.Filename)%(_SeedDocs.Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        </ItemGroup>
+    </Target>
+
+    <!-- NuGet leaves the license and notice files of the packages in its cache. -->
+    <Target Name="LinkPackageLicenses" DependsOnTargets="ResolvePackageAssets" BeforeTargets="AssignTargetPaths">
+        <ItemGroup>
+            <_ShippedPackage Include="@(RuntimeCopyLocalItems->'%(NuGetPackageId)')" Folder="$(NuGetPackageRoot)$([System.String]::Copy('%(RuntimeCopyLocalItems.NuGetPackageId)').ToLowerInvariant())/%(RuntimeCopyLocalItems.NuGetPackageVersion)" />
+            <_PackageLicense Include="%(_ShippedPackage.Folder)/*LICENSE*;%(_ShippedPackage.Folder)/*NOTICE*" Package="%(_ShippedPackage.Identity)" />
+            <!-- The scripts of Blazor, from a package without a library -->
+            <_PackageLicense Include="$(BlazorFrameworkStaticWebAssetRoot)/../*NOTICE*" Package="Microsoft.AspNetCore.App.Internal.Assets" />
+            <None Include="@(_PackageLicense)" Link="Licenses\Packages\%(_PackageLicense.Package)\%(_PackageLicense.Filename)%(_PackageLicense.Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         </ItemGroup>
     </Target>
 
