@@ -1,5 +1,6 @@
 using Namotion.Interceptor.Testing;
 using Namotion.ZWave.CommandClasses;
+using Namotion.ZWave.Diagnostics;
 using Namotion.ZWave.SerialApi;
 using Namotion.ZWave.Tests.Testing.Simulation;
 
@@ -201,8 +202,12 @@ public class LinkCountingTests
         Assert.Equal(0, simulator.RejectedSendData);
         Assert.IsType<BatteryGet>(simulator.Nodes[21].Received[^1].Command);
         Assert.Equal(1, before.TransmitCount);
-        Assert.Equal(before, node.LinkStatistics.Value);
+        Assert.Equal(WithoutReads(before), WithoutReads(node.LinkStatistics.Value));
     }
+
+    // The route and neighbor reads of the connect may still complete after the snapshot was taken.
+    private static ZWaveLinkStatistics WithoutReads(ZWaveLinkStatistics statistics) =>
+        statistics with { Route = null, Neighbors = null, LastReadTime = null };
 
     [Fact]
     public async Task WhenTheControllerDoesNotAcceptAnAttempt_ThenTheAttemptIsNotCounted()
