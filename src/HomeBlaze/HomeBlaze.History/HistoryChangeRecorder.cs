@@ -72,6 +72,7 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
                 continue;
             }
 
+            _incomingThroughput.Add(1);
             Record(registered, change.ChangedTimestamp, change.GetNewValue<object>());
         }
 
@@ -89,7 +90,6 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
     internal void Record(RegisteredSubjectProperty property, DateTimeOffset timestamp, object? value)
     {
         using var scope = _recordLock.EnterScope();
-        _incomingThroughput.Add(1);
 
         var subject = property.Subject;
         var subjectPath = resolver.GetPath(subject, PathStyle.Canonical);
@@ -101,21 +101,17 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
 
         var propertyName = property.Name;
         var recorded = _subjects.GetOrCreateValue(subject);
-        string fullPath;
-        var seen = recorded.Paths.TryGetValue(propertyName, out var previous);
-        if (seen && string.Equals(previous.SubjectPath, subjectPath, StringComparison.Ordinal))
+        var seen = recorded.Properties.TryGetValue(propertyName, out var state);
+        if (!seen || !string.Equals(state.SubjectPath, subjectPath, StringComparison.Ordinal))
         {
-            fullPath = previous.FullPath;
-        }
-        else
-        {
-            fullPath = HistoryPaths.Join(subjectPath, propertyName);
+            var newPath = HistoryPaths.Join(subjectPath, propertyName);
             if (seen)
             {
-                engine.RecordMove(timestamp, previous.FullPath, fullPath);
+                engine.RecordMove(timestamp, state.FullPath, newPath);
             }
 
-            recorded.Paths[propertyName] = (subjectPath, fullPath);
+            state = (subjectPath, newPath, state.SampleAfterStart);
+            recorded.Properties[propertyName] = state;
         }
 
         // A null keeps typeof(JsonElement) so the engine routes it into the same JSON column as the property's
@@ -127,20 +123,30 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
             valueType = typeof(JsonElement);
             if (value is not null)
             {
-                value = SerializeOrNull(fullPath, value, property.Type);
+                value = SerializeOrNull(state.FullPath, value, property.Type);
             }
         }
 
-        if (engine.TryRecord(fullPath, timestamp, value, valueType))
+        if (engine.TryRecord(state.FullPath, timestamp, value, valueType))
         {
             _recordedThroughput.Add(1);
         }
 
-        // A source can report a value that it measured before the start. The value is known from the start on, and replaces the
-        // starting value, which would otherwise count as the newer one.
-        if (timestamp < recorded.Start)
+        if (state.SampleAfterStart > recorded.Start)
         {
-            engine.TryRecord(fullPath, recorded.Start, value, valueType, isCorrection: true);
+            return;
+        }
+
+        if (timestamp > recorded.Start)
+        {
+            recorded.Properties[propertyName] = state with { SampleAfterStart = timestamp };
+        }
+        else if (timestamp < recorded.Start && string.Equals(subjectPath, recorded.StartPath, StringComparison.Ordinal))
+        {
+            // A source can report a value that it measured before the start. The value is known from the start on, and replaces the
+            // starting value, which would otherwise count as the newer one. Not after a later sample, which is newer than this value,
+            // and not after a move, because at the start the path can have belonged to another subject.
+            engine.RecordCorrection(state.FullPath, recorded.Start, value, valueType);
         }
     }
 
@@ -151,7 +157,9 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
     {
         lock (_recordLock)
         {
-            _subjects.GetOrCreateValue(subject).Start = start;
+            var recorded = _subjects.GetOrCreateValue(subject);
+            recorded.Start = start;
+            recorded.StartPath = resolver.GetPath(subject, PathStyle.Canonical);
         }
     }
 
@@ -183,8 +191,11 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
     // Guarded by _recordLock.
     private sealed class RecordedSubject
     {
-        public Dictionary<string, (string SubjectPath, string FullPath)> Paths { get; } = new(StringComparer.Ordinal);
+        // SampleAfterStart is the time of a sample later than Start, or an earlier time when there is none.
+        public Dictionary<string, (string SubjectPath, string FullPath, DateTimeOffset SampleAfterStart)> Properties { get; } = new(StringComparer.Ordinal);
 
         public DateTimeOffset Start { get; set; } = DateTimeOffset.MinValue;
+
+        public string? StartPath { get; set; }
     }
 }

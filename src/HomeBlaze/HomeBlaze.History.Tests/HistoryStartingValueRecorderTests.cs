@@ -51,6 +51,7 @@ public class HistoryStartingValueRecorderTests
         // Arrange
         using var recorder = CreateRecorder();
         SetAt(Start.AddSeconds(3), () => _root.IsPluggedIn = true);
+        _now = Start.AddSeconds(5);
 
         // Act
         recorder.RecordPending();
@@ -166,17 +167,120 @@ public class HistoryStartingValueRecorderTests
         var measuredAt = Start.AddMinutes(-20);
 
         // Act
-        await changeRecorder.RecordBatch(new[]
-        {
-            SubjectPropertyChange.Create(
-                _root.TryGetRegisteredSubject()!.TryGetProperty(nameof(StartingValueTestSubject.Temperature))!.Reference,
-                ChangeOrigin.Local, measuredAt, null, 0.0, 21.0)
-        });
+        await ReportTemperatureAsync(changeRecorder, _root, measuredAt, 21);
+
+        // Assert: as a correction, because the store must not end its coverage at the start.
+        Assert.Equal((21.0, measuredAt), GetSample("/Temperature"));
+        Assert.Equal([("/Temperature", 21.0, Start)], _engine.Corrections);
+    }
+
+    [Fact]
+    public async Task WhenTheClockOfASourceIsAlwaysBehindTheStart_ThenEachValueReplacesTheStartingValue()
+    {
+        // Arrange
+        var changeRecorder = CreateChangeRecorder();
+        using var recorder = CreateRecorder(changeRecorder);
+        recorder.RecordPending();
+
+        // Act
+        await ReportTemperatureAsync(changeRecorder, _root, Start.AddHours(-3), 21);
+        await ReportTemperatureAsync(changeRecorder, _root, Start.AddHours(-2), 22);
 
         // Assert
-        Assert.Equal(
-            [("/Temperature", (object?)21.0, measuredAt), ("/Temperature", 21.0, Start)],
-            _engine.Samples.Where(sample => sample.Path == "/Temperature").Select(sample => (sample.Path, sample.Value, sample.Timestamp)));
+        Assert.Equal([("/Temperature", 21.0, Start), ("/Temperature", 22.0, Start)], _engine.Corrections);
+    }
+
+    [Fact]
+    public async Task WhenAValueFromBeforeTheStartArrivesAfterALaterSample_ThenItDoesNotReplaceTheStartingValue()
+    {
+        // Arrange
+        var changeRecorder = CreateChangeRecorder();
+        using var recorder = CreateRecorder(changeRecorder);
+        recorder.RecordPending();
+        await ReportTemperatureAsync(changeRecorder, _root, Start.AddMinutes(5), 21);
+
+        // Act
+        await ReportTemperatureAsync(changeRecorder, _root, Start.AddMinutes(-10), 15);
+
+        // Assert
+        Assert.Contains(_engine.Samples, sample => sample.Path == "/Temperature" && sample.Timestamp == Start.AddMinutes(-10));
+        Assert.Empty(_engine.Corrections);
+    }
+
+    [Fact]
+    public async Task WhenASubjectHasTakenThePathOfAnotherOne_ThenItDoesNotReplaceTheStartingValueOfThatOne()
+    {
+        // Arrange
+        var first = new StartingValueTestSubject { Temperature = 1 };
+        var second = new StartingValueTestSubject { Temperature = 2 };
+        _root.Items = [first, second];
+        var changeRecorder = CreateChangeRecorder();
+        using var recorder = CreateRecorder(changeRecorder);
+        recorder.RecordPending();
+        _root.Items = [second, first];
+
+        // Act
+        await ReportTemperatureAsync(changeRecorder, second, Start.AddMinutes(-10), 99);
+
+        // Assert
+        Assert.Contains(("/Items[1]/Temperature", "/Items[0]/Temperature"), _engine.Moves);
+        Assert.Empty(_engine.Corrections);
+    }
+
+    [Fact]
+    public async Task WhenASubjectIsAttachedAgain_ThenAValueFromBeforeThatReplacesItsStartingValue()
+    {
+        // Arrange
+        var child = new StartingValueTestSubject { Temperature = 21 };
+        _root.Child = child;
+        var changeRecorder = CreateChangeRecorder();
+        using var recorder = CreateRecorder(changeRecorder);
+        recorder.RecordPending();
+        await ReportTemperatureAsync(changeRecorder, child, Start.AddMinutes(1), 22);
+        _root.Child = null;
+        _now = Start.AddMinutes(5);
+        _root.Items = [child];
+        recorder.RecordPending();
+
+        // Act
+        await ReportTemperatureAsync(changeRecorder, child, Start.AddMinutes(4), 23);
+
+        // Assert
+        Assert.Equal([("/Items[0]/Temperature", 23.0, _now)], _engine.Corrections);
+    }
+
+    [Fact]
+    public void WhenASubjectIsAttachedElsewhere_ThenItsStartingValueRecordsTheMove()
+    {
+        // Arrange
+        var child = new StartingValueTestSubject { Temperature = 21 };
+        _root.Child = child;
+        using var recorder = CreateRecorder();
+        recorder.RecordPending();
+        _root.Child = null;
+        _now = Start.AddMinutes(5);
+
+        // Act
+        _root.Items = [child];
+        recorder.RecordPending();
+
+        // Assert
+        Assert.Equal((21.0, _now), GetSample("/Items[0]/Temperature"));
+        Assert.Contains(("/Child/Temperature", "/Items[0]/Temperature"), _engine.Moves);
+    }
+
+    [Fact]
+    public void WhenTheWriteTimeOfAValueIsInTheFuture_ThenItIsRecordedAtTheStart()
+    {
+        // Arrange
+        SetAt(Start.AddHours(2), () => _root.Temperature = 21);
+        using var recorder = CreateRecorder();
+
+        // Act
+        recorder.RecordPending();
+
+        // Assert
+        Assert.Equal((21.0, Start), GetSample("/Temperature"));
     }
 
     [Fact]
@@ -235,6 +339,16 @@ public class HistoryStartingValueRecorderTests
         {
             write();
         }
+    }
+
+    private static async Task ReportTemperatureAsync(
+        HistoryChangeRecorder recorder, StartingValueTestSubject subject, DateTimeOffset measuredAt, double value)
+    {
+        var property = subject.TryGetRegisteredSubject()!.TryGetProperty(nameof(StartingValueTestSubject.Temperature))!;
+        await recorder.RecordBatch(new[]
+        {
+            SubjectPropertyChange.Create(property.Reference, ChangeOrigin.Local, measuredAt, null, 0.0, value)
+        });
     }
 
     private HistoryChangeRecorder CreateChangeRecorder() =>

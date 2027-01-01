@@ -34,4 +34,11 @@ public partial class StartingValueTestSubject
     public int Untracked => 5;
 
     public partial StartingValueTestSubject? Child { get; set; }
+
+    public partial StartingValueTestSubject[] Items { get; set; }
+
+    public StartingValueTestSubject()
+    {
+        Items = [];
+    }
 }

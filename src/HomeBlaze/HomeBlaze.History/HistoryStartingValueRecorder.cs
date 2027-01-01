@@ -127,7 +127,8 @@ public sealed class HistoryStartingValueRecorder : IDisposable
             return false;
         }
 
-        _recorder.Record(property, writtenAt > knownSince ? writtenAt.Value : knownSince, value);
+        // A source can report a time in the future, and until then the value would be unknown.
+        _recorder.Record(property, writtenAt > knownSince && writtenAt <= _getUtcNow() ? writtenAt.Value : knownSince, value);
         return true;
     }
 

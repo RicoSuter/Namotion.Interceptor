@@ -376,7 +376,7 @@ public sealed class SqliteHistoryStoreCoverageTests : IDisposable
         var coverage = store.CoverageRanges;
 
         // Act
-        store.TryRecord("/a/Value", Base, 2d, typeof(double), isCorrection: true);
+        store.RecordCorrection("/a/Value", Base, 2d, typeof(double));
         var coverageWhilePending = store.CoverageRanges;
         now = Base.AddSeconds(20);
         await store.FlushAsync(CancellationToken.None);
@@ -400,7 +400,7 @@ public sealed class SqliteHistoryStoreCoverageTests : IDisposable
         {
             store.Record("/a/Value", Base, 1d, typeof(double));
             now = Base.AddSeconds(10);
-            onClockRead = () => store.TryRecord("/a/Value", Base, 2d, typeof(double), isCorrection: true);
+            onClockRead = () => store.RecordCorrection("/a/Value", Base, 2d, typeof(double));
 
             // Act
             await store.FlushAsync(CancellationToken.None);

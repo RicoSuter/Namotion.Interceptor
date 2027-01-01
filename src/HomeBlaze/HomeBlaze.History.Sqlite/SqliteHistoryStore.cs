@@ -272,7 +272,14 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
     }
 
     /// <inheritdoc />
-    public bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType, bool isCorrection = false)
+    public bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType) =>
+        TryEnqueue(propertyPath, timestamp, value, propertyType, isCorrection: false);
+
+    /// <inheritdoc />
+    public void RecordCorrection(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType) =>
+        TryEnqueue(propertyPath, timestamp, value, propertyType, isCorrection: true);
+
+    private bool TryEnqueue(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType, bool isCorrection)
     {
         var column = HistoryColumns.GetValueColumnFor(propertyType);
         var isUlong = HistoryColumns.IsUlongProperty(propertyType);
