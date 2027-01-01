@@ -5,8 +5,8 @@ namespace HomeBlaze.Authorization.Abstractions;
 /// <summary>
 /// Creates the <see cref="IUserPermissions"/> of a request outside a circuit, such as a request for a file, from the user
 /// the request authenticated. The answers are decided when they are created and belong to that request only; they are
-/// not revalidated and never raise <see cref="IUserPermissions.Changed"/>, as the request itself is validated where it
-/// arrives. A user whose decisions cannot be computed is denied everything.
+/// not revalidated and never raise <see cref="IUserPermissions.Changed"/>, so a request that lasts, such as live video, creates
+/// them again from time to time. A user whose session has ended, or whose decisions cannot be computed, is denied everything.
 /// </summary>
 public interface IRequestUserPermissionsFactory
 {

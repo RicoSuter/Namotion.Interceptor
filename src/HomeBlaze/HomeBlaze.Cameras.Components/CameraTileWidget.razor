@@ -34,6 +34,6 @@
     [Parameter]
     public IInterceptorSubject? Subject { get; set; }
 
-    private static string? GetTitle(IImageProvider source) =>
-        source is ITitleProvider { Title: { Length: > 0 } title } ? title : null;
+    private string? GetTitle(IImageProvider source) =>
+        Permissions.Read(source as ITitleProvider, static provider => provider.Title, null) is { Length: > 0 } title ? title : null;
 }

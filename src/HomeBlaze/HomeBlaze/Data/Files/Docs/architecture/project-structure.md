@@ -326,7 +326,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 - **Movement Buttons**: Pan, tilt and zoom an `ICameraMovementController` from the full screen view
 - **Live Video**: Plays the video of a camera in the browser
 
-**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Services`, `HomeBlaze.Cameras.Abstractions`, `HomeBlaze.Components`, `HomeBlaze.Components.Abstractions`, `MudBlazor`
+**Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Authorization.Abstractions`, `HomeBlaze.Services`, `HomeBlaze.Cameras.Abstractions`, `HomeBlaze.Components`, `HomeBlaze.Components.Abstractions`, `MudBlazor`
 
 **Use when**: A page or widget shows a camera.
 

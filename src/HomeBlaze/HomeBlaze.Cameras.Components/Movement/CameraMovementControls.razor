@@ -1,10 +1,12 @@
 @* A toggle, and the buttons it shows that pan, tilt and zoom a camera while they are held, over the bottom right corner of the
    nearest positioned element around them. Shows only what the camera can do, once it has said so, and nothing when it does not. A
    camera that says what to do so that it can be moved has the toggle as well, which shows that hint.
-   The script repeats the move of a held button, so a browser that is gone moves nothing. *@
+   The script repeats the move of a held button, so a browser that is gone moves nothing. Each move runs only while the viewer
+   may run the operation of the camera. *@
 @implements IAsyncDisposable
 @inject IJSRuntime JavaScript
 @inject ILogger<CameraMovementControls> Logger
+@inject IUserPermissions Permissions
 
 @if (_capabilities is not null)
 {
@@ -94,16 +96,14 @@
             _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, null)
         };
 
-        try
+        var result = await InvokeAsync(nameof(ICameraMovementController.MoveAsync), [speed.Pan, speed.Tilt, speed.Zoom]);
+        if (result.Outcome == PermittedOperationOutcome.Completed)
         {
-            await Controller.MoveAsync(speed.Pan, speed.Tilt, speed.Zoom, CancellationToken.None);
             return true;
         }
-        catch (Exception exception)
-        {
-            ShowError(exception.Message);
-            return false;
-        }
+
+        ShowError(result.Exception?.Message ?? AccessDeniedTexts.Invoke);
+        return false;
     }
 
     /// <summary>Called by the script once after each press, however it ended.</summary>
@@ -111,15 +111,17 @@
     public async Task StopAsync()
     {
         _isMoving = false;
-        try
+        var result = await InvokeAsync(nameof(ICameraMovementController.StopMovementAsync), []);
+        if (result.Outcome != PermittedOperationOutcome.Completed)
         {
-            await Controller.StopMovementAsync(CancellationToken.None);
-        }
-        catch (Exception exception)
-        {
-            Logger.LogWarning(exception, "A camera could not be stopped. It stops by itself 2 seconds after its last move.");
+            Logger.LogWarning(result.Exception, "A camera could not be stopped. It stops by itself 2 seconds after its last move.");
         }
     }
+
+    private Task<PermittedOperationResult> InvokeAsync(string methodName, object?[] parameters) =>
+        ((IInterceptorSubject)Controller).TryGetMethodMember(methodName) is { } member
+            ? Permissions.TryInvokeAsync(member, parameters, serviceProvider: null, CancellationToken.None)
+            : Task.FromResult(new PermittedOperationResult(PermittedOperationOutcome.Denied, null, null));
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

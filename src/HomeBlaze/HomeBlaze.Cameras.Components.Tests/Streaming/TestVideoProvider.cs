@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using HomeBlaze.Abstractions;
 using HomeBlaze.Cameras.Abstractions.Video;
 using Namotion.Interceptor.Attributes;
 
@@ -6,7 +7,7 @@ namespace HomeBlaze.Cameras.Components.Tests.Streaming;
 
 /// <summary>A video source whose frames the test sends. A viewer never misses a frame.</summary>
 [InterceptorSubject]
-public partial class TestVideoProvider : IVideoStreamProvider
+public partial class TestVideoProvider : IVideoStreamProvider, IConfigurable
 {
     private readonly ConcurrentDictionary<TestVideoStream, bool> _viewers = new();
     private int _frameCount;
@@ -33,6 +34,8 @@ public partial class TestVideoProvider : IVideoStreamProvider
         Interlocked.Increment(ref _openCount);
         return stream;
     }
+
+    Task IConfigurable.ApplyConfigurationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <summary>Sends a key frame to all viewers, 40 ms after the one before.</summary>
     public void Send(ReadOnlyMemory<byte> unit) => Send(unit, TimeSpan.FromMilliseconds(40 * _frameCount++));

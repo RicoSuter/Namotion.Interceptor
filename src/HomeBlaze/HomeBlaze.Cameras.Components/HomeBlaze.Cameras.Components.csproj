@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="HomeBlaze.Authentication.Components.Tests" />
     <InternalsVisibleTo Include="HomeBlaze.Cameras.Components.Tests" />
   </ItemGroup>
 

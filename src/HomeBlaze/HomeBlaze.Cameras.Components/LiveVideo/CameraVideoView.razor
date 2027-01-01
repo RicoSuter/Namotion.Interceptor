@@ -5,6 +5,7 @@
 @inject IJSRuntime JavaScript
 @inject SubjectPathResolver PathResolver
 @inject ILogger<CameraVideoView> Logger
+@inject IUserPermissions Permissions
 
 <CameraImageView Source="@Source"
                  Interval="@Interval"
@@ -18,7 +19,7 @@
         <video @ref="_video"
                class="camera-video"
                style="@CameraImageView.GetStyle(Fit)"
-               aria-label="@($"Live video of {((IInterceptorSubject)Source).GetTitle()}")"
+               aria-label="@($"Live video of {Permissions.GetSourceTitle(Source)}")"
                autoplay muted playsinline disablepictureinpicture
                data-testid="camera-video"></video>
     }
@@ -59,7 +60,7 @@
     /// <summary>Called by the script when the state of the video changes, and each time the video ends.</summary>
     /// <param name="state">What the browser does with the video.</param>
     /// <param name="error">Why there is no video, as far as the server said so.</param>
-    /// <returns>The address of the video relative to the base of the page, or null when the source is gone.</returns>
+    /// <returns>The address of the video relative to the base of the page, or null when the source is gone or the viewer may not see it.</returns>
     [JSInvokable]
     public string? Report(CameraVideoState state, string? error)
     {
@@ -138,7 +139,7 @@
     // Looked up each time, because a subject can move to another path.
     private string? GetAddress()
     {
-        if (PathResolver.GetPath((IInterceptorSubject)Source, PathStyle.Route) is not { } path)
+        if (!Permissions.CanView(Source) || PathResolver.GetReadablePath((IInterceptorSubject)Source, PathStyle.Route, Permissions) is not { } path)
         {
             return null;
         }

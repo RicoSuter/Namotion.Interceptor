@@ -1,8 +1,10 @@
 using Bunit;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Common;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Cameras.Components.Images;
 using HomeBlaze.Components.Abstractions.TimeZones;
+using HomeBlaze.Components.Tests.Access;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -11,6 +13,7 @@ using Microsoft.JSInterop;
 using Namotion.Devices.RtspCameras;
 using Namotion.Interceptor;
 using Namotion.Interceptor.Blazor;
+using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking;
 using Xunit;
@@ -23,6 +26,7 @@ public class CameraImageViewTests : BunitContext
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 1, 1, 14, 32, 0, TimeSpan.Zero));
     private readonly RecordingLogger<CameraImageView> _logger = new();
     private readonly TestScript _script = new();
+    private readonly TestUserPermissions _permissions = new();
     private readonly TestScript _module;
     private readonly TestScript _javaScript;
 
@@ -33,6 +37,7 @@ public class CameraImageViewTests : BunitContext
         Services.AddSingleton<IJSRuntime>(_javaScript);
         Services.AddBlazorSubjectTracking(options => options.ThrottleMilliseconds = 0);
         Services.AddSingleton<TimeProvider>(_time);
+        Services.AddSingleton<IUserPermissions>(_permissions);
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
         Services.AddSingleton<ILogger<CameraImageView>>(_logger);
         SetRendererInfo(new RendererInfo("Server", isInteractive: true));
@@ -172,7 +177,7 @@ public class CameraImageViewTests : BunitContext
     {
         // Act & Assert
         Assert.Throws<ArgumentOutOfRangeException>(() => Render<CameraImageView>(parameters => parameters
-            .Add(component => component.Source, new TestCamera())
+            .Add(component => component.Source, TestSubjects.Register(new TestCamera()))
             .Add(component => component.Interval, TimeSpan.FromMilliseconds(999))));
     }
 
@@ -224,7 +229,7 @@ public class CameraImageViewTests : BunitContext
         // Arrange
         var camera = new TestCamera { LatestImage = TestImageProvider.CreateImage(_time.GetUtcNow()) };
         var view = Render<CameraImageView>(parameters => parameters
-            .Add(component => component.Source, camera)
+            .Add(component => component.Source, TestSubjects.Register(camera))
             .Add(component => component.Interval, TimeSpan.FromHours(20)));
         var first = await RefreshAsync(view, 0);
 
@@ -368,7 +373,7 @@ public class CameraImageViewTests : BunitContext
         // Arrange
         var camera = new TestCamera();
         var view = Render<CameraImageView>(parameters => parameters
-            .Add(component => component.Source, camera)
+            .Add(component => component.Source, TestSubjects.Register(camera))
             .Add(component => component.ShowsOnlyLatest, true)
             .Add(component => component.ChildContent, status => $"<span class=\"status\">{status.CapturedAt:HH:mm}</span>"));
 
@@ -417,7 +422,7 @@ public class CameraImageViewTests : BunitContext
     {
         // Act
         var view = Render<CameraImageView>(parameters => parameters
-            .Add(component => component.Source, new TestCamera())
+            .Add(component => component.Source, TestSubjects.Register(new TestCamera()))
             .Add(component => component.Fit, fit));
 
         // Assert
@@ -427,7 +432,7 @@ public class CameraImageViewTests : BunitContext
     private async Task AssertScriptRefreshesAsync(Action<TestCamera> change)
     {
         // Arrange
-        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithReadPropertyRecorder();
+        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithReadPropertyRecorder();
         var camera = new TestCamera(context);
         RenderView(camera);
         var callsBefore = _script.Calls.Count;
@@ -442,7 +447,7 @@ public class CameraImageViewTests : BunitContext
 
     private IRenderedComponent<CameraImageView> RenderView(IImageProvider source, bool isPaused = false) =>
         Render<CameraImageView>(parameters => parameters
-            .Add(component => component.Source, source)
+            .Add(component => component.Source, TestSubjects.Register(source))
             .Add(component => component.IsPaused, isPaused)
             .Add(component => component.ChildContent, status => $"<span class=\"status\">{$"{status.CapturedAt:HH:mm} {status.Error}".Trim()}</span>"));
 

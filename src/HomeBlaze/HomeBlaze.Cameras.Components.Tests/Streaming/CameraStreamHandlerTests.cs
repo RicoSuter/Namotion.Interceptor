@@ -3,7 +3,9 @@ using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text;
+using HomeBlaze.Cameras.Abstractions;
 using HomeBlaze.Cameras.Components.Streaming;
+using HomeBlaze.Cameras.Components.Tests.LiveVideo;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Logging.Abstractions;
 using Namotion.Devices.RtspCameras;
@@ -120,6 +122,62 @@ public class CameraStreamHandlerTests
 
         // Assert
         Assert.Equal(WebSocketState.Open, client.Socket.State);
+    }
+
+    [Fact]
+    public async Task WhenTheLatestImageOfTheCameraIsHidden_ThenItsVideoIsAnsweredAsMissing()
+    {
+        // Arrange
+        var camera = new TestLiveCamera();
+        await using var server = await CameraStreamTestServer.StartAsync(camera);
+        server.Permissions.CannotRead.Add(TestSubjects.GetMember(camera, nameof(ICameraState.LatestImage)));
+        using var client = new CameraStreamTestClient(server);
+
+        // Act
+        await Assert.ThrowsAsync<WebSocketException>(client.ConnectAsync);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, client.Socket.HttpStatusCode);
+    }
+
+    [Fact]
+    public async Task WhenTheVideoIsHidden_ThenItIsAnsweredAsMissingAndNotOpened()
+    {
+        // Arrange
+        var video = new TestVideoProvider();
+        await using var server = await CameraStreamTestServer.StartAsync(video);
+        server.Permissions.NotReadable.Add(video);
+        using var client = new CameraStreamTestClient(server);
+
+        // Act
+        await Assert.ThrowsAsync<WebSocketException>(client.ConnectAsync);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, client.Socket.HttpStatusCode);
+        Assert.Equal(0, video.OpenCount);
+    }
+
+    [Fact]
+    public async Task WhenTheVideoIsHiddenWhileItIsWatched_ThenItEndsBeforeTheNextPicture()
+    {
+        // Arrange
+        var video = new TestVideoProvider();
+        await using var server = await CameraStreamTestServer.StartAsync(video, new CameraStreamHandler { AccessCheckInterval = TimeSpan.Zero });
+        using var client = await CameraStreamTestClient.ConnectAsync(server);
+        await client.ReadStartAsync();
+        video.Send(Unit);
+        video.Send(Unit);
+        await client.ReadFragmentAsync();
+
+        // Act
+        server.Permissions.NotReadable.Add(video);
+        video.Send(Unit);
+
+        // Assert
+        var (type, _) = await client.ReadAsync();
+        Assert.Equal((WebSocketMessageType.Close, WebSocketCloseStatus.PolicyViolation), (type, client.Socket.CloseStatus));
+        await AsyncTestHelpers.WaitUntilAsync(() => video.ViewerCount == 0);
+        Assert.Empty(server.Problems);
     }
 
     [Theory]

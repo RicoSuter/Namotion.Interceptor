@@ -14,5 +14,6 @@ public interface ICameraViewer
     /// <param name="title">What the view calls the source, or null or an empty text for the title of the source.</param>
     /// <param name="cancellationToken">Closes the view when it is canceled.</param>
     /// <returns>A task that completes when the view is closed.</returns>
+    /// <exception cref="InvalidOperationException">The person may not see the source.</exception>
     Task ShowAsync(IImageProvider source, string? title, CancellationToken cancellationToken);
 }

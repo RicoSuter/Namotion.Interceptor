@@ -1,17 +1,15 @@
 using Bunit;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Cameras.Abstractions.Video;
 using HomeBlaze.Cameras.Components.Images;
 using HomeBlaze.Cameras.Components.LiveVideo;
 using HomeBlaze.Components.Abstractions.TimeZones;
+using HomeBlaze.Components.Tests.Access;
 using HomeBlaze.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
-using Namotion.Interceptor;
-using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Testing;
-using Namotion.Interceptor.Tracking;
-using Namotion.Interceptor.Tracking.Parent;
 using Xunit;
 
 namespace HomeBlaze.Cameras.Components.Tests.LiveVideo;
@@ -21,18 +19,20 @@ public class CameraVideoViewTests : BunitContext
 {
     private readonly TestScript _script = new();
     private readonly TestScript _module;
+    private readonly TestUserPermissions _permissions = new();
     private readonly TestHome _home;
     private readonly TestLiveCamera _camera = new();
     private CameraVideoStatus? _video;
 
     public CameraVideoViewTests()
     {
-        var context = InterceptorSubjectContext.Create().WithFullPropertyTracking().WithRegistry().WithParents().WithLifecycle();
+        var context = TestSubjects.CreateContext();
         _home = new TestHome(context) { Video = _camera };
         _module = new TestScript { Result = _script };
         Services.AddLogging();
         Services.AddSingleton<IJSRuntime>(new TestScript { Result = _module });
         Services.AddSingleton(TimeProvider.System);
+        Services.AddSingleton<IUserPermissions>(_permissions);
         Services.AddSingleton<ITimeZoneDisplay, TimeZoneDisplayService>();
         Services.AddSingleton(new SubjectPathResolver(context, () => _home));
         SetRendererInfo(new RendererInfo("Server", isInteractive: true));

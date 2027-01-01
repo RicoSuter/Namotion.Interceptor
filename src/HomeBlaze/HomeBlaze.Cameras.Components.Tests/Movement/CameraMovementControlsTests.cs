@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using AngleSharp.Dom;
 using Bunit;
+using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Cameras.Components.Movement;
+using HomeBlaze.Components.Tests.Access;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,13 +22,15 @@ public class CameraMovementControlsTests : BunitContext
 
     private readonly TestScript _script = new();
     private readonly TestScript _module;
-    private readonly TestMovableCamera _camera = new();
+    private readonly TestUserPermissions _permissions = new();
+    private readonly TestMovableCamera _camera = TestSubjects.Register(new TestMovableCamera());
     private readonly RecordingLogger _log = new();
 
     public CameraMovementControlsTests()
     {
         _module = new TestScript { Result = _script };
         Services.AddSingleton<ILogger<CameraMovementControls>>(_log);
+        Services.AddSingleton<IUserPermissions>(_permissions);
         Services.AddSingleton<IJSRuntime>(new TestScript { Result = _module });
         SetRendererInfo(new RendererInfo("Server", isInteractive: true));
     }

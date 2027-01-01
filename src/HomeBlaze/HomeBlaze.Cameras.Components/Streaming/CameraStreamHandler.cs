@@ -1,15 +1,11 @@
 using System.Buffers;
+using System.Diagnostics;
 using System.Net.WebSockets;
 using System.Text;
-using HomeBlaze.Abstractions;
-using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Cameras.Abstractions.Video;
-using HomeBlaze.Services;
-using HomeBlaze.Services.Navigation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Namotion.Interceptor;
 
 namespace HomeBlaze.Cameras.Components.Streaming;
 
@@ -32,7 +28,13 @@ internal sealed class CameraStreamHandler
     /// <summary>The time that the browser has to confirm the end, which also delays a shutdown.</summary>
     public TimeSpan CloseTimeout { get; init; } = TimeSpan.FromSeconds(2);
 
-    /// <summary>Sends the video at the requested path until it ends, the browser leaves or the application stops.</summary>
+    /// <summary>The time after which it is checked again, before the next picture is sent, that the user may still see the video.</summary>
+    public TimeSpan AccessCheckInterval { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Sends the video at the requested path to a user who may see it, until it ends, the user may no longer see it, the
+    /// browser leaves or the application stops.
+    /// </summary>
     public async Task HandleAsync(HttpContext context)
     {
         VideoResolution? resolution = context.Request.Query["resolution"].ToString() switch
@@ -50,7 +52,8 @@ internal sealed class CameraStreamHandler
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
         }
-        else if (ResolveSubject(context) is not IVideoStreamProvider provider)
+        // Only for a request of the same origin, because it reads properties of the subjects on the path.
+        else if (CameraStreamAccess.TryGetVideo(context) is not { } provider)
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
         }
@@ -68,19 +71,6 @@ internal sealed class CameraStreamHandler
         Uri.TryCreate($"{origin.Scheme}://{request.Headers.Host}", UriKind.Absolute, out var host) &&
         origin.Authority == host.Authority;
 
-    // Only for a request of the same origin, because it reads properties of the subjects on the path.
-    private static IInterceptorSubject? ResolveSubject(HttpContext context)
-    {
-        var path = UrlPaths.EscapeRouteValue(context.Request.RouteValues["path"] as string);
-        return context.RequestServices.GetRequiredService<SubjectPathResolver>().ResolveReadableSubject(path, PathStyle.Route, relativeTo: null, GetPermissions(context));
-    }
-
-    private static IUserPermissions GetPermissions(HttpContext context)
-    {
-        var services = context.RequestServices;
-        return services.GetService<IRequestUserPermissionsFactory>()?.Create(context.User) ?? services.GetRequiredService<IUserPermissions>();
-    }
-
     private async Task StreamAsync(HttpContext context, IVideoStreamProvider provider, VideoStreamRequest request)
     {
         // Set here and not for the application, where they would also apply to the connections of Blazor.
@@ -95,7 +85,7 @@ internal sealed class CameraStreamHandler
         var status = WebSocketCloseStatus.InternalServerError;
         try
         {
-            status = await PlayAsync(socket, provider, request, viewing);
+            status = await PlayAsync(socket, provider, request, () => CameraStreamAccess.TryGetVideo(context) == provider, viewing);
         }
         catch (Exception exception) when (exception is OperationCanceledException or WebSocketException)
         {
@@ -110,9 +100,14 @@ internal sealed class CameraStreamHandler
         }
     }
 
-    /// <summary>Sends the video until it ends, or the reason when it cannot be opened or played. Returns the status to close with.</summary>
-    private async Task<WebSocketCloseStatus> PlayAsync(WebSocket socket, IVideoStreamProvider provider, VideoStreamRequest request, CancellationTokenSource viewing)
+    /// <summary>
+    /// Sends the video until it ends or <paramref name="canView"/> is false, or the reason when it cannot be opened or played.
+    /// Returns the status to close with.
+    /// </summary>
+    private async Task<WebSocketCloseStatus> PlayAsync(
+        WebSocket socket, IVideoStreamProvider provider, VideoStreamRequest request, Func<bool> canView, CancellationTokenSource viewing)
     {
+        var checkedAt = Stopwatch.GetTimestamp();
         IVideoStream video;
         try
         {
@@ -148,6 +143,16 @@ internal sealed class CameraStreamHandler
             var decodeTime = 0L;
             await foreach (var frame in video.ReadFramesAsync(viewing.Token))
             {
+                if (Stopwatch.GetElapsedTime(checkedAt) >= AccessCheckInterval)
+                {
+                    if (!canView())
+                    {
+                        return WebSocketCloseStatus.PolicyViolation;
+                    }
+
+                    checkedAt = Stopwatch.GetTimestamp();
+                }
+
                 // Only the next picture tells how long one is shown. With a guess that is too short, a browser drops
                 // everything until the next key frame.
                 if (previous is not null)
