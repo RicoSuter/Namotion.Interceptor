@@ -7,6 +7,7 @@ using HomeBlaze.Cameras.Abstractions;
 using HomeBlaze.Cameras.Abstractions.Video;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.RtspCameras.Onvif;
 using Namotion.Devices.RtspCameras.Rtsp;
 using Namotion.Devices.RtspCameras.Streaming;
 using Namotion.Interceptor.Attributes;
@@ -14,14 +15,18 @@ using Namotion.Interceptor.Registry.Attributes;
 
 namespace Namotion.Devices.RtspCameras;
 
-/// <summary>A camera with an RTSP stream in H.264. It is connected only while an image is captured, somebody watches its video or it reports motion.</summary>
+/// <summary>
+/// A camera with an RTSP stream in H.264, which can also be moved and report motion over ONVIF. The stream is opened only while
+/// an image is captured or somebody watches it. With an <see cref="OnvifPort"/>, the camera is also asked for its position when it
+/// starts or its configuration changes, and all the time for motion while <see cref="DetectMotion"/> is on.
+/// </summary>
 [Category("Cameras")]
-[Description("Camera with an RTSP stream: live video, and images on demand")]
+[Description("Camera with an RTSP stream: live video, images on demand, movement and motion")]
 [DisplayName("RTSP camera")]
 [SubjectIcon("Videocam")]
 [InterceptorSubject]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer", "S1200", Justification = "A device root aggregates its function subjects and the capability interfaces it implements; splitting it would only spread the same dependencies across files.")]
-public partial class RtspCamera : IHostedService, ICamera, ICameraMovementController, IPresenceSensor, IVideoStreamProvider, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider
+public partial class RtspCamera : IHostedService, ICamera, ICameraMovementController, ICameraPositionState, ICameraPositionController, IPresenceSensor, IVideoStreamProvider, IConfigurable, IMonitoredService, ITitleProvider, IIconProvider
 {
     private const string DefaultName = "Camera";
 
@@ -59,6 +64,9 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
         DetectMotion = false;
 
         LatestImage = null;
+        Pan = null;
+        Tilt = null;
+        Zoom = null;
         IsStreaming = false;
         IsPresent = null;
         MotionStatusMessage = null;
@@ -94,7 +102,7 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
     [Configuration]
     public partial TimeSpan StreamIdleTimeout { get; set; }
 
-    /// <summary>The port of ONVIF on the host of <see cref="StreamUrl"/>, or null when it is not known. Without it, the camera cannot be moved and reports no motion.</summary>
+    /// <summary>The port of ONVIF on the host of <see cref="StreamUrl"/>, or null when it is not known. Without it, the camera cannot be moved and reports neither its position nor motion.</summary>
     [Configuration]
     public partial int? OnvifPort { get; set; }
 
@@ -104,6 +112,24 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
 
     [State]
     public partial Image? LatestImage { get; internal set; }
+
+    /// <summary>
+    /// The horizontal position from -1 to 1, right is positive, or null when it is not known. The position is read when the camera
+    /// starts, when its movement capabilities are asked for and after it was moved, so not when something else moves it.
+    /// </summary>
+    [State]
+    [Category("Movement")]
+    public partial decimal? Pan { get; internal set; }
+
+    /// <summary>The vertical position from -1 to 1, up is positive, or null when it is not known. Read together with <see cref="Pan"/>.</summary>
+    [State]
+    [Category("Movement")]
+    public partial decimal? Tilt { get; internal set; }
+
+    /// <summary>The zoom position from 0 to 1, or null when it is not known. Read together with <see cref="Pan"/>.</summary>
+    [State]
+    [Category("Movement")]
+    public partial decimal? Zoom { get; internal set; }
 
     /// <summary>Whether a connection for live video is open. It stays open for the <see cref="StreamIdleTimeout"/> after the last viewer left.</summary>
     [State(IsDiscrete = true)]
@@ -157,6 +183,10 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
     [PropertyAttribute("StopMovement", KnownAttributes.IsEnabled)]
     public bool StopMovement_IsEnabled => Move_IsEnabled;
 
+    [Derived]
+    [PropertyAttribute("MoveToPosition", KnownAttributes.IsEnabled)]
+    public bool MoveToPosition_IsEnabled => Move_IsEnabled;
+
     internal TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
     /// <summary>
@@ -164,17 +194,8 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
     /// message for the user when the address is not valid or the camera provides no image.
     /// </summary>
     public static Task<Image> CaptureOnceAsync(
-        string streamUrl, string? username, string? password, RtspAuthentication authentication, CancellationToken cancellationToken)
-    {
-        if (!RtspConnectionOptions.TryCreate(streamUrl, username, password, authentication, out var options, out var error))
-        {
-            throw new CameraException(error);
-        }
-
-        var image = new ImageCapture(options, null, TimeProvider.System, cancellationToken).CreateImageAsync(FullSize);
-        image.ObserveFailure();
-        return image.WaitAsync(cancellationToken);
-    }
+        string streamUrl, string? username, string? password, RtspAuthentication authentication, CancellationToken cancellationToken) =>
+        ImageCapture.CaptureOnceAsync(streamUrl, username, password, authentication, cancellationToken);
 
     /// <summary>
     /// Takes a new image, which becomes the <see cref="LatestImage"/>. Calls that overlap share one image. Throws
@@ -205,6 +226,7 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
     /// configuration, but again after an attempt that failed, and one minute after a refused login. Throws
     /// <see cref="CameraException"/> when it does not say it, and <see cref="InvalidOperationException"/> when the camera is
     /// not started, has no valid address or has several video sources and does not name the one of <see cref="StreamUrl"/>.
+    /// Also starts to read the position, without waiting for it.
     /// </summary>
     public Task<CameraMovementCapabilities> GetMovementCapabilitiesAsync(CancellationToken cancellationToken) =>
         OnvifPort is null
@@ -228,6 +250,16 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
         GetStream(VideoResolution.Full).Movement.StopAsync(cancellationToken);
 
     /// <inheritdoc />
+    [Category("Movement")]
+    [Operation(Title = "Move to position", Description = "Moves the camera to a position. Pan and tilt are from -100 to 100 %, and right and up are positive. Zoom is from 0 to 100 %. What is left out stays as it is, but pan and tilt are only moved together.", Icon = "MyLocation", Position = 4)]
+    public Task MoveToPositionAsync(
+        [OperationParameter(Unit = StateUnit.Percent)] decimal? pan,
+        [OperationParameter(Unit = StateUnit.Percent)] decimal? tilt,
+        [OperationParameter(Unit = StateUnit.Percent)] decimal? zoom,
+        CancellationToken cancellationToken) =>
+        GetStream(VideoResolution.Full).Movement.MoveToPositionAsync(pan, tilt, zoom, cancellationToken);
+
+    /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken)
     {
         lock (_lock)
@@ -238,7 +270,7 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
         return Task.CompletedTask;
     }
 
-    /// <summary>Ends a running capture, the live video and the reading of motion, without waiting for them.</summary>
+    /// <summary>Ends a running capture, the live video and the reading of the position and of motion, without waiting for them.</summary>
     public Task StopAsync(CancellationToken cancellationToken)
     {
         lock (_lock)
@@ -250,8 +282,8 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
     }
 
     /// <summary>
-    /// Ends the live video and starts a running capture and the reading of motion again with the new configuration, without
-    /// waiting for the old ones.
+    /// Ends the live video and starts a running capture and the reading of the position and of motion again with the new
+    /// configuration, without waiting for the old ones.
     /// </summary>
     public Task ApplyConfigurationAsync(CancellationToken cancellationToken)
     {
@@ -307,6 +339,9 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
     // Called inside the lock.
     private void ResetActivities()
     {
+        Pan = null;
+        Tilt = null;
+        Zoom = null;
         IsStreaming = false;
         IsPresent = null;
         MotionStatusMessage = null;
@@ -329,6 +364,7 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
 
         _fullStream = CreateStream(full, stopping);
         _lowStream = low == full ? _fullStream : CreateStream(low, stopping);
+        _fullStream.StartPositionReader(_logger, OnPositionChanged);
         if (DetectMotion)
         {
             _fullStream.StartMotionReader(_logger, OnMotionChanged);
@@ -366,6 +402,9 @@ public partial class RtspCamera : IHostedService, ICamera, ICameraMovementContro
             _logger.LogWarning(failure, "{Message}", failure.Message);
         }
     }
+
+    private void OnPositionChanged(CameraStream stream, OnvifPosition position) =>
+        UpdateState(stream, () => Pan = position.Pan, () => Tilt = position.Tilt, () => Zoom = position.Zoom);
 
     private void OnMotionChanged(CameraStream stream, bool? isMotion, string? problem) =>
         UpdateState(stream, () => IsPresent = isMotion, () => MotionStatusMessage = problem);

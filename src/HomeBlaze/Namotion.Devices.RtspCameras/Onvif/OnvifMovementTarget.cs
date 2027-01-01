@@ -6,9 +6,13 @@ namespace Namotion.Devices.RtspCameras.Onvif;
 /// <summary>How to move what a stream of a camera shows.</summary>
 /// <param name="Profile">What is sent to move the camera, or null when nothing can move.</param>
 /// <param name="Capabilities">What can move.</param>
-internal sealed record OnvifMovementTarget((OnvifClient Client, Uri Address, string Token)? Profile, CameraMovementCapabilities Capabilities)
+/// <param name="CanPanAndTiltToPosition">Whether pan and tilt can move to a position.</param>
+/// <param name="CanZoomToPosition">Whether zoom can move to a position.</param>
+internal sealed record OnvifMovementTarget(
+    (OnvifClient Client, Uri Address, string Token)? Profile, CameraMovementCapabilities Capabilities,
+    bool CanPanAndTiltToPosition, bool CanZoomToPosition)
 {
-    public static readonly OnvifMovementTarget Nothing = new(null, new CameraMovementCapabilities());
+    public static readonly OnvifMovementTarget Nothing = new(null, new CameraMovementCapabilities(), false, false);
 
     /// <summary>Asks the camera. Nothing can move when it offers no movement for the video of the stream.</summary>
     /// <param name="client">Asks the camera of the stream.</param>
@@ -19,7 +23,7 @@ internal sealed record OnvifMovementTarget((OnvifClient Client, Uri Address, str
         var (mediaAddress, movementAddress) = await client.GetServiceAddressesAsync(cancellationToken).ConfigureAwait(false);
         return movementAddress is not null &&
             await FindProfileAsync(client, stream, mediaAddress, cancellationToken).ConfigureAwait(false) is { Movement: { } capabilities } profile
-            ? new OnvifMovementTarget((client, movementAddress, profile.Token), capabilities)
+            ? new OnvifMovementTarget((client, movementAddress, profile.Token), capabilities, profile.CanPanAndTiltToPosition, profile.CanZoomToPosition)
             : Nothing;
     }
 

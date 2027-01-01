@@ -36,7 +36,7 @@ public class OnvifClientTests
         // Assert
         Assert.Equal(
             [
-                new OnvifMediaProfile("main", new Uri($"rtsp://127.0.0.1:8554{SecretPath}?channel=1&subtype=0"), 2560, 1440, "H264", new CameraMovementCapabilities { CanPan = true, CanTilt = true }, "source1"),
+                new OnvifMediaProfile("main", new Uri($"rtsp://127.0.0.1:8554{SecretPath}?channel=1&subtype=0"), 2560, 1440, "H264", new CameraMovementCapabilities { CanPan = true, CanTilt = true }, "source1", CanPanAndTiltToPosition: true),
                 new OnvifMediaProfile("minor", new Uri("rtsp://127.0.0.1/stream2"), 640, 360, "H264", null, "source2"),
                 new OnvifMediaProfile("other", null, 3840, 2160, "H265", null, "source1"),
                 new OnvifMediaProfile("empty", null, 0, 0, null, null, "source1")

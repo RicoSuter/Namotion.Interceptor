@@ -16,9 +16,9 @@ namespace Namotion.Devices.RtspCameras
     [HomeBlaze.Abstractions.Attributes.SubjectIcon("Videocam")]
     [Namotion.Interceptor.Attributes.InterceptorSubject]
     [System.ComponentModel.Category("Cameras")]
-    [System.ComponentModel.Description("Camera with an RTSP stream: live video, and images on demand")]
+    [System.ComponentModel.Description("Camera with an RTSP stream: live video, images on demand, movement and motion")]
     [System.ComponentModel.DisplayName("RTSP camera")]
-    public class RtspCamera : HomeBlaze.Abstractions.Common.IImageProvider, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IPresenceSensor, HomeBlaze.Cameras.Abstractions.ICamera, HomeBlaze.Cameras.Abstractions.ICameraController, HomeBlaze.Cameras.Abstractions.ICameraMovementController, HomeBlaze.Cameras.Abstractions.ICameraState, HomeBlaze.Cameras.Abstractions.Video.IVideoStreamProvider, Microsoft.Extensions.Hosting.IHostedService, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
+    public class RtspCamera : HomeBlaze.Abstractions.Common.IImageProvider, HomeBlaze.Abstractions.IConfigurable, HomeBlaze.Abstractions.IIconProvider, HomeBlaze.Abstractions.IMonitoredService, HomeBlaze.Abstractions.ITitleProvider, HomeBlaze.Abstractions.Sensors.IPresenceSensor, HomeBlaze.Cameras.Abstractions.ICamera, HomeBlaze.Cameras.Abstractions.ICameraController, HomeBlaze.Cameras.Abstractions.ICameraMovementController, HomeBlaze.Cameras.Abstractions.ICameraPositionController, HomeBlaze.Cameras.Abstractions.ICameraPositionState, HomeBlaze.Cameras.Abstractions.ICameraState, HomeBlaze.Cameras.Abstractions.Video.IVideoStreamProvider, Microsoft.Extensions.Hosting.IHostedService, Namotion.Interceptor.IInterceptorSubject, Namotion.Interceptor.IRaisePropertyChanged, System.ComponentModel.INotifyPropertyChanged
     {
         public RtspCamera(Microsoft.Extensions.Logging.ILogger<Namotion.Devices.RtspCameras.RtspCamera> logger) { }
         [HomeBlaze.Abstractions.Attributes.Configuration]
@@ -44,12 +44,18 @@ namespace Namotion.Devices.RtspCameras
         [HomeBlaze.Abstractions.Attributes.State(IsHistorized=false, Position=221)]
         public string? MotionStatusMessage { get; }
         [Namotion.Interceptor.Attributes.Derived]
+        [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("MoveToPosition", "IsEnabled")]
+        public bool MoveToPosition_IsEnabled { get; }
+        [Namotion.Interceptor.Attributes.Derived]
         [Namotion.Interceptor.Registry.Attributes.PropertyAttribute("Move", "IsEnabled")]
         public bool Move_IsEnabled { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string Name { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public int? OnvifPort { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        [System.ComponentModel.Category("Movement")]
+        public decimal? Pan { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration(IsSecret=true)]
         public string? Password { get; set; }
         [HomeBlaze.Abstractions.Attributes.State(IsDiscrete=true)]
@@ -63,10 +69,16 @@ namespace Namotion.Devices.RtspCameras
         public System.TimeSpan StreamIdleTimeout { get; set; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? StreamUrl { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        [System.ComponentModel.Category("Movement")]
+        public decimal? Tilt { get; }
         [Namotion.Interceptor.Attributes.Derived]
         public string Title { get; }
         [HomeBlaze.Abstractions.Attributes.Configuration]
         public string? Username { get; set; }
+        [HomeBlaze.Abstractions.Attributes.State]
+        [System.ComponentModel.Category("Movement")]
+        public decimal? Zoom { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, Namotion.Interceptor.SubjectPropertyMetadata> DefaultProperties { get; }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         public System.Threading.Tasks.Task ApplyConfigurationAsync(System.Threading.CancellationToken cancellationToken) { }
@@ -81,6 +93,11 @@ namespace Namotion.Devices.RtspCameras
             "peated.", Icon="ControlCamera", Position=2, Title="Move")]
         [System.ComponentModel.Category("Movement")]
         public System.Threading.Tasks.Task MoveAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal pan, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal tilt, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal zoom, System.Threading.CancellationToken cancellationToken) { }
+        [HomeBlaze.Abstractions.Attributes.Operation(Description="Moves the camera to a position. Pan and tilt are from -100 to 100 %, and right an" +
+            "d up are positive. Zoom is from 0 to 100 %. What is left out stays as it is, but" +
+            " pan and tilt are only moved together.", Icon="MyLocation", Position=4, Title="Move to position")]
+        [System.ComponentModel.Category("Movement")]
+        public System.Threading.Tasks.Task MoveToPositionAsync([HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal? pan, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal? tilt, [HomeBlaze.Abstractions.Attributes.OperationParameter(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Percent)] decimal? zoom, System.Threading.CancellationToken cancellationToken) { }
         public System.Threading.Tasks.Task<HomeBlaze.Cameras.Abstractions.Video.IVideoStream> OpenVideoStreamAsync(HomeBlaze.Cameras.Abstractions.Video.VideoStreamRequest request, System.Threading.CancellationToken cancellationToken) { }
         protected void RaisePropertyChanged(string propertyName) { }
         protected bool SetPropertyValue<TProperty>(string propertyName, TProperty newValue, TProperty currentValue, System.Action<Namotion.Interceptor.IInterceptorSubject, TProperty> setValue) { }

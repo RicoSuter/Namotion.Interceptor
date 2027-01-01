@@ -249,23 +249,32 @@ internal sealed class OnvifClient(Uri deviceAddress, string? username, string? p
     private static OnvifMediaProfile ReadProfile(XElement profile)
     {
         var video = OnvifMessage.Find(profile, "VideoEncoderConfiguration");
+        var movement = OnvifMessage.Find(profile, "PTZConfiguration");
         return new OnvifMediaProfile(
             profile.Attribute("token")?.Value ?? "", null,
             ReadSize(OnvifMessage.Find(video, "Resolution", "Width")), ReadSize(OnvifMessage.Find(video, "Resolution", "Height")),
             OnvifMessage.Find(video, "Encoding")?.Value,
-            ReadMovement(OnvifMessage.Find(profile, "PTZConfiguration")),
-            OnvifMessage.Find(profile, "VideoSourceConfiguration", "SourceToken")?.Value);
+            ReadMovement(movement),
+            OnvifMessage.Find(profile, "VideoSourceConfiguration", "SourceToken")?.Value,
+            HasUnit(movement, "DefaultAbsolutePantTiltPositionSpace"), // Written this way in the standard
+            HasUnit(movement, "DefaultAbsoluteZoomPositionSpace"));
     }
 
-    /// <summary>ONVIF requires the default unit of a speed for what can move at one until it is stopped, so that unit says what can.</summary>
     private static CameraMovementCapabilities? ReadMovement(XElement? configuration)
     {
-        var canPanAndTilt = !string.IsNullOrWhiteSpace(OnvifMessage.Find(configuration, "DefaultContinuousPanTiltVelocitySpace")?.Value);
-        var canZoom = !string.IsNullOrWhiteSpace(OnvifMessage.Find(configuration, "DefaultContinuousZoomVelocitySpace")?.Value);
+        var canPanAndTilt = HasUnit(configuration, "DefaultContinuousPanTiltVelocitySpace");
+        var canZoom = HasUnit(configuration, "DefaultContinuousZoomVelocitySpace");
         return canPanAndTilt || canZoom
             ? new CameraMovementCapabilities { CanPan = canPanAndTilt, CanTilt = canPanAndTilt, CanZoom = canZoom }
             : null;
     }
+
+    /// <summary>
+    /// ONVIF requires the default unit of a speed for what can move at one until it is stopped, and the one of a position for what
+    /// can move to one, so these units say what can.
+    /// </summary>
+    private static bool HasUnit(XElement? configuration, string name) =>
+        !string.IsNullOrWhiteSpace(OnvifMessage.Find(configuration, name)?.Value);
 
     private static int ReadSize(XElement? element) =>
         int.TryParse(element?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var size) ? size : 0;

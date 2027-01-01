@@ -108,6 +108,12 @@ public sealed class TestOnvifServer : IAsyncDisposable
     /// <summary>The reference parameters of a subscription as XML, in place of the one for <see cref="SubscriptionId"/>.</summary>
     public string? ReferenceParameters { get; init; }
 
+    /// <summary>Whether the camera offers to move to a position what it can move at a speed.</summary>
+    public bool OffersPositions { get; init; } = true;
+
+    /// <summary>The elements with the position in the answer about the status of the movement.</summary>
+    public string Position { get; init; } = CreatePosition("0", "0");
+
     /// <summary>What to answer to an action in place of the usual answer, or null for that.</summary>
     public Func<string, Answer?>? AnswerInstead { get; init; }
 
@@ -151,6 +157,19 @@ public sealed class TestOnvifServer : IAsyncDisposable
          {(name is null ? "" : $"""<t:Data><t:SimpleItem Name="{name}" Value="{value}"/></t:Data>""")}
          </t:Message></n:Message></n:NotificationMessage>
          """;
+
+    /// <summary>A position as a camera without zoom reports it, without the names of the units.</summary>
+    public static string CreatePosition(string pan, string tilt) => $"""<PanTilt x="{pan}" y="{tilt}" xmlns="{Schema}"/>""";
+
+    /// <summary>The answer to a question for the status of the movement, which does not say whether the camera moves.</summary>
+    public static Answer CreateStatus(string position) => CreateAnswer(
+        $"""
+         <GetStatusResponse xmlns="{MovementService}"><PTZStatus>
+         <Position xmlns="{Schema}">{position}</Position>
+         <MoveStatus xmlns="{Schema}"><PanTilt>UNKNOWN</PanTilt></MoveStatus>
+         <UtcTime xmlns="{Schema}">2026-01-01T00:00:00Z</UtcTime>
+         </PTZStatus></GetStatusResponse>
+         """);
 
     /// <summary>
     /// Answers the request for notifications that waits, or the next one, with the given ones. Each request waits until this is
@@ -240,13 +259,14 @@ public sealed class TestOnvifServer : IAsyncDisposable
             (DevicePath, var name) when name == Device + "GetCapabilities" =>
                 CreateAnswer($"""<GetCapabilitiesResponse xmlns="{Device}"><Capabilities>{CreateCapabilities(action.Element(Device + "Category")?.Value)}</Capabilities></GetCapabilitiesResponse>"""),
             (MediaPath, var name) when name == Media + "GetProfiles" =>
-                CreateAnswer($"""<GetProfilesResponse xmlns="{Media}">{string.Concat(Profiles.Select(CreateProfile))}</GetProfilesResponse>"""),
+                CreateAnswer($"""<GetProfilesResponse xmlns="{Media}">{string.Concat(Profiles.Select(profile => CreateProfile(profile, OffersPositions)))}</GetProfilesResponse>"""),
             (MediaPath, var name) when name == Media + "GetStreamUri" && FindProfile(action) is { } profile =>
                 CreateAnswer($"""<GetStreamUriResponse xmlns="{Media}"><MediaUri><Uri xmlns="{Schema}">{new XText(profile.StreamUrl)}</Uri></MediaUri></GetStreamUriResponse>"""),
-            (MovementPath, var name) when name == MovementService + "ContinuousMove" || name == MovementService + "Stop" =>
-                Profiles.Any(profile => profile.Movement is not null && profile.Token == action.Element(MovementService + "ProfileToken")?.Value)
-                    ? CreateAnswer($"""<{name.LocalName}Response xmlns="{MovementService}"/>""")
-                    : CreateFault("NoPTZProfile"),
+            (MovementPath, _) when !Profiles.Any(profile => profile.Movement is not null && profile.Token == action.Element(MovementService + "ProfileToken")?.Value) =>
+                CreateFault("NoPTZProfile"),
+            (MovementPath, var name) when name == MovementService + "GetStatus" => CreateStatus(Position),
+            (MovementPath, var name) when name.LocalName is "ContinuousMove" or "AbsoluteMove" or "Stop" =>
+                CreateAnswer($"""<{name.LocalName}Response xmlns="{MovementService}"/>"""),
             (EventsPath, var name) when name == Events + "CreatePullPointSubscription" =>
                 CreateAnswer($"""<CreatePullPointSubscriptionResponse xmlns="{Events}">{CreateSubscriptionReference()}</CreatePullPointSubscriptionResponse>"""),
             (SubscriptionPath, var name) when url.Port == SubscriptionPort && IsSubscription(url, action) => CreateSubscriptionAnswer(name),
@@ -311,7 +331,7 @@ public sealed class TestOnvifServer : IAsyncDisposable
                 """;
     }
 
-    private static string CreateProfile(Profile profile)
+    private static string CreateProfile(Profile profile, bool offersPositions)
     {
         var video = profile.Codec is null
             ? ""
@@ -319,11 +339,11 @@ public sealed class TestOnvifServer : IAsyncDisposable
         var source = profile.VideoSource is null ? "" : $"<t:SourceToken>{profile.VideoSource}</t:SourceToken>";
         return $"""
                 <Profiles {new XAttribute("token", profile.Token)} xmlns:t="{Schema}"><t:Name>Profile</t:Name>
-                <t:VideoSourceConfiguration token="configuration">{source}</t:VideoSourceConfiguration>{video}{CreateMovement(profile.Movement)}</Profiles>
+                <t:VideoSourceConfiguration token="configuration">{source}</t:VideoSourceConfiguration>{video}{CreateMovement(profile.Movement, offersPositions)}</Profiles>
                 """;
     }
 
-    private static string CreateMovement(CameraMovementCapabilities? movement)
+    private static string CreateMovement(CameraMovementCapabilities? movement, bool offersPositions)
     {
         if (movement is null)
         {
@@ -333,11 +353,18 @@ public sealed class TestOnvifServer : IAsyncDisposable
         var panAndTilt = movement.CanPan && movement.CanTilt ? "http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace" : "";
         var zoom = movement.CanZoom ? "http://www.onvif.org/ver10/tptz/ZoomSpaces/VelocityGenericSpace" : "";
         return $"""
-                <t:PTZConfiguration token="movement"><t:NodeToken>node</t:NodeToken>
+                <t:PTZConfiguration token="movement"><t:NodeToken>node</t:NodeToken>{(offersPositions ? CreatePositionSpaces(panAndTilt, zoom) : "")}
                 <t:DefaultContinuousPanTiltVelocitySpace>{panAndTilt}</t:DefaultContinuousPanTiltVelocitySpace>
                 <t:DefaultContinuousZoomVelocitySpace>{zoom}</t:DefaultContinuousZoomVelocitySpace></t:PTZConfiguration>
                 """;
     }
+
+    /// <summary>In the order of the standard, which writes the name of the first one this way.</summary>
+    private static string CreatePositionSpaces(string panAndTilt, string zoom) =>
+        $"""
+         <t:DefaultAbsolutePantTiltPositionSpace>{panAndTilt.Replace("Velocity", "Position", StringComparison.Ordinal)}</t:DefaultAbsolutePantTiltPositionSpace>
+         <t:DefaultAbsoluteZoomPositionSpace>{zoom.Replace("Velocity", "Position", StringComparison.Ordinal)}</t:DefaultAbsoluteZoomPositionSpace>
+         """;
 
     private Profile? FindProfile(XElement action)
     {
