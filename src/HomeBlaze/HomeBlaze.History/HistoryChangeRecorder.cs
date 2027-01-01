@@ -146,7 +146,7 @@ public sealed class HistoryChangeRecorder(IHistoryRecorder engine, ISubjectPathR
             // A source can report a value that it measured before the start. The value is known from the start on, and replaces the
             // starting value, which would otherwise count as the newer one. Not after a later sample, which is newer than this value,
             // and not after a move, because at the start the path can have belonged to another subject.
-            engine.RecordCorrection(state.FullPath, recorded.Start, value, valueType);
+            engine.TryRecordCorrection(state.FullPath, recorded.Start, value, valueType);
         }
     }
 

@@ -21,7 +21,7 @@ public interface IHistoryRecorder
     /// Records a sample like <see cref="TryRecord"/> that replaces the value known since <paramref name="timestamp"/>,
     /// a time that coverage can already include. An engine that persists later keeps its coverage while the sample waits.
     /// </summary>
-    void RecordCorrection(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType) =>
+    bool TryRecordCorrection(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType) =>
         TryRecord(propertyPath, timestamp, value, propertyType);
 
     /// <summary>

@@ -276,7 +276,7 @@ public sealed class SqliteHistoryStore : IHistoryStore, IHistoryRecorder, IDispo
         TryEnqueue(propertyPath, timestamp, value, propertyType, isCorrection: false);
 
     /// <inheritdoc />
-    public void RecordCorrection(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType) =>
+    public bool TryRecordCorrection(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType) =>
         TryEnqueue(propertyPath, timestamp, value, propertyType, isCorrection: true);
 
     private bool TryEnqueue(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType, bool isCorrection)

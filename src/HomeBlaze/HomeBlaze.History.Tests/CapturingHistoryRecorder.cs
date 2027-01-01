@@ -17,8 +17,11 @@ public sealed class CapturingHistoryRecorder : IHistoryRecorder
         return true;
     }
 
-    public void RecordCorrection(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType) =>
+    public bool TryRecordCorrection(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType)
+    {
         Corrections.Add((propertyPath, value, timestamp));
+        return true;
+    }
 
     public void RecordMove(DateTimeOffset timestamp, string fromPath, string toPath) => Moves.Add((fromPath, toPath));
 }
