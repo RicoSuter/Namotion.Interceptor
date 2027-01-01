@@ -37,7 +37,7 @@ internal static class HomeBlazeMcpConfigurationFactory
     /// </summary>
     /// <param name="serviceProvider">Services; must contain <see cref="SubjectTypeRegistry"/> and <see cref="ILoggerFactory"/>.</param>
     /// <param name="rootSubjectProvider">Resolves the root subject when a tool runs.</param>
-    /// <param name="isReadOnly">Whether set_property and operations are blocked.</param>
+    /// <param name="isReadOnly">Whether set_property and operations are blocked, also where <paramref name="accessPolicy"/> allows them.</param>
     /// <param name="accessPolicy">Decides per member and action what is readable for the tools and what they may change, <see cref="McpServerConfiguration.AccessPolicy"/>.</param>
     public static McpServerConfiguration Create(
         IServiceProvider serviceProvider,
@@ -70,8 +70,7 @@ internal static class HomeBlazeMcpConfigurationFactory
                 ["search"] = HomeBlazeMcpInstructions.MarkdownSubjectsToolHint + " " + HomeBlazeMcpInstructions.PercentFractionsSearchHint,
                 ["set_property"] = HomeBlazeMcpInstructions.ChangeCaution + " " + HomeBlazeMcpInstructions.ConfigurationWriteHint
             },
-            AccessPolicy = accessPolicy,
-            IsReadOnly = isReadOnly
+            AccessPolicy = isReadOnly ? new ReadOnlyModeAccessPolicy(accessPolicy) : accessPolicy
         };
 
         configuration.ValueTransformations.Add(OrderRemovingTransformation.Instance);
@@ -88,7 +87,7 @@ internal static class HomeBlazeMcpConfigurationFactory
         configuration.ToolProviders.Add(new HomeBlazeMarkdownToolProvider(invoker, isReadOnly));
         configuration.ToolProviders.Add(new HomeBlazeMarkdownSearchToolProvider(rootSubjectProvider, configuration));
 
-        var context = new McpToolProviderContext(serviceProvider, rootSubjectProvider, isReadOnly, configuration);
+        var context = new McpToolProviderContext(serviceProvider, rootSubjectProvider, configuration);
         foreach (var registration in serviceProvider.GetServices<McpToolProviderRegistration>())
         {
             configuration.ToolProviders.Add(registration.Create(context));

@@ -17,7 +17,8 @@ namespace Namotion.Interceptor.Benchmark;
 
 /// <summary>
 /// The MCP browse and search tools over a graph of 2005 subjects: a car with 400 previous cars of four tires each,
-/// without an access policy and with one that allows everything, which measures the cost of the access checks.
+/// with the default read-only policy, whose read checks the tools skip, and with an application policy that allows
+/// everything, which they evaluate. The difference is the cost of the access checks.
 /// </summary>
 [MemoryDiagnoser]
 public class McpBrowseBenchmark
@@ -46,7 +47,7 @@ public class McpBrowseBenchmark
             PreviousCars = Enumerable.Range(0, 400).Select(_ => new Car()).ToArray()
         };
 
-        var tools = new McpToolFactory(car, CreateConfiguration(accessPolicy: null)).CreateTools();
+        var tools = new McpToolFactory(car, CreateConfiguration(ReadOnlyMcpAccessPolicy.Instance)).CreateTools();
         _browse = tools.First(tool => tool.Name == "browse");
         _search = tools.First(tool => tool.Name == "search");
 
@@ -67,7 +68,7 @@ public class McpBrowseBenchmark
     [Benchmark]
     public object? SearchWithPolicy() => _searchWithPolicy.Handler(SearchInput, CancellationToken.None).GetAwaiter().GetResult();
 
-    private static McpServerConfiguration CreateConfiguration(IMcpAccessPolicy? accessPolicy) => new()
+    private static McpServerConfiguration CreateConfiguration(IMcpAccessPolicy accessPolicy) => new()
     {
         PathProvider = DefaultPathProvider.Instance,
         MaxSubjectsPerResponse = 10_000,

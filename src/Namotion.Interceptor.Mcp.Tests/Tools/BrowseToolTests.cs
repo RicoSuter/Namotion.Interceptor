@@ -156,7 +156,7 @@ public class BrowseToolTests
     }
 
     [Fact]
-    public async Task WhenNotReadOnly_ThenPropertyValuesIncludeTypeAndIsWritable()
+    public async Task WhenThePolicyAllowsAll_ThenPropertyValuesIncludeTypeAndIsWritable()
     {
         // Arrange
         var context = InterceptorSubjectContext.Create()
@@ -168,7 +168,7 @@ public class BrowseToolTests
         var config = new McpServerConfiguration
         {
             PathProvider = DefaultPathProvider.Instance,
-            IsReadOnly = false
+            AccessPolicy = AllowAllMcpAccessPolicy.Instance
         };
         var factory = new McpToolFactory(room, config);
         var browseTool = factory.CreateTools().First(t => t.Name == "browse");
@@ -183,36 +183,6 @@ public class BrowseToolTests
         var temperature = properties.GetProperty("Temperature");
         Assert.Equal("number", temperature.GetProperty("type").GetString());
         Assert.True(temperature.GetProperty("isWritable").GetBoolean());
-    }
-
-    [Fact]
-    public async Task WhenReadOnly_ThenIsWritableIsOmitted()
-    {
-        // Arrange
-        var context = InterceptorSubjectContext.Create()
-            .WithFullPropertyTracking()
-            .WithRegistry();
-
-        var room = new TestRoom(context) { Name = "Living Room", Temperature = 21.5m };
-
-        var config = new McpServerConfiguration
-        {
-            PathProvider = DefaultPathProvider.Instance,
-            IsReadOnly = true
-        };
-        var factory = new McpToolFactory(room, config);
-        var browseTool = factory.CreateTools().First(t => t.Name == "browse");
-
-        // Act
-        var input = JsonSerializer.SerializeToElement(new { format = "json", depth = 0, includeProperties = true });
-        var result = await browseTool.Handler(input, CancellationToken.None);
-        var json = JsonSerializer.SerializeToElement(result);
-
-        // Assert
-        var properties = json.GetProperty("result").GetProperty("properties");
-        var temperature = properties.GetProperty("Temperature");
-        Assert.Equal("number", temperature.GetProperty("type").GetString());
-        Assert.False(temperature.TryGetProperty("isWritable", out _));
     }
 
     [Fact]

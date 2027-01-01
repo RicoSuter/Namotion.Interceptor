@@ -87,7 +87,8 @@ internal sealed class McpMethodInvoker
     /// <summary>
     /// Invokes the method and returns <c>{ success, result }</c>, or <c>{ error }</c> when the call is refused, an argument
     /// does not fit or the method fails. A method the access policy does not allow to read is not found; one it does not
-    /// allow to execute is refused, and so is a method that <see cref="ToolMethods.GetRefusal"/> refuses to every client.
+    /// allow to execute is refused, and so is a method that <see cref="ToolMethods.GetRefusal"/> refuses to every client;
+    /// in read-only mode every operation is refused as well.
     /// </summary>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled during the call.</exception>
     /// <param name="subject">The subject that has the method.</param>
@@ -101,6 +102,12 @@ internal sealed class McpMethodInvoker
         if (TryGetReadableMethod(subject, methodName) is not var (methodProperty, method))
         {
             return new { error = $"Method not found: {methodName}" };
+        }
+
+        // The access policy of read-only mode denies only write, so operations, page rewrites included, are refused here.
+        if (_isReadOnly && method.Kind == MethodKind.Operation)
+        {
+            return new { error = $"'{methodName}' is an operation. Operations are not available while the server is read-only." };
         }
 
         if (method.Kind != allowedKind)
@@ -144,7 +151,7 @@ internal sealed class McpMethodInvoker
     {
         var property = subject.TryGetProperty(methodName);
         return property?.TryGetMethodMetadata() is { } method &&
-            _configuration.IsAllowed(property, McpAccessActions.Read)
+            _configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Read)
                 ? (property, method)
                 : null;
     }
@@ -164,7 +171,7 @@ internal sealed class McpMethodInvoker
             return $"'{methodName}' can only be completed by a person in the HomeBlaze UI and cannot be called through MCP.";
         }
 
-        if (!_configuration.IsAllowed(methodProperty, AuthorizationActions.Execute.Name))
+        if (!_configuration.AccessPolicy.IsAllowed(methodProperty, AuthorizationActions.Execute.Name))
         {
             return GetNotPermittedMessage(methodName, method.Kind);
         }
@@ -182,12 +189,11 @@ internal sealed class McpMethodInvoker
     /// </summary>
     public IEnumerable<MethodMetadata> GetReadableMethods(RegisteredSubject subject) =>
         ToolMethods.Get(subject).Where(method =>
-            subject.TryGetProperty(method.PropertyName) is { } property && _configuration.IsAllowed(property, McpAccessActions.Read));
+            subject.TryGetProperty(method.PropertyName) is { } property && _configuration.AccessPolicy.IsAllowed(property, McpAccessActions.Read));
 
-    private string DescribeWrongKind(string methodName, MethodKind kind) => kind switch
+    private static string DescribeWrongKind(string methodName, MethodKind kind) => kind switch
     {
         MethodKind.Query => $"'{methodName}' is a query; call it with {HomeBlazeMcpToolProvider.InvokeQueryToolName}.",
-        _ when _isReadOnly => $"'{methodName}' is an operation; it can only be called with {HomeBlazeMcpToolProvider.InvokeOperationToolName}, which is not available in read-only mode.",
         _ => $"'{methodName}' is an operation; call it with {HomeBlazeMcpToolProvider.InvokeOperationToolName}."
     };
 
