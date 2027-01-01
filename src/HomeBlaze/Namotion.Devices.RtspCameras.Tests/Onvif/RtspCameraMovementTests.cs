@@ -23,6 +23,8 @@ public class RtspCameraMovementTests
     private static readonly CameraMovementCapabilities Zoom = new() { CanZoom = true };
     private static readonly CameraMovementCapabilities Nothing = new();
 
+    private const string MissingPortHint = "If this camera can be moved, enter its ONVIF port in its settings and open this view again.";
+
     [Fact]
     public async Task WhenCameraIsMovedAgain_ThenOnlyTheFirstMoveReadsHowItIsMoved()
     {
@@ -155,7 +157,7 @@ public class RtspCameraMovementTests
         var stop = await Assert.ThrowsAsync<InvalidOperationException>(() => StopAsync(camera));
 
         // Assert
-        Assert.Equal(Nothing, capabilities);
+        Assert.Equal(Nothing with { Hint = port is null ? MissingPortHint : null }, capabilities);
         Assert.Equal("The camera has no valid ONVIF port.", move.Message);
         Assert.Equal(move.Message, stop.Message);
     }
@@ -182,6 +184,19 @@ public class RtspCameraMovementTests
                 .Where(property => property.Name is nameof(RtspCamera.Move_IsEnabled) or nameof(RtspCamera.StopMovement_IsEnabled))
                 .Select(property => property.GetValue())
         ];
+    }
+
+    [Fact]
+    public async Task WhenOnvifPortIsMissingAndCameraIsNotStarted_ThenTheCapabilitiesSayWhatToDo()
+    {
+        // Arrange
+        var camera = CreateCamera(onvifPort: null);
+
+        // Act
+        var capabilities = await GetCapabilitiesAsync(camera);
+
+        // Assert
+        Assert.Equal(Nothing with { Hint = MissingPortHint }, capabilities);
     }
 
     [Fact]

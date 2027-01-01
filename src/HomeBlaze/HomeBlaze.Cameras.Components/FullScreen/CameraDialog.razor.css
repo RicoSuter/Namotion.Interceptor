@@ -45,13 +45,27 @@
     overflow-wrap: anywhere;
 }
 
+/* On an upright phone, a date in the first line leaves no room for the title and moves the close button out of it. */
+@media (max-width: 399px) {
+    .camera-dialog-date {
+        order: 1;
+        flex: 1 0 100%;
+        padding-bottom: 8px;
+    }
+}
+
 /* The color is explained in CameraTileView.razor.css. */
 .camera-dialog-warning ::deep .mud-icon-root {
     vertical-align: middle;
     color: #ffa800;
 }
 
-.camera-dialog-header ::deep .camera-dialog-close:focus-visible {
+.camera-dialog-header ::deep .mud-icon-button:focus-visible {
     outline: 2px solid #fff;
     outline-offset: -4px;
+}
+
+/* The toggle of the buttons that move the camera while they show. */
+.camera-dialog-header ::deep .mud-icon-button[aria-pressed=true] {
+    background: rgba(255, 255, 255, 0.4);
 }

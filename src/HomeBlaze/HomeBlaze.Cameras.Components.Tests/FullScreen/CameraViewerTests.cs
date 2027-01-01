@@ -6,10 +6,12 @@ using HomeBlaze.Cameras.Components.FullScreen;
 using HomeBlaze.Cameras.Components.Images;
 using HomeBlaze.Cameras.Components.LiveVideo;
 using HomeBlaze.Cameras.Components.Tests.LiveVideo;
+using HomeBlaze.Cameras.Components.Tests.Movement;
 using HomeBlaze.Components.Abstractions.TimeZones;
 using HomeBlaze.Services;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using MudBlazor;
 using MudBlazor.Services;
@@ -143,6 +145,73 @@ public class CameraViewerTests : IAsyncLifetime
             "The camera did not answer. Time of the picture: 13:32",
             provider.Find("[data-testid=camera-dialog-warning]").TextContent.Trim());
         Assert.Empty(provider.FindAll("[data-testid=camera-dialog-time]"));
+    }
+
+    [Fact]
+    public async Task WhenCameraHasNoOnvifPort_ThenTheToggleSaysWhatIsMissing()
+    {
+        // Arrange
+        var camera = new RtspCamera(NullLogger<RtspCamera>.Instance) { StreamUrl = "rtsp://192.168.1.123:554/stream1" };
+        _home.Video = camera;
+
+        // Act
+        var (provider, _) = await ShowAsync(camera);
+        await provider.WaitForAssertionAsync(() => provider.Find("[data-testid=camera-movement-toggle]"), TestTimeouts.Default);
+
+        // Assert
+        Assert.Empty(provider.FindAll("[data-testid=camera-movement-error]"));
+
+        // Act
+        await provider.Find("[data-testid=camera-movement-toggle]").ClickAsync(new());
+
+        // Assert
+        Assert.Equal(
+            "If this camera can be moved, enter its ONVIF port in its settings and open this view again.",
+            provider.Find("[data-testid=camera-movement-error]").TextContent.Trim());
+        Assert.Empty(provider.FindAll("[data-testid=camera-movement] button"));
+    }
+
+    [Fact]
+    public async Task WhenCameraCanMove_ThenTheDialogShowsAtOnceAndGetsTheToggleForItsButtonsLater()
+    {
+        // Arrange
+        var camera = new TestMovableCamera();
+
+        // Act
+        var (provider, _) = await ShowAsync(camera, "Garden");
+
+        // Assert
+        Assert.Equal("Garden", provider.Find("[data-testid=camera-dialog-title]").TextContent);
+        Assert.Empty(provider.FindAll("[data-testid=camera-movement-toggle]"));
+
+        // Act
+        camera.Capabilities.SetResult(new() { CanZoom = true });
+
+        // Assert
+        await provider.WaitForAssertionAsync(() => provider.Find("[data-testid=camera-movement-toggle]"), TestTimeouts.Default);
+        Assert.Empty(provider.FindAll("[data-testid=camera-movement] button"));
+        Assert.Equal(1, camera.CapabilitiesRequestCount);
+    }
+
+    [Fact]
+    public async Task WhenCameraIsRemoved_ThenItsMovementButtonsAreRemovedAsWell()
+    {
+        // Arrange
+        var camera = new TestMovableLiveCamera();
+        camera.Capabilities.SetResult(new() { CanZoom = true });
+        _home.Video = camera;
+        var (provider, _) = await ShowAsync(camera, "Garden");
+        await provider.WaitForAssertionAsync(() => provider.Find("[data-testid=camera-movement-toggle]"), TestTimeouts.Default);
+        var view = provider.FindComponent<CameraVideoView>();
+
+        // Act
+        _home.Video = null;
+        await view.InvokeAsync(() => view.Instance.Report(CameraVideoState.Connecting, null));
+
+        // Assert
+        Assert.Equal("The camera does not exist anymore.", provider.Find("[data-testid=camera-dialog-warning]").TextContent.Trim());
+        Assert.Empty(provider.FindAll("[data-testid=camera-movement-toggle]"));
+        Assert.Empty(provider.FindAll("[data-testid=camera-movement]"));
     }
 
     [Fact]

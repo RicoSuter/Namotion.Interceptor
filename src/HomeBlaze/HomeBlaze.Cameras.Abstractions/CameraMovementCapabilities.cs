@@ -19,4 +19,9 @@ public sealed record CameraMovementCapabilities
     /// Whether the camera can zoom.
     /// </summary>
     public bool CanZoom { get; init; }
+
+    /// <summary>
+    /// What to do so that the camera can be moved, as a message for the user, or null when nothing is known to be missing.
+    /// </summary>
+    public string? Hint { get; init; }
 }

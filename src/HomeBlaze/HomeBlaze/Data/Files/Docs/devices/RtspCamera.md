@@ -78,7 +78,14 @@ A browser can start a video only with a key frame (also called I-frame). This is
 
 HomeBlaze can move a camera that supports it over ONVIF. It needs `OnvifPort` and the username and password of the camera, and only the host of `StreamUrl` is contacted. The camera says what it can do: some only pan and tilt, others only zoom. HomeBlaze asks it once, and again after a failure, after its configuration was changed or HomeBlaze was restarted. After a refused login, HomeBlaze waits one minute before it sends the login again, because some cameras lock an account after several wrong ones. Correcting the login ends this wait.
 
-The camera moves for 2 seconds at a time, so it also stops when HomeBlaze or the network fails. Moving does not change the `Status` of the camera.
+The full screen view of such a camera has a **Move the camera** button to the left of the close button. It shows and hides the buttons that move the camera, in the corner at the bottom right: four that pan and tilt and two that zoom, only for what the camera can do. They are hidden each time the view opens. Without an **ONVIF port** in the settings of the camera, HomeBlaze cannot know whether the camera moves, so the button is always there and shows a hint about the port instead.
+
+- **Hold and release**: The camera moves while a button is held and stops when it is released. It also stops when the finger or the mouse leaves the button, a second finger touches the screen, the buttons are hidden, or the page is left.
+- **Keyboard**: Move the focus to a button with the Tab key and hold the Space or Enter key.
+- **A move fails**: The cause shows above the buttons until they are hidden or one is pressed again, and the camera is asked again only when a button is pressed again.
+- **No "Move the camera" button**: The camera says that it cannot be moved, or it did not say what it can do, for example because it is off. In the last case, the log names the cause. Open the view again to repeat it.
+
+The camera moves for 2 seconds at a time, which a held button repeats every second, so it also stops when HomeBlaze, the browser or the network fails. Moving does not change the `Status` of the camera.
 
 A recorder or a camera with several lenses offers several videos. HomeBlaze moves the one that `StreamUrl` shows, and refuses to move anything when the camera does not name that address over ONVIF.
 
@@ -128,7 +135,7 @@ The icon of the camera is red when the status is `Unavailable` or `Error`, gray 
 
 | Operation | Description |
 |---|---|
-| `View` | **View**: Shows the camera in full screen with live video, or with a new picture every 15 seconds in a browser that cannot play it. Only for people: agents and automations cannot use it. |
+| `View` | **View**: Shows the camera in full screen with live video, or with a new picture every 15 seconds in a browser that cannot play it, and with [buttons to move it](#pan-tilt-and-zoom) if the camera supports that. Only for people: agents and automations cannot use it. |
 | `CaptureImage` | **Capture image**: Takes a new picture and shows it. It waits up to 15 seconds for the camera. Decoding the picture comes on top. HomeBlaze decodes one picture at a time, and a small device needs longer for it. |
 | `Move` | **Move**: Pans, tilts and zooms at the given speeds for 2 seconds, or until it is called again or stopped. The dialog takes each speed as -100 to 100 %. Positive is right, up and in. Disabled without `OnvifPort`. Only for people: agents and automations cannot use it. |
 | `StopMovement` | **Stop**: Stops the movement. Disabled without `OnvifPort`. |

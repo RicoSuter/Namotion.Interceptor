@@ -302,6 +302,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 - **Camera Tile**: `CameraTile`, a widget with the picture of a camera or any other image source
 - **Camera Widget**: One widget for any `ICamera`
 - **Full Screen View**: Implements `ICameraViewer`
+- **Movement Buttons**: Pan, tilt and zoom an `ICameraMovementController` from the full screen view
 - **Live Video**: Plays the video of a camera in the browser
 
 **Dependencies**: `HomeBlaze.Abstractions`, `HomeBlaze.Services`, `HomeBlaze.Cameras.Abstractions`, `HomeBlaze.Components`, `HomeBlaze.Components.Abstractions`, `MudBlazor`
