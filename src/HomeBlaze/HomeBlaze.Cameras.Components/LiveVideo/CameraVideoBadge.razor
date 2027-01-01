@@ -1,0 +1,20 @@
+@* A word that tells whether live video shows. Nothing without video or when its source is gone. *@
+
+@if (GetText() is { } text)
+{
+    <span class="camera-video-badge @(Status?.State == CameraVideoState.Live ? "camera-video-badge-live" : null)" data-testid="camera-video-badge">@text</span>
+}
+
+@code {
+    [Parameter]
+    public CameraVideoStatus? Status { get; set; }
+
+    private string? GetText() => Status?.State switch
+    {
+        CameraVideoState.Connecting => "Connecting",
+        CameraVideoState.Live => "Live",
+        CameraVideoState.Error => "Retrying",
+        CameraVideoState.Unsupported => "No live video",
+        _ => null
+    };
+}

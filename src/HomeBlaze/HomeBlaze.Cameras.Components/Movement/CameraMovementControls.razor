@@ -1,0 +1,191 @@
+@* A toggle, and the buttons it shows that pan, tilt and zoom a camera while they are held, over the bottom right corner of the
+   nearest positioned element around them. Shows only what the camera can do, once it has said so, and nothing when it does not. A
+   camera that says what to do so that it can be moved has the toggle as well, which shows that hint.
+   The script repeats the move of a held button, so a browser that is gone moves nothing. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JavaScript
+@inject ILogger<CameraMovementControls> Logger
+
+@if (_capabilities is not null)
+{
+    <MudIconButton Icon="@Icons.Material.Filled.ControlCamera"
+                   Color="Color.Inherit"
+                   aria-label="Move the camera"
+                   title="Move the camera"
+                   aria-pressed="@(_isShown ? "true" : "false")"
+                   OnClick="Toggle"
+                   data-testid="camera-movement-toggle" />
+}
+<div @ref="_container" class="camera-movement" data-testid="camera-movement">
+    @if (_isShown && (_error ?? _capabilities?.Hint) is { } message)
+    {
+        <div class="camera-movement-error" role="alert" data-testid="camera-movement-error">@message</div>
+    }
+    @if (_isShown && _capabilities is not null && CanMove(_capabilities))
+    {
+        <div class="camera-movement-buttons" role="group" aria-label="Move the camera">
+            @if (_capabilities.CanPan || _capabilities.CanTilt)
+            {
+                <div class="camera-movement-cross">
+                    @if (_capabilities.CanTilt)
+                    {
+                        @RenderButton(CameraMovementDirection.Up, "Tilt up", Icons.Material.Filled.KeyboardArrowUp)
+                    }
+                    @if (_capabilities.CanPan)
+                    {
+                        @RenderButton(CameraMovementDirection.Left, "Pan left", Icons.Material.Filled.KeyboardArrowLeft)
+                        @RenderButton(CameraMovementDirection.Right, "Pan right", Icons.Material.Filled.KeyboardArrowRight)
+                    }
+                    @if (_capabilities.CanTilt)
+                    {
+                        @RenderButton(CameraMovementDirection.Down, "Tilt down", Icons.Material.Filled.KeyboardArrowDown)
+                    }
+                </div>
+            }
+            @if (_capabilities.CanZoom)
+            {
+                <div class="camera-movement-zoom">
+                    @RenderButton(CameraMovementDirection.In, "Zoom in", Icons.Material.Filled.Add)
+                    @RenderButton(CameraMovementDirection.Out, "Zoom out", Icons.Material.Filled.Remove)
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private const string ModulePath = "./_content/HomeBlaze.Cameras.Components/Movement/CameraMovementControls.razor.js";
+
+    // Half the speed of the camera, at which a short press still moves it only a little.
+    private const decimal Speed = 0.5m;
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly ViewScript _script = new();
+    private ElementReference _container;
+    private CameraMovementCapabilities? _capabilities;
+    private string? _error;
+    private bool _isShown;
+    private bool _isMoving;
+
+    /// <summary>The camera, which must stay the same.</summary>
+    [Parameter, EditorRequired]
+    public ICameraMovementController Controller { get; set; } = null!;
+
+    /// <summary>Called by the script when a button is pressed, and about every second while it is held.</summary>
+    /// <returns>Whether the camera moves. Otherwise the cause shows, and the script does not call again for this press.</returns>
+    [JSInvokable]
+    public async Task<bool> MoveAsync(CameraMovementDirection direction)
+    {
+        if (_lifetime.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        _isMoving = true;
+        ShowError(null);
+        (decimal Pan, decimal Tilt, decimal Zoom) speed = direction switch
+        {
+            CameraMovementDirection.Left => (-Speed, 0, 0),
+            CameraMovementDirection.Right => (Speed, 0, 0),
+            CameraMovementDirection.Up => (0, Speed, 0),
+            CameraMovementDirection.Down => (0, -Speed, 0),
+            CameraMovementDirection.In => (0, 0, Speed),
+            CameraMovementDirection.Out => (0, 0, -Speed),
+            _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, null)
+        };
+
+        try
+        {
+            await Controller.MoveAsync(speed.Pan, speed.Tilt, speed.Zoom, CancellationToken.None);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+            return false;
+        }
+    }
+
+    /// <summary>Called by the script once after each press, however it ended.</summary>
+    [JSInvokable]
+    public async Task StopAsync()
+    {
+        _isMoving = false;
+        try
+        {
+            await Controller.StopMovementAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "A camera could not be stopped. It stops by itself 2 seconds after its last move.");
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            var capabilities = await Controller.GetMovementCapabilitiesAsync(_lifetime.Token);
+            if (CanMove(capabilities))
+            {
+                // Before the toggle shows, so that each of its buttons works.
+                await _script.StartAsync(JavaScript, ModulePath, "watchButtons", this, _container);
+            }
+            else if (capabilities.Hint is null)
+            {
+                return;
+            }
+
+            _capabilities = capabilities;
+            StateHasChanged();
+        }
+        catch (Exception exception) when (_lifetime.IsCancellationRequested || exception is JSDisconnectedException)
+        {
+            // The controls or the circuit are gone.
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "There are no buttons to move a camera, because it did not say what it can do or their script failed.");
+        }
+    }
+
+    private static bool CanMove(CameraMovementCapabilities capabilities) => capabilities is not { CanPan: false, CanTilt: false, CanZoom: false };
+
+    // Clears the error also when the buttons show again, because a move can fail after they were hidden.
+    private void Toggle()
+    {
+        _isShown = !_isShown;
+        _error = null;
+    }
+
+    private void ShowError(string? error)
+    {
+        if (_error != error)
+        {
+            _error = error;
+            StateHasChanged();
+        }
+    }
+
+    // No title, because a long press would show it.
+    private static RenderFragment RenderButton(CameraMovementDirection direction, string label, string icon) =>
+        @<button type="button" class="camera-movement-button" aria-label="@label" data-direction="@direction">
+            <MudIcon Icon="@icon" />
+        </button>;
+
+    public async ValueTask DisposeAsync()
+    {
+        await _lifetime.CancelAsync();
+        _lifetime.Dispose();
+
+        // First and without the browser, which may be gone.
+        var stopping = _isMoving ? StopAsync() : Task.CompletedTask;
+        await _script.DisposeAsync();
+        await stopping;
+    }
+}

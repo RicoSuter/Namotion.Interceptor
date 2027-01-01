@@ -229,9 +229,12 @@ public static class ValueReader
         }
     }
 
-    // The path of a property and that of a map are written by the author of a page, and a malformed one
-    // must not take the page down. This holds for ResolveProperty above as well.
-    internal static IInterceptorSubject? ResolveSubject(SubjectPathResolver resolver, IInterceptorSubject widget, string path)
+    /// <summary>
+    /// Resolves the path of a widget to a subject for its render, or to null when the path is malformed or leads nowhere.
+    /// </summary>
+    // The paths of a widget are written by the author of a page, and a malformed one must not take the page down. This holds
+    // for ResolveProperty above as well.
+    public static IInterceptorSubject? ResolveSubject(SubjectPathResolver resolver, IInterceptorSubject widget, string path)
     {
         try
         {
