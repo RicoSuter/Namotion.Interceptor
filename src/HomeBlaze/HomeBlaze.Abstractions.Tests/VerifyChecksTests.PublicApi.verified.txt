@@ -310,6 +310,12 @@ namespace HomeBlaze.Abstractions.Common
         public double Longitude { get; init; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
+    [System.ComponentModel.Description("Provides an image on demand.")]
+    public interface IImageProvider
+    {
+        System.Threading.Tasks.Task<HomeBlaze.Abstractions.Common.Image?> GetImageAsync(HomeBlaze.Abstractions.Common.ImageRequest request, System.Threading.CancellationToken cancellationToken);
+    }
+    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Subject that tracks when it was last updated.")]
     public interface ILastUpdatedProvider
     {
@@ -334,11 +340,20 @@ namespace HomeBlaze.Abstractions.Common
         [HomeBlaze.Abstractions.Attributes.State(Position=400)]
         System.TimeSpan? Uptime { get; }
     }
+    [System.Text.Json.Serialization.JsonConverter(typeof(HomeBlaze.Abstractions.Common.ImageJsonConverter))]
     public sealed class Image : System.IEquatable<HomeBlaze.Abstractions.Common.Image>
     {
         public Image() { }
+        public System.DateTimeOffset? CapturedAt { get; init; }
         public required string ContentType { get; init; }
         public required System.ReadOnlyMemory<byte> Data { get; init; }
+        public override string ToString() { }
+    }
+    public sealed class ImageRequest : System.IEquatable<HomeBlaze.Abstractions.Common.ImageRequest>
+    {
+        public ImageRequest() { }
+        public int? MaximumHeight { get; init; }
+        public int? MaximumWidth { get; init; }
     }
 }
 namespace HomeBlaze.Abstractions.Devices.Covers
@@ -823,6 +838,7 @@ namespace HomeBlaze.Abstractions.Discovery
     {
         System.Collections.Generic.IAsyncEnumerable<HomeBlaze.Abstractions.Discovery.UdpDatagram> BroadcastAsync(int port, System.ReadOnlyMemory<byte> request, System.TimeSpan window, System.Threading.CancellationToken cancellationToken);
         System.Collections.Generic.IAsyncEnumerable<HomeBlaze.Abstractions.Discovery.UdpDatagram> ListenAsync(int port, System.TimeSpan window, System.Threading.CancellationToken cancellationToken);
+        System.Collections.Generic.IAsyncEnumerable<HomeBlaze.Abstractions.Discovery.UdpDatagram> MulticastAsync(System.Net.IPAddress group, int port, System.ReadOnlyMemory<byte> request, System.TimeSpan window, System.Threading.CancellationToken cancellationToken);
     }
     public sealed class MulticastDnsServiceInstance : System.IEquatable<HomeBlaze.Abstractions.Discovery.MulticastDnsServiceInstance>
     {
@@ -1234,23 +1250,6 @@ namespace HomeBlaze.Abstractions.Sensors
         decimal? AbsolutePressure { get; }
         [HomeBlaze.Abstractions.Attributes.State(Unit=HomeBlaze.Abstractions.Attributes.StateUnit.Hectopascal)]
         decimal? RelativePressure { get; }
-    }
-    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Combined camera with state and capture operations.")]
-    public interface ICamera : HomeBlaze.Abstractions.Sensors.ICameraController, HomeBlaze.Abstractions.Sensors.ICameraState { }
-    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Controls a camera with image capture operations.")]
-    public interface ICameraController
-    {
-        [HomeBlaze.Abstractions.Attributes.Operation]
-        System.Threading.Tasks.Task<HomeBlaze.Abstractions.Common.Image?> CaptureImageAsync(System.Threading.CancellationToken cancellationToken);
-    }
-    [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
-    [System.ComponentModel.Description("Reports the current captured image from a camera.")]
-    public interface ICameraState
-    {
-        [HomeBlaze.Abstractions.Attributes.State(Position=270)]
-        HomeBlaze.Abstractions.Common.Image? CurrentImage { get; }
     }
     [HomeBlaze.Abstractions.Attributes.SubjectAbstraction]
     [System.ComponentModel.Description("Reports the carbon dioxide concentration in parts per million.")]

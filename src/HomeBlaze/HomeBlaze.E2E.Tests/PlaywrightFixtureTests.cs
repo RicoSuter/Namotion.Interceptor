@@ -1,3 +1,4 @@
+using System.Net;
 using HomeBlaze.Abstractions.Discovery;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.Services;
@@ -56,6 +57,8 @@ public class PlaywrightFixtureTests
         var ssdpResponses = await services.GetRequiredService<ISsdpSearch>().SearchAsync("ssdp:all", CancellationToken.None);
         var multicastDnsInstances = await services.GetRequiredService<IMulticastDnsBrowser>().BrowseAsync("_hue._tcp", CancellationToken.None);
         var broadcastAnswers = await udpDiscovery.BroadcastAsync(46000, new byte[] { 0x01 }, TimeSpan.FromSeconds(1), CancellationToken.None).ToListAsync();
+        var multicastAnswers = await udpDiscovery.MulticastAsync(
+            IPAddress.Parse("239.255.255.250"), 3702, new byte[] { 0x01 }, TimeSpan.FromSeconds(1), CancellationToken.None).ToListAsync();
         var listenedDatagrams = await udpDiscovery.ListenAsync(7979, TimeSpan.FromSeconds(1), CancellationToken.None).ToListAsync();
         var nukiAnswer = await httpClient.GetStringAsync(NukiBridgeDiscovery.DiscoveryAddress);
         var discoveries = services.GetRequiredService<SubjectDiscoveryRegistry>().GetSubjectDiscoveries();
@@ -64,6 +67,7 @@ public class PlaywrightFixtureTests
         Assert.Empty(ssdpResponses);
         Assert.Empty(multicastDnsInstances);
         Assert.Empty(broadcastAnswers);
+        Assert.Empty(multicastAnswers);
         Assert.Empty(listenedDatagrams);
         // The stub of the host answers with exactly this; the real service adds an error code.
         Assert.Equal("{\"bridges\":[]}", nukiAnswer);
@@ -72,7 +76,8 @@ public class PlaywrightFixtureTests
         Assert.Equal(
             [
                 "DiscoverableTestDiscovery", "EcowittGatewayDiscovery", "FritzBoxDiscovery", "HueBridgeDiscovery", "MyStromSwitchDiscovery",
-                "NukiBridgeDiscovery", "ShellyBluButtonDiscovery", "ShellyDeviceDiscovery", "SonosHouseholdDiscovery", "UniFiConsoleDiscovery"
+                "NukiBridgeDiscovery", "RtspCameraDiscovery", "ShellyBluButtonDiscovery", "ShellyDeviceDiscovery", "SonosHouseholdDiscovery",
+                "UniFiConsoleDiscovery"
             ],
             discoveries.Select(discovery => discovery.GetType().Name).Order());
     }

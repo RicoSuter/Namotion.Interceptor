@@ -76,7 +76,7 @@ public class WebTestingHostFactory<TProgram> : WebApplicationFactory<TProgram>
         {
             Replace<ISsdpSearch, EmptySsdpSearch>(services);
             Replace<IMulticastDnsBrowser, EmptyMulticastDnsBrowser>(services);
-            Replace<IUdpDiscovery, EmptyUdpDiscovery>(services);
+            Replace<IUdpDiscovery, TestUdpDiscovery>(services);
             services.ConfigureHttpClientDefaults(httpClient => httpClient.AddHttpMessageHandler(() => new NukiDiscoveryStub()));
         });
     }
@@ -167,15 +167,6 @@ public class WebTestingHostFactory<TProgram> : WebApplicationFactory<TProgram>
     {
         public Task<IReadOnlyList<MulticastDnsServiceInstance>> BrowseAsync(string serviceType, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<MulticastDnsServiceInstance>>([]);
-    }
-
-    private sealed class EmptyUdpDiscovery : IUdpDiscovery
-    {
-        public IAsyncEnumerable<UdpDatagram> BroadcastAsync(int port, ReadOnlyMemory<byte> request, TimeSpan window, CancellationToken cancellationToken) =>
-            AsyncEnumerable.Empty<UdpDatagram>();
-
-        public IAsyncEnumerable<UdpDatagram> ListenAsync(int port, TimeSpan window, CancellationToken cancellationToken) =>
-            AsyncEnumerable.Empty<UdpDatagram>();
     }
 
     /// <summary>

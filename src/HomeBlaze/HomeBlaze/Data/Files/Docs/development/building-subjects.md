@@ -35,6 +35,8 @@ public partial class Sensor
 - Properties you want tracked must be `partial`
 - Add `[InterceptorSubject]` attribute
 
+To build your own device library and run it in your installation, see [Working in a Fork](contributing.md).
+
 ## Topics
 
 - [Properties](building-subjects/properties.md): configuration, secrets, state, units, derived properties, property attributes and categories
@@ -122,6 +124,7 @@ Everything a device library can offer. Go through the list before you design one
 - **Page component**: a full-page view. Needed when the property panel and a widget cannot show the subject. See [Page Components](building-subjects/widgets.md#page-components).
 - **Editing on pages**: how a widget behaves while a page is edited. Needed for a widget that has controls or can show nothing. See [Editor Support](building-subjects/widgets.md#editor-support).
 - **Values shown on pages**: which properties expressions and value widgets show. Needed to keep a value that can hold secrets off pages. See [Properties Shown on Pages](building-subjects/widgets.md#properties-shown-on-pages).
+- **History chart**: values over time in a widget or page of your own. Needed when the `HistoryChart` widget of a page cannot show them. See [History Chart](building-subjects/widgets.md#history-chart).
 - **Content slots**: a widget that takes text and other widgets from the page. See [Content Slots](building-subjects/content-slots.md#content-slots).
 - **Page layout types**: blocks that only lay out a page, which agents may edit with that permission. See [Page Layout Types](building-subjects/widgets.md#page-layout-types).
 

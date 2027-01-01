@@ -175,6 +175,8 @@ private IInterceptorSubject? ResolveSubject()
 
 In a `[Derived]` getter, a resolution depends on what its path passes through: the property is computed again when a subject or property on the path changes, or when a target appears where the path stopped resolving, such as a property added at run time, but not when subjects are attached, moved or detached elsewhere in the graph, unless the search for a path meets a cycle, a subject outside the root or a property that is not intercepted, or an absolute path or a subject's path is resolved while no root is set, where it is computed again on every such change. A resolution in a component's render depends on `PathsVersion` instead, which changes on every such change.
 
+The resolver unescapes each segment of a path, so a path from a URL must still be escaped. A page component gets it with `UrlPaths.GetEscapedPathBelow`. An endpoint with a `{**path}` parameter passes the route value, which ASP.NET Core has already unescaped, through `UrlPaths.EscapeRouteValue`. Without it, a key such as `100%25` is not found. Both are in `HomeBlaze.Services`.
+
 ## Path Properties
 
 `[SubjectPath]` on a `string` `[Configuration]` property makes the generated properties editor show a [`SubjectPathField`](#subjectpathfield-component), so that the path can be picked as well as typed. Without a type the path leads to a property, and with a type to a subject of that type, which can be an interface:
@@ -188,6 +190,8 @@ public partial string? Path { get; set; }
 [SubjectPath(typeof(ValueMap))]
 public partial string? Map { get; set; }
 ```
+
+A subject that can deliver a picture implements `IImageProvider`, and a subject that needs one declares a `[Configuration]` `string` property with `[SubjectPath(typeof(IImageProvider))]`. One with live video also implements `IVideoStreamProvider`, which hands out the H.264 frames as they come from the source, and a [CameraTile](../../administration/widgets/camera-tile.md#live-video) then plays them.
 
 Without a type, `Kind` says what the path leads to, with the flags of `SubjectPathKind` that combine with OR: `Property`, the default, for a property that holds a value, `Attribute` for an attribute of a property or of an operation, such as `Minimum`, and `Operation` for an `[Operation]` or `[Query]` method. The picker lists an attribute below its property and never offers the metadata of `KnownAttributes.State` and `KnownAttributes.Configuration`. An attribute is a property of the subject, so its path is the name under which the subject registers it, for example `/Demo/Conveyor/TargetSpeed_Minimum`, or `Speed@Minimum` for an attribute added at runtime.
 

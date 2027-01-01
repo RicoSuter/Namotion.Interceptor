@@ -1,0 +1,13 @@
+@* A camera of any library, as a tile with the default values. *@
+@attribute [SubjectComponent(SubjectComponentType.Widget, typeof(ICamera))]
+@implements ISubjectComponent
+
+@if (Subject is ICamera camera)
+{
+    <CameraTileView Source="@camera" Label="@Subject.GetTitle()" />
+}
+
+@code {
+    [Parameter]
+    public IInterceptorSubject? Subject { get; set; }
+}

@@ -4,7 +4,8 @@ using System.Text.RegularExpressions;
 using HomeBlaze.E2E.Tests.Infrastructure;
 using HomeBlaze.E2E.Tests.Models;
 using HomeBlaze.History.Abstractions;
-using HomeBlaze.History.Blazor;
+using HomeBlaze.History.Components;
+using HomeBlaze.History.Components.Shared;
 using HomeBlaze.Samples;
 using HomeBlaze.Services;
 using HomeBlaze.Storage.Files;
@@ -22,7 +23,7 @@ namespace HomeBlaze.E2E.Tests;
 /// </summary>
 /// <remarks>
 /// The query, the bands, the units and the refresh window are covered by the unit tests of
-/// HomeBlaze.History.Blazor. What only a browser shows is that the block finds its widget, that the
+/// HomeBlaze.History.Components. What only a browser shows is that the block finds its widget, that the
 /// widget reaches the history store of the host after its first interactive render, and how it lays out
 /// what it got.
 /// </remarks>
