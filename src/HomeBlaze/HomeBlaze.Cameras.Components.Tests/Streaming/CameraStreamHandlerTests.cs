@@ -158,6 +158,26 @@ public class CameraStreamHandlerTests
     }
 
     [Fact]
+    public async Task WhenTheVideoIsHiddenWhileItIsOpened_ThenTheReasonOfAFailureIsNotSent()
+    {
+        // Arrange
+        var video = new TestVideoProvider();
+        await using var server = await CameraStreamTestServer.StartAsync(video);
+        video.Opening = _ =>
+        {
+            server.Permissions.NotReadable.Add(video);
+            throw new InvalidOperationException("The camera refused the login.");
+        };
+
+        // Act
+        using var client = await CameraStreamTestClient.ConnectAsync(server);
+
+        // Assert
+        var (type, _) = await client.ReadAsync();
+        Assert.Equal((WebSocketMessageType.Close, WebSocketCloseStatus.PolicyViolation), (type, client.Socket.CloseStatus));
+    }
+
+    [Fact]
     public async Task WhenTheVideoIsHiddenWhileItIsWatched_ThenItEndsBeforeTheNextPicture()
     {
         // Arrange
