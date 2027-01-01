@@ -7,4 +7,9 @@ namespace Namotion.Devices.RtspCameras
     {
         public CameraException(string message, System.Exception? innerException = null) { }
     }
+    public enum RtspAuthentication
+    {
+        Digest = 0,
+        Basic = 1,
+    }
 }

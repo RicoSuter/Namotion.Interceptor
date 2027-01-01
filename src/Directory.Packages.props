@@ -70,6 +70,8 @@
     <PackageVersion Include="Pro.NBench.xUnit" Version="2.0.0" />
     <PackageVersion Include="PublicApiGenerator" Version="11.5.4" />
     <PackageVersion Include="Rssdp" Version="5.0.0" />
+    <!-- Parses data of a camera, which can be hostile, in the process of the application. Every update of the version needs a new security review of the library first. -->
+    <PackageVersion Include="SharpRTSP" Version="[1.15.0]" />
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.33.0.1635" />
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
     <PackageVersion Include="System.Device.Gpio" Version="4.3.0-prerelease.26569.7" />

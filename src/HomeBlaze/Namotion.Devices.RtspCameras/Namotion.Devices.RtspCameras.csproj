@@ -7,6 +7,8 @@
   <ItemGroup>
     <!-- Parses data of a camera, which can be hostile, in the process of HomeBlaze. Every update of the version needs a new security review of the library first. -->
     <PackageReference Include="ManagedCodecs.Thumbnails" />
+    <!-- Parses data of a camera, which can be hostile, in the process of HomeBlaze. Every update of the version needs a new security review of the library first. -->
+    <PackageReference Include="SharpRTSP" />
     <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
   </ItemGroup>
 

@@ -39,6 +39,11 @@ updates:
         update-types:
           - version-update:semver-minor
           - version-update:semver-patch
+      # Reads what a device on the network sends, so an update needs a new security review of the library.
+      - dependency-name: SharpRTSP
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-patch
       # Nightly builds, which would give an update every week.
       - dependency-name: Iot.Device.Bindings
         update-types:
