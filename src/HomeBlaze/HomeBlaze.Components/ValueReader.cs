@@ -250,7 +250,7 @@ public static class ValueReader
     /// Resolves the path of a widget to a subject, or to null when it leads nowhere, ends at a property the viewer may not
     /// read, whose reference is not followed, or ends at a subject the viewer may not see.
     /// </summary>
-    internal static IInterceptorSubject? ResolveSubject(SubjectPathResolver resolver, IInterceptorSubject widget, string path, IUserPermissions permissions)
+    public static IInterceptorSubject? ResolveSubject(SubjectPathResolver resolver, IInterceptorSubject widget, string path, IUserPermissions permissions)
     {
         var subject = ResolveSubjectThroughReadableProperty(resolver, widget, path, permissions);
         return subject is not null && permissions.CanRead(subject) ? subject : null;

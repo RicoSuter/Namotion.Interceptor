@@ -37,7 +37,13 @@ internal sealed partial class RequestUserPermissionsFactory : IRequestUserPermis
 
         try
         {
-            var inputs = UserIdentity.From(user).GetPolicyInputs(_userStore);
+            var identity = UserIdentity.From(user);
+            if (identity.IsSignedIn && !UserIdentity.IsSessionAllowed(user, _userStore))
+            {
+                return FixedPermissions.DenyAll;
+            }
+
+            var inputs = identity.GetPolicyInputs(_userStore);
             return PersonPermissions.Create(_authorizationService, inputs);
         }
         catch (Exception exception)

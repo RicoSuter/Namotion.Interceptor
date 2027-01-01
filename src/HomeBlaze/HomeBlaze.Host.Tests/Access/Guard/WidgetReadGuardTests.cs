@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Authorization.Abstractions;
 using HomeBlaze.Automation.Components;
+using HomeBlaze.Cameras.Components;
 using HomeBlaze.Components;
 using HomeBlaze.Components.Abstractions.Attributes;
 using HomeBlaze.Components.Components;
@@ -80,6 +81,7 @@ public partial class WidgetReadGuardTests
         ["HomeBlaze.Services.RegisteredSubjectMethodExtensions"] = "Reads the declaration of an operation, and whether it is enabled, which the user interface shows for every operation that it shows.",
         ["HomeBlaze.Components.Controls.PropertyWriter"] = "Writes only what the viewer may write, and shows nothing.",
         ["HomeBlaze.Components.ConfigurationPersistenceExtensions"] = "Saves a change that was checked, and shows nothing.",
+        ["HomeBlaze.Cameras.Components.Images.ImageRefresh"] = "Takes and holds the pictures of a camera for CameraImageView, which asks for them and shows them only while the viewer may see the camera.",
         ["HomeBlaze.Components.Operations.OperationInvoker"] = "Runs an operation the viewer may run and reads its declaration, such as its title, and the values that prefill its parameters only when the viewer may read them.",
     };
 
@@ -87,6 +89,7 @@ public partial class WidgetReadGuardTests
     private static readonly Dictionary<Type, string> UncheckedSubjects = new()
     {
         [typeof(Alert)] = BlockReason,
+        [typeof(CameraTile)] = BlockReason,
         [typeof(CanvasLayout)] = BlockReason,
         [typeof(CanvasNode)] = BlockReason,
         [typeof(Card)] = BlockReason,

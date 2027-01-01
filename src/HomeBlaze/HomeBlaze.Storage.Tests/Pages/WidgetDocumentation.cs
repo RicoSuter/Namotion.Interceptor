@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Reflection;
 using HomeBlaze.Abstractions.Attributes;
+using HomeBlaze.Cameras.Components;
 using HomeBlaze.Components;
 using HomeBlaze.History.Components;
 
@@ -18,13 +19,15 @@ public static class WidgetDocumentation
     public const string PathToNothing = "/Missing/Motor";
 
     /// <summary>
-    /// Gets the widget types that ship for markdown pages: the creatable types of the dashboard category and the history chart.
+    /// Gets the widget types that ship for markdown pages: the creatable types of the dashboard category, the history
+    /// chart and the camera tile.
     /// </summary>
     public static IReadOnlyList<Type> GetShippedWidgetTypes() =>
         typeof(Card).Assembly.GetTypes()
             .Where(type => type.GetCustomAttribute<CategoryAttribute>()?.Category == "Dashboard"
                 && type.GetCustomAttribute<ExcludeFromCreationAttribute>() is null)
             .Append(typeof(HistoryChart))
+            .Append(typeof(CameraTile))
             .ToList();
 
     /// <summary>Gets the path of a page in the storage, for example <c>/administration/widgets/value-map.md</c>.</summary>

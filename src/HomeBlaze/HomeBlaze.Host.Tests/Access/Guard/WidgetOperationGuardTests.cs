@@ -24,6 +24,12 @@ public partial class WidgetOperationGuardTests
         // The memory editor of an agent and the structure editor of a page, not subjects, which check the viewer themselves.
         ("HomeBlaze.AI.Components/AgentMemoryTab.razor", "DeleteAsync"),
         ("HomeBlaze.Components/SubjectComponent.razor", "DeleteAsync"),
+        ("HomeBlaze.Components/SubjectComponent.razor", "MoveAsync"),
+
+        // The scripts of the camera components, not subjects.
+        ("HomeBlaze.Cameras.Components/Images/CameraImageView.razor", "StartAsync"),
+        ("HomeBlaze.Cameras.Components/LiveVideo/CameraVideoView.razor", "StartAsync"),
+        ("HomeBlaze.Cameras.Components/Movement/CameraMovementControls.razor", "StartAsync"),
 
         // The service that opens the edit dialog, not an operation. The dialog refuses to save what the viewer may not administer.
         ("HomeBlaze.Automation.Components/AutomationPage.razor", "EditAsync"),

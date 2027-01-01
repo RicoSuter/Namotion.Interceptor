@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Namotion.Devices.Shelly.Authentication;
 
 namespace Namotion.Devices.Shelly.Status;
 
@@ -44,7 +45,7 @@ internal sealed class ShellyVirtualEnergyCounters
     /// Reads the names and values of the virtual energy counters when the device has an energy meter and a read is required.
     /// A failed read is logged and never thrown, except on cancellation.
     /// </summary>
-    public async Task ReadAsync(HttpClient client, CancellationToken cancellationToken)
+    public async Task ReadAsync(HttpClient client, ShellyAuthentication authentication, CancellationToken cancellationToken)
     {
         ShellyEnergyMeter? energyMeter;
         lock (_updateLock)
@@ -60,11 +61,11 @@ internal sealed class ShellyVirtualEnergyCounters
 
             // The first page's revision is recorded: if the configuration changes while paging, the newer revision
             // observed in the next status differs from it and triggers another read.
-            var (offset, total, configurationRevision) = await ReadVirtualNumbersPageAsync(client, 0, numbers, cancellationToken);
+            var (offset, total, configurationRevision) = await ReadVirtualNumbersPageAsync(client, authentication, 0, numbers, cancellationToken);
             while (offset < total)
             {
                 var requestedOffset = offset;
-                (offset, total, _) = await ReadVirtualNumbersPageAsync(client, offset, numbers, cancellationToken);
+                (offset, total, _) = await ReadVirtualNumbersPageAsync(client, authentication, offset, numbers, cancellationToken);
 
                 // Requiring progress stops a device that ignores the offset parameter from repeating the same page forever.
                 if (offset <= requestedOffset)
@@ -83,7 +84,7 @@ internal sealed class ShellyVirtualEnergyCounters
         catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
         {
             // Firmware without Shelly.GetComponents; reads wait for the next configuration change, so this is logged once per revision.
-            _logger.LogWarning(exception, "Shelly device {HostAddress} does not support virtual components, retrying after the next configuration change", _device.HostAddress);
+            _logger.LogWarning(exception, "Shelly device {HostAddress} does not support virtual components, retrying after the next configuration change", authentication.HostAddress);
             lock (_updateLock)
             {
                 if (_device.EnergyMeter == energyMeter)
@@ -94,16 +95,17 @@ internal sealed class ShellyVirtualEnergyCounters
         {
             // Only the first failure of a streak is a warning, so a persistent failure does not log one per poll.
             _logger.Log(_isReadFailing ? LogLevel.Debug : LogLevel.Warning, exception,
-                "Shelly device {HostAddress} virtual components could not be read, retrying on next poll", _device.HostAddress);
+                "Shelly device {HostAddress} virtual components could not be read, retrying on next poll", authentication.HostAddress);
             _isReadFailing = true;
         }
     }
 
     private async Task<(int NextOffset, int Total, int? ConfigurationRevision)> ReadVirtualNumbersPageAsync(
-        HttpClient client, int offset, List<ShellyVirtualNumber> numbers, CancellationToken cancellationToken)
+        HttpClient client, ShellyAuthentication authentication, int offset, List<ShellyVirtualNumber> numbers,
+        CancellationToken cancellationToken)
     {
         // The comma is escaped because the digest authentication requires it.
-        using var response = await _device.GetAuthentication().SendPollAsync(
+        using var response = await authentication.SendPollAsync(
             client,
             $"/rpc/Shelly.GetComponents?dynamic_only=true&include=%5B%22config%22%2C%22status%22%5D&offset={offset}",
             cancellationToken);

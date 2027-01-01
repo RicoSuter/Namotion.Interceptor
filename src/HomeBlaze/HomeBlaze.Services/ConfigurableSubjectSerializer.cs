@@ -285,7 +285,7 @@ public class ConfigurableSubjectSerializer
 
         // A failure is that of a property that is still skipped, which has the exception.
         _ = SetConfigurationProperties(
-            subject, GetProperties(subject).Where(property => applicable.Contains(property.Name)), document.RootElement, defaults: null, GetChanged(subject, skipped, naming), remaining.Add, naming);
+            subject, GetProperties(subject).Where(property => applicable.Contains(property.Name)), document.RootElement, defaults: null, skipped, remaining.Add, naming);
         return remaining;
     }
 
@@ -431,7 +431,7 @@ public class ConfigurableSubjectSerializer
         var properties = subject is IInterceptorSubject registeredSubject && registeredSubject.TryGetRegisteredSubject() is not null
             ? GetProperties(registeredSubject)
             : GetPropertiesByReflection(subject);
-        SetConfigurationProperties(subject, properties, root, defaults: null, changedSkipped: [], skipped, naming)?.Throw();
+        SetConfigurationProperties(subject, properties, root, defaults: null, previouslySkipped: [], skipped, naming)?.Throw();
         return subject;
     }
 
@@ -572,7 +572,7 @@ public class ConfigurableSubjectSerializer
     /// Sets <paramref name="properties"/> of a subject from <paramref name="root"/>, and a property that
     /// <paramref name="root"/> does not have from <paramref name="defaults"/> when they are given. Hands every property
     /// whose value could not be applied to <paramref name="skipped"/> after all others are set. One that is in
-    /// <paramref name="changedSkipped"/> too, which was skipped before and changed since, stays changed.
+    /// <paramref name="previouslySkipped"/> too and was changed since stays changed.
     /// </summary>
     /// <returns>
     /// The first failure other than a value that does not convert, such as of the constructor of a nested subject or of a
@@ -583,7 +583,7 @@ public class ConfigurableSubjectSerializer
         IEnumerable<ConfigurationProperty> properties,
         JsonElement root,
         JsonElement? defaults,
-        IReadOnlyCollection<SkippedConfigurationProperty> changedSkipped,
+        IReadOnlyCollection<SkippedConfigurationProperty> previouslySkipped,
         Action<SkippedConfigurationProperty>? skipped,
         ConfigurationNaming naming)
     {
@@ -593,7 +593,88 @@ public class ConfigurableSubjectSerializer
 
         // Those that must not stay in effect first: who reads the subject meanwhile must not see a new value of another
         // property together with an old one of these, such as an added plugin with the old feeds.
-        foreach (var property in properties.OrderByDescending(property => property.IsResetWhenUnreadable))
+        var values = properties.OrderByDescending(property => property.IsResetWhenUnreadable).Select(ReadValue).OfType<ConfigurationValue>();
+
+        // Creating a value can take long, and somebody can change a skipped property meanwhile. So all values are created
+        // before any is set: what has changed by then was not changed by the setter of another property.
+        IReadOnlyCollection<SkippedConfigurationProperty> changed = [];
+        if (previouslySkipped.Count > 0)
+        {
+            values = values.ToList();
+            changed = GetChanged((IInterceptorSubject)subject, previouslySkipped, naming);
+        }
+
+        foreach (var value in values)
+        {
+            var property = value.Property;
+            var exception = value.Exception;
+            if (exception is null)
+            {
+                try
+                {
+                    if (property.IsSecret && _secrets is not null)
+                    {
+                        // A subject: EnsureSupported threw for any other type.
+                        _secrets.Read((IInterceptorSubject)subject, property.Name, value.Value, property, static (_, target, resolved) => target.Set(resolved));
+                    }
+                    else
+                    {
+                        property.Set(value.Value);
+                    }
+
+                    continue;
+                }
+                catch (Exception setterException)
+                {
+                    exception = setterException;
+                }
+            }
+
+            // Not thrown at once: the caller must learn of every skipped value, because a save would lose the others.
+            var isConverted = value.Exception is null;
+            if (isConverted || !(exception is JsonException || (exception is NotSupportedException && skipped is not null)))
+            {
+                failure ??= ExceptionDispatchInfo.Capture(exception);
+            }
+
+            if (property.IsResetWhenUnreadable && defaults is { } defaultValues)
+            {
+                property.Set(defaultValues.TryGetProperty(GetJsonName(property.Name, naming), out var defaultValue) ? defaultValue.Deserialize(property.Type, options) : null);
+            }
+
+            if (skipped is not null)
+            {
+                // What a constructor threw is wrapped by reflection, and by the JSON reader when it looks like an exception of
+                // the reader itself, whose own inner exception was never thrown and so has no stack trace. Not by its source:
+                // a constructor inlined into the reader, as in a release build, has that of the reader.
+                var cause = exception is TargetInvocationException or NotSupportedException ? exception.InnerException ?? exception : exception;
+                var isCreationFailed = !isConverted && cause is not JsonException && cause.StackTrace is not null;
+                (skippedProperties ??= []).Add((new SkippedConfigurationProperty(property.Name, property.Type, value.Json, isCreationFailed ? cause : exception)
+                {
+                    IsCreationFailed = isCreationFailed,
+
+                    // With the options that failed to read the value, so that a type added meanwhile counts as unknown.
+                    UnknownTypeNames = value.IsInRoot ? UnknownTypeNames.Find(value.Json, property.Type, options) : []
+                }, value.IsInRoot));
+            }
+        }
+
+        foreach (var (property, isInRoot) in skippedProperties ?? [])
+        {
+            // Only now, because the setter of another property can change this one.
+            skipped!(isInRoot && subject is IInterceptorSubject interceptorSubject
+                ? property with
+                {
+                    CurrentJson = changed.FirstOrDefault(previous => previous.PropertyName == property.PropertyName)?.CurrentJson ??
+                                  SerializeCurrent(interceptorSubject, property.PropertyName, property.PropertyType, naming)
+                }
+                : property);
+        }
+
+        return failure;
+
+        // Null for a property without a value.
+        ConfigurationValue? ReadValue(ConfigurationProperty property)
         {
             // Checked before the value is looked up, so a type with an unsupported secret fails for every file.
             if (property.IsSecret)
@@ -605,70 +686,20 @@ public class ConfigurableSubjectSerializer
             var isInRoot = root.TryGetProperty(jsonName, out var jsonValue);
             if (!isInRoot && defaults is null)
             {
-                continue;
+                return null;
             }
 
             // Defaults are written without nulls, so a key they do not have has a null default.
-            var valueJson = isInRoot || defaults!.Value.TryGetProperty(jsonName, out jsonValue) ? jsonValue.GetRawText() : "null";
-            var isConverted = false;
+            var json = isInRoot || defaults!.Value.TryGetProperty(jsonName, out jsonValue) ? jsonValue.GetRawText() : "null";
             try
             {
-                var value = JsonSerializer.Deserialize(valueJson, property.Type, options);
-                isConverted = true;
-                if (property.IsSecret && _secrets is not null)
-                {
-                    // A subject: EnsureSupported threw for any other type.
-                    _secrets.Read((IInterceptorSubject)subject, property.Name, value, property, static (_, target, resolved) => target.Set(resolved));
-                }
-                else
-                {
-                    property.Set(value);
-                }
+                return new ConfigurationValue(property, json, isInRoot, JsonSerializer.Deserialize(json, property.Type, options), Exception: null);
             }
             catch (Exception exception)
             {
-                // Not thrown at once: the caller must learn of every skipped value, because a save would lose the others.
-                if (isConverted || !(exception is JsonException || (exception is NotSupportedException && skipped is not null)))
-                {
-                    failure ??= ExceptionDispatchInfo.Capture(exception);
-                }
-
-                if (property.IsResetWhenUnreadable && defaults is { } defaultValues)
-                {
-                    property.Set(defaultValues.TryGetProperty(jsonName, out var defaultValue) ? defaultValue.Deserialize(property.Type, options) : null);
-                }
-
-                if (skipped is not null)
-                {
-                    // What a constructor threw is wrapped by reflection, and by the JSON reader when it looks like an exception of
-                    // the reader itself, whose own inner exception was never thrown and so has no stack trace. Not by its source:
-                    // a constructor inlined into the reader, as in a release build, has that of the reader.
-                    var cause = exception is TargetInvocationException or NotSupportedException ? exception.InnerException ?? exception : exception;
-                    var isCreationFailed = !isConverted && cause is not JsonException && cause.StackTrace is not null;
-                    (skippedProperties ??= []).Add((new SkippedConfigurationProperty(property.Name, property.Type, valueJson, isCreationFailed ? cause : exception)
-                    {
-                        IsCreationFailed = isCreationFailed,
-
-                        // With the options that failed to read the value, so that a type added meanwhile counts as unknown.
-                        UnknownTypeNames = isInRoot ? UnknownTypeNames.Find(valueJson, property.Type, options) : []
-                    }, isInRoot));
-                }
+                return new ConfigurationValue(property, json, isInRoot, Value: null, exception);
             }
         }
-
-        foreach (var (property, isInRoot) in skippedProperties ?? [])
-        {
-            // Only now, because the setter of another property can change this one.
-            skipped!(isInRoot && subject is IInterceptorSubject interceptorSubject
-                ? property with
-                {
-                    CurrentJson = changedSkipped.FirstOrDefault(previous => previous.PropertyName == property.PropertyName)?.CurrentJson ??
-                                  SerializeCurrent(interceptorSubject, property.PropertyName, property.PropertyType, naming)
-                }
-                : property);
-        }
-
-        return failure;
     }
 
     /// <summary>
@@ -730,7 +761,7 @@ public class ConfigurableSubjectSerializer
         ConfigurationNaming naming = ConfigurationNaming.JsonProperty)
     {
         using var document = JsonDocument.Parse(json);
-        SetConfigurationProperties(subject, GetProperties(subject), document.RootElement, defaults: null, changedSkipped: [], skipped, naming)?.Throw();
+        SetConfigurationProperties(subject, GetProperties(subject), document.RootElement, defaults: null, previouslySkipped: [], skipped, naming)?.Throw();
     }
 
     /// <summary>
@@ -756,13 +787,20 @@ public class ConfigurableSubjectSerializer
     {
         using var document = JsonDocument.Parse(json);
         var defaults = GetDefaultConfiguration(subject.GetType(), naming);
-        SetConfigurationProperties(subject, GetProperties(subject), document.RootElement, defaults, GetChanged(subject, previouslySkipped, naming), skipped, naming);
+        SetConfigurationProperties(subject, GetProperties(subject), document.RootElement, defaults, previouslySkipped, skipped, naming);
     }
 
     private readonly record struct ConfigurationProperty(string Name, Type Type, bool IsSecret, Action<object?> Set)
     {
         public bool IsResetWhenUnreadable { get; init; }
     }
+
+    /// <param name="Property">The property that gets the value.</param>
+    /// <param name="Json">The JSON text of the value.</param>
+    /// <param name="IsInRoot">Whether the configuration has the value, and not only the defaults.</param>
+    /// <param name="Value">The value, when <paramref name="Exception"/> is null.</param>
+    /// <param name="Exception">Why the value could not be created.</param>
+    private sealed record ConfigurationValue(ConfigurationProperty Property, string Json, bool IsInRoot, object? Value, Exception? Exception);
 
     // The default options have no secret hook: a default holds the plaintext default of a secret, so that it is never
     // stored under a key that a subject filled from it would then change for every other subject. A default is compared

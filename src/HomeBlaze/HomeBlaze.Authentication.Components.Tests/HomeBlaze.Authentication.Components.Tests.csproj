@@ -25,6 +25,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\HomeBlaze.Authentication.Components\HomeBlaze.Authentication.Components.csproj" />
+        <ProjectReference Include="..\HomeBlaze.Cameras.Components\HomeBlaze.Cameras.Components.csproj" />
         <ProjectReference Include="..\HomeBlaze.AI\HomeBlaze.AI.csproj" />
         <ProjectReference Include="..\HomeBlaze.ServiceDefaults\HomeBlaze.ServiceDefaults.csproj" />
         <ProjectReference Include="..\HomeBlaze.Storage\HomeBlaze.Storage.csproj" />
@@ -35,6 +36,8 @@
 
     <ItemGroup>
         <Compile Include="..\HomeBlaze.Components.Tests\BunitWaitTimeout.cs" Link="BunitWaitTimeout.cs" />
+        <Compile Include="..\HomeBlaze.Cameras.Components.Tests\Streaming\TestVideoProvider.cs" Link="Shared\TestVideoProvider.cs" />
+        <Compile Include="..\HomeBlaze.Cameras.Components.Tests\Streaming\TestVideoStream.cs" Link="Shared\TestVideoStream.cs" />
         <Compile Include="..\HomeBlaze.Authorization.Tests\TestRoles.cs" Link="Shared\TestRoles.cs" />
     </ItemGroup>
 
