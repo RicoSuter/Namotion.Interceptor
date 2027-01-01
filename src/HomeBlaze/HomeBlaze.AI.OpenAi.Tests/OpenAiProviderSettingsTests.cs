@@ -1,7 +1,7 @@
 using System.Reflection;
 using HomeBlaze.Abstractions;
 using HomeBlaze.Abstractions.Attributes;
-using HomeBlaze.AI.Mcp;
+using HomeBlaze.Authorization;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Paths;
 

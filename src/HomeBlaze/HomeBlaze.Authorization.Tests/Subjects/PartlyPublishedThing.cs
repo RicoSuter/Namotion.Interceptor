@@ -3,7 +3,7 @@ using HomeBlaze.Abstractions.Metadata;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Registry.Attributes;
 
-namespace HomeBlaze.AI.Tests.Mcp;
+namespace HomeBlaze.Authorization.Tests.Subjects;
 
 /// <summary>A subject with a state that publishes its changes and one that does not.</summary>
 [InterceptorSubject]

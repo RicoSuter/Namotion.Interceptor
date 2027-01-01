@@ -42,6 +42,8 @@ The client prefers an unsecured endpoint and uses a secured one only when the se
 | `BufferTimeMs` | int | 8 | Time window in milliseconds to batch changes before they are published |
 | `IsEnabled` | bool | true | Start with HomeBlaze; **Start** and **Stop** set it |
 
+The server exposes the state and the child subjects of the subject at `Path` and below it. It never exposes the access control subjects, the `Authorization` subject and its roles, whatever `Path` is: none of their members can be read or written over OPC UA. The `Authorization` subject in a storage folder still shows up as an object without members, named by its key in the folder, such as `Authorization.json`, so an OPC UA client sees that it exists but nothing in it.
+
 The server builds its address space once, when it starts, and does not follow subjects attached later. So a start waits until HomeBlaze has finished starting up and the storages have loaded their files, at most five minutes; after that it starts anyway, logs a warning, and subjects that were still loading are missing. A **Start** before startup has finished also waits that long. To include subjects added later, stop and start the server, which rebuilds the address space.
 
 | State | Description |
