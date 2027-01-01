@@ -70,7 +70,7 @@ HomeBlaze supports only H.264. Newer cameras often send H.265, also called HEVC,
 
 The [roles](../administration/authorization.md) of a person decide:
 
-- **See**: Pictures and live video need the right to read `LatestImage`, which `reader` has. It is also enough for a tile or the full screen view to make the camera take a new picture. To hide a camera, deny `read` on its path, such as `Devices/Driveway/**`. Live video that is already playing ends within a few seconds when the roles change or the session ends.
+- **See**: Pictures and live video need the right to read `LatestImage`, which `reader` has. It is also enough for a tile or the full screen view to make the camera take a new picture. Who sees the pictures also sees why one could not be taken, which can name the address of the camera. **Capture image** shows a picture to everybody who may run it, also when only `LatestImage` is denied. To hide a camera completely, deny `read` on its path, such as `Devices/Driveway/**`. Live video that is already playing ends within a few seconds when a change of the roles hides the camera, or when the person is locked or removed or their password changes.
 - **Move**: The buttons need the right to run `Move`, which `operator` has.
 - **Visitors who are not signed in**, such as a tablet on the wall, see the cameras that the roles of `anonymous` allow. They cannot move a camera, whatever these roles are, because `Move` asks for confirmation.
 
