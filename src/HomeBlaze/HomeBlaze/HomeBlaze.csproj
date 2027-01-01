@@ -139,6 +139,8 @@
         <ItemGroup>
             <_ShippedPackage Include="@(RuntimeCopyLocalItems->'%(NuGetPackageId)')" Folder="$(NuGetPackageRoot)$([System.String]::Copy('%(RuntimeCopyLocalItems.NuGetPackageId)').ToLowerInvariant())/%(RuntimeCopyLocalItems.NuGetPackageVersion)" />
             <_PackageLicense Include="%(_ShippedPackage.Folder)/*LICENSE*;%(_ShippedPackage.Folder)/*NOTICE*" Package="%(_ShippedPackage.Identity)" />
+            <!-- The scripts of Blazor, from a package without a library -->
+            <_PackageLicense Include="$(BlazorFrameworkStaticWebAssetRoot)/../*NOTICE*" Package="Microsoft.AspNetCore.App.Internal.Assets" />
             <None Include="@(_PackageLicense)" Link="Licenses\Packages\%(_PackageLicense.Package)\%(_PackageLicense.Filename)%(_PackageLicense.Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         </ItemGroup>
     </Target>

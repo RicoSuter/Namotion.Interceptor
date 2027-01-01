@@ -17,6 +17,7 @@ Copyright (c) .NET Foundation and Contributors
 https://github.com/dotnet
 - Aspire.Seq
 - Iot.Device.Bindings
+- Microsoft.AspNetCore.App.Internal.Assets
 - Microsoft.Data.Sqlite
 - Microsoft.Data.Sqlite.Core
 - Microsoft.Extensions.AI
@@ -38,9 +39,7 @@ https://github.com/dotnet
 
 Copyright (c) Microsoft Corporation
 https://github.com/microsoft
-https://github.com/Azure/azure-sdk-for-net
 - AutomaticGraphLayout
-- Microsoft.IO.RecyclableMemoryStream
 - Microsoft.Kiota.Abstractions
 - Microsoft.Kiota.Bundle
 - Microsoft.Kiota.Http.HttpClientLibrary
@@ -48,7 +47,14 @@ https://github.com/Azure/azure-sdk-for-net
 - Microsoft.Kiota.Serialization.Json
 - Microsoft.Kiota.Serialization.Multipart
 - Microsoft.Kiota.Serialization.Text
+
+Copyright (c) 2015 Microsoft
+https://github.com/Azure/azure-sdk-for-net
 - System.ClientModel
+
+Copyright (c) 2015-2016 Microsoft
+https://github.com/microsoft/Microsoft.IO.RecyclableMemoryStream
+- Microsoft.IO.RecyclableMemoryStream
 
 Copyright (c) 2005-2025 OPC Foundation, Inc.
 Also the node sets in Namotion.Interceptor.OpcUa.
@@ -60,7 +66,7 @@ https://github.com/OPCFoundation/UA-.NETStandard
 - OPCFoundation.NetStandard.Opc.Ua.Server
 - OPCFoundation.NetStandard.Opc.Ua.Types
 
-Copyright 2026 Anthropic
+Copyright 2023 Anthropic, PBC.
 https://github.com/anthropics/anthropic-sdk-csharp
 - Anthropic
 
@@ -116,6 +122,10 @@ Copyright (c) 2024 OpenAI (https://openai.com)
 https://github.com/openai/openai-dotnet
 - OpenAI
 
+Copyright (c) 2024 Peder Holdgaard Pedersen
+mcpdotnet, parts of which are in the ModelContextProtocol packages below.
+https://github.com/PederHP/mcpdotnet
+
 Copyright (c) 2015 Troy Willmot
 https://github.com/Yortw/RSSDP
 - Rssdp
@@ -134,6 +144,7 @@ https://github.com/Testably/Testably.Abstractions
 
 Copyright (c) 2008, 2009, 2010, 2011, 2012, 2013, 2014 Antoine Aubry and
 contributors
+Copyright (c) 2006 Kirill Simonov, for the parts from libyaml
 https://github.com/aaubry/YamlDotNet
 - YamlDotNet
 
@@ -192,14 +203,15 @@ https://github.com/open-telemetry
 - OpenTelemetry.Instrumentation.Http
 - OpenTelemetry.Instrumentation.Runtime
 
-Copyright 2014-2026 SourceGear, LLC
+Copyright 2014-2025 SourceGear, LLC
+Copyright (c) Microsoft Open Technologies, Inc., for parts of it
 https://github.com/ericsink/SQLitePCL.raw
 - SQLitePCLRaw.bundle_e_sqlite3
 - SQLitePCLRaw.config.e_sqlite3
 - SQLitePCLRaw.core
 - SQLitePCLRaw.provider.e_sqlite3
 
-Copyright std-uritemplate contributors
+Copyright 2023 std-uritemplate
 https://github.com/std-uritemplate/std-uritemplate
 - Std.UriTemplate
 
@@ -212,7 +224,7 @@ BSD licenses
 https://github.com/xoofx/markdig
 - Markdig
 
-Copyright (c) 2016-2026, Alexandre Mutel
+Copyright (c) 2018-2019, Alexandre Mutel
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification
@@ -280,9 +292,9 @@ Copyright (c) 2022-2025 J.Sakamoto
 https://github.com/jsakamoto/Toolbelt.Blazor.HotKeys2
 - Toolbelt.Blazor.HotKeys2
 
-Also the script of Toolbelt.Blazor.GetProperty.Script
 Copyright (c) 2023-2025 J.Sakamoto
 https://github.com/jsakamoto/Toolbelt.Blazor.GetProperty.Script
+- Toolbelt.Blazor.GetProperty.Script
 
 Both are unmodified. Their source is at the addresses above, and the text of the
 license at https://mozilla.org/MPL/2.0/.
@@ -321,7 +333,9 @@ Copyright (c) 2016 - present Microsoft Corporation
 https://github.com/microsoft/monaco-editor
 
 Licensed under the MIT license above. The parts of others are listed in
-monaco-editor-ThirdPartyNotices.txt next to this file. The icon font Codicons
+monaco-editor-ThirdPartyNotices.txt next to this file. That list leaves out
+DOMPurify 3.1.7 (https://github.com/cure53/DOMPurify), copyright (c) Cure53 and
+other contributors, used under the Apache License 2.0. The icon font Codicons
 (https://github.com/microsoft/vscode-codicons) is by Microsoft Corporation and
 licensed under CC BY 4.0, see https://creativecommons.org/licenses/by/4.0/.
 

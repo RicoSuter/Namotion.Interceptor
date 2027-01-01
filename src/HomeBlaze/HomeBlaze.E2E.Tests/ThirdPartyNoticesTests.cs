@@ -24,5 +24,17 @@ public class ThirdPartyNoticesTests
         Assert.Empty(shippedPackages.Except(namedPackages));
     }
 
+    [Theory]
+    [InlineData("Microsoft.AspNetCore.App.Internal.Assets")] // Has no library, so HomeBlaze.deps.json does not name it
+    [InlineData("ManagedCodecs.Mjpeg")]
+    public void WhenAPackageBringsANoticeFile_ThenItShipsWithTheApplication(string package)
+    {
+        // Act
+        var files = Directory.GetFiles(GetPath("Licenses", "Packages", package));
+
+        // Assert
+        Assert.NotEmpty(files);
+    }
+
     private static string GetPath(params ReadOnlySpan<string> path) => Path.Combine([AppContext.BaseDirectory, .. path]);
 }

@@ -146,7 +146,7 @@ sudo systemctl restart NetworkManager
 
 ### Licenses
 
-HomeBlaze is licensed under the MIT license. The folder `/app/Licenses` of the image has this license and those of the software of others in it, start with `THIRD-PARTY-NOTICES.txt`.
+HomeBlaze is licensed under the MIT license. The folder `/app/Licenses` of the image contains this license and the licenses of third-party software. Start with `THIRD-PARTY-NOTICES.txt`.
 
 ## From source
 
