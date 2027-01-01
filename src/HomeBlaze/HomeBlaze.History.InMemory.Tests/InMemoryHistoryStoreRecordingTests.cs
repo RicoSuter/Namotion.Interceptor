@@ -201,6 +201,30 @@ public class InMemoryHistoryStoreRecordingTests
     }
 
     [Fact]
+    public async Task WhenAValueWasSetBeforeTheStoreStarts_ThenItIsKnownWithoutAChange()
+    {
+        // Arrange
+        var (context, root, _) = CreateGraph();
+        root.Temperature = 21.5;
+        var store = CreateStore(context);
+        var hostedService = (IHostedService)store;
+        try
+        {
+            // Act
+            await hostedService.StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(() => QuerySeries(store, "/Temperature").Points.Length > 0);
+
+            // Assert
+            var point = Assert.Single(QuerySeries(store, "/Temperature").Points);
+            Assert.Equal(21.5, point.Number);
+        }
+        finally
+        {
+            await hostedService.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public async Task WhenRootStatePropertyMutated_ThenRecordedUnderCanonicalPath()
     {
         // Arrange

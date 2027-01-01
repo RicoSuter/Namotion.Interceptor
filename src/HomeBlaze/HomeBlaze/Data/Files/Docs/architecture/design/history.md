@@ -166,7 +166,7 @@ Each engine session begins a new durable range. Every successful flush updates a
 
 The public snapshot normalizes overlapping or touching rows. The durable rows remain session-oriented, which keeps writes simple and preserves outage boundaries.
 
-SQLite never exposes coverage beyond an uncommitted engine sample. The immutable public snapshot is conservatively clipped at the earliest pending sample, pending move, or detected drop, even when a prior heartbeat extended farther. Both inputs to that clip (the durable ranges and the earliest uncommitted instant) are published independently, so reading coverage never waits behind a flush holding the connection lock. It extends durable coverage only after partition writes, move writes, and the metadata update succeed. On a transient failure, the batch is put back at the front of the queue and retried. `INSERT OR REPLACE` makes sample retries idempotent.
+SQLite never exposes coverage beyond an uncommitted engine sample, except for a correction (see [Starting samples](#starting-samples)). The immutable public snapshot is conservatively clipped at the earliest pending sample, pending move, or detected drop, even when a prior heartbeat extended farther. Both inputs to that clip (the durable ranges and the earliest uncommitted instant) are published independently, so reading coverage never waits behind a flush holding the connection lock. It extends durable coverage only after partition writes, move writes, and the metadata update succeed. On a transient failure, the batch is put back at the front of the queue and retried. `INSERT OR REPLACE` makes sample retries idempotent.
 
 A fixed limit of `100_000` bounds the samples waiting for durable persistence. This is a memory safety valve, not a tuning knob, so it is not exposed as configuration. Once the combined pending and in-flight count reaches the limit:
 
@@ -206,6 +206,17 @@ The recorder serializes a `[Historizable]` value by its declared property type, 
 Only strings and `[Historizable]` values are unbounded. A JSON value larger than `MaxJsonSize` records an oversize placeholder with its original serialized size, preserving the timeline without retaining an arbitrary payload.
 
 The subject adapter resolves each canonical subject path and caches the last path per `(subject, property)`. Structural lifecycle changes invalidate the resolver cache. The storage engines only see complete property path strings.
+
+### Starting samples
+
+History records changes, so each store also records the current value of every eligible property once: when its recording starts, and for a subject that is attached while it records. This makes a value known from the start of each coverage session. A property that is neither intercepted nor derived reports no changes and is left out.
+
+- The sample gets the time at which recording started or the subject was attached, not the older time of the value, because nothing was recorded in between. A value that was written since then gets the time of that write, which is the time of its change sample, so both are one sample. A write time in the future is not used.
+- A change whose source measured it before that time is recorded at its own time and replaces the starting sample as well. Otherwise the starting sample would look newer than the value that followed it. This ends with the first sample after that time, which is newer than any such value, and when the subject moves, because its new path can have belonged to another subject at that time. A device whose clock is always behind, such as an unset one, therefore shows the value that it reported last since the start.
+- Such a replacement is recorded with `TryRecordCorrection`. It is the exception to the rule that SQLite never exposes coverage beyond an uncommitted sample: coverage stays, and queries return the replaced value until the flush.
+- A null and a value that may never have been set are not recorded, so the default of a property that no device has reported yet does not appear as a reading. A stored value counts as set when it has a write time. A derived value, and a value written while its subject had no context, such as by a hub that fills a new device before it adds it, count as set only when they differ from the default of the property type: `false` counts for a `bool?` and not for a `bool`.
+- The values are read before the next periodic sweep (in-memory) or flush (SQLite), so a value that is replaced before then is not recorded. A subject without a path waits until it has one, and its values count from the last check without a path.
+- `Count`, `Sum`, `SampleAverage` and `StandardDeviation` include starting samples like any other sample.
 
 ## Move tracking
 
@@ -334,6 +345,7 @@ The result is only as accurate as the series was sampled. Step interpolation is 
 - A connection opened to a partition whose range has already ended runs with a 256 KiB page cache instead of SQLite's default of 2000 KiB. It bounds the peak a query spanning every partition reaches before the sweep closes them, about 2 MB per partition with the default, and the peak is what the process holds for those five minutes and wherever trimming does not apply. A query reads a past partition mostly once, which the operating system's file cache already serves; repeated year-long chart queries ran at most 3% slower with the smaller cache.
 - A held-value look-back stops at the start of the coverage holding its instant; the Delta look-back has no such bound. Resolving the column kind walks every partition for a path none of them holds, which a bucketed query or a Delta look-back does. Such a path is then remembered, up to 4096 paths, until a flush writes it, and later reads of it open no partition. A raw query or held-value look-back does not resolve the column kind before finding rows, so it neither walks for it nor remembers the path.
 - Pending and in-flight sample accounting under one lock.
+- Starting samples are recorded and flushed in parts of about `10_000`, so that a large graph leaves room for changes below the limit of `100_000` pending samples.
 - Flush serialization under a separate gate.
 - No lock path acquires the pending lock while already holding the connection lock.
 - Default `MaxAgeDays`: `365`.
@@ -381,7 +393,7 @@ The band distinguishes three states, which is the distinction a line chart canno
 
 Filling the start of a window needs the value held entering it, which a raw query does not return, so the merger exposes `GetValueAtAsync`. Without it a property whose last change predates the window renders as unknown rather than as its actual state.
 
-A held value never crosses a coverage gap. The look-back follows coverage that adjoins or overlaps across stores (see [Cross-store merge](#cross-store-merge)), and a value recorded before a gap ends at the gap, so the band shows "No data" from the gap until the next sample. A value that holds since startup or since a restart therefore shows as "No data" until it next changes, because nothing records it when recording starts (see the known limitations below). Recording a starting sample is planned separately.
+A held value never crosses a coverage gap. The look-back follows coverage that adjoins or overlaps across stores (see [Cross-store merge](#cross-store-merge)), and a value recorded before a gap ends at the gap, so the band shows "No data" from the gap until the next sample. After a restart the band continues from the [starting sample](#starting-samples).
 
 A `[Historizable]` value that is neither a number nor a state, such as a `GeoCoordinate`, opens on raw samples and renders as a newest-first table. For raw samples the oldest row is the value held at the start of the range, so a value that did not change in it still shows, unless the range holds more samples than the point cap and the result is truncated. An object shows its members as `name value` pairs, a recorded null shows as "no value", and an oversize value as "(value too large)". The `HistoryChart` widget shows such a property as "not chartable".
 
@@ -437,7 +449,8 @@ Queries should send the relevant range predicate to PostgreSQL rather than loadi
 - Per-property time resolution is bounded by the change queue's coalescing interval.
 - When the requested bucket size exceeds `InMemory.MaxAge`, no store covers the whole newest bucket, so it is served partially, usually by the persistent store, whose coverage covers the bucket start but ends at its last flush. It omits the samples outside that store's coverage, so its `Count` and `Sum` are lower bounds. Raise `MaxAgeSeconds` for a complete live edge.
 - A held value is unknown at the live edge when the coverage of the stores does not meet there, such as when the persistent store's flush interval exceeds `InMemory.MaxAge`: a value that has not changed since then is null until the persistent store flushes past it.
-- No sample is recorded when recording starts or resumes, so a value set at startup or held across a restart is unknown until it next changes, and the state timeline shows it as "No data". Recording a starting sample is planned separately.
+- A value without a [starting sample](#starting-samples) is unknown until it next changes. The coverage range that starts after a pending queue overflow has no starting samples either.
+- A move has the time of the change that reveals it. After a collection is reordered without a new attach, a first change whose source measured it before recording started therefore dates the move too early, and the property shows values that another subject recorded at that path.
 - Subject-bearing state, full graph snapshots, `Rate`, `StateDuration`, interpolation, compression, and continuous aggregates are future work.
 
 The planned snapshot layer stores periodic compressed whole-graph snapshots and reconstructs a requested time by finding the nearest prior snapshot and replaying scalar, structural, and move events. Planned MCP tools are `get_snapshot` and capped `get_snapshots`.

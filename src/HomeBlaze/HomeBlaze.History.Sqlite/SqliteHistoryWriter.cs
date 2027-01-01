@@ -9,7 +9,7 @@ namespace HomeBlaze.History.Sqlite;
 /// kind plus ulong flag persisted into the partition's <c>paths</c> table.
 /// </summary>
 internal readonly record struct PendingSample(
-    string Path, DateTimeOffset Timestamp, Row Row, ValueColumn Column, bool IsUlong);
+    string Path, DateTimeOffset Timestamp, Row Row, ValueColumn Column, bool IsUlong, bool IsCorrection);
 
 /// <summary>
 /// Pure write SQL for the SQLite history engine: the batched <c>INSERT OR REPLACE</c> into a partition

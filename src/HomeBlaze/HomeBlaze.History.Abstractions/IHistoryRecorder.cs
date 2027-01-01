@@ -12,9 +12,17 @@ public interface IHistoryRecorder
     /// Records one sample. Returns false when the engine refused it (for example a full pending
     /// queue), so the caller can tell an accepted change from a dropped one. With
     /// <paramref name="propertyType"/> <c>typeof(JsonElement)</c>, <paramref name="value"/> is a
-    /// <see cref="System.Text.Json.JsonElement"/> already encoded as JSON, or null.
+    /// <see cref="System.Text.Json.JsonElement"/> already encoded as JSON, or null. A sample with the path
+    /// and timestamp of an earlier one replaces it.
     /// </summary>
     bool TryRecord(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType);
+
+    /// <summary>
+    /// Records a sample like <see cref="TryRecord"/> that replaces the value known since <paramref name="timestamp"/>,
+    /// a time that coverage can already include. An engine that persists later keeps its coverage while the sample waits,
+    /// one that writes at once can forward to <see cref="TryRecord"/>.
+    /// </summary>
+    bool TryRecordCorrection(string propertyPath, DateTimeOffset timestamp, object? value, Type propertyType);
 
     /// <summary>
     /// Records that the property at <paramref name="fromPath"/> is henceforth found at

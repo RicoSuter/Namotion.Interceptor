@@ -244,11 +244,12 @@ public partial class InMemoryHistoryStoreSubject :
             logger: _logger);
 
         engine.BeginCoverageSession();
+        using var startingValues = new HistoryStartingValueRecorder(context, recorder, () => DateTimeOffset.UtcNow);
         _engine = engine;
 
         Status = "Running";
 
-        var sweepTask = RunSweepLoopAsync(engine, stoppingToken);
+        var sweepTask = RunSweepLoopAsync(engine, startingValues, stoppingToken);
         try
         {
             await processor.ProcessAsync(stoppingToken).ConfigureAwait(false);
@@ -267,12 +268,13 @@ public partial class InMemoryHistoryStoreSubject :
         }
     }
 
-    private async Task RunSweepLoopAsync(InMemoryHistoryStore engine, CancellationToken stoppingToken)
+    private async Task RunSweepLoopAsync(InMemoryHistoryStore engine, HistoryStartingValueRecorder startingValues, CancellationToken stoppingToken)
     {
         try
         {
             while (!stoppingToken.IsCancellationRequested)
             {
+                startingValues.RecordPending();
                 engine.Sweep();
                 RefreshMetrics(engine);
 

@@ -275,6 +275,64 @@ public class SqliteHistoryStoreRecordingTests
     }
 
     [Fact]
+    public async Task WhenTheStoreRestarts_ThenAValueThatHeldIsKnownAgainWithoutAChange()
+    {
+        // Arrange
+        var (context, root, _) = CreateGraph();
+        root.Temperature = 21.5;
+        var (store, databasePath) = CreateStore(context);
+        var hostedService = (IHostedService)store;
+        try
+        {
+            await hostedService.StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(() => QuerySeries(store, "/Temperature").Points.Length == 1);
+
+            // Act
+            await hostedService.StopAsync(CancellationToken.None);
+            await hostedService.StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(
+                () => store.CoverageRanges.Length == 2 && QuerySeries(store, "/Temperature").Points.Length == 2);
+
+            // Assert
+            var held = await store.GetSampleAtOrBeforeAsync("/Temperature", store.CoverageRanges[^1].To.AddTicks(-1), CancellationToken.None);
+            Assert.Equal(21.5, held?.Number);
+        }
+        finally
+        {
+            await hostedService.StopAsync(CancellationToken.None);
+            DeleteDirectory(databasePath);
+        }
+    }
+
+    [Fact]
+    public async Task WhenASubjectIsAttachedWhileTheStoreRuns_ThenItsValueIsKnownWithoutAChange()
+    {
+        // Arrange
+        var (context, root, _) = CreateGraph();
+        var child = new TestChild { Pressure = 3.3 };
+        var (store, databasePath) = CreateStore(context);
+        var hostedService = (IHostedService)store;
+        try
+        {
+            await hostedService.StartAsync(CancellationToken.None);
+            await AsyncTestHelpers.WaitUntilAsync(() => store.LastFlushUtc is not null);
+
+            // Act
+            root.Child = child;
+            await AsyncTestHelpers.WaitUntilAsync(() => QuerySeries(store, "/Child/Pressure").Points.Length > 0);
+
+            // Assert
+            var point = Assert.Single(QuerySeries(store, "/Child/Pressure").Points);
+            Assert.Equal(3.3, point.Number);
+        }
+        finally
+        {
+            await hostedService.StopAsync(CancellationToken.None);
+            DeleteDirectory(databasePath);
+        }
+    }
+
+    [Fact]
     public async Task WhenRootStatePropertyMutated_ThenRecordedUnderCanonicalPath()
     {
         // Arrange

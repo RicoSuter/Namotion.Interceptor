@@ -151,6 +151,7 @@ namespace HomeBlaze.History.Abstractions
     {
         void RecordMove(System.DateTimeOffset timestamp, string fromPath, string toPath);
         bool TryRecord(string propertyPath, System.DateTimeOffset timestamp, object? value, System.Type propertyType);
+        bool TryRecordCorrection(string propertyPath, System.DateTimeOffset timestamp, object? value, System.Type propertyType);
     }
     public interface IHistoryStore
     {
