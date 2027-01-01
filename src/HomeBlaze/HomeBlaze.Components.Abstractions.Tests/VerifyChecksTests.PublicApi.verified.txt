@@ -49,6 +49,7 @@ namespace HomeBlaze.Components.Abstractions
         bool IsDirty { get; }
         bool IsValid { get; }
         string PreferredDialogSize { get; }
+        Namotion.Interceptor.IInterceptorSubject? SavedSubject { get; }
         event System.Action<bool>? IsDirtyChanged;
         event System.Action<bool>? IsValidChanged;
         System.Threading.Tasks.Task SaveAsync(System.Threading.CancellationToken cancellationToken);

@@ -205,6 +205,7 @@ LogSkippedTypes(typeProvider.AddAssemblies(
     typeof(HomeBlaze.AI.OpenAi.Components.OpenAiProviderEditComponent).Assembly,       // HomeBlaze.AI.OpenAi.Components
     typeof(HomeBlaze.AI.Components.AgentPage).Assembly,                                // HomeBlaze.AI.Components
     typeof(HomeBlaze.Authorization.Role).Assembly,                                 // HomeBlaze.Authorization
+    typeof(HomeBlaze.Authorization.Components.RoleSelector).Assembly,                  // HomeBlaze.Authorization.Components
     typeof(NuGetPluginProvider).Assembly,                                          // HomeBlaze.Plugins
 ]));
 

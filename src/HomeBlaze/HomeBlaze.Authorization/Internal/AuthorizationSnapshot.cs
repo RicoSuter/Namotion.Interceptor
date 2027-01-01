@@ -9,7 +9,8 @@ namespace HomeBlaze.Authorization.Internal;
 
 /// <summary>
 /// The roles of the graph at one version, with the policies compiled from them and the statuses they give the
-/// <see cref="Authorization"/> and <see cref="Role"/> subjects. Immutable apart from the policy cache, which is thread-safe.
+/// <see cref="Authorization"/> and <see cref="Role"/> subjects. Immutable apart from the cache of policies, which is
+/// thread-safe.
 /// </summary>
 internal sealed class AuthorizationSnapshot
 {
@@ -155,6 +156,46 @@ internal sealed class AuthorizationSnapshot
         return _policies.GetOrAdd(key, static (roleNameSet, snapshot) => snapshot.Compile(roleNameSet.Names), this);
     }
 
+    /// <summary>
+    /// Compiles the policy of a principal holding only <paramref name="editedRole"/>, which replaces the custom role of
+    /// the same name, or is added. Its error is the status the role would have once saved, or that the root of the graph
+    /// is not loaded.
+    /// </summary>
+    public AuthorizationResult Preview(AuthorizationRole editedRole)
+    {
+        var name = editedRole.Name;
+        var reason = GetNameError(name) ?? _unavailableRoles.GetValueOrDefault(name) ?? _customRolesError;
+        if (reason is not null)
+        {
+            return new AuthorizationResult(AuthorizationPolicy.DenyAll, reason);
+        }
+
+        var index = IndexOfRole(name);
+        var roles = index >= 0 ? _roles.SetItem(index, editedRole) : _roles.Add(editedRole);
+        return Root is null ? GraphNotLoaded : new RoleCompiler(roles, _pathProvider, Root).Compile([name]);
+    }
+
+    /// <summary>
+    /// Gets why the role named <paramref name="name"/> cannot be used when <paramref name="customRoles"/> are the custom
+    /// roles, or null: its name, or why it does not compile with the roles it includes. No other role matters.
+    /// </summary>
+    public static string? GetRoleError(string name, IReadOnlyDictionary<string, Role> customRoles, PathProviderBase pathProvider)
+    {
+        if (GetNameError(name) is { } nameError)
+        {
+            return nameError;
+        }
+
+        ImmutableArray<AuthorizationRole> roles =
+        [
+            .. BuiltInRoles.All,
+            .. customRoles
+                .Where(static entry => entry.Value is not null && GetNameError(entry.Key) is null)
+                .Select(static entry => ToAuthorizationRole(entry.Key, entry.Value))
+        ];
+        return new RoleCompiler(roles, pathProvider, RoleCompiler.ValidationRoot).Compile([name]).Error;
+    }
+
     private static readonly AuthorizationResult GraphNotLoaded =
         new(AuthorizationPolicy.DenyAll, AuthorizationService.GraphNotLoadedError);
 
@@ -171,6 +212,19 @@ internal sealed class AuthorizationSnapshot
         }
 
         return _compiler?.Compile(roleNames) ?? GraphNotLoaded;
+    }
+
+    private int IndexOfRole(string name)
+    {
+        for (var index = 0; index < _roles.Length; index++)
+        {
+            if (string.Equals(_roles[index].Name, name, StringComparison.Ordinal))
+            {
+                return index;
+            }
+        }
+
+        return -1;
     }
 
     // Each usable role compiled on its own gives its status and is the policy of a principal holding only it.
@@ -211,7 +265,8 @@ internal sealed class AuthorizationSnapshot
         return roles;
     }
 
-    private static string? GetNameError(string name)
+    /// <summary>Gets why <paramref name="name"/> cannot name a custom role, or null.</summary>
+    public static string? GetNameError(string name)
     {
         if (NameRules.GetNameError(name, "role name") is { } nameError)
         {

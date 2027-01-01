@@ -409,16 +409,7 @@ else
     private SubjectComponentType ViewComponentType =>
         _subject is UnknownSubject ? SubjectComponentType.Widget : SubjectComponentType.Page;
 
-    private bool CanEdit()
-    {
-        if (_subject == null) return false;
-
-        var hasEditComponent = ComponentRegistry.HasComponent(
-            _subject.GetType(),
-            SubjectComponentType.Edit);
-
-        return hasEditComponent || _subject.HasConfigurationProperties();
-    }
+    private bool CanEdit() => _subject != null && ComponentRegistry.HasEditDialog(_subject);
 
     private PageEditMode GetStartMode() =>
         EditModeChoice.Mode != PageEditMode.View && CanEdit() ? EditModeChoice.Mode : PageEditMode.View;

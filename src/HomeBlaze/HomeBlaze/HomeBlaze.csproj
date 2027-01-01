@@ -48,6 +48,7 @@
         <ProjectReference Include="..\HomeBlaze.AI.OpenAi.Components\HomeBlaze.AI.OpenAi.Components.csproj" />
         <ProjectReference Include="..\HomeBlaze.AI.Components\HomeBlaze.AI.Components.csproj" />
         <ProjectReference Include="..\HomeBlaze.Authorization\HomeBlaze.Authorization.csproj" />
+        <ProjectReference Include="..\HomeBlaze.Authorization.Components\HomeBlaze.Authorization.Components.csproj" />
         <ProjectReference Include="..\HomeBlaze.Automation\HomeBlaze.Automation.csproj" />
         <ProjectReference Include="..\HomeBlaze.Automation.Components\HomeBlaze.Automation.Components.csproj" />
         <ProjectReference Include="..\HomeBlaze.Virtual\HomeBlaze.Virtual.csproj" />
