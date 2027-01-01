@@ -84,7 +84,7 @@ builder.Services.AddScoped<HomeBlaze.Components.Pages.PageEditModeChoice>();
 // both the external MCP server and the built-in agents get it.
 builder.Services.AddHomeBlazeMcpToolProvider(context => new HistoryMcpToolProvider(
     context.RootSubjectProvider,
-    context.PathProvider,
+    context.Configuration,
     context.Services.GetRequiredService<ILoggerFactory>().CreateLogger<HistoryMcpToolProvider>()));
 builder.Services.AddHomeBlazeAgents();
 builder.Services.AddHomeBlazeAutomation();
@@ -204,6 +204,7 @@ LogSkippedTypes(typeProvider.AddAssemblies(
     typeof(HomeBlaze.AI.OpenAi.OpenAiProvider).Assembly,                           // HomeBlaze.AI.OpenAi
     typeof(HomeBlaze.AI.OpenAi.Components.OpenAiProviderEditComponent).Assembly,       // HomeBlaze.AI.OpenAi.Components
     typeof(HomeBlaze.AI.Components.AgentPage).Assembly,                                // HomeBlaze.AI.Components
+    typeof(HomeBlaze.Authorization.Role).Assembly,                                 // HomeBlaze.Authorization
     typeof(NuGetPluginProvider).Assembly,                                          // HomeBlaze.Plugins
 ]));
 

@@ -611,19 +611,6 @@ public sealed partial class MarkdownContentParser
         }
     }
 
-    /// <summary>Gets whether the path resolves to a subject from <paramref name="from"/> the way a page resolves it.</summary>
-    internal bool ResolvesToSubject(string path, IInterceptorSubject from)
-    {
-        try
-        {
-            return _pathResolver.ResolveScopedSubject(path, PathStyle.Canonical, from) is not null;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            return false;
-        }
-    }
-
     private static string FormatUsedTwice(string name) => $"The name '{name}' is used twice on this page.";
 
     /// <summary>

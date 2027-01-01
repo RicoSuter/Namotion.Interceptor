@@ -10,7 +10,8 @@ namespace HomeBlaze.AI.Mcp;
 
 /// <summary>
 /// Provides the list_methods, invoke_query and invoke_operation tools for HomeBlaze subjects. invoke_operation is
-/// only offered when the configuration is not read-only.
+/// only offered when the configuration is not read-only. list_methods lists only the methods the access policy allows
+/// to read.
 /// </summary>
 public class HomeBlazeMcpToolProvider : IMcpToolProvider
 {
@@ -37,8 +38,8 @@ public class HomeBlazeMcpToolProvider : IMcpToolProvider
         "but cannot be called on this server.";
 
     private const string InvokeQueryDescription =
-        "Call a query method of a subject: it reads and has no side effects, for example ReadEvaluatedContent on a " +
-        "Markdown page or document (*.md) to read it, with includeSourcePaths=true to see where each value comes from. " +
+        "Call a query method of a subject: it reads and has no side effects, for example ReadRawContent on a " +
+        "Markdown page or document (*.md) to read its source, with {{ path }} expressions unevaluated. " +
         $"Find methods and their kind with {ListMethodsToolName}.";
 
     private const string InvokeOperationDescription =
@@ -120,7 +121,7 @@ public class HomeBlazeMcpToolProvider : IMcpToolProvider
             return Task.FromResult(error);
         }
 
-        var methods = ToolMethods.Get(subject).Select(method => new
+        var methods = _invoker.GetReadableMethods(subject).Select(method => new
         {
             name = method.PropertyName,
             kind = method.Kind.ToString().ToLowerInvariant(),
@@ -133,8 +134,9 @@ public class HomeBlazeMcpToolProvider : IMcpToolProvider
                 .Select(parameter => McpMethodParameter.Create(
                     parameter.Name, parameter.Type, parameter.IsNullable, GetUnitDescription(parameter.Unit)))
                 .ToArray()
-        });
+        }).ToArray();
 
+        // Materialized within the call, as the access policy of a call decides only until the call returns.
         return Task.FromResult<object?>(new { methods });
     }
 

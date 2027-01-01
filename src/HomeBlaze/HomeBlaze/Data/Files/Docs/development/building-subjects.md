@@ -126,7 +126,7 @@ Everything a device library can offer. Go through the list before you design one
 - **Values shown on pages**: which properties expressions and value widgets show. Needed to keep a value that can hold secrets off pages. See [Properties Shown on Pages](building-subjects/widgets.md#properties-shown-on-pages).
 - **History chart**: values over time in a widget or page of your own. Needed when the `HistoryChart` widget of a page cannot show them. See [History Chart](building-subjects/widgets.md#history-chart).
 - **Content slots**: a widget that takes text and other widgets from the page. See [Content Slots](building-subjects/content-slots.md#content-slots).
-- **Page layout types**: blocks that only lay out a page, which agents may edit with that permission. See [Page Layout Types](building-subjects/widgets.md#page-layout-types).
+- **Page layout types**: blocks that only lay out a page, which an agent may edit when its roles let it change the text of the page. See [Page Layout Types](building-subjects/widgets.md#page-layout-types).
 
 ## Summary
 

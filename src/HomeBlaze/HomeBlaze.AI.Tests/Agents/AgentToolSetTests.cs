@@ -1,6 +1,5 @@
 using System.Text.Json;
 using HomeBlaze.AI.Agents;
-using HomeBlaze.AI.Mcp;
 using Namotion.Interceptor.Mcp;
 using Xunit;
 
@@ -39,45 +38,6 @@ public class AgentToolSetTests
 
         // Assert
         Assert.Equal(["update_memory"], toolSet.Tools.Select(tool => tool.Name));
-    }
-
-    [Theory]
-    [InlineData(new[] { "browse" }, true)]
-    [InlineData(new[] { "browse", "invoke_operation" }, false)]
-    [InlineData(new[] { "browse", "invoke_query" }, true)]
-    [InlineData(new[] { "set_property" }, false)]
-    [InlineData(new[] { "browse", "edit_markdown" }, false)]
-    [InlineData(new[] { "write_markdown" }, false)]
-    [InlineData(new[] { "create_markdown" }, false)]
-    public void WhenCheckingAllowedTools_ThenWriteToolsDisableReadOnly(string[] allowedTools, bool expected)
-    {
-        // Act
-        var isReadOnly = AgentToolSet.IsReadOnly(allowedTools);
-
-        // Assert
-        Assert.Equal(expected, isReadOnly);
-    }
-
-    [Fact]
-    public void WhenUsingTheDefaultAllowedTools_ThenInvokeQueryIsAllowedAndTheToolsAreReadOnly()
-    {
-        // Act
-        var isReadOnly = AgentToolSet.IsReadOnly(AgentToolSet.DefaultAllowedTools);
-
-        // Assert
-        Assert.Contains("invoke_query", AgentToolSet.DefaultAllowedTools);
-        Assert.DoesNotContain("invoke_operation", AgentToolSet.DefaultAllowedTools);
-        Assert.True(isReadOnly);
-    }
-
-    [Fact]
-    public void WhenUsingTheDefaultAllowedTools_ThenSearchMarkdownIsAllowed()
-    {
-        // Act
-        var allowedTools = AgentToolSet.DefaultAllowedTools;
-
-        // Assert
-        Assert.Contains(HomeBlazeMarkdownSearchToolProvider.SearchMarkdownToolName, allowedTools);
     }
 
     [Fact]

@@ -13,7 +13,7 @@ namespace HomeBlaze.Storage.Internal;
 /// or a block of a type marked with <see cref="PageLayoutAttribute"/>, inside the page, a style block or another layout
 /// block, whose head line and json block hold only single, non-secret configuration values of its type. The cells of a
 /// grid and the nodes of a canvas are slot blocks, so the same rules apply to them and to what stands inside them.
-/// Such a block holds nothing secret, so it is shown unredacted, and with the permission to edit page layout it may change.
+/// Such a block holds nothing secret, so it is shown unredacted, and the operations that edit a page may change it.
 /// </summary>
 internal static class MarkdownPageLayout
 {

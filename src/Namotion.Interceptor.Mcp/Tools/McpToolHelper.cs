@@ -20,6 +20,24 @@ internal static class McpToolHelper
             ? new { error = $"Path not found: {path}" }
             : new { error = $"Invalid path syntax: {error}" };
 
+    /// <summary>
+    /// The value of the property or attribute as the tools return it: its value after the
+    /// <see cref="McpServerConfiguration.ValueTransformations"/>.
+    /// </summary>
+    internal static object? GetValue(RegisteredSubjectProperty property, McpServerConfiguration configuration)
+        => ApplyValueTransformations(property, property.GetValue(), configuration.ValueTransformations);
+
+    /// <summary>The value after <paramref name="transformations"/>, applied in order.</summary>
+    internal static object? ApplyValueTransformations(RegisteredSubjectProperty property, object? value, IList<IMcpValueTransformation> transformations)
+    {
+        for (var index = 0; index < transformations.Count; index++)
+        {
+            value = transformations[index].Transform(property, value);
+        }
+
+        return value;
+    }
+
     internal static bool ShouldExcludeByType(RegisteredSubject subject, Type[] excludeTypes, string[]? requestExcludeTypes)
     {
         var subjectType = subject.Subject.GetType();
@@ -253,7 +271,7 @@ internal static class McpToolHelper
         }
 
         return new ScalarProperty(
-            property.GetValue(),
+            GetValue(property, configuration),
             JsonSchemaTypeMapper.ToJsonSchemaType(property.Type) ?? "object",
             IsWritable: IsWritable(property, configuration),
             Attributes: attributes);
@@ -275,7 +293,7 @@ internal static class McpToolHelper
         }
 
         // A read-only attribute without a value says nothing about its property; a writable one can be set.
-        value = attribute.GetValue();
+        value = GetValue(attribute, configuration);
         return value is not null || attribute.HasSetter;
     }
 

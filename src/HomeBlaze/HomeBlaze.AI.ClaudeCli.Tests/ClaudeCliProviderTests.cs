@@ -368,7 +368,7 @@ public class ClaudeCliProviderTests
     {
         // Arrange
         using var cli = FakeClaudeCli.Create("web-search.jsonl");
-        await using var test = await StartAsync(cli, agent => agent.AllowedTools = ["browse", "web_search"]);
+        await using var test = await StartAsync(cli, agent => agent.AllowedTools = ["web_search"]);
 
         // Act
         await test.Agent.SendMessageAsync("Which .NET SDK is the newest?", CancellationToken.None);
@@ -393,7 +393,7 @@ public class ClaudeCliProviderTests
     {
         // Arrange - the stream reports a WebSearch call although the agent allows no backend tool.
         using var cli = FakeClaudeCli.Create("web-search.jsonl");
-        await using var test = await StartAsync(cli, agent => agent.AllowedTools = ["browse"]);
+        await using var test = await StartAsync(cli);
 
         // Act
         await test.Agent.SendMessageAsync("Which .NET SDK is the newest?", CancellationToken.None);
@@ -405,7 +405,7 @@ public class ClaudeCliProviderTests
     }
 
     [UnixFact]
-    public async Task WhenNoWebToolIsAllowed_ThenTheCliGetsNoBuiltInToolAndThePromptHasNoWebLine()
+    public async Task WhenWebToolsAreOff_ThenTheClaudeCliGetsNone()
     {
         // Arrange
         using var cli = FakeClaudeCli.Create("success.jsonl");

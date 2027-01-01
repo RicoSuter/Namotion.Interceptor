@@ -16,11 +16,12 @@ namespace HomeBlaze.Components;
 /// Gives a calculation a name, so that the expressions and the widgets of a page use its result as the path <c>name/Value</c>.
 /// Shows nothing itself, except for an error in its expression.
 /// </summary>
+// Not [PageLayout]: it reads its operands without asking who views or wrote the page, so a page edit through the operations
+// could otherwise show values that its author may not read.
 [Category("Dashboard")]
 [Description("A calculation with a name, for the expressions and widgets of a page")]
 [DisplayName("Calculated value")]
 [SubjectIcon("Calculate")]
-[PageLayout]
 [InterceptorSubject]
 public partial class CalculatedValue : IConfigurable, ITitleProvider
 {
