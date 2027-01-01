@@ -218,6 +218,28 @@ public class StateAttributeInitializerTests
     }
 
     [Fact]
+    public void WhenADescribedSubjectIsAttached_ThenItAndTheOthersOfItsTypeHaveTheirAttributesOnce()
+    {
+        // Arrange
+        var described = new StateTestSubject();
+        var description = PropertyAttributeInitializer.DescribeDetachedSubject(described);
+        var names = description.Properties.Where(property => property.IsAttribute).Select(property => property.Name).Order().ToArray();
+        var context = CreateContext();
+
+        // Act
+        ((IInterceptorSubject)described).Context.AddFallbackContext(context);
+        var other = new StateTestSubject(context);
+
+        // Assert
+        Assert.Contains($"{nameof(StateTestSubject.Temperature)}@{KnownAttributes.State}", names);
+        Assert.Equal(names, GetAttributeNames(described));
+        Assert.Equal(names, GetAttributeNames(other));
+
+        static string[] GetAttributeNames(IInterceptorSubject subject) =>
+            [.. subject.TryGetRegisteredSubject()!.Properties.Where(property => property.IsAttribute).Select(property => property.Name).Order()];
+    }
+
+    [Fact]
     public void WhenAStatePropertyIsAddedToAnAttachedSubject_ThenItGetsItsMetadata()
     {
         // Arrange
