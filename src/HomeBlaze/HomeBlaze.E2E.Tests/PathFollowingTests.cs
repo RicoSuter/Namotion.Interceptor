@@ -193,9 +193,16 @@ public class PathFollowingTests
     }
 
     [Fact]
-    public async Task WhenPlaceholderTypeIsFixedAndSaved_ThenPageShowsRealSubject()
+    public async Task WhenPlaceholderTypeIsFixedAndSaved_ThenPageShowsRealSubjectAndFileKeepsTheText()
     {
-        // Arrange - the test data is reset from the source before the server starts
+        // Arrange - the test data is reset from the source before the server starts. The serializer would write neither the
+        // formatting nor the unknown property of the text.
+        const string savedText = """
+            {
+                "$type":   "HomeBlaze.Samples.Motor",
+              "name": "E2E Saved Motor", "unknownProperty": [ 1,2 ]
+            }
+            """;
         var page = await _fixture.CreatePageAsync();
         await page.GotoAsync($"{_fixture.ServerAddress}pages/MistypedMotor");
         await Assertions.Expect(page).ToHaveTitleAsync("MistypedMotor - HomeBlaze", new() { Timeout = PageLoadTimeout });
@@ -215,12 +222,7 @@ public class PathFollowingTests
             new() { Timeout = PageLoadTimeout });
         await page.EvaluateAsync(
             "content => monaco.editor.getEditors()[0].setValue(content)",
-            """
-            {
-              "$type": "HomeBlaze.Samples.Motor",
-              "name": "E2E Saved Motor"
-            }
-            """);
+            savedText);
         await Assertions.Expect(page.Locator(".monaco-editor .view-lines")).ToContainTextAsync("HomeBlaze.Samples.Motor\"");
 
         // Act
@@ -228,6 +230,8 @@ public class PathFollowingTests
 
         // Assert
         await Assertions.Expect(page).ToHaveTitleAsync("E2E Saved Motor - HomeBlaze", new() { Timeout = PageLoadTimeout });
+        await Assertions.Expect(page.GetByText("Configuration saved.")).ToBeVisibleAsync(new() { Timeout = PageLoadTimeout });
+        Assert.Equal(savedText, await _fixture.ReadFileAsync(_fixture.GetPagePath("MistypedMotor.json")));
     }
 
     private IInterceptorSubject Root => _fixture.ServerServices.GetRequiredService<RootManager>().Root!;
