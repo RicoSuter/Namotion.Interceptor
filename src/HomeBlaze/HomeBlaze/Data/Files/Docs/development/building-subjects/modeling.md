@@ -155,7 +155,7 @@ var series = await registry.GetHistoryStores().QueryHistoryAsync(query, cancella
 
 ### HomeBlaze.Cameras.Abstractions
 
-Cameras: `ICamera` composes `ICameraState`, the last picture, and `ICameraController`, which takes a new one. It is an `IImageProvider` as well, so everything that shows a picture can show a camera.
+Cameras: `ICamera` composes `ICameraState`, the last picture, and `ICameraController`, which takes a new one. It is an `IImageProvider` as well, so everything that shows a picture can show a camera. `FragmentedMp4` packs H.264 video for a browser.
 
 ### HomeBlaze.Components.Abstractions
 

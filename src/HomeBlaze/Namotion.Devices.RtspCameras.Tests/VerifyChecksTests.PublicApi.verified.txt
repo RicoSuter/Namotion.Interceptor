@@ -1,0 +1,10 @@
+﻿[assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/RicoSuter/Namotion.Interceptor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Namotion.Devices.RtspCameras.Tests")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v10.0", FrameworkDisplayName=".NET 10.0")]
+namespace Namotion.Devices.RtspCameras
+{
+    public sealed class CameraException : System.Exception
+    {
+        public CameraException(string message, System.Exception? innerException = null) { }
+    }
+}

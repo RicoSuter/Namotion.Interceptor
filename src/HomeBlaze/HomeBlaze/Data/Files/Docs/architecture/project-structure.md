@@ -175,6 +175,7 @@ What plugins may rely on is described in [Versioning and Compatibility](design/v
 
 **Contents**:
 - `ICamera` and the other `ICamera*` interfaces - A camera, its state and its commands
+- `FragmentedMp4` - Packs H.264 video for a browser
 
 **Dependencies**: `HomeBlaze.Abstractions`
 
