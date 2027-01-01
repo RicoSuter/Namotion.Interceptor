@@ -82,7 +82,7 @@ public class PlaywrightFixture : IAsyncLifetime
     {
         // Start the test server with Kestrel. It learns the test subjects and the widget before it loads anything.
         _factory = new WebTestingHostFactory<App>(
-            [typeof(ControlsTestSubject), typeof(ControlsTestWidget), typeof(HistoryValuesSubject), typeof(LiveValuesSubject), typeof(LiveGridSubject), typeof(LiveGridWidget), typeof(NestedConfigurationSubject), typeof(NestedConfigurationChild), typeof(ChildListSubject), typeof(DiscoverableTestSubject), typeof(DiscoverableTestEditComponent), typeof(DiscoverableTestDiscovery), typeof(SecretConfigurableSubject)],
+            [typeof(ControlsTestSubject), typeof(ControlsTestWidget), typeof(HistoryValuesSubject), typeof(LiveValuesSubject), typeof(LiveGridSubject), typeof(LiveGridWidget), typeof(NestedConfigurationSubject), typeof(NestedConfigurationChild), typeof(ChildListSubject), typeof(DiscoverableTestSubject), typeof(DiscoverableTestEditComponent), typeof(DiscoverableTestDiscovery), typeof(SecretConfigurableSubject), typeof(FailingConfigurationSubject), typeof(DetachedFailingConfigurationSubject)],
             Path.Combine(_authenticationDirectory, "authentication.db"));
         // Accessing the address starts the server
         var address = _factory.ServerAddress;

@@ -187,7 +187,7 @@ These are critical conventions the implementation MUST follow:
 6. **Solution integration** -- add all projects to `src/Namotion.Interceptor.slnx`
 7. **HomeBlaze registration** -- add project references to `src/HomeBlaze/HomeBlaze/HomeBlaze.csproj` and register assemblies in `src/HomeBlaze/HomeBlaze/Program.cs` (both the device assembly and the `.HomeBlaze` UI assembly in the list passed to `TypeProvider.AddAssemblies`)
 8. **Tests**: `src/HomeBlaze/Namotion.Devices.{Name}.Tests/`. Every device library needs them, see [Test Project](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/development/building-subjects/example.md#test-project) in the guide
-9. **New interfaces** (if needed) -- added to `src/HomeBlaze/HomeBlaze.Abstractions/`
+9. **New interfaces** (if needed): see "Where code goes" under [Naming](../../src/HomeBlaze/HomeBlaze/Data/Files/Docs/architecture/project-structure.md#naming) in the project structure for the library that takes them
 
 ### Verification
 

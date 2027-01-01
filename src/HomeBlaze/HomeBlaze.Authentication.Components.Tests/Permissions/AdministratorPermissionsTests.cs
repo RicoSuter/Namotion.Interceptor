@@ -63,7 +63,7 @@ public class AdministratorPermissionsTests
         var temperature = GetDeviceMember(graph, "Temperature");
         await AsyncTestHelpers.WaitUntilAsync(() => graph.Permissions.IsFullAdministrator);
         var factory = graph.Services.GetRequiredService<IRequestUserPermissionsFactory>();
-        var unclaimedAdmin = PermissionsTestGraph.CreatePrincipal(graph.UserStore.GetUserId(AdminSeeding.AdminUserName)!, AdminSeeding.AdminUserName);
+        var unclaimedAdmin = await graph.CreatePrincipalAsync(AdminSeeding.AdminUserName);
 
         // Act
         await graph.SignInTestUserAsync(mustChangePassword: true);
@@ -73,7 +73,7 @@ public class AdministratorPermissionsTests
 
         // Assert
         Assert.False(graph.Permissions.CanRead(temperature));
-        Assert.Same(FixedPermissions.DenyAll, factory.Create(graph.CreateTestUserPrincipal()));
+        Assert.Same(FixedPermissions.DenyAll, factory.Create(await graph.CreatePrincipalAsync(PermissionsTestGraph.TestUserName)));
         Assert.True(graph.UserStore.IsSeededAdministratorUnclaimed);
         Assert.True(graph.UserStore.IsAdministrator(graph.UserStore.GetUserId(AdminSeeding.AdminUserName)!));
         Assert.Same(FixedPermissions.DenyAll, adminRequest);
@@ -93,7 +93,7 @@ public class AdministratorPermissionsTests
         // Act
         await graph.SetLockedAsync(PermissionsTestGraph.TestUserName, true);
         await AsyncTestHelpers.WaitUntilAsync(() => !graph.Permissions.IsFullAdministrator);
-        var request = factory.Create(graph.CreateTestUserPrincipal());
+        var request = factory.Create(await graph.CreatePrincipalAsync(PermissionsTestGraph.TestUserName));
 
         // Assert
         Assert.False(graph.Permissions.CanRead(temperature));
@@ -114,7 +114,7 @@ public class AdministratorPermissionsTests
         // Act
         await graph.RemoveTestUserAsync();
         await AsyncTestHelpers.WaitUntilAsync(() => !graph.Permissions.IsFullAdministrator);
-        var request = factory.Create(PermissionsTestGraph.CreatePrincipal(Guid.NewGuid().ToString(), "ghost"));
+        var request = factory.Create(PermissionsTestGraph.CreatePrincipal(Guid.NewGuid().ToString(), "ghost", "stamp"));
 
         // Assert
         Assert.False(graph.Permissions.CanRead(temperature));
@@ -148,11 +148,10 @@ public class AdministratorPermissionsTests
         // Arrange
         await using var graph = await PermissionsTestGraph.CreateAsync(roles: null);
         await graph.SetAdministratorClaimedAsync(false);
-        var adminId = graph.UserStore.GetUserId(AdminSeeding.AdminUserName)!;
         var factory = graph.Services.GetRequiredService<IRequestUserPermissionsFactory>();
 
         // Act
-        var inputs = UserIdentity.From(PermissionsTestGraph.CreatePrincipal(adminId, AdminSeeding.AdminUserName)).GetPolicyInputs(graph.UserStore);
+        var inputs = UserIdentity.From(await graph.CreatePrincipalAsync(AdminSeeding.AdminUserName)).GetPolicyInputs(graph.UserStore);
         var permissions = PersonPermissions.Create(graph.AuthorizationService, inputs with { MustChangePassword = false });
 
         // Assert
@@ -160,7 +159,7 @@ public class AdministratorPermissionsTests
         Assert.True(inputs.IsAdministrator);
         Assert.True(inputs.MustChangePassword);
         Assert.True(permissions.IsFullAdministrator);
-        Assert.Same(FixedPermissions.DenyAll, factory.Create(PermissionsTestGraph.CreatePrincipal(adminId, AdminSeeding.AdminUserName)));
+        Assert.Same(FixedPermissions.DenyAll, factory.Create(await graph.CreatePrincipalAsync(AdminSeeding.AdminUserName)));
     }
 
     private static RegisteredSubjectProperty GetDeviceMember(PermissionsTestGraph graph, string name) =>

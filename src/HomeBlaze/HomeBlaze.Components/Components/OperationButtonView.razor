@@ -22,7 +22,9 @@
         tileLabel = ValueReader.MissingText;
     }
     var tooltip = isDenied ? AccessDeniedTexts.Tooltip : method is null ? Path : !isEnabled ? property!.GetMethodDisabledReason() ?? method.Description : method.Description;
-    var isDisabled = IsEditing || _isRunning || !isEnabled || isDenied;
+    // Not for an operation that opens a dialog itself: a disabled button cannot take the focus back from the dialog.
+    var isBusy = _isRunning && method is not { RequiresUserInterface: true };
+    var isDisabled = IsEditing || isBusy || !isEnabled || isDenied;
 }
 
 @if (Kind == OperationButtonKind.Tile)
@@ -37,7 +39,7 @@
               Color="@Color"
               Variant="@Variant"
               Disabled="@isDisabled"
-              IsBusy="@_isRunning"
+              IsBusy="@isBusy"
               Badge="@Badge"
               OnClick="_runCallback" />
 }
@@ -45,14 +47,14 @@ else
 {
     <MudButton Variant="@Variant"
                Color="@Color"
-               StartIcon="@(_isRunning ? null : icon)"
+               StartIcon="@(isBusy ? null : icon)"
                Disabled="@isDisabled"
                OnClick="_runCallback"
                title="@tooltip"
-               aria-busy="@(_isRunning ? "true" : null)"
+               aria-busy="@(isBusy ? "true" : null)"
                data-testid="operation-button">
         @* The spinner takes the start icon's place instead of adding one, so the button keeps its width while busy. *@
-        @if (_isRunning)
+        @if (isBusy)
         {
             <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" Style="width: 20px; height: 20px;" />
         }

@@ -79,6 +79,7 @@ public partial class Motor
 - Parameters with supported types (primitives, enums, nullable variants) show input dialogs
 - Async methods are supported and show a progress indicator
 - Methods returning values display the result in a dialog
+- An operation or query that returns an `Image` shows the picture in the dialog
 - Errors are caught and shown in an error dialog
 - Operations with `RequiresConfirmation = true` show a confirmation dialog first and cannot be called through MCP, see [AI Agents](../../administration/ai-agents.md#tools-and-permissions). Use it for operations a person must decide on, such as unlocking, rebooting or installing code
 - Confirmation is inherited: an implementation of an interface operation or an override of a base class operation that requires confirmation requires it too, also with its own `[Operation]`, and a `[Query]` in its place becomes an operation that requires confirmation
