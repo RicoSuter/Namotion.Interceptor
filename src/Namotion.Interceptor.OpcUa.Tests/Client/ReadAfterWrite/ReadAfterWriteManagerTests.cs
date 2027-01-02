@@ -40,7 +40,10 @@ public class ReadAfterWriteManagerTests : IAsyncDisposable
             ReadAfterWriteBuffer = readAfterWriteBuffer
         };
 
-    private static Mock<ISession> CreateSessionReturning(params DataValue[] results)
+    private static Mock<ISession> CreateSessionReturning(params DataValue[] results) =>
+        CreateSessionReturning(onRead: static () => { }, results);
+
+    private static Mock<ISession> CreateSessionReturning(Action onRead, params DataValue[] results)
     {
         var session = new Mock<ISession>();
         session.SetupGet(value => value.Connected).Returns(true);
@@ -51,6 +54,7 @@ public class ReadAfterWriteManagerTests : IAsyncDisposable
                 It.IsAny<TimestampsToReturn>(),
                 It.IsAny<ReadValueIdCollection>(),
                 It.IsAny<CancellationToken>()))
+            .Callback(onRead)
             .ReturnsAsync(new ReadResponse
             {
                 ResponseHeader = new ResponseHeader(),
@@ -574,6 +578,40 @@ public class ReadAfterWriteManagerTests : IAsyncDisposable
         Assert.Equal(0, metrics.Failed);
         Assert.Equal("newer", subject.FirstName);
         Assert.Equal("applied", subject.LastName);
+    }
+
+    [Theory]
+    [InlineData(false, "read")]
+    [InlineData(true, "newer")]
+    public async Task WhenAResultHasNoSourceTimestamp_ThenItIsAppliedUnlessThePropertyWasWrittenSinceTheRequest(
+        bool isWrittenDuringRead, string expectedValue)
+    {
+        // Arrange
+        var subject = new TestPerson(InterceptorSubjectContext.Create().WithFullPropertyTracking());
+        subject.FirstName = "written";
+        var session = CreateSessionReturning(
+            onRead: () =>
+            {
+                if (isWrittenDuringRead)
+                {
+                    subject.FirstName = "newer";
+                }
+            },
+            CreateDataValue("read", StatusCodes.Good, DateTime.MinValue));
+        await using var manager = new ReadAfterWriteManager(
+            () => (session.Object, CancellationToken.None),
+            new Mock<Connectors.ISubjectSource>().Object,
+            CreateConfiguration(TimeSpan.FromMilliseconds(250)),
+            new ReadAfterWriteMetrics(),
+            reportError: static _ => { },
+            NullLogger.Instance);
+        RegisterAndSchedule(manager, new NodeId("FirstName", 2), CreateTestProperty(subject));
+
+        // Act
+        await manager.ProcessDueReadsAsync(DateTime.MaxValue);
+
+        // Assert
+        Assert.Equal(expectedValue, subject.FirstName);
     }
 
     [Fact]

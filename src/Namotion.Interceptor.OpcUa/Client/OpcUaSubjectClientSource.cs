@@ -265,6 +265,8 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             throw new InvalidOperationException("No active OPC UA session available.");
         }
 
+        // Before the first read: a notification that arrives during the load is replayed after it and must not look older.
+        var requestedTimestamp = DateTimeOffset.UtcNow;
         var itemCount = ownedProperties.Count;
         var nodesPerRead = OpcUaValueReader.GetNodesPerRead(session, itemCount);
         var readValues = new ReadValueIdCollection(nodesPerRead);
@@ -302,7 +304,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             foreach (var (property, dataValue) in result)
             {
                 var value = _configuration.ValueConverter.ConvertToPropertyValue(dataValue.Value, property);
-                property.SetValueFromSource(this, dataValue.SourceTimestamp, null, value);
+                property.SetValueFromSource(this, dataValue.GetSourceTimestampOrDefault(requestedTimestamp), null, value);
             }
 
             _logger.LogInformation("Updated {Count} properties with OPC UA node values.", itemCount);
