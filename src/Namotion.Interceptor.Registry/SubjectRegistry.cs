@@ -263,9 +263,12 @@ public class SubjectRegistry : ISubjectRegistry, ISubjectIdRegistry, ISubjectIdR
         if (property is not null)
         {
             // handle property initializers from attributes
-            foreach (var attribute in property.ReflectionAttributes.OfType<ISubjectPropertyInitializer>())
+            foreach (var attribute in property.ReflectionAttributes)
             {
-                attribute.InitializeProperty(property);
+                if (attribute is ISubjectPropertyInitializer initializer)
+                {
+                    initializer.InitializeProperty(property);
+                }
             }
 
             // handle property initializers from context

@@ -15,7 +15,9 @@ public class RegisteredSubjectProperty
     [ThreadStatic]
     private static Dictionary<IInterceptorSubject, int>? _reusableChildPositions;
 
-    private readonly List<SubjectPropertyChild> _children = [];
+    // Most properties never have a child. Only AddChild sets it, once and never to another list, so a read without a lock
+    // that finds it null saw no child, and one that finds the list can lock it.
+    private List<SubjectPropertyChild>? _children;
     private ImmutableArray<SubjectPropertyChild> _childrenCache;
 
     private readonly PropertyAttributeAttribute? _attributeMetadata;
@@ -224,7 +226,7 @@ public class RegisteredSubjectProperty
 
     /// <summary>
     /// Gets the collection or dictionary items of the property, each subject once with its first key or position.
-    /// Thread-safe: Lock on private readonly List ensures thread-safe access.
+    /// Thread-safe.
     /// Performance: Returns cached ImmutableArray - only rebuilds when invalidated.
     /// </summary>
     public ImmutableArray<SubjectPropertyChild> Children
@@ -232,6 +234,9 @@ public class RegisteredSubjectProperty
         get
         {
             DerivedGraphDependencies.RecordChildrenRead(Parent.Subject);
+            if (_children is null)
+                return [];
+
             lock (_children)
             {
                 if (_childrenCache.IsDefault)
@@ -405,6 +410,9 @@ public class RegisteredSubjectProperty
     /// </summary>
     internal ImmutableArray<SubjectPropertyChild> TakeChildren()
     {
+        if (_children is null)
+            return [];
+
         lock (_children)
         {
             if (_children.Count == 0)
@@ -421,6 +429,7 @@ public class RegisteredSubjectProperty
 
     internal void AddChild(SubjectPropertyChild child)
     {
+        LazyInitializer.EnsureInitialized(ref _children, static () => []);
         lock (_children)
         {
             // No Contains check needed - LifecycleInterceptor attaches a subject to a property once.
@@ -431,6 +440,9 @@ public class RegisteredSubjectProperty
 
     internal void RemoveChild(IInterceptorSubject subject)
     {
+        if (_children is null)
+            return;
+
         lock (_children)
         {
             var position = IndexOfChild(subject);
@@ -451,6 +463,9 @@ public class RegisteredSubjectProperty
     /// <param name="knownSubjects">The registered subjects, to find the parent entries of the children.</param>
     internal void UpdateChildIndices(ReadOnlySpan<SubjectChild> children, Dictionary<IInterceptorSubject, RegisteredSubject> knownSubjects)
     {
+        if (_children is null)
+            return;
+
         lock (_children)
         {
             // A lookup pays off from the second child on, since a moved collection item usually
@@ -488,7 +503,7 @@ public class RegisteredSubjectProperty
     // child removed from the end of the value at the end of the list.
     private int IndexOfChild(IInterceptorSubject subject)
     {
-        for (var i = _children.Count - 1; i >= 0; i--)
+        for (var i = _children!.Count - 1; i >= 0; i--)
         {
             if (_children[i].Subject == subject)
                 return i;
@@ -502,7 +517,7 @@ public class RegisteredSubjectProperty
     // the order they were attached, whatever the type of their keys.
     private int GetInsertPosition(object? index)
     {
-        var position = _children.Count;
+        var position = _children!.Count;
         if (index is int newPosition && !IsSubjectDictionary)
         {
             while (position > 0 &&
@@ -521,7 +536,7 @@ public class RegisteredSubjectProperty
         if (IsSubjectDictionary)
             return;
 
-        foreach (var child in _children)
+        foreach (var child in _children!)
         {
             if (child.Index is not int)
                 return;

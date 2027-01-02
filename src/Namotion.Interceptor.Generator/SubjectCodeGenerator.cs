@@ -194,7 +194,9 @@ internal static class SubjectCodeGenerator
         builder.AppendLine("        IInterceptorSubjectContext IInterceptorSubject.Context => InterceptorExecutor.GetOrCreate(ref _context, this);");
         builder.AppendLine();
         EmitJsonIgnore(builder, isJsonIgnoreAvailable);
-        builder.AppendLine("        ConcurrentDictionary<(string? property, string key), object?> IInterceptorSubject.Data { get; } = new();");
+        // One lock instead of one per processor: reads take none, and writes after the attach are rare (the first write of a
+        // property, subscribe, unsubscribe). 31 is the default capacity.
+        builder.AppendLine("        ConcurrentDictionary<(string? property, string key), object?> IInterceptorSubject.Data { get; } = new(concurrencyLevel: 1, capacity: 31);");
         builder.AppendLine();
         EmitJsonIgnore(builder, isJsonIgnoreAvailable);
         builder.AppendLine("        IReadOnlyDictionary<string, SubjectPropertyMetadata> IInterceptorSubject.Properties => GetInstanceProperties() ?? DefaultProperties;");
