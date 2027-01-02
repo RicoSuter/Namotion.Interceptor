@@ -102,7 +102,7 @@ This is critical because a concurrent `next()` may have written an unattached ch
 
 ### 5. Removed on detach
 
-`DetachFromProperty` takes the subject out of `_attachedSubjects` and its entries out of `_lastProcessedValues` before any handler runs, so a write that a handler makes to the released subject is skipped. `DetachSubjectFromContext` does the same with the entries of a subject that is not attached, such as a root whose children still attach or whose attach failed.
+`DetachFromProperty` takes the subject out of `_attachedSubjects` and its entries out of `_lastProcessedValues` before any handler runs, so a write that a handler makes to the released subject is skipped. `DetachSubjectFromContext` does the same with the entries of a subject that is not attached, such as a root whose attach failed.
 
 A root is different, because it stays attached until its children are detached. Its entries stay as long: a write that a handler of a detached child makes to the root is then compared with the children the root had. Without the entry every child in the new value would look new and be attached again. A known limitation: a child that such a write adds to the root is attached and not detached with it.
 
@@ -120,7 +120,7 @@ The parent can leave the graph before or while its write is reconciled, so the r
 
 Nothing is left to do, so the new child is neither attached nor detached and no handler runs for it. Attaching and undoing it would not be neutral: the handlers come from the context the parent has now, which is the one of another graph when thread A moved the parent there. The undo would then remove the child from that graph, where the attach of the parent had just added it.
 
-A root is in `_attachedSubjects` only after its children attached, so until then the entry tells whether its attach has read the property. If it has, the write is reconciled like any other. If not, it is skipped, because the attach reads the value itself.
+A root is in `_attachedSubjects` only after its children attached, or when a handler of a child removes its context. Until then the entry tells whether its attach has read the property. If it has, the write is reconciled like any other. If not, it is skipped, because the attach reads the value itself.
 
 **After the diff.** A handler that runs while a child attaches can detach the parent on the same thread, which finds the old entry in `_lastProcessedValues` and not the new child:
 
@@ -149,7 +149,7 @@ A lifecycle handler that runs for a child can write the properties of the subjec
 When it changed, `TryReconcileChildren` takes over and goes through the structural properties one by one. The entry always names the children that the lifecycle attached or is about to attach, so it reads the property, attaches the children in it that are not attached yet, and compares the entry with that value after every child:
 
 - **The entry holds another value.** The rest of the old value is not attached. The property is read again and gone through from the start, because the diff of the write took children that both values hold for attached.
-- **The entry is gone.** A handler released the subject. No further child is attached, and a root is not attached either.
+- **The entry is gone.** A handler released the subject. No further child is attached, and a root is not attached again.
 
 A second attach finds the entries of the first one, so it uses `TryReconcileChildren` as well and reconciles each property from its entry. This also covers a write that waits for the lock, whose value it reads. A handler must not write a property that is being reconciled (see the remarks of `WriteProperty`). A property whose children attach for the first time is not one of these, so a handler may write it. One that a second attach reconciles is, and so is one that another thread wrote while its children attached.
 
@@ -315,7 +315,7 @@ Pinned by `RegistryHandlerOrderTests`, and for the derived-getter path by `Regis
 After all concurrent `WriteProperty` / `DetachFromProperty` / `AttachSubjectToContext` / `DetachSubjectFromContext` operations complete:
 
 1. **Reachable → Registered**: Every subject reachable from the root through intercepted properties is in `_attachedSubjects`. Properties that are not intercepted, such as non-partial `[Derived]` getters, never attach the subjects they return, so they do not make a subject reachable.
-2. **Not reachable → Not registered**: Every subject NOT reachable from the root through intercepted properties is NOT in `_attachedSubjects`. A known limitation: a root that a handler of its child releases, or whose attach throws, stays in the registry when that child registered it, until the root is attached and detached again. The same holds for the children that a write attached to a root when a handler of one of them detaches that root: they are detached, but the context no longer reaches the registry that has to forget them
+2. **Not reachable → Not registered**: Every subject NOT reachable from the root through intercepted properties is NOT in `_attachedSubjects`. A root whose context a handler of its child removes is attached first and then detached as usual, so that every handler that knows it already as the parent of that child sees it leave. The limitations of a root that is attached already then apply to it as well: a child that a detach handler adds to it stays attached, and a handler that detaches the root and attaches it again inside a write to a property of that root leaves the registry without the children of that property. A known limitation: a root whose attach throws stays in the registry when a child registered it, until the root is attached and detached again. The same holds for the children that a write attached to a root when a handler of one of them detaches that root: they are detached, but the context no longer reaches the registry that has to forget them
 3. **`_lastProcessedValues` matches attachment state**: For every attached subject, `_lastProcessedValues` entries exist for all structural properties that have been written or seeded
 4. **No dangling entries**: No `_lastProcessedValues` entries exist for detached subjects. A root whose attach threw keeps its entries until it is removed from the context
 

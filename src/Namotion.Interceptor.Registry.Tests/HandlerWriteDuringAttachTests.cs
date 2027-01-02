@@ -503,6 +503,43 @@ public class HandlerWriteDuringAttachTests
         AssertNothingIsLeftAfterDetach(root);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenHandlerRemovesTheContextOfARootWhileItsChildrenAttach_ThenTheRegistryIsEmpty(bool isWrittenWhenTheRootAttaches)
+    {
+        // Arrange
+        var newItem = new RaceNode();
+        var root = new RaceNode { Child = new RaceNode(), Children = [new RaceNode()] };
+        var balances = new Dictionary<IInterceptorSubject, int>();
+        var isRemoved = false;
+        var lifecycle = _context.GetService<LifecycleInterceptor>();
+        lifecycle.SubjectDetaching += change => balances[change.Subject]--;
+        lifecycle.SubjectAttached += change =>
+        {
+            balances[change.Subject] = balances.GetValueOrDefault(change.Subject) + 1;
+            if (!isRemoved)
+            {
+                isRemoved = true;
+                Detach(root);
+            }
+            else if (isWrittenWhenTheRootAttaches && ReferenceEquals(change.Subject, root))
+            {
+                root.Children = [newItem];
+            }
+        };
+
+        // Act
+        Attach(root);
+
+        // Assert
+        AssertKnown();
+        Assert.Equal(isWrittenWhenTheRootAttaches, balances.ContainsKey(newItem));
+        Assert.Contains(root, balances.Keys);
+        Assert.All(balances.Values, balance => Assert.Equal(0, balance));
+        Assert.Equal(0, newItem.GetReferenceCount());
+    }
+
     private void Attach(RaceNode root) => ((IInterceptorSubject)root).Context.AddFallbackContext(_context);
 
     private void Detach(RaceNode root) => ((IInterceptorSubject)root).Context.RemoveFallbackContext(_context);
