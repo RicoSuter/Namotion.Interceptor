@@ -163,6 +163,36 @@ A null reference omits the `id` field:
 }
 ```
 
+### Broadly Declared Property
+
+A property declared as `object` or as a plain interface classifies as a subject reference, but it can hold other values too. A complete update follows the property's current value, and a partial update follows the new value of each change in its batch:
+
+| Declared type | Value | Update |
+|---------------|-------|--------|
+| `object` or an interface | A subject or `null` | `Object` reference |
+| `object` | A value that is not enumerable, such as a `Guid`, a `decimal` or a plain `object` | `Value` |
+| `object` | A `string`, or an enumerable whose item types cannot be subjects, such as `int[]`, `int[,]`, `List<int>`, `string[]` or `Dictionary<string, int>` | `Value` |
+| `object` or an interface | An enumerable whose item types could be subjects, such as `List<MySubject>`, `List<object>`, `object[]`, `Dictionary<string, object>`, a list of an interface or of an unsealed class, or a non-generic `ArrayList` | Not supported: creating the update throws `NotSupportedException` |
+| An interface | Any other value that is not a subject, such as a `decimal` behind `IFormattable` | Not supported: creating the update throws `NotSupportedException` |
+
+An item type cannot be a subject when it is a value type, `string` or another sealed class that does not implement `IInterceptorSubject`; for a dictionary the value type counts. The rule is decided by the value's type, not its contents, so a `Dictionary<string, object>` holding only numbers is not supported either. A partial update also throws when a subject held inside such an enumerable changes.
+
+A property excluded by an `ISubjectUpdateProcessor` is left out before any of these rules apply, including the path to a changed subject held in an enumerable it holds, so excluding the property is a way to keep a model with such a value working.
+
+A connector merges the changes of one flush per property and keeps the newest value, so an unsupported value that a property holds only briefly, between two writes in the same flush, is not rejected. A model that keeps such a value fails on every complete update.
+
+The receiver writes a `Value` update as it does for any value property. In process, it receives the sender's value unchanged. After JSON transport, an `object` property receives a `JsonElement` holding the sent JSON.
+
+A partial update reaches a changed subject through its first parent. When a subject is held both by a typed reference and inside an enumerable of a broadly declared property, whether a change to it throws depends on which of the two attached it first, while a complete update always throws. The outcome follows the order in which the graph was built and is the same for the same graph.
+
+These rules change earlier behavior:
+
+- An `object` property holding a value that is not a subject used to be sent as a null reference in complete updates, and partial updates threw `InvalidCastException`, losing the whole batch. A supported value is now sent as a `Value`.
+- An interface property holding a value that is not a subject, and a property holding an unsupported enumerable, used to be sent as a null reference in complete updates, and partial updates threw `InvalidCastException`. Both now throw `NotSupportedException`, so a complete update of such a model fails, for example the WebSocket server's welcome message, instead of silently clearing the property on the receiver.
+- A change of a subject held inside an enumerable of a broadly declared property used to be sent as a `Collection` or `Dictionary` path that the receiver could not apply. It now throws `NotSupportedException`.
+- To migrate, declare a property that carries plain values as `object`, keep only subjects in an interface property, declare a property that holds subjects in a collection or dictionary as that collection or dictionary type, or exclude the property with an `ISubjectUpdateProcessor`.
+- An `Object` reference that was assigned and then cleared, or reached as a path and then cleared, within one partial update used to keep the earlier subject ID, so the receiver kept the old subject. It now carries a null reference.
+
 ### Collection Property
 
 For index-based collections (arrays, lists):

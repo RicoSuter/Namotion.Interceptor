@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
@@ -166,7 +168,7 @@ internal static class SubjectUpdateFactory
         }
         else if (property.IsSubjectReference)
         {
-            BuildObjectReference(update, value as IInterceptorSubject, builder);
+            BuildObjectReferenceOrValue(update, property, value, builder);
         }
         else
         {
@@ -221,13 +223,90 @@ internal static class SubjectUpdateFactory
         }
         else if (property.IsSubjectReference)
         {
-            BuildObjectReference(update, change.GetNewValue<IInterceptorSubject?>(), builder);
+            BuildObjectReferenceOrValue(update, property, change.GetNewValue<object?>(), builder);
         }
         else
         {
             update.Kind = SubjectPropertyUpdateKind.Value;
             update.Value = change.GetNewValue<object?>();
         }
+    }
+
+    /// <summary>
+    /// Encodes a subject reference property by its current value: a subject or null as an Object reference,
+    /// any other value of a property declared as <see cref="object"/> as a Value (see "Broadly Declared
+    /// Property" in docs/connectors-subject-updates.md).
+    /// </summary>
+    /// <exception cref="NotSupportedException">The value is an enumerable whose items could be subjects, or the
+    /// property is declared as an interface and holds a value that is not a subject.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void BuildObjectReferenceOrValue(
+        SubjectPropertyUpdate update,
+        RegisteredSubjectProperty property,
+        object? value,
+        SubjectUpdateBuilder builder)
+    {
+        if (value is null or IInterceptorSubject)
+        {
+            BuildObjectReference(update, (IInterceptorSubject?)value, builder);
+            return;
+        }
+
+        // Sent as a plain value, a structural value would share the sender's subject instances with an
+        // in-process receiver or serialize them as plain objects.
+        if (value is IEnumerable and not string && StructuralValueTypes.IsStructural(value.GetType()))
+        {
+            ThrowStructuralValueNotSupported(property, value.GetType());
+        }
+
+        if (property.Type != typeof(object))
+        {
+            ThrowInterfaceValueNotSupported(property, value);
+        }
+
+        update.Kind = SubjectPropertyUpdateKind.Value;
+        update.Value = value;
+        update.Id = null;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsBroadlyDeclared(RegisteredSubjectProperty property)
+    {
+        var type = property.Type;
+        return type == typeof(object) || (type.IsInterface && property.IsSubjectReference);
+    }
+
+    [DoesNotReturn]
+    private static void ThrowInterfaceValueNotSupported(RegisteredSubjectProperty property, object value)
+    {
+        throw new NotSupportedException(
+            $"Property '{property.Subject.GetType().Name}.{property.Name}' is declared as interface " +
+            $"'{FormatTypeName(property.Type)}' and holds a '{FormatTypeName(value.GetType())}', which is not a subject. " +
+            "A property declared as an interface may hold only a subject or null in subject updates; " +
+            "declare it as object to carry plain values.");
+    }
+
+    [DoesNotReturn]
+    private static void ThrowStructuralValueNotSupported(RegisteredSubjectProperty property, Type? valueType)
+    {
+        throw new NotSupportedException(
+            $"Property '{property.Subject.GetType().Name}.{property.Name}' is declared as " +
+            $"'{FormatTypeName(property.Type)}' and holds a " +
+            $"'{(valueType is null ? "collection or dictionary" : FormatTypeName(valueType))}', " +
+            "a collection or dictionary that could hold subjects. Subject updates support such a value only " +
+            "on a property declared as a collection or dictionary type.");
+    }
+
+    private static string FormatTypeName(Type type)
+    {
+        if (!type.IsGenericType)
+        {
+            return type.Name;
+        }
+
+        var name = type.Name;
+        var backtickIndex = name.IndexOf('`');
+        return $"{(backtickIndex < 0 ? name : name[..backtickIndex])}<{string.Join(", ", type.GetGenericArguments().Select(FormatTypeName))}>";
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -237,8 +316,13 @@ internal static class SubjectUpdateFactory
         SubjectUpdateBuilder builder)
     {
         update.Kind = SubjectPropertyUpdateKind.Object;
+        update.Value = null;
 
-        if (item is not null)
+        if (item is null)
+        {
+            update.Id = null;
+        }
+        else
         {
             var (id, isNew) = builder.GetOrCreateIdWithStatus(item);
             update.Id = id;
@@ -287,10 +371,28 @@ internal static class SubjectUpdateFactory
 
             if (parentInfo.Index is not null)
             {
-                var kind = parentProperty.IsSubjectDictionary
-                    ? SubjectPropertyUpdateKind.Dictionary
-                    : SubjectPropertyUpdateKind.Collection;
-            
+                SubjectPropertyUpdateKind kind;
+                if (parentProperty.IsSubjectDictionary)
+                {
+                    kind = SubjectPropertyUpdateKind.Dictionary;
+                }
+                else if (IsBroadlyDeclared(parentProperty))
+                {
+                    // An item of a structural value held by a property declared as object or an interface:
+                    // an excluded property ends the path as it would leave the property out of the update.
+                    if (!IsPropertyIncluded(parentProperty, builder.Processors))
+                    {
+                        break;
+                    }
+
+                    ThrowStructuralValueNotSupported(parentProperty, parentProperty.GetValue()?.GetType());
+                    return;
+                }
+                else
+                {
+                    kind = SubjectPropertyUpdateKind.Collection;
+                }
+
                 AddCollectionOrDictionaryItemToParent(parentProperties, parentProperty.Name, parentInfo.Index, childId, kind);
             }
             else
