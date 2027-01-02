@@ -413,7 +413,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
         _logger.LogInformation("OPC UA client health loop has stopped.");
     }
 
-    private async Task<bool> HandleHealthySessionAsync(SessionManager sessionManager, CancellationToken cancellationToken)
+    internal async Task<bool> HandleHealthySessionAsync(SessionManager sessionManager, CancellationToken cancellationToken)
     {
         Interlocked.Exchange(ref _reconnectStartedTimestamp, 0);
 
@@ -433,6 +433,7 @@ internal sealed class OpcUaSubjectClientSource : SubjectSourceBase, IOpcUaSubjec
             return sessionManager.IsConnected;
         }
 
+        sessionManager.SubscriptionManager.MarkItemsOfUnknownNodes();
         await _subscriptionHealthMonitor.CheckAndHealSubscriptionsAsync(
             sessionManager.Subscriptions,
             sessionManager.SubscriptionManager.RegisterRecoveredItems,

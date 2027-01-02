@@ -132,6 +132,7 @@ public class SubscriptionManagerDiagnosticsTests
         var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
         subscription.AddItem(monitoredItem);
         manager.TrackMonitoredItem(monitoredItem);
+        manager.TryAddSubscription(subscription);
         await propertyWriter.LoadInitialStateAndResumeAsync(CancellationToken.None);
         manager.OnFastDataChange(subscription, CreateNotification(monitoredItem.ClientHandle, "value"), []);
         var notification = CreateNotification(monitoredItem.ClientHandle, null);
@@ -139,10 +140,97 @@ public class SubscriptionManagerDiagnosticsTests
 
         // Act
         manager.OnFastDataChange(subscription, notification, []);
+        manager.MarkItemsOfUnknownNodes();
 
         // Assert
         Assert.Equal("value", root.Name);
         Assert.True(SubscriptionHealthMonitor.IsNodeUnknown(monitoredItem));
+    }
+
+    [Fact]
+    public async Task WhenTheServerReportsTheNodeAsUnknownBeforeItsCreateResponseArrives_ThenTheHealthCheckCreatesTheItemAgain()
+    {
+        // Arrange
+        var configuration = CreateConfiguration();
+        await using var source = CreateClientSource(configuration: configuration);
+        await using var sessionManager = new SessionManager(
+            source, new SubjectPropertyWriter(source, NullLogger.Instance), configuration,
+            source.PollingMetrics, source.ReadAfterWriteMetrics, NullLogger.Instance);
+        var monitoredItem = CreateNameItem((TestRoot)source.RootSubject);
+        source.Ownership.ClaimSource(((RegisteredSubjectProperty)monitoredItem.Handle!).Reference);
+        var notification = CreateNotification(monitoredItem.ClientHandle, null, StatusCodes.BadNodeIdUnknown);
+        var createRequestCount = 0;
+        var channel = new FakeServerChannel(configuration.ResolvedTelemetryContext);
+        channel.BeforeResponseAsync = request =>
+        {
+            if (request is CreateMonitoredItemsRequest && ++createRequestCount == 1)
+            {
+                sessionManager.SubscriptionManager.OnFastDataChange(monitoredItem.Subscription!, notification, []);
+            }
+
+            return Task.CompletedTask;
+        };
+        var session = channel.CreateSession();
+        sessionManager.SetSession(session);
+        await sessionManager.CreateSubscriptionsAsync([monitoredItem], session, CancellationToken.None);
+
+        // Act
+        await source.HandleHealthySessionAsync(sessionManager, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(2, createRequestCount);
+        Assert.False(SubscriptionHealthMonitor.IsUnhealthy(monitoredItem));
+    }
+
+    [Fact]
+    public async Task WhenAReportedItemWasNotCreated_ThenItKeepsTheErrorOfItsCreation()
+    {
+        // Arrange
+        var configuration = CreateConfiguration();
+        await using var source = CreateClientSource(configuration: configuration);
+        await using var manager = CreateManager(
+            source, new SubjectPropertyWriter(source, NullLogger.Instance), configuration, new ConcurrentQueue<Exception>());
+        var monitoredItem = CreateFailedNameItem(source, StatusCodes.BadTooManyMonitoredItems);
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(monitoredItem);
+        manager.TrackMonitoredItem(monitoredItem);
+        manager.TryAddSubscription(subscription);
+
+        // Act
+        manager.OnFastDataChange(
+            subscription, CreateNotification(monitoredItem.ClientHandle, null, StatusCodes.BadNodeIdUnknown), []);
+        manager.MarkItemsOfUnknownNodes();
+
+        // Assert
+        Assert.Equal(StatusCodes.BadTooManyMonitoredItems, monitoredItem.Status.Error!.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhenARecreatedSubscriptionReportsAnUnknownNodeBeforeItIsTracked_ThenTheItemIsMarkedOnceItIs()
+    {
+        // Arrange
+        var configuration = CreateConfiguration();
+        await using var source = CreateClientSource(configuration: configuration);
+        await using var manager = CreateManager(
+            source, new SubjectPropertyWriter(source, NullLogger.Instance), configuration, new ConcurrentQueue<Exception>());
+        var monitoredItem = CreateNameItem((TestRoot)source.RootSubject);
+        var subscription = new Subscription(NullTelemetryContext.Instance, new SubscriptionOptions());
+        subscription.AddItem(monitoredItem);
+        manager.TrackMonitoredItem(monitoredItem);
+        manager.TryAddSubscription(subscription);
+        var recreatedSubscription = new Subscription(subscription, copyEventHandlers: true);
+        var recreatedItem = recreatedSubscription.FindItemByClientHandle(monitoredItem.ClientHandle)!;
+        MarkCreated(recreatedItem, revisedSamplingInterval: 0);
+
+        // Act
+        manager.OnFastDataChange(
+            recreatedSubscription, CreateNotification(recreatedItem.ClientHandle, null, StatusCodes.BadNodeIdUnknown), []);
+        manager.MarkItemsOfUnknownNodes();
+        manager.UpdateTransferredSubscriptions([recreatedSubscription]);
+        manager.MarkItemsOfUnknownNodes();
+
+        // Assert
+        Assert.True(SubscriptionHealthMonitor.IsNodeUnknown(recreatedItem));
     }
 
     [Fact]
@@ -752,7 +840,7 @@ public class SubscriptionManagerDiagnosticsTests
         return monitoredItem.ClientHandle;
     }
 
-    private static DataChangeNotification CreateNotification(uint clientHandle, object? value) =>
+    private static DataChangeNotification CreateNotification(uint clientHandle, object? value, uint statusCode = StatusCodes.Good) =>
         new()
         {
             MonitoredItems =
@@ -764,7 +852,7 @@ public class SubscriptionManagerDiagnosticsTests
                     {
                         Value = value,
                         SourceTimestamp = DateTime.UtcNow,
-                        StatusCode = StatusCodes.Good
+                        StatusCode = statusCode
                     }
                 }
             ],

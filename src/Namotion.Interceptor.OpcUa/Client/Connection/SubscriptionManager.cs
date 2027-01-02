@@ -48,6 +48,9 @@ internal class SubscriptionManager : IAsyncDisposable
     // is a new object numbering from 1 again, possibly under the same id, while a transferred one keeps
     // its object and its numbering.
     private readonly ConditionalWeakTable<Subscription, SubscriptionApplyState> _applyStates = new();
+    // Per subscription, because a subscription the SDK recreates can report before it is tracked, and weak, because
+    // nothing reads the reports of a replaced one.
+    private readonly ConditionalWeakTable<Subscription, ConcurrentQueue<uint>> _unknownNodeClientHandles = new();
     private readonly ConcurrentDictionary<Subscription, byte> _subscriptions = new();
     private readonly ConcurrentDictionary<uint, int> _healAttempts = new();
     private readonly Lock _trackingMutationLock = new();
@@ -219,8 +222,9 @@ internal class SubscriptionManager : IAsyncDisposable
                     if (item.Value.StatusCode.CodeBits == StatusCodes.BadNodeIdUnknown)
                     {
                         // Keeps the last value, like a failed read. The item may stay silent even after the node
-                        // returned, so it is marked as failed for the health monitor to create it again.
-                        subscription.FindItemByClientHandle(item.ClientHandle)?.SetError(new ServiceResult(StatusCodes.BadNodeIdUnknown));
+                        // returned, so the health check creates it again. Not marked here, because processing a create
+                        // response that is still pending would reset the error.
+                        _unknownNodeClientHandles.GetOrCreateValue(subscription).Enqueue(item.ClientHandle);
                         continue;
                     }
 
@@ -309,6 +313,29 @@ internal class SubscriptionManager : IAsyncDisposable
         else
         {
             ChangesPool.Return(changes);
+        }
+    }
+
+    /// <summary>
+    /// Marks the created items of the nodes the server reported as unknown, for the health monitor to create them again.
+    /// Must not run while items are being created.
+    /// </summary>
+    internal void MarkItemsOfUnknownNodes()
+    {
+        foreach (var (subscription, _) in _subscriptions)
+        {
+            if (!_unknownNodeClientHandles.TryGetValue(subscription, out var clientHandles))
+            {
+                continue;
+            }
+
+            while (clientHandles.TryDequeue(out var clientHandle))
+            {
+                if (subscription.FindItemByClientHandle(clientHandle) is { Created: true } item)
+                {
+                    item.SetError(new ServiceResult(StatusCodes.BadNodeIdUnknown));
+                }
+            }
         }
     }
 
