@@ -10,6 +10,7 @@
 @using Microsoft.AspNetCore.Components.Sections
 @using MudBlazor
 @using Namotion.Interceptor
+@using Namotion.Interceptor.Registry
 
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -212,7 +213,7 @@ else
             return;
         }
 
-        if (!await SubjectEditService.EditAsync(subject, $"Edit {region.Name}"))
+        if (!await SubjectEditService.EditAsync(subject, $"Edit {region.Name}") || WarnIfFileIsGone())
             return;
 
         // Saving in the dialog wrote the configuration into the saved page, so its head line and json
@@ -266,7 +267,7 @@ else
         var dialog = await DialogService.ShowAsync(dialogType, "Edit Expression", parameters, options);
         var result = await dialog.Result;
 
-        if (result?.Canceled != false || result.Data is not string newPath)
+        if (result?.Canceled != false || result.Data is not string newPath || WarnIfFileIsGone())
             return;
 
         // Replace the expression in the content
@@ -313,10 +314,25 @@ else
         await WriteShownTextAsync(content);
     }
 
+    // The file can be removed or replaced while a dialog is open. The result of the dialog is not written then, because it
+    // would bring the old page back in place of the new one.
+    private bool WarnIfFileIsGone()
+    {
+        if (File?.TryGetRegisteredSubject() is not null)
+            return false;
+
+        Snackbar.Add("The page was deleted or replaced while the dialog was open, so nothing was written to it.", Severity.Warning);
+        return true;
+    }
+
     // Writes the text that the editor shows. The storage reloads the file inside the write, so the decorations are refreshed
     // after it, so that the regions carry the subjects of the reloaded page.
     private async Task WriteShownTextAsync(string content)
     {
+        // Also after the check of a caller, because the file can leave the graph while the editor takes the text.
+        if (WarnIfFileIsGone())
+            return;
+
         var written = await File!.WriteAsync(content, CancellationToken.None);
         _originalContent = written;
         await TryShowWrittenTextAsync(content, written);
@@ -420,11 +436,9 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        if (File != null)
+        if (File != null && await StorageFileReader.TryReadTextAsync(File, Snackbar) is { } content)
         {
-            await using var stream = await File.ReadAsync(CancellationToken.None);
-            using var reader = new StreamReader(stream);
-            _originalContent = await reader.ReadToEndAsync();
+            _originalContent = content;
             SetCurrentContent(_originalContent);
             _isLoaded = true;
         }
@@ -433,7 +447,7 @@ else
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
         if (File == null || _sourceEditor == null || await _sourceEditor.GetTextAsync() is not { } content)
-            return;
+            throw new InvalidOperationException("The text of the page is not loaded.");
 
         var contentChangeCount = _contentChangeCount;
 

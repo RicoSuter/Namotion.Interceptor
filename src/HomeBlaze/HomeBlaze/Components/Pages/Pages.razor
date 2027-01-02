@@ -12,6 +12,7 @@
 @using Microsoft.AspNetCore.Components.Sections
 @using Microsoft.JSInterop
 @using Namotion.Interceptor.Blazor
+@using Namotion.Interceptor.Registry
 @using Toolbelt.Blazor.HotKeys2
 
 @inherits HomeBlazorComponentBase
@@ -26,12 +27,13 @@
 @inject PageEditModeChoice EditModeChoice
 @inject ITimeZoneDisplay TimeZone
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <PageTitle>@_title - HomeBlaze</PageTitle>
 
 @* The text of the page editor is lost when the page or the mode changes, so a change asks first. *@
 <NavigationLock OnBeforeInternalNavigation="OnBeforeInternalNavigationAsync" ConfirmExternalNavigation="_isPageEditorDirty" />
-<PathsChangeListener OnPathsChanged="OnPathsChanged" />
+<PathsChangeListener OnPathsChanged="FollowPath" />
 
 @if (_subject == null)
 {
@@ -198,6 +200,10 @@ else
 
     private IInterceptorSubject? _subject;
     private string _title = "";
+
+    // Set by the render that replaces or hides the subject, which another render has to follow, see OnAfterRenderAsync.
+    private bool _releasesPreviousRender;
+
     private int _componentKey;
     private PageEditMode _editMode = PageEditMode.View;
     private double _splitDimension = 50;
@@ -238,6 +244,10 @@ else
     // The edit component of the page editor whose dirty state the browser asks about before it leaves, and that state.
     private ISubjectEditComponent? _watchedEditComponent;
     private bool _isPageEditorDirty;
+
+    // Set by a save of a removed page, which keeps its subject until the storage has found the written file and the path
+    // leads somewhere again.
+    private bool _isFileAwaited;
 
     private bool IsEditing => _editMode != PageEditMode.View;
     private bool ShowEditor => _editMode is PageEditMode.Split or PageEditMode.Source;
@@ -302,6 +312,13 @@ else
             }
         }
 
+        if (_releasesPreviousRender)
+        {
+            // Blazor keeps the output of the render before the last one, which holds the subject that is gone.
+            _releasesPreviousRender = false;
+            StateHasChanged();
+        }
+
         PageEditMode? mode = ShowEditor ? _editMode : null;
         if (mode != _fittedMode)
         {
@@ -346,60 +363,69 @@ else
         }
     }
 
-    protected override void OnParametersSet()
+    protected override void OnParametersSet() => ShowSubjectOfPath();
+
+    // Returns whether the path leads to another subject than the one that was shown.
+    private bool ShowSubjectOfPath()
     {
         var previousSubject = _subject;
-        LoadSubject();
+        _subject = ResolveSubject();
+        _title = _subject is { } subject ? GetTitle(subject) : "";
+        _isFileAwaited = false;
 
         // Another page in the same mode has an editor and widgets of its own, so it starts like a mode that was switched to.
+        var isOther = !ReferenceEquals(previousSubject, _subject);
         var mode = GetStartMode();
-        if (mode != _editMode || !ReferenceEquals(previousSubject, _subject))
+        if (mode != _editMode || isOther)
         {
             SetEditMode(mode);
         }
+
+        return isOther;
     }
 
-    private void LoadSubject()
-    {
-        _subject = null;
-        _title = "";
-
-        // Escaped, see UrlPaths.GetEscapedPathBelow.
-        var path = UrlPaths.GetEscapedPathBelow(NavigationManager.ToBaseRelativePath(NavigationManager.Uri), "pages");
-        if (string.IsNullOrEmpty(path) || Root is null)
-            return;
-
-        var subject = PathResolver.ResolveSubject(path, PathStyle.Route);
-        if (subject != null)
-        {
-            _title = GetTitle(subject);
-            _subject = subject;
-        }
-    }
-
-    // A storage replaces a subject at the same path, such as a placeholder once its type is loaded, and a subject can
-    // appear after the page loaded, so the page follows what its path resolves to now.
-    private void OnPathsChanged()
+    // Shows what the path leads to now once the shown subject has left the graph, such as with a removed or replaced file,
+    // or when there was none. A subject that only moved stays shown with its current title, and unsaved text keeps its page
+    // until it is saved, discarded or undone. Called on the renderer.
+    private void FollowPath()
     {
         if (_isDisposed)
         {
             return;
         }
 
-        var previousSubject = _subject;
-        var previousTitle = _title;
-        LoadSubject();
-        if (!ReferenceEquals(previousSubject, _subject))
+        if (_subject?.TryGetRegisteredSubject() is not null)
         {
-            // A new key, so that the page components do not carry state over from the replaced subject.
+            var title = GetTitle(_subject);
+            if (title != _title)
+            {
+                _title = title;
+                StateHasChanged();
+            }
+
+            return;
+        }
+
+        _isFileAwaited = _isFileAwaited && ResolveSubject() is null;
+        if (HasUnsavedText || _isFileAwaited)
+        {
+            return;
+        }
+
+        if (ShowSubjectOfPath())
+        {
+            // Another key, because the component would keep the subject that is gone in memory.
             _componentKey++;
-            SetEditMode(GetStartMode());
+            _releasesPreviousRender = true;
             StateHasChanged();
         }
-        else if (previousTitle != _title)
-        {
-            StateHasChanged();
-        }
+    }
+
+    private IInterceptorSubject? ResolveSubject()
+    {
+        // Escaped, see UrlPaths.GetEscapedPathBelow.
+        var path = UrlPaths.GetEscapedPathBelow(NavigationManager.ToBaseRelativePath(NavigationManager.Uri), "pages");
+        return string.IsNullOrEmpty(path) || Root is null ? null : PathResolver.ResolveSubject(path, PathStyle.Route);
     }
 
     private static string GetTitle(IInterceptorSubject subject)
@@ -438,6 +464,10 @@ else
 
         EditModeChoice.Mode = mode;
         SetEditMode(mode);
+
+        // The discarded text, or a save that the storage has not found yet, may have kept a subject that is gone.
+        _isFileAwaited = false;
+        FollowPath();
     }
 
     private async Task OnBeforeInternalNavigationAsync(LocationChangingContext context)
@@ -448,9 +478,11 @@ else
         }
     }
 
+    private bool HasUnsavedText => ShowEditor && _editPanel?.EditComponent is ISubjectEditComponent { IsDirty: true };
+
     // Whether the unsaved text of the page editor may be thrown away: without a change at once, otherwise once the user says so.
     private async Task<bool> ConfirmDiscardAsync() =>
-        !(ShowEditor && _editPanel?.EditComponent is ISubjectEditComponent { IsDirty: true }) ||
+        !HasUnsavedText ||
         await DialogService.ShowMessageBoxAsync("Discard changes", "Discard your changes?", yesText: "Discard", cancelText: "Keep editing") == true;
 
     private void WatchEditComponent(ISubjectEditComponent? editComponent)
@@ -480,11 +512,21 @@ else
         {
             _isPageEditorDirty = isDirty;
             StateHasChanged();
+
+            // The saved or undone text may have kept a subject that is gone.
+            FollowPath();
         }
     });
 
     private void SetEditMode(PageEditMode mode)
     {
+        if (mode != _editMode)
+        {
+            // Blazor does not clear the reference to a panel that is gone. Its discarded text would still count as unsaved in
+            // the next mode with an editor, so the page would not follow its path.
+            _editPanel = null;
+        }
+
         _editMode = mode;
         _pendingReveal = null;
         _widgetSelection.Clear();
@@ -546,16 +588,30 @@ else
             return;
         }
 
+        if (_subject is not IStorageFile && _subject?.TryGetRegisteredSubject() is null)
+        {
+            // Only a file writes itself again. Any other subject that left the graph would take the values with it.
+            Snackbar.Add("Not saved: this page was deleted or replaced. Copy what you need, then choose View in the menu at the top right to discard your changes.", Severity.Error);
+            return;
+        }
+
+        // The file can also be removed while it is saved.
+        _isFileAwaited = _subject is IStorageFile;
         if (await editPanel.SaveAsync(CancellationToken.None))
         {
+            _isFileAwaited = _subject?.TryGetRegisteredSubject() is null;
             _componentKey++;
         }
         else
         {
+            _isFileAwaited = false;
+
             // The button may have been enabled from a validity the form no longer has.
             await editPanel.RefreshIsValidAsync();
         }
 
+        // The path may have changed while the save kept the subject.
+        FollowPath();
         StateHasChanged();
     }
 

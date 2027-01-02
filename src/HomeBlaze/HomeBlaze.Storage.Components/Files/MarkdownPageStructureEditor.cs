@@ -366,7 +366,7 @@ internal sealed class MarkdownPageStructureEditor : PageStructureEditor
 
     // The refusal and the timeout of the storage are internal types of its assembly. Any other invalid operation or
     // timeout is a defect, such as an edit called from within a write of the page.
-    private static bool IsStorageFailure(Exception exception) =>
+    internal static bool IsStorageFailure(Exception exception) =>
         exception is IOException or UnauthorizedAccessException ||
         exception.GetType().Assembly == typeof(MarkdownFile).Assembly;
 }

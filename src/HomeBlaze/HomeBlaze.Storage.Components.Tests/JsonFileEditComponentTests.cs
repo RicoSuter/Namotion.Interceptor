@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
+using Moq;
+using MudBlazor;
 using Xunit;
 
 namespace HomeBlaze.Storage.Components.Tests;
@@ -17,7 +19,7 @@ public class JsonFileEditComponentTests
         // Arrange
         var readGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var file = new JsonFile(new FakeStorageContainer("{}"u8.ToArray()) { ReadGate = readGate.Task }, "Plain.json");
-        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, UnusedJsRuntime>().BuildServiceProvider();
+        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, UnusedJsRuntime>().AddSingleton(Mock.Of<ISnackbar>()).BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
 
         await renderer.Dispatcher.InvokeAsync(async () =>
