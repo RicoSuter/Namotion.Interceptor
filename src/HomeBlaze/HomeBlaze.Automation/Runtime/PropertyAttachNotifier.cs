@@ -23,9 +23,9 @@ namespace HomeBlaze.Automation.Runtime;
 /// from a context; it serves the routes of every dispatcher that routes the changes of the context and does nothing while
 /// none does. Runs on the writing thread after the registry registered the property and only enqueues or marks.
 /// </summary>
-// Before the method properties are added, so that the subject they are added to is known to be attaching.
+// Before the attributes and the method properties are added, so that the subject they are added to is known to be attaching.
 [RunsAfter(typeof(SubjectRegistry), typeof(SubjectPathResolver))]
-[RunsBefore(typeof(MethodPropertyInitializer))]
+[RunsBefore(typeof(PropertyAttributeInitializer), typeof(MethodPropertyInitializer))]
 internal sealed class PropertyAttachNotifier(ISubjectRegistry? registry) : ILifecycleHandler, IPropertyLifecycleHandler
 {
     // The subject that the write on this thread attaches through a property, until the change of that write is routed or

@@ -1,6 +1,7 @@
 ﻿using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
 using Namotion.Interceptor.Attributes;
@@ -357,68 +358,172 @@ public class RegisteredSubject
             }
         }
 
-        // Under the subject's lock, which AddProperties re-enters, so two adds of one name cannot both pass the check.
-        lock (Subject.SyncRoot)
+        var metadata = new SubjectPropertyMetadata(
+            name,
+            type,
+            attributes,
+            readValue is not null ? s => ((IInterceptorExecutor)s.Context).GetPropertyValue(name, readValue) : null,
+            writeValue is not null ? (s, v) => ((IInterceptorExecutor)s.Context).SetPropertyValue(name, v, getValue?.Invoke(s), writeValue) : null,
+            isIntercepted: true,
+            isDynamic: true);
+
+        var property = new RegisteredSubjectProperty(this, name, type, attributes);
+        AddRegisteredProperties([metadata], [property], getValue, nameof(name));
+        return property;
+    }
+
+    /// <summary>
+    /// Adds several dynamic properties at once, which costs one copy of the subject's properties instead of one per property.
+    /// </summary>
+    /// <param name="properties">The properties to add. The list must not change during the call. Many subjects can share it when the delegates use only the subject they are called with.</param>
+    /// <returns>The added properties, in the order of <paramref name="properties"/>.</returns>
+    /// <exception cref="ArgumentException">A property is not dynamic, not intercepted or derived, the subject already has a property of its name, two have the same name, or one is an attribute of a property that neither the subject nor <paramref name="properties"/> has. No property is added then.</exception>
+    /// <remarks>
+    /// The delegates of an intercepted property must read and write with <see cref="IInterceptorExecutor.GetPropertyValue{TProperty}"/> and <see cref="IInterceptorExecutor.SetPropertyValue{TProperty}"/> of the context of the subject they are called with, since otherwise its reads and writes pass no interceptor and nothing reports it.
+    /// When a delegate or a handler throws while a property attaches, the others still attach and the first exception is thrown afterwards. All properties stay added then.
+    /// </remarks>
+    public RegisteredSubjectProperty[] AddProperties(params IReadOnlyList<SubjectPropertyMetadata> properties)
+    {
+        if (properties.Count == 0)
         {
-            if (Subject.Properties.ContainsKey(name))
+            return [];
+        }
+
+        var added = new RegisteredSubjectProperty[properties.Count];
+        for (var i = 0; i < added.Length; i++)
+        {
+            var property = properties[i];
+            if (!property.IsDynamic || !property.IsIntercepted || property.IsDerived)
             {
-                throw new ArgumentException($"The subject already has a property named '{name}'.", nameof(name));
+                throw new ArgumentException(
+                    $"The property '{property.Name}' must be dynamic, intercepted and not derived. Add a derived one with AddDerivedProperty or AddDerivedAttribute.",
+                    nameof(properties));
             }
 
-            Subject.AddProperties(new SubjectPropertyMetadata(
-                name,
-                type,
-                attributes,
-                readValue is not null ? s => ((IInterceptorExecutor)s.Context).GetPropertyValue(name, readValue) : null,
-                writeValue is not null ? (s, v) => ((IInterceptorExecutor)s.Context).SetPropertyValue(name, v, getValue?.Invoke(s), writeValue) : null,
-                isIntercepted: true,
-                isDynamic: true));
+            added[i] = new RegisteredSubjectProperty(this, property.Name, property.Type, property.Attributes);
+        }
+
+        foreach (var property in added)
+        {
+            if (property.IsAttribute && !HasProperty(property.AttributeMetadata.PropertyName, added))
+            {
+                throw new ArgumentException(
+                    $"The subject has no property named '{property.AttributeMetadata.PropertyName}' for the attribute '{property.Name}'.",
+                    nameof(properties));
+            }
+        }
+
+        AddRegisteredProperties(properties, added, null, nameof(properties));
+        return added;
+    }
+
+    private bool HasProperty(string name, RegisteredSubjectProperty[] added)
+    {
+        if (Subject.Properties.ContainsKey(name))
+        {
+            return true;
+        }
+
+        foreach (var property in added)
+        {
+            if (property.Name == name)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <param name="metadata">The properties to add.</param>
+    /// <param name="added">The registrations of <paramref name="metadata"/>, in the same order.</param>
+    /// <param name="getValue">Gets the initial value of a single property without the interceptors, or null to read it from the metadata.</param>
+    /// <param name="parameterName">The parameter of the caller that holds the names.</param>
+    private void AddRegisteredProperties(
+        IReadOnlyList<SubjectPropertyMetadata> metadata, RegisteredSubjectProperty[] added, Func<IInterceptorSubject, object?>? getValue, string parameterName)
+    {
+        // Under the subject's lock, which Subject.AddProperties re-enters, so two adds of one name cannot both pass the check.
+        lock (Subject.SyncRoot)
+        {
+            var existingProperties = Subject.Properties;
+            var names = added.Length > 1 ? new HashSet<string>(added.Length) : null;
+            foreach (var property in added)
+            {
+                if (existingProperties.ContainsKey(property.Name) || names?.Add(property.Name) == false)
+                {
+                    throw new ArgumentException($"The subject already has a property named '{property.Name}'.", parameterName);
+                }
+            }
+
+            Subject.AddProperties(metadata);
         }
 
         var hasFailed = true;
         try
         {
-            var property = AddPropertyInternal(name, type, attributes);
-
-            // Fires a null→value transition for lifecycle tracking of subject-valued initial values.
-            if (property.Reference.Metadata.IsDerived)
+            lock (_lock)
             {
-                // TODO(perf): AttachProperty has already evaluated the getter and seeded LastKnownValue, yet
-                // publishing reads it again, and once more for the change notification when one is consumed.
-                // For derived-with-setter the write also re-enters RecalculateDerivedProperty, another
-                // evaluation. Consider a dedicated lifecycle notification for derived properties.
-                property.Reference.PublishInitialDerivedPropertyValue();
-            }
-            else
-            {
-                property.Reference.SetPropertyValueWithInterception(getValue?.Invoke(Subject), null, delegate { });
+                // With the final capacity, so that it does not grow.
+                var newProperties = new Dictionary<string, RegisteredSubjectProperty>(_properties.Count + added.Length);
+                foreach (var property in _properties.Values)
+                {
+                    newProperties[property.Name] = property;
+                }
+
+                foreach (var property in added)
+                {
+                    newProperties[property.Name] = property;
+                }
+
+                _properties = newProperties.ToFrozenDictionary();
             }
 
+            AttachAddedProperties(added, getValue);
             hasFailed = false;
-            return property;
         }
         finally
         {
-            // Reported once the property is attached: outside the lifecycle lock, this recalculates and publishes
+            // Reported once the properties are attached: outside the lifecycle lock, this recalculates and publishes
             // the derived properties that read the registered properties, which can throw.
             DerivedGraphDependencies.Changed(Subject, hasFailed);
         }
     }
 
-    private RegisteredSubjectProperty AddPropertyInternal(string name, Type type, Attribute[] attributes)
+    private void AttachAddedProperties(RegisteredSubjectProperty[] properties, Func<IInterceptorSubject, object?>? getValue)
     {
-        var subjectProperty = new RegisteredSubjectProperty(this, name, type, attributes);
-
-        lock (_lock)
+        ExceptionDispatchInfo? firstException = null;
+        foreach (var property in properties)
         {
-            var newProperties = _properties
-                .Append(KeyValuePair.Create(subjectProperty.Name, subjectProperty))
-                .ToFrozenDictionary(p => p.Key, p => p.Value);
-
-            _properties = newProperties;
+            try
+            {
+                AttachAddedProperty(property, getValue);
+            }
+            catch (Exception exception)
+            {
+                // The properties behind it are registered as well and cannot be added again, so they attach too.
+                firstException ??= ExceptionDispatchInfo.Capture(exception);
+            }
         }
 
-        Subject.AttachSubjectProperty(subjectProperty.Reference);
-        return subjectProperty;
+        firstException?.Throw();
+    }
+
+    private void AttachAddedProperty(RegisteredSubjectProperty property, Func<IInterceptorSubject, object?>? getValue)
+    {
+        Subject.AttachSubjectProperty(property.Reference);
+
+        // Fires a null→value transition for lifecycle tracking of subject-valued initial values.
+        if (property.Reference.Metadata.IsDerived)
+        {
+            // TODO(perf): AttachProperty has already evaluated the getter and seeded LastKnownValue, yet
+            // publishing reads it again, and once more for the change notification when one is consumed.
+            // For derived-with-setter the write also re-enters RecalculateDerivedProperty, another
+            // evaluation. Consider a dedicated lifecycle notification for derived properties.
+            property.Reference.PublishInitialDerivedPropertyValue();
+        }
+        else
+        {
+            property.Reference.SetPropertyValueWithInterception((getValue ?? property.Reference.Metadata.GetValue)?.Invoke(Subject), null, delegate { });
+        }
     }
 }

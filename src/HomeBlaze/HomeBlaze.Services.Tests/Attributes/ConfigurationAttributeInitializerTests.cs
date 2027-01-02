@@ -83,12 +83,12 @@ public class ConfigurationAttributeInitializerTests
         var context = CreateContext();
         bool? hadMetadata = null;
         bool? wasReadable = null;
-        context.TryGetLifecycleInterceptor()!.SubjectAttached += change =>
+        context.AddService<ILifecycleHandler>(new BeforeMetadataHandler(subject =>
         {
-            var property = change.Subject.TryGetRegisteredProperty(nameof(SecretConfigTestSubject.SecretKey))!;
+            var property = subject.TryGetRegisteredProperty(nameof(SecretConfigTestSubject.SecretKey))!;
             hadMetadata = property.TryGetConfigurationMetadata() is not null;
             wasReadable = property.IsReadable();
-        };
+        }));
 
         // Act
         _ = new SecretConfigTestSubject(context);
@@ -149,6 +149,34 @@ public class ConfigurationAttributeInitializerTests
         var warning = Assert.Single(logger.Warnings);
         Assert.Contains("LeakySecret", warning);
         Assert.Contains("[State]", warning);
+    }
+
+    [Fact]
+    public void WhenTwoSubjectsHaveTheConflict_ThenEachWarns()
+    {
+        // Arrange
+        var context = CreateContext();
+        var logger = new RecordingLogger();
+        context.AddService<ILoggerFactory>(new RecordingLoggerFactory(logger));
+
+        // Act
+        _ = new InvalidSecretStateSubject(context);
+        _ = new InvalidSecretStateSubject(context);
+
+        // Assert
+        Assert.Equal(2, logger.Warnings.Count);
+    }
+
+    [RunsAfter(typeof(SubjectRegistry)), RunsBefore(typeof(PropertyAttributeInitializer))]
+    private sealed class BeforeMetadataHandler(Action<IInterceptorSubject> onAttach) : ILifecycleHandler
+    {
+        public void HandleLifecycleChange(SubjectLifecycleChange change)
+        {
+            if (change.IsContextAttach)
+            {
+                onAttach(change.Subject);
+            }
+        }
     }
 }
 
