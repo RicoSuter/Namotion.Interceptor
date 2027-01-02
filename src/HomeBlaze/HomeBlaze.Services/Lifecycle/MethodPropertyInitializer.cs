@@ -1,10 +1,10 @@
-using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HomeBlaze.Abstractions.Attributes;
 using HomeBlaze.Abstractions.Metadata;
 using HomeBlaze.Services.Metadata;
+using Namotion.Interceptor;
 using Namotion.Interceptor.Registry;
 using Namotion.Interceptor.Registry.Abstractions;
 using Namotion.Interceptor.Tracking.Lifecycle;
@@ -19,7 +19,7 @@ public class MethodPropertyInitializer : ILifecycleHandler
 {
     // Per subject type, as the class method that implements an interface method decides. Weak, so that the types of
     // an unloaded plugin are not kept alive.
-    private static readonly ConditionalWeakTable<Type, SubjectTypeMethods> MethodsBySubjectType = new();
+    private static readonly ConditionalWeakTable<Type, SubjectTypeMethod[]> MethodsBySubjectType = new();
 
     public void HandleLifecycleChange(SubjectLifecycleChange change)
     {
@@ -28,24 +28,13 @@ public class MethodPropertyInitializer : ILifecycleHandler
             var registeredSubject = change.Subject.TryGetRegisteredSubject()
                 ?? throw new InvalidOperationException("Subject not registered");
 
-            var type = change.Subject.GetType();
-            var discoveredMethods = new HashSet<string>();
-            var typeMethods = MethodsBySubjectType.GetValue(type, static type => new SubjectTypeMethods(type));
-
-            // Discover methods from the concrete type
-            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
-            {
-                TryRegisterMethod(registeredSubject, change.Subject, method, discoveredMethods, typeMethods);
-            }
-
-            // Discover methods from interfaces (for default interface implementations or attribute on interface)
-            foreach (var interfaceType in type.GetInterfaces())
-            {
-                foreach (var method in interfaceType.GetMethods(BindingFlags.Public | BindingFlags.Instance))
-                {
-                    TryRegisterMethod(registeredSubject, change.Subject, method, discoveredMethods, typeMethods);
-                }
-            }
+            var methods = MethodsBySubjectType.GetValue(change.Subject.GetType(), static type => new SubjectTypeMethodFinder(type).FindMethods());
+            registeredSubject.AddProperties(
+            [
+                .. methods
+                    .Where(method => registeredSubject.TryGetProperty(method.PropertyName)?.GetValue() is not MethodMetadata)
+                    .Select(method => method.CreateProperty(change.Subject))
+            ]);
 
             // After the own methods, so that a provider sees them.
             AddProvidedMethods(registeredSubject);
@@ -67,79 +56,6 @@ public class MethodPropertyInitializer : ILifecycleHandler
             // The first parent may have been the removed one, which makes the next parent the first.
             AddProvidedMethods(remainingSubject);
         }
-    }
-
-    private static void TryRegisterMethod(
-        Namotion.Interceptor.Registry.Abstractions.RegisteredSubject registeredSubject,
-        Namotion.Interceptor.IInterceptorSubject subject,
-        MethodInfo method,
-        HashSet<string> discoveredMethods,
-        SubjectTypeMethods typeMethods)
-    {
-        // Skip if already discovered — deduplicates by name (overloaded methods register only once)
-        if (discoveredMethods.Contains(method.Name))
-            return;
-
-        var operationAttribute = method.GetCustomAttribute<OperationAttribute>();
-        var queryAttribute = method.GetCustomAttribute<QueryAttribute>();
-
-        SubjectMethodAttribute? attribute = null;
-        MethodKind kind;
-
-        if (operationAttribute != null)
-        {
-            attribute = operationAttribute;
-            kind = MethodKind.Operation;
-        }
-        else if (queryAttribute != null)
-        {
-            attribute = queryAttribute;
-            kind = MethodKind.Query;
-        }
-        else
-        {
-            return;
-        }
-
-        discoveredMethods.Add(method.Name);
-
-        var propertyName = method.Name.EndsWith("Async", StringComparison.Ordinal)
-            ? method.Name[..^5]
-            : method.Name;
-
-        if (registeredSubject.TryGetProperty(propertyName)?.GetValue() is MethodMetadata)
-        {
-            return;
-        }
-
-        var resultType = GetUnwrappedResultType(method.ReturnType);
-        var traits = typeMethods.GetTraits(method);
-
-        var metadata = new MethodMetadata(subject, method)
-        {
-            // A query that implements or overrides an operation requiring confirmation or a user interface runs as that
-            // operation, so it cannot be invoked as a query either.
-            Kind = traits.RequiresConfirmation || traits.RequiresUserInterface ? MethodKind.Operation : kind,
-            PropertyName = propertyName,
-            Title = attribute.Title ?? propertyName,
-            Description = attribute.Description,
-            Icon = attribute.Icon,
-            Position = attribute.Position,
-            Category = traits.Category,
-            RequiresConfirmation = traits.RequiresConfirmation,
-            RequiresUserInterface = traits.RequiresUserInterface,
-            Purpose = GetPurpose(operationAttribute, traits.Parameters),
-            IsBrowsable = traits.IsBrowsable,
-            Parameters = traits.Parameters,
-            ResultType = resultType,
-        };
-
-        registeredSubject.AddProperty(
-            propertyName,
-            typeof(MethodMetadata),
-            _ => metadata,
-            null,
-            [.. method.GetCustomAttributes<Attribute>()]);
     }
 
     // The purpose maps to a control without an input dialog, so an operation that takes input has none.
@@ -180,19 +96,73 @@ public class MethodPropertyInitializer : ILifecycleHandler
     private readonly record struct MethodTraits(
         string? Category, bool RequiresConfirmation, bool RequiresUserInterface, MethodParameter[] Parameters, bool IsBrowsable);
 
-    /// <summary>The interface maps of a subject type and the traits of its methods, computed once per method.</summary>
-    private sealed class SubjectTypeMethods
+    /// <summary>
+    /// A discovered method of one subject type.
+    /// </summary>
+    private sealed class SubjectTypeMethod(MethodInfo method, string propertyName, SubjectMethodAttribute attribute, MethodTraits traits)
     {
-        private readonly InterfaceMapping[] _interfaceMaps;
-        private readonly ConcurrentDictionary<MethodInfo, MethodTraits> _traits = new();
+        private readonly Type? _resultType = GetUnwrappedResultType(method.ReturnType);
+        private readonly Attribute[] _attributes = [.. method.GetCustomAttributes<Attribute>()];
 
-        public SubjectTypeMethods(Type subjectType)
+        public string PropertyName => propertyName;
+
+        public SubjectPropertyMetadata CreateProperty(IInterceptorSubject subject)
         {
-            _interfaceMaps = Array.ConvertAll(subjectType.GetInterfaces(), subjectType.GetInterfaceMap);
-        }
+            var operationAttribute = attribute as OperationAttribute;
+            var metadata = new MethodMetadata(subject, method)
+            {
+                // A query that implements or overrides an operation requiring confirmation or a user interface runs as that
+                // operation, so it cannot be invoked as a query either.
+                Kind = operationAttribute is not null || traits.RequiresConfirmation || traits.RequiresUserInterface
+                    ? MethodKind.Operation
+                    : MethodKind.Query,
+                PropertyName = propertyName,
+                Title = attribute.Title ?? propertyName,
+                Description = attribute.Description,
+                Icon = attribute.Icon,
+                Position = attribute.Position,
+                Category = traits.Category,
+                RequiresConfirmation = traits.RequiresConfirmation,
+                RequiresUserInterface = traits.RequiresUserInterface,
+                Purpose = GetPurpose(operationAttribute, traits.Parameters),
+                IsBrowsable = traits.IsBrowsable,
+                Parameters = traits.Parameters,
+                ResultType = _resultType,
+            };
 
-        public MethodTraits GetTraits(MethodInfo method) =>
-            _traits.GetOrAdd(method, static (method, self) => self.FindTraits(method), this);
+            return ConstantProperty.Create(propertyName, metadata, _attributes);
+        }
+    }
+
+    /// <summary>Finds the methods of a subject type. Used once per type and not kept, unlike what it finds.</summary>
+    private sealed class SubjectTypeMethodFinder(Type subjectType)
+    {
+        private readonly InterfaceMapping[] _interfaceMaps = Array.ConvertAll(subjectType.GetInterfaces(), subjectType.GetInterfaceMap);
+
+        /// <summary>One method per property name: overloaded methods register only once.</summary>
+        public SubjectTypeMethod[] FindMethods() =>
+            // The interfaces after the concrete type, for default interface implementations and attributes on an interface.
+            [.. subjectType.GetInterfaces()
+                .Prepend(subjectType)
+                .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
+                .Select(TryCreateMethod)
+                .OfType<SubjectTypeMethod>()
+                .DistinctBy(method => method.PropertyName)];
+
+        private SubjectTypeMethod? TryCreateMethod(MethodInfo method)
+        {
+            var attribute = method.GetCustomAttribute<OperationAttribute>() ?? (SubjectMethodAttribute?)method.GetCustomAttribute<QueryAttribute>();
+            if (attribute is null)
+            {
+                return null;
+            }
+
+            var propertyName = method.Name.EndsWith("Async", StringComparison.Ordinal)
+                ? method.Name[..^5]
+                : method.Name;
+
+            return new SubjectTypeMethod(method, propertyName, attribute, FindTraits(method));
+        }
 
         private MethodTraits FindTraits(MethodInfo method)
         {
