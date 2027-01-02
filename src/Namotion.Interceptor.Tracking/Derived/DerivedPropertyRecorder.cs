@@ -40,6 +40,10 @@ internal sealed class DerivedPropertyRecorder : IPropertyReadObserver
 
     public bool IsRecording => _depth > 0 && !_frames[_depth - 1].IsSuspended;
 
+    /// <summary>The property of the innermost getter evaluated on this thread, if any. Used by tests.</summary>
+    internal static PropertyReference? CurrentProperty =>
+        _current is { _depth: > 0 } recorder ? recorder._frames[recorder._depth - 1].Property : null;
+
     /// <summary>A getter is being evaluated on this thread, also while its recording is suspended.</summary>
     internal static bool IsEvaluatingOnThisThread => _current is { _depth: > 0 };
 

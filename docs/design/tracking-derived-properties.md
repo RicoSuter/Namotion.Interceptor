@@ -37,6 +37,7 @@ The design rests on three rules:
 | `PropertyAccessObservation`, `IPropertyReadObserver`, `IPropertyWriteObserver`, `PropertyReadObservation`, `PropertyWriteObservation` | `Namotion.Interceptor` | The access taps: the read observer slot of the current thread, the process-wide write observer and the write depth of the current thread. No derived concepts. Public, `[EditorBrowsable(Never)]` infrastructure. |
 | `InterceptorExecutor` | `Namotion.Interceptor` | Calls the taps on every intercepted read and write, and provides `GetPropertyValueWithoutContext` and `SetPropertyValueWithoutContext`, which generated code and hand-written subjects call for a subject without a context (public and visible, part of the hand-written subject contract in `docs/generator.md`). |
 | `DerivedPropertyChangeHandler` | Tracking | `IPropertyLifecycleHandler` only: attaches and detaches derived properties. |
+| `DerivedPropertyBaseline` | Tracking | Evaluates the derived properties of a subject before its attach makes it observable, called by `LifecycleInterceptor`. See [Attach](#attach). |
 | `DerivedPropertyOwnership` | Tracking | The ownership protocol: requests, the owner loop that evaluates, commits and publishes, the attach evaluation, detach, and the takeover after a failure. |
 | `DerivedPropertyRecorder` | Tracking | Thread-static recorder, installed as the thread's read observer while a getter is evaluated. Records each read property with its version, in nested frames. Uses `ArrayPool` to avoid allocations in steady state. |
 | `TrackingWriteObserver` | Tracking | The write observer: once per landed write, moves the written property's version and requests the recalculation of every derived property that read it. It also completes the anchor write of the post-lock queue. |
@@ -217,7 +218,7 @@ Changed by the following; a change updates the state first, then runs W2 to W5 o
 - `LifecycleInterceptor`, once per child whose key or position a write changed, and for the children of the written property's subject, after the `IChildIndexHandler` services ran or one of them threw.
 - `RegisteredSubject.AddProperty`, `AddDerivedProperty` and `AddAttribute`, once the new property is registered, attached and its initial value published, also when one of these threw: its exception then wins, and an exception of a recalculation is traced, as for a [failed write](#writes-that-never-reached-the-model-and-failed-writes). An added derived property whose getter reads the registered properties of its own subject is evaluated once more by this report: its attach evaluation already reads the new properties, but records the graph dependency at the version before the report. Its value is unchanged, so a value with equality publishes nothing, and a value built anew is published again.
 
-Since a graph state is reported only after all lifecycle handlers ran, a derived property in a subtree attached at once that reads the graph state of an ancestor attached with it, or the children of the subject the subtree is attached to, is evaluated once more, after the lifecycle operation. Its attach evaluation runs before the report: inside the ancestor's handlers, when `ContextInheritanceHandler` descends into the subtree after the registry and parent tracking set the ancestor's graph state and the children of its holder, or, for a root attached to a context, before the root's own handlers. It therefore reads the new graph state, but records the graph dependency at the version before the report. Its value is unchanged, so the [equality check](#equality-check-withequalitycheck) suppresses the publication; only without the equality check, or for a value built anew whose type does not override equality, is the unchanged value published once more.
+Since a graph state is reported only after all lifecycle handlers ran, a derived property in a subtree attached at once that reads the graph state of an ancestor attached with it, or the children of the subject the subtree is attached to, is evaluated once more, after the lifecycle operation. Its attach evaluation runs before the report: inside the ancestor's handlers, when `ContextInheritanceHandler` descends into the subtree after the registry and parent tracking set the ancestor's graph state and the children of its holder, or, for a root attached to a context, before the root's own handlers. It therefore reads the new graph state, but records the graph dependency at the version before the report. That evaluation publishes the change from the value before the attach when the value differs from it, see [Attach](#attach); otherwise the [equality check](#equality-check-withequalitycheck) suppresses the publication, except without the equality check.
 
 A change of fallback contexts that attaches or detaches the subject reaches the lifecycle and is covered by the first point; one that changes only which registry the subject resolves is not followed (see [What a Derived Property Follows](../tracking.md#what-a-derived-property-follows)). Reads made while the lifecycle reconciles are not recorded (see [Derived Properties Under the Lock](tracking-lifecycle.md#derived-properties-under-the-lock)), so a getter whose side effect attaches a subject does not follow the graph state that the reconciliation and its handlers read.
 
@@ -239,6 +240,7 @@ All of it is read and written under `lock(data)` of the derived property:
 | `IsAttached` | Set by the attach, cleared by the detach. A request for a detached property is dropped. |
 | `LastKnownValue`, `HasValue`, `IsFaulted` | The committed value, whether the current attachment committed one, and whether the last evaluation threw. |
 | `RecalculationSequence` | Incremented for every committed value and every detach; read without the lock by the stale-publication guard. |
+| `AttachBaseline`, `HasAttachBaseline`, `AttachBaselineVersionSum` | The value from before the attach, whether there is one, and the sum of the versions its evaluation read, or -1 once a tracked change since is known. See [Attach](#attach). |
 
 `IsDerived` marks data that belongs to a derived property, as opposed to data created because an evaluation read the property. It is written once by the attach and read with `Volatile.Read`, so a request for a property that is only a source returns without taking the lock.
 
@@ -281,6 +283,12 @@ The takeover runs as another loop in the same stack frame, never recursively. It
 
 ### Attach
 
+**Baseline.** Before the first lifecycle handler of an attaching subject runs, `LifecycleInterceptor` evaluates the getter of each of its derived properties that is neither attached nor has a baseline (`DerivedPropertyBaseline`). This is the last value a reader could read before the registry makes the subject resolvable and context inheritance publishes its writes.
+
+The evaluation is recorded like any other, and repeated up to the iteration limit when another thread wrote a source meanwhile, so the baseline is never mixed from before and after a write. Under `lock(D)`, its value becomes the baseline, its reads become D's dependencies, and the sum of the versions it read is stored. A write requests nothing for a D that is not attached, so the dependencies only serve the comparison below. A detach clears the baseline and its dependencies also when D is not attached, so an attach that never followed keeps nothing alive; a detach that finds the subject attached again leaves them to the attach in progress.
+
+There is no baseline when the getter throws, when the iteration limit is reached, or when the subject attaches while a getter is evaluated on the thread: a getter that attaches a new subject on every evaluation, whose derived property reads that getter, would double its nested evaluations with every level. A subject that attaches to a second graph while its first attach is in progress keeps the first baseline.
+
 `DerivedPropertyChangeHandler.AttachProperty` attaches a derived property when its subject attaches (under the lifecycle lock), or when a property is attached directly, such as one added at runtime. Under `lock(D)`:
 
 - D is already attached (through another graph, or by a second handler instance): it has its value and its dependencies, and nothing happens.
@@ -290,7 +298,13 @@ Then the attach evaluates outside `lock(D)`. Before each evaluation it resolves 
 
 - The attach token was superseded (a newer attach, or a detach, also by a getter that detaches its own subject): discard the recording, release ownership if the attach holds it, and take over a request that is pending on an attached D nobody owns.
 - Otherwise set the dependencies (R4, R5). If the attach owns D and a request arrived during the evaluation, or the evaluation is not stable (a source moved, or an own write after a read not evaluated again yet), evaluate again. Otherwise commit the first value with the attach's timestamp, without publishing it: consumers read it while the subject attaches. If the getter threw, D is marked faulted instead.
-- Clear the attach token and release ownership if held. If a request is pending and nobody owns D (the previous owner handed off), the evaluation was not stable, or an evaluation from before a detach owned D when the attach started, request a recalculation on this thread after the attach. It publishes from the attach's value. The request carries the pending timestamp, and the attach's when there is none and the attach did not own D, so the change of the new attachment carries the attach's time. It also carries `AttachCount` as read under `lock(D)` when the attach decided it, so it is dropped when D was attached again since: that attach evaluated after every cause of the request.
+- If the value equals the baseline, clear the baseline; otherwise, also when the getter threw, it stays until the next commit. Every evaluation of a D with a baseline makes this comparison, that of the equality check (`EqualityComparer<object>.Default`), before `lock(D)` and inside its frame with the recording suspended. One that throws counts as different.
+- Clear the attach token and release ownership if held. If a request is pending and nobody owns D (the previous owner handed off), the evaluation was not stable, a tracked change explains a difference from the baseline, or an evaluation from before a detach owned D when the attach started, request a recalculation on this thread after the attach. The request carries the pending timestamp, and the attach's when there is none and the attach did not own D, so the change of the new attachment carries the attach's time. It also carries `AttachCount` as read under `lock(D)` when the attach decided it, so it is dropped when D was attached again since: that attach evaluated after every cause of the request.
+
+**The change from the baseline.** The first commit after the attach clears a kept baseline and publishes with it as the old value, unless the value returned to it; then the attach's value is the old one, or nothing is published when the attach's getter threw. The attach therefore only decides whether it has to request that recalculation. It does when a tracked change since the baseline is known, which sets the stored sum to -1: the dependencies changed, the versions sum to another value (versions only increase, so an equal sum over the same dependencies means that none moved), or `RecalculateDerivedProperty` was called. It does not for any other difference:
+
+- A value built anew without value equality, a counter, or a context service: nothing is published on attach and nothing more is evaluated. The next recalculation, whatever causes it, publishes from the baseline.
+- A write that landed but whose chain still runs, so the version has not moved (a synchronous observer, or a structural write that waits for the lifecycle lock). It requests the recalculation itself once the version moved.
 
 The attach evaluation is bounded like the owner loop: at the limit, the last evaluation is committed, a recalculation is requested after the attach, and a warning is traced outside the lock after that request, so a failing trace listener cannot lose it.
 
@@ -304,7 +318,7 @@ A request carries the raw changed timestamp of its trigger. A request queued by 
 
 ## Detach and Attachments
 
-**Detach of a derived property D.** Under `lock(D)`: mark it detached, clear its attach token, remove all its dependencies, clear its value, its has-value flag and its fault, and increment `RecalculationSequence`, so a publication already past its commit but not past the stale-publication guard is skipped. An evaluation in flight discards its result at its next lock, and a request for the detached property is dropped. The data stays, so a later attach reuses it.
+**Detach of a derived property D.** Under `lock(D)`: mark it detached, clear its attach token, remove all its dependencies, clear its value and its baseline, its has-value flag and its fault, and increment `RecalculationSequence`, so a publication already past its commit but not past the stale-publication guard is skipped. An evaluation in flight discards its result at its next lock, and a request for the detached property is dropped. The data stays, so a later attach reuses it.
 
 **Detach of a source.** Nothing happens. A derived property keeps following a detached subject for as long as its getter reads it. If the getter reached the subject through a tracked property, the write of that property recalculates the derived property, and its commit removes the dependency. A dependency never outlives the attachment of the derived property it belongs to.
 
@@ -387,7 +401,7 @@ sequenceDiagram
     Note over A,B: No deadlock: lock(data) is never held during a getter or a publication
 ```
 
-Every evaluation except those of the attach (the first value and the re-evaluations that follow it), and every publication, runs outside the lifecycle lock (see [Post-Lock Queue](tracking-lifecycle.md#post-lock-queue)).
+Every evaluation except those of the attach (the [baseline](#attach), the first value and the re-evaluations that follow it), and every publication, runs outside the lifecycle lock (see [Post-Lock Queue](tracking-lifecycle.md#post-lock-queue)).
 
 ## Correctness Guarantees
 
@@ -410,6 +424,12 @@ Every evaluation except those of the attach (the first value and the re-evaluati
 ### Value correctness
 
 After concurrent writes, attaches and detaches settle, every attached derived property's last committed and last published value equals what its getter returns on the current state, for every property and graph state it follows. A write of a followed property, or a change of a followed graph state, is never missed ([the proof above](#proof-that-no-write-is-missed)), every commit sets exactly what its evaluation read as the dependencies, and only the owner publishes, in commit order. The exceptions are the documented bounds: a request dropped after a failure on the owner's own thread (a self-writing getter or observer), a publication that threw, and what is not followed.
+
+A value that a tracked dependency changed while its subject attached is published too, after the structural write, with the [baseline](#attach) as the old value. A source written and set back in that window (A, B, A) publishes nothing when the value is equal again. Three cases are not covered:
+
+- Without a baseline (see [Attach](#attach)), a change in that window stays unpublished until a dependency is written again.
+- The children of a root attach before the root, and the registry registers the root with the first of them, so a source of the root written until the root attaches is part of its baseline.
+- A plain property of the subject written after the registry registered the subject and before it inherits the context publishes no change of its own. A derived property that reads it still publishes on attach.
 
 ### No stale dependencies
 
@@ -438,7 +458,7 @@ Every dependency belongs to an attached derived property: D's detach removes D f
 | Request under a lifecycle lock | Zero in steady state (segments reused per thread) | One queue entry per derived property; a queued change delivery allocates its closure |
 | Recalculation, dependencies unchanged | Zero (beyond the getter) | Brief `lock(data)` for the request, the commit and after the publication, the getter, a full fence and a version read per dependency (R5) |
 | Recalculation, dependencies changed | A `PropertyReference[]` and a `DerivedPropertyData?[]` when the buffer grows | Above, plus used-by adds and removes |
-| Attach | Zero (beyond the getter) | Two brief `lock(data)`, the getter, R5; a derived property in an attached subtree that reads the graph state of an ancestor attached with it, or the children of the subject the subtree is attached to, is evaluated once more |
+| Attach | Zero (beyond the getter and its boxed baseline) | The baseline: one pass over the property metadata, then per derived property one more evaluation of the getter and a brief `lock(data)` that commits its dependencies, which the attach then finds unchanged. The attach: two brief `lock(data)`, the getter, one comparison with the baseline outside the lock, R5; a derived property in an attached subtree that reads the graph state of an ancestor attached with it, or the children of the subject the subtree is attached to, is evaluated once more, and one that a tracked dependency changed since the baseline is recalculated after the attach |
 | Used-by read (`UsedByProperties.Items`) | Zero (one snapshot copy after a change to a collection in large mode, made by the first read that finds the snapshot cleared) | Returns stable `ReadOnlySpan` snapshot |
 
 ## Interaction with Other Interceptors

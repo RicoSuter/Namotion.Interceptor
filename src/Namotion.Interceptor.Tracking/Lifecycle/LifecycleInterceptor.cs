@@ -245,6 +245,11 @@ public class LifecycleInterceptor : IWriteInterceptor, ILifecycleInterceptor
     
     private static void InvokeAddedLifecycleHandlers(IInterceptorSubject subject, IInterceptorSubjectContext context, SubjectLifecycleChange change)
     {
+        if (change.IsContextAttach)
+        {
+            DerivedPropertyBaseline.CaptureAll(subject, context);
+        }
+
         var array = context.GetServices<ILifecycleHandler>();
         for (var index = 0; index < array.Length; index++)
         {

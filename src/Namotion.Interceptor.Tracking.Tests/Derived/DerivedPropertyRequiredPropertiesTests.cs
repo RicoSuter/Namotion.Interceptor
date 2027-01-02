@@ -56,8 +56,8 @@ public class DerivedPropertyRequiredPropertiesTests
         // Act
         root.Machine = machine;
 
-        // Assert
-        Assert.Equal(1, evaluations);
+        // Assert: once for the value before the attach and once by the attach.
+        Assert.Equal(2, evaluations);
         Assert.NotNull(otherRoot.Machine);
         Assert.Equal(
             [new PropertyReference(root, nameof(EvaluatorRoot.Anchor))],

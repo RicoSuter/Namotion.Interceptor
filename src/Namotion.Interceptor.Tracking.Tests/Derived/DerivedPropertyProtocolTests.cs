@@ -7,6 +7,7 @@ using Namotion.Interceptor.Tracking.Lifecycle;
 using Namotion.Interceptor.Tracking.Parent;
 using Namotion.Interceptor.Tracking.Tests.Change;
 using Namotion.Interceptor.Tracking.Tests.Models;
+using static Namotion.Interceptor.Tracking.Tests.Derived.DerivedPropertyTestHelpers;
 
 namespace Namotion.Interceptor.Tracking.Tests.Derived;
 
@@ -750,7 +751,7 @@ public class DerivedPropertyProtocolTests
         Assert.True(hasTimeSourceThrown);
         Assert.True(isRecalculationDoneUnderLock);
         Assert.Equal([nameof(EvaluatorRoot.Machine), nameof(EvaluatorWorker.Result), nameof(EvaluatorWorker.Result)], order);
-        Assert.Equal([(0, 101), (101, 102)], published);
+        Assert.Equal([(1, 101), (101, 102)], published);
     }
 
     [Fact]
@@ -889,6 +890,11 @@ public class DerivedPropertyProtocolTests
         {
             var parent = evaluatedWorker.TryGetFirstParent<EvaluatorMachine>();
             var anchor = root.Anchor;
+            if (IsAttachBaseline)
+            {
+                return anchor;
+            }
+
             var evaluation = Interlocked.Increment(ref evaluations);
             if (evaluation == 1 && detachingEvaluation == 2)
             {

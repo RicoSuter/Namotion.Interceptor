@@ -44,6 +44,29 @@ internal sealed class DerivedPropertyData
     internal object? LastKnownValue;
 
     /// <summary>
+    /// The value of the getter before its subject's attach made the subject observable, valid while
+    /// <see cref="HasAttachBaseline"/> is set. An attach whose value equals it clears it, otherwise the first commit after
+    /// the attach does. Written under lock(this).
+    /// </summary>
+    internal object? AttachBaseline;
+
+    /// <summary>
+    /// <see cref="AttachBaseline"/> holds a value. Before the attach, the dependencies hold what the baseline evaluation
+    /// read. Written under lock(this).
+    /// </summary>
+    internal bool HasAttachBaseline;
+
+    /// <summary>
+    /// The sum of the versions the baseline evaluation read, or <see cref="ChangedVersionSum"/> once a tracked change since
+    /// is known: versions only increase, so another sum, or other dependencies, mean that one moved. Read and written
+    /// under lock(this).
+    /// </summary>
+    internal long AttachBaselineVersionSum;
+
+    /// <summary>The <see cref="AttachBaselineVersionSum"/> of a baseline with a tracked change since; equals no sum.</summary>
+    internal const long ChangedVersionSum = -1;
+
+    /// <summary>
     /// Incremented by every landed write of this property (source role), after the value landed and a full fence;
     /// read by evaluations to detect a write between a read and the commit of its dependency.
     /// </summary>
@@ -210,11 +233,18 @@ internal sealed class DerivedPropertyData
     internal void UpdateDependencies(in PropertyReference derivedProperty, ReadOnlySpan<RecordedDependency> recorded)
     {
         var previous = RequiredPropertiesSpan;
-        if (previous.Length == recorded.Length && IsSameOrder(previous, recorded))
+        if (previous.Length != recorded.Length || !IsSameOrder(previous, recorded))
         {
-            return;
+            ReplaceDependencies(derivedProperty, previous, recorded);
         }
+    }
 
+    // Not inlined: the JIT otherwise copies it into the owner loop, where it slows every recalculation down although
+    // the dependencies rarely change.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ReplaceDependencies(
+        in PropertyReference derivedProperty, ReadOnlySpan<PropertyReference> previous, ReadOnlySpan<RecordedDependency> recorded)
+    {
         foreach (ref readonly var old in previous)
         {
             if (IndexOf(recorded, old) < 0)
@@ -232,6 +262,7 @@ internal sealed class DerivedPropertyData
         }
 
         SetRequiredProperties(recorded);
+        AttachBaselineVersionSum = ChangedVersionSum;
     }
 
     private static bool IsSameOrder(ReadOnlySpan<PropertyReference> previous, ReadOnlySpan<RecordedDependency> recorded)
