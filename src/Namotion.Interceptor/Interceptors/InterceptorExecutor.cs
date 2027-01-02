@@ -108,6 +108,7 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
     /// </summary>
     private void ExecuteObservedWrite<TProperty>(ref PropertyWriteContext<TProperty> context, Action<IInterceptorSubject, TProperty> writeValue)
     {
+        var state = CanHoldSubject<TProperty>() ? CurrentState : null;
         var depth = PropertyAccessObservation.EnterWrite();
         var hasFailed = true;
         try
@@ -125,7 +126,8 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
                 context.IsWritten ? context.WriteTimestampRaw : 0,
                 context.IsDerivedRecalculation,
                 depth,
-                hasFailed));
+                hasFailed,
+                mayHaveMissedInterceptors: state is not null && !ReferenceEquals(state, CurrentState)));
         }
     }
 
@@ -142,7 +144,8 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
 
     /// <summary>
     /// Writes a property of a subject that has no context, so that derived properties that read it are recalculated
-    /// before the subject is attached. Generated code calls it; a hand-written subject calls it instead of writing
+    /// before the subject is attached, and a child written while another thread attaches the subject is attached as
+    /// well. Generated code calls it; a hand-written subject calls it instead of writing
     /// its field while its context is null (see "Hand-written base classes and subclasses" in docs/generator.md).
     /// </summary>
     public static bool SetPropertyValueWithoutContext<TProperty>(IInterceptorSubject subject, string propertyName, TProperty newValue, Action<IInterceptorSubject, TProperty> setValue)
@@ -155,7 +158,7 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
             // Reports the write to an observer installed during it, see "Observer installation" in
             // docs/design/tracking-derived-properties.md.
             PropertyAccessObservation.WriteObserver?.OnPropertyWritten(new PropertyWriteObservation(
-                new PropertyReference(subject, propertyName), true, 0, false, PropertyAccessObservation.WriteDepth + 1, false));
+                new PropertyReference(subject, propertyName), true, 0, false, PropertyAccessObservation.WriteDepth + 1, false, mayHaveMissedInterceptors: CanHoldSubject<TProperty>()));
             return true;
         }
 
@@ -171,10 +174,19 @@ public sealed class InterceptorExecutor : InterceptorSubjectContext, IIntercepto
             // An observer exception replaces the write's; observers must not throw when the write has failed.
             PropertyAccessObservation.ExitWrite(depth);
             observer.OnPropertyWritten(new PropertyWriteObservation(
-                new PropertyReference(subject, propertyName), !hasFailed, 0, false, depth, hasFailed));
+                new PropertyReference(subject, propertyName), !hasFailed, 0, false, depth, hasFailed, mayHaveMissedInterceptors: CanHoldSubject<TProperty>()));
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Whether a value of the type can be or contain a subject, a JIT constant for a value type.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool CanHoldSubject<TProperty>()
+    {
+        return RuntimeHelpers.IsReferenceOrContainsReferences<TProperty>() && typeof(TProperty) != typeof(string);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

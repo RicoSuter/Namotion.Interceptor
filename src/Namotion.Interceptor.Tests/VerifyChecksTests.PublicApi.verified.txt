@@ -256,11 +256,12 @@ namespace Namotion.Interceptor.Interceptors
     }
     public readonly struct PropertyWriteObservation
     {
-        public PropertyWriteObservation(Namotion.Interceptor.PropertyReference property, bool isWritten, long rawTimestamp, bool isDerivedRecalculation, int depth, bool hasFailed) { }
+        public PropertyWriteObservation(Namotion.Interceptor.PropertyReference property, bool isWritten, long rawTimestamp, bool isDerivedRecalculation, int depth, bool hasFailed, bool mayHaveMissedInterceptors) { }
         public int Depth { get; }
         public bool HasFailed { get; }
         public bool IsDerivedRecalculation { get; }
         public bool IsWritten { get; }
+        public bool MayHaveMissedInterceptors { get; }
         public Namotion.Interceptor.PropertyReference Property { get; }
         public long RawTimestamp { get; }
     }

@@ -6,9 +6,10 @@ using Namotion.Interceptor.Tracking.Lifecycle;
 namespace Namotion.Interceptor.Tracking.Derived;
 
 /// <summary>
-/// Runs once per write after the whole interceptor chain: requests the recalculation of every derived
-/// property that depends on the written property. A request raised while the thread holds a lifecycle lock is queued
-/// (<see cref="PostLockQueue"/>), and the anchor write of queued work drains it here.
+/// Runs once per write after the whole interceptor chain: first reconciles a write that may have missed the attach of
+/// its subject, then requests the recalculation of every derived property that depends on the written property. A
+/// request raised while the thread holds a lifecycle lock is queued (<see cref="PostLockQueue"/>), and the anchor write
+/// of queued work drains it here.
 /// </summary>
 internal sealed class TrackingWriteObserver : IPropertyWriteObserver
 {
@@ -35,6 +36,47 @@ internal sealed class TrackingWriteObserver : IPropertyWriteObserver
     internal static void ExitPublication(DerivedPropertyData? previous) => _publication = previous;
 
     public void OnPropertyWritten(in PropertyWriteObservation write)
+    {
+        if (write.IsWritten)
+        {
+            // W2 ("The Version Protocol" in docs/design/tracking-derived-properties.md): the value landed before the
+            // gate and the data are read, so an evaluation that creates the data later reads this value. Also the
+            // writer's fence of SubjectLifecycleAttachments.ReconcileMissedWrite.
+            Interlocked.MemoryBarrier();
+            if (write.MayHaveMissedInterceptors)
+            {
+                CompleteMissedWrite(write);
+                return;
+            }
+        }
+
+        CompleteWrite(write);
+    }
+
+    // Before the recalculations, like the reconciliation in the chain, so a getter reads the reconciled graph.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void CompleteMissedWrite(in PropertyWriteObservation write)
+    {
+        // Entered again, so a write of a lifecycle handler is nested in this one. At the depth of this write it would
+        // pass for the anchor write and drain the queued work under the lifecycle lock.
+        var depth = PropertyAccessObservation.EnterWrite();
+        try
+        {
+            SubjectLifecycleAttachments.ReconcileMissedWrite(write.Property);
+        }
+        catch (Exception exception) when (write.HasFailed)
+        {
+            DerivedPropertyOwnership.TraceDropped("Reconciling a failed write threw", exception);
+        }
+        finally
+        {
+            PropertyAccessObservation.ExitWrite(depth);
+            CompleteWrite(write);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void CompleteWrite(in PropertyWriteObservation write)
     {
         if (PostLockQueue.IsAnchorWrite(write.Depth))
         {
@@ -140,7 +182,7 @@ internal sealed class TrackingWriteObserver : IPropertyWriteObserver
         if (data is not null)
         {
             RequestRecalculations(
-                new PropertyWriteObservation(graph, isWritten: true, rawTimestamp: 0, isDerivedRecalculation: false, depth: 0, hasFailed: hasFailed),
+                new PropertyWriteObservation(graph, isWritten: true, rawTimestamp: 0, isDerivedRecalculation: false, depth: 0, hasFailed: hasFailed, mayHaveMissedInterceptors: false),
                 data, segment: null);
         }
     }
@@ -152,12 +194,9 @@ internal sealed class TrackingWriteObserver : IPropertyWriteObserver
             return null;
         }
 
-        // W2 ("The Version Protocol" in docs/design/tracking-derived-properties.md): the value landed before the gate
-        // and the data are read, so an evaluation that creates the data later reads this value.
-        Interlocked.MemoryBarrier();
+        // W3, after the fence of OnPropertyWritten (W2). The gate is raised before the first data of the subject's type
+        // is stored: not raised means no data.
         var property = write.Property;
-
-        // The gate is raised before the first data of the subject's type is stored: not raised means no data.
         if (!DerivedPropertyTypeGate.Of(property.Subject).IsRaised)
         {
             return null;

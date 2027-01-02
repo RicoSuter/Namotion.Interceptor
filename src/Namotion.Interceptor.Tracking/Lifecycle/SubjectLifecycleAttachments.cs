@@ -187,6 +187,28 @@ internal static class SubjectLifecycleAttachments
         }
     }
 
+    /// <summary>
+    /// Reconciles a landed write that may not have passed the lifecycle interceptors the subject is attached to, see
+    /// "Write That Missed the Attach" in docs/design/tracking-lifecycle.md. The writing thread calls it after the value
+    /// landed and a full fence.
+    /// </summary>
+    internal static void ReconcileMissedWrite(PropertyReference property)
+    {
+        if (TryGetState(property.Subject) is not { } state || Volatile.Read(ref state.Interceptors) is not { } interceptors)
+        {
+            return;
+        }
+
+        var metadata = property.Metadata;
+        if (metadata is { IsIntercepted: true, GetValue: { } getValue } && metadata.Type.CanContainSubjects())
+        {
+            foreach (var interceptor in interceptors)
+            {
+                interceptor.ReconcileMissedWrite(property, getValue);
+            }
+        }
+    }
+
     internal static bool IsAttached(IInterceptorSubject subject)
     {
         return TryGetState(subject) is { } state && Volatile.Read(ref state.Interceptors) is not null;

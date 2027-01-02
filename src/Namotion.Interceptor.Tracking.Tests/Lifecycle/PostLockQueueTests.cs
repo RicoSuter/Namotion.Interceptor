@@ -300,6 +300,49 @@ public class PostLockQueueTests
         Assert.Equal("r l", changes.Single(c => c.Property.Name == nameof(Person.FullName)).GetNewValue<string>());
     }
 
+    [Fact]
+    public void WhenWriteIsReconciledAgainForAGraphItMissed_ThenQueuedChangesAreDeliveredAfterTheLockIsReleased()
+    {
+        // Arrange: the root joins a second graph after its write chose its interceptors. The reconciliation of the
+        // first graph queues a change that the write delivers. In the one of the second graph, after the chain, a
+        // handler creates a subject, whose write must not pass for the outer one and deliver that change under the lock.
+        static IInterceptorSubjectContext Create() => InterceptorSubjectContext.Create().WithFullPropertyTracking();
+        var first = Create();
+        var second = Create();
+        var firstLifecycle = first.TryGetLifecycleInterceptor()!;
+        var secondLifecycle = second.TryGetLifecycleInterceptor()!;
+        var root = new Person(first);
+        var mother = new Person();
+        var changeCount = 0;
+        first.WithService(() => new CallbackLifecycleHandler(change =>
+        {
+            if (change.Subject == mother)
+            {
+                _ = new Person { FirstName = "created" };
+                mother.FirstName = $"change {++changeCount}";
+            }
+        }));
+        ((IInterceptorSubject)root).Context.AddService(new BeforeStoreCallback(
+            nameof(Person.Mother), () => ((IInterceptorSubject)root).Context.AddFallbackContext(second)));
+
+        var deliveries = new List<(string? Name, bool IsLockFree)>();
+        first.GetPropertyChangeObservable(ImmediateScheduler.Instance).Subscribe(change =>
+        {
+            if (change.Property == new PropertyReference(mother, nameof(Person.FirstName)))
+            {
+                deliveries.Add((
+                    change.GetNewValue<string?>(),
+                    IsLockFreeForOtherThreads(firstLifecycle, root) && IsLockFreeForOtherThreads(secondLifecycle, root)));
+            }
+        });
+
+        // Act
+        root.Mother = mother;
+
+        // Assert: the attach to each graph, then the reference from the root in the second graph.
+        Assert.Equal([("change 1", true), ("change 2", true), ("change 3", true)], deliveries);
+    }
+
     [Theory]
     [InlineData("structuralAttach")]
     [InlineData("contextAttach")]
@@ -599,6 +642,19 @@ public class PostLockQueueTests
 
         // Assert
         Assert.Equal([nameof(Person.FirstName), nameof(Person.Mother)], deliveries);
+    }
+
+    private sealed class BeforeStoreCallback(string propertyName, Action callback) : IWriteInterceptor
+    {
+        public void WriteProperty<TProperty>(ref PropertyWriteContext<TProperty> context, WriteInterceptionDelegate<TProperty> next)
+        {
+            if (context.Property.Name == propertyName)
+            {
+                callback();
+            }
+
+            next(ref context);
+        }
     }
 
     private sealed class IgnoringWriteObserver : IPropertyWriteObserver

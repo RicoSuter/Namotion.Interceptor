@@ -51,7 +51,8 @@ public readonly struct PropertyWriteObservation
         long rawTimestamp,
         bool isDerivedRecalculation,
         int depth,
-        bool hasFailed)
+        bool hasFailed,
+        bool mayHaveMissedInterceptors)
     {
         Property = property;
         IsWritten = isWritten;
@@ -59,6 +60,7 @@ public readonly struct PropertyWriteObservation
         IsDerivedRecalculation = isDerivedRecalculation;
         Depth = depth;
         HasFailed = hasFailed;
+        MayHaveMissedInterceptors = mayHaveMissedInterceptors;
     }
 
     /// <summary>The written property.</summary>
@@ -81,6 +83,13 @@ public readonly struct PropertyWriteObservation
 
     /// <summary>Whether the chain threw.</summary>
     public bool HasFailed { get; }
+
+    /// <summary>
+    /// Whether the subject may have interceptors now that the write did not pass: its context changed while the write
+    /// ran, or it had no context when the write started. False for a type that cannot hold a subject: a string or a
+    /// value type without references.
+    /// </summary>
+    public bool MayHaveMissedInterceptors { get; }
 }
 
 /// <summary>

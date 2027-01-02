@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Namotion.Interceptor.Attributes;
 using Namotion.Interceptor.Interceptors;
 
@@ -7,6 +8,12 @@ namespace Namotion.Interceptor.Tests;
 public partial class ObservedSubject
 {
     public partial int Value { get; set; }
+
+    public partial string? Text { get; set; }
+
+    public partial ObservedSubject? Child { get; set; }
+
+    public partial ImmutableArray<ObservedSubject> Children { get; set; }
 }
 
 [Collection(PropertyAccessObservationCollection.Name)]
@@ -220,6 +227,94 @@ public sealed class PropertyAccessObservationTests : IDisposable
         // Assert
         Assert.Single(_observer.Reads);
         Assert.Null(PropertyAccessObservation.ReadObserver);
+    }
+
+    [Theory]
+    [InlineData(nameof(ObservedSubject.Child), true)]
+    [InlineData(nameof(ObservedSubject.Children), true)]
+    [InlineData(nameof(ObservedSubject.Value), false)]
+    [InlineData(nameof(ObservedSubject.Text), false)]
+    public void WhenSubjectHasNoContext_ThenWriteMayHaveMissedInterceptorsIfItsTypeCanHoldASubject(string propertyName, bool expected)
+    {
+        // Arrange
+        var subject = new ObservedSubject();
+
+        // Act
+        switch (propertyName)
+        {
+            case nameof(ObservedSubject.Child):
+                subject.Child = new ObservedSubject();
+                break;
+            case nameof(ObservedSubject.Children):
+                subject.Children = [new ObservedSubject()];
+                break;
+            case nameof(ObservedSubject.Value):
+                subject.Value = 5;
+                break;
+            case nameof(ObservedSubject.Text):
+                subject.Text = "text";
+                break;
+        }
+
+        // Assert
+        Assert.Equal(expected, Assert.Single(_observer.Writes).MayHaveMissedInterceptors);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenObserverIsInstalledDuringWriteWithoutContext_ThenWriteMayHaveMissedInterceptorsIfItsTypeCanHoldASubject(bool canHoldSubject)
+    {
+        // Arrange
+        PropertyAccessObservation.ReplaceWriteObserverForTests(null);
+        var subject = new ObservedSubject();
+
+        // Act
+        if (canHoldSubject)
+        {
+            InterceptorExecutor.SetPropertyValueWithoutContext<ObservedSubject?>(
+                subject, nameof(ObservedSubject.Child), null, (_, _) => PropertyAccessObservation.ReplaceWriteObserverForTests(_observer));
+        }
+        else
+        {
+            InterceptorExecutor.SetPropertyValueWithoutContext(
+                subject, nameof(ObservedSubject.Value), 5, (_, _) => PropertyAccessObservation.ReplaceWriteObserverForTests(_observer));
+        }
+
+        // Assert
+        Assert.Equal(canHoldSubject, Assert.Single(_observer.Writes).MayHaveMissedInterceptors);
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public void WhenContextOfTheSubjectChangesDuringTheWrite_ThenWriteMayHaveMissedInterceptorsIfItsTypeCanHoldASubject(
+        bool isContextChanged, bool canHoldSubject, bool expected)
+    {
+        // Arrange
+        ObservedSubject? subject = null;
+        var context = InterceptorSubjectContext.Create().WithService(() => new CallbackWrites(() =>
+        {
+            if (isContextChanged)
+            {
+                ((IInterceptorSubject)subject!).Context.AddFallbackContext(InterceptorSubjectContext.Create());
+            }
+        }));
+        subject = new ObservedSubject(context);
+
+        // Act
+        if (canHoldSubject)
+        {
+            subject.Child = new ObservedSubject();
+        }
+        else
+        {
+            subject.Value = 5;
+        }
+
+        // Assert
+        Assert.Equal(expected, Assert.Single(_observer.Writes).MayHaveMissedInterceptors);
     }
 
     private sealed class RecordingObserver : IPropertyReadObserver, IPropertyWriteObserver

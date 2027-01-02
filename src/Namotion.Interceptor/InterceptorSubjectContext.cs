@@ -88,6 +88,11 @@ public class InterceptorSubjectContext : IInterceptorSubjectContext
     }
 
     /// <summary>
+    /// Identifies the services this context resolves: every change of them replaces the object.
+    /// </summary>
+    private protected object CurrentState => Volatile.Read(ref _state);
+
+    /// <summary>
     /// Creates a new interceptor subject context.
     /// </summary>
     /// <returns>The newly created context.</returns>

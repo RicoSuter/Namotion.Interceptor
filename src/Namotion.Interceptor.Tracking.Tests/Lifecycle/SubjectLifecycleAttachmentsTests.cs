@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using Namotion.Interceptor.Testing;
 using Namotion.Interceptor.Tracking.Derived;
 using Namotion.Interceptor.Tracking.Lifecycle;
+using Namotion.Interceptor.Tracking.Tests.Derived;
 using Namotion.Interceptor.Tracking.Tests.Models;
 
 namespace Namotion.Interceptor.Tracking.Tests.Lifecycle;
@@ -52,6 +54,139 @@ public class SubjectLifecycleAttachmentsTests
         // Assert
         Assert.False(isAttachedAfterLeaving);
         Assert.True(SubjectLifecycleAttachments.IsAttached(child));
+    }
+
+    [Fact]
+    public void WhenTheAttachOfARootFailsAtAChild_ThenTheRootIsNotAttached()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithLifecycle();
+        context.AddService<ILifecycleHandler>(new ThrowingHandler());
+        var root = new Person { Father = new Person() };
+
+        // Act
+        Assert.Throws<InvalidOperationException>(() => ((IInterceptorSubject)root).Context.AddFallbackContext(context));
+
+        // Assert
+        Assert.False(SubjectLifecycleAttachments.IsAttached(root));
+    }
+
+    [Fact]
+    public void WhenHandlerRemovesARootFromItsOtherGraphAndFailsItsAttach_ThenItsDerivedPropertiesAreDetached()
+    {
+        // Arrange
+        var first = InterceptorSubjectContext.Create().WithFullPropertyTracking();
+        var second = InterceptorSubjectContext.Create().WithFullPropertyTracking();
+        var child = new Person();
+        var root = new Person(first) { Mother = child };
+        var fullName = new PropertyReference(root, nameof(Person.FullName)).TryGetDerivedPropertyData()!;
+        var wasAttached = fullName.IsAttached;
+        second.AddService<ILifecycleHandler>(new CallbackLifecycleHandler(change =>
+        {
+            if (change.Subject == child && change.IsContextAttach)
+            {
+                ((IInterceptorSubject)root).Context.RemoveFallbackContext(first);
+                throw new InvalidOperationException("handler");
+            }
+        }));
+
+        // Act
+        Assert.Throws<InvalidOperationException>(() => ((IInterceptorSubject)root).Context.AddFallbackContext(second));
+
+        // Assert
+        Assert.True(wasAttached);
+        Assert.False(SubjectLifecycleAttachments.IsAttached(root));
+        Assert.False(fullName.IsAttached);
+    }
+
+    [Fact]
+    public void WhenARootLosesItsLastReferenceWhileItsChildrenAttach_ThenTheRootIsNotAttached()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithContextInheritance();
+        var other = new Person(context);
+        var child = new Person();
+        var root = new Person { Father = child };
+        var statesInHandler = new List<bool>();
+        context.AddService<ILifecycleHandler>(new CallbackLifecycleHandler(change =>
+        {
+            if (change.Subject == child && change.IsContextAttach && statesInHandler.Count == 0)
+            {
+                statesInHandler.Add(SubjectLifecycleAttachments.IsAttached(root));
+                other.Mother = root;
+                other.Mother = null;
+                statesInHandler.Add(SubjectLifecycleAttachments.IsAttached(root));
+            }
+        }));
+
+        // Act
+        ((IInterceptorSubject)root).Context.AddFallbackContext(context);
+
+        // Assert
+        Assert.Equal([true, false], statesInHandler);
+        Assert.False(SubjectLifecycleAttachments.IsAttached(root));
+    }
+
+    [Fact]
+    public void WhenHandlerDetachesTheRootWhileAChildItWroteAttaches_ThenTheChildIsDetached()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithContextInheritance();
+        var root = new Person(context);
+        var child = new Person();
+        context.AddService<ILifecycleHandler>(new CallbackLifecycleHandler(change =>
+        {
+            if (change.Subject == child && change.IsContextAttach)
+            {
+                ((IInterceptorSubject)root).Context.RemoveFallbackContext(context);
+            }
+        }));
+
+        // Act
+        root.Mother = child;
+
+        // Assert
+        Assert.Equal(0, child.GetReferenceCount());
+        Assert.False(SubjectLifecycleAttachments.IsAttached(child));
+        Assert.False(SubjectLifecycleAttachments.IsAttached(root));
+    }
+
+    [Fact]
+    public void WhenHandlerDetachesTheParentWhileAChildItWroteAttaches_ThenTheParentIsCollected()
+    {
+        // Arrange
+        var context = InterceptorSubjectContext.Create().WithContextInheritance();
+        var root = new Person(context);
+        context.AddService<ILifecycleHandler>(new CallbackLifecycleHandler(change =>
+        {
+            if (change is { IsContextAttach: true, Subject: Person { FirstName: "child" } })
+            {
+                root.Father = null;
+            }
+        }));
+
+        // Act
+        var parent = WriteChildOfAttachedParent(root);
+
+        // Assert
+        for (var i = 0; i < 5 && parent.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.False(parent.IsAlive);
+        GC.KeepAlive(root);
+    }
+
+    // Not inlined, so no reference to the parent stays on the stack of the test.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference WriteChildOfAttachedParent(Person root)
+    {
+        var parent = new Person();
+        root.Father = parent;
+        parent.Mother = new Person { FirstName = "child" };
+        return new WeakReference(parent);
     }
 
     [Fact]
@@ -196,5 +331,10 @@ public class SubjectLifecycleAttachmentsTests
         public override bool Equals(object? obj) => obj is EqualLifecycleInterceptor;
 
         public override int GetHashCode() => 0;
+    }
+
+    private sealed class ThrowingHandler : ILifecycleHandler
+    {
+        public void HandleLifecycleChange(SubjectLifecycleChange change) => throw new InvalidOperationException();
     }
 }
